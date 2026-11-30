@@ -10,7 +10,7 @@ echo "== [0/6] binary-compat baseline drift =="
 # It must track the latest published release tag or the gate silently validates
 # against a stale baseline. Rotate api ledgers (scripts/rotate-api-ledger.sh) and
 # bump the baseline right after each release.
-baseline=$(grep -oP '(?<=<PackageValidationBaselineVersion>)[^<]+' Directory.Build.props | head -1)
+baseline=$(grep -oP '(?<=<PackageValidationBaselineVersion>)[^<]+' src/Directory.Build.props | head -1)
 latest_tag=$(git tag -l 'v*' --sort=-v:refname | head -1 | sed 's/^v//')
 if [ -n "$latest_tag" ] && [ "$baseline" != "$latest_tag" ]; then
   echo "FAIL: PackageValidationBaselineVersion ($baseline) != latest release tag ($latest_tag)"

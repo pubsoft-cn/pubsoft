@@ -3,7 +3,7 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
-## [未发布]
+## [0.1.0-alpha.25] — 2026-11-30
 
 ### 新增
 - **二进制完整性探针**（`PubSoft.AspNetCore`）。`ProbeBinaryIntegrity` 在启动期对关键契约背后的实现方法强制 JIT，与已加载 PubSoft 二进制失配的中间层程序集在部署时即失败，而不是在请求路径内抛出 `MissingMethodException`。

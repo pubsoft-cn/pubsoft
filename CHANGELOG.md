@@ -3,7 +3,7 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
-## [Unreleased]
+## [0.1.0-alpha.25] — 2026-11-30
 
 ### Added
 - **Binary integrity probe** (`PubSoft.AspNetCore`). `ProbeBinaryIntegrity` force-JITs the implementation methods behind critical contracts at startup, so middle-layer assemblies mismatched against the loaded PubSoft binaries fail the deployment instead of surfacing `MissingMethodException` inside request paths.
