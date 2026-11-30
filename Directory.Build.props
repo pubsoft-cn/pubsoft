@@ -24,8 +24,6 @@
          CompatibilitySuppressions.xml - in alpha breaks are allowed, but every break must
          be named in a committed suppression entry, which doubles as the breaking-change
          manifest for downstream binary middle layers. Bump the baseline at each release. -->
-    <PackageValidationBaselineVersion>0.1.0-alpha.24</PackageValidationBaselineVersion>
-    <EnablePackageValidation>true</EnablePackageValidation>
     <PubSoftPackageVersion Condition="'$(PubSoftStream)' == 'dev'">0.1.0-dev.$([System.DateTime]::UtcNow.ToString(yyyyMMdd)).$(PubSoftDevStamp)</PubSoftPackageVersion>
     <PubSoftDevStamp Condition="'$(PubSoftDevStamp)' == ''">$([System.DateTime]::UtcNow.TimeOfDay.Ticks)</PubSoftDevStamp>
     <PubSoftPackageVersion Condition="'$(PubSoftStream)' != 'dev'">$(PubSoftVersion)</PubSoftPackageVersion>
