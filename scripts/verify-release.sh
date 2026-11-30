@@ -5,6 +5,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== [0/6] binary-compat baseline drift =="
+# The pack-time API compat gate validates against PackageValidationBaselineVersion.
+# It must track the latest published release tag or the gate silently validates
+# against a stale baseline. Rotate api ledgers (scripts/rotate-api-ledger.sh) and
+# bump the baseline right after each release.
+baseline=$(grep -oP '(?<=<PackageValidationBaselineVersion>)[^<]+' Directory.Build.props | head -1)
+latest_tag=$(git tag -l 'v*' --sort=-v:refname | head -1 | sed 's/^v//')
+if [ -n "$latest_tag" ] && [ "$baseline" != "$latest_tag" ]; then
+  echo "FAIL: PackageValidationBaselineVersion ($baseline) != latest release tag ($latest_tag)"
+  echo "run scripts/rotate-api-ledger.sh and bump the baseline after releasing"
+  exit 1
+fi
+echo "baseline $baseline matches latest tag"
+
 echo "== [1/6] fast gate (format + ledger + build) =="
 echo "== format =="
 dotnet format PubSoft.sln --verify-no-changes --no-restore

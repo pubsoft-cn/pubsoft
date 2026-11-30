@@ -18,6 +18,14 @@
          project falls back to its own tick stamp, so always pass the shared
          stamp when packing the full solution. -->
     <PubSoftVersion>0.1.0-alpha.24</PubSoftVersion>
+    <!-- Binary-compatibility gate: pack-time validation diffs the produced assemblies
+         against the last published release on nuget.org. Any vanished or changed public
+         signature fails the pack (CP000x) unless explicitly suppressed in that project's
+         CompatibilitySuppressions.xml - in alpha breaks are allowed, but every break must
+         be named in a committed suppression entry, which doubles as the breaking-change
+         manifest for downstream binary middle layers. Bump the baseline at each release. -->
+    <PackageValidationBaselineVersion>0.1.0-alpha.24</PackageValidationBaselineVersion>
+    <EnablePackageValidation>true</EnablePackageValidation>
     <PubSoftPackageVersion Condition="'$(PubSoftStream)' == 'dev'">0.1.0-dev.$([System.DateTime]::UtcNow.ToString(yyyyMMdd)).$(PubSoftDevStamp)</PubSoftPackageVersion>
     <PubSoftDevStamp Condition="'$(PubSoftDevStamp)' == ''">$([System.DateTime]::UtcNow.TimeOfDay.Ticks)</PubSoftDevStamp>
     <PubSoftPackageVersion Condition="'$(PubSoftStream)' != 'dev'">$(PubSoftVersion)</PubSoftPackageVersion>

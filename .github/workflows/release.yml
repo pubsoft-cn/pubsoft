@@ -8,7 +8,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write  # create GitHub release with breaking-change manifest
   id-token: write  # OIDC — nuget.org Trusted Publishing
 
 jobs:
@@ -42,6 +42,19 @@ jobs:
       - name: Push to nuget.org
         # nuget/login outputs a short-lived API key — pass it explicitly.
         run: dotnet nuget push feed/PubSoft.*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: Create GitHub release with breaking-change manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          prev=$(git tag -l 'v*' --sort=-v:refname | grep -vx "$tag" | head -1)
+          body="Automated publish of $tag. See CHANGELOG for the full wave narrative."
+          if [ -n "$prev" ]; then
+            manifest=$(bash scripts/api-breaking-manifest.sh "$prev")
+            body="$body"$'\n\n'"$manifest"
+          fi
+          gh release create "$tag" --title "$tag" --notes "$body" --prerelease || echo "release already exists - skipping"
 
       - name: Push to internal feed (optional)
         env:

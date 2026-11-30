@@ -21,7 +21,9 @@ last-reviewed: 2026-10-13
 - Per package: `PublicAPI.Shipped.txt` (released surface) + `PublicAPI.Unshipped.txt` (unreleased additions). New public symbols must be seeded or RS0016 warns.
 - `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync` rebuilds and rewrites every `Unshipped.txt` from the analyzer output (handles RS0016 adds **and** RS0017 removals); `--check` verifies drift without writing — wire it into CI when the API surface should stay declared.
 - `RS0026` (overloads with optional parameters) is a deliberate API style and is suppressed project-wide.
-- On release, fold `Unshipped` into `Shipped` to establish the compatibility baseline.
+- After each release tag, run `scripts/rotate-api-ledger.sh` to fold `Unshipped` into `Shipped` — this is what arms RS0017: removal or modification of a published signature fails the compile, not just the pack.
+- Pack-time package validation (`EnablePackageValidation` + `PackageValidationBaselineVersion` in `Directory.Build.props`) diffs every produced package against the last published release on nuget.org. Vanished or changed signatures fail the pack (CP000x) unless suppressed in the project's `CompatibilitySuppressions.xml` — in the alpha train breaks are allowed, but every break must be named in a committed suppression entry, which doubles as the breaking-change manifest. Bump the baseline to the new tag right after each release; `scripts/verify-release.sh` fails when baseline and latest tag drift apart.
+- `scripts/api-breaking-manifest.sh <previous-tag>` renders the vanished-signature list as markdown; the release workflow attaches it to the GitHub release notes for downstream upgrade orchestration.
 
 ## Dependency Governance
 

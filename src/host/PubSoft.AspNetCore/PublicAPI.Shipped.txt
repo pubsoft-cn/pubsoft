@@ -1,1 +1,449 @@
 #nullable enable
+PubSoft.AspNetCore.AuditMiddleware
+PubSoft.AspNetCore.AuditMiddleware.AuditMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.AspNetCore.AuditMiddlewareOptions? options = null, System.TimeProvider? timeProvider = null) -> void
+PubSoft.AspNetCore.AuditMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.AuditMiddlewareExtensions
+PubSoft.AspNetCore.AuditMiddlewareOptions
+PubSoft.AspNetCore.AuditMiddlewareOptions.AuditMiddlewareOptions() -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureActor.get -> bool
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureActor.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureClientIp.get -> bool
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureClientIp.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureUserAgent.get -> bool
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureUserAgent.set -> void
+PubSoft.AspNetCore.Auditing.AuditActorServiceCollectionExtensions
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions.Audience.get -> string?
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions.Audience.set -> void
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions.ClientAssertionOptions() -> void
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions.ClockSkew.get -> System.TimeSpan
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions.ClockSkew.set -> void
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions.MaxAssertionLifetime.get -> System.TimeSpan
+PubSoft.AspNetCore.Authentication.ClientAssertionOptions.MaxAssertionLifetime.set -> void
+PubSoft.AspNetCore.Authentication.ClientAssertionServiceCollectionExtensions
+PubSoft.AspNetCore.Authentication.ClientCredentialAuthorizationExtensions
+PubSoft.AspNetCore.Authentication.ClientCredentialEndpointFilter
+PubSoft.AspNetCore.Authentication.ClientCredentialEndpointFilter.ClientCredentialEndpointFilter() -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialEndpointFilter.InvokeAsync(Microsoft.AspNetCore.Http.EndpointFilterInvocationContext! context, Microsoft.AspNetCore.Http.EndpointFilterDelegate! next) -> System.Threading.Tasks.ValueTask<object?>
+PubSoft.AspNetCore.Authentication.ClientCredentialMvcAuthorizationFilter
+PubSoft.AspNetCore.Authentication.ClientCredentialMvcAuthorizationFilter.ClientCredentialMvcAuthorizationFilter() -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialMvcAuthorizationFilter.OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext! context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate! next) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.CallerTypeClaimType.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.CallerTypeClaimType.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.CallerTypeMachine.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.CallerTypeMachine.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientAssertionHeader.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientAssertionHeader.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientCredentialOptions() -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientIdClaimType.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientIdClaimType.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientIdHeader.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientIdHeader.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientSecretHeader.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.ClientSecretHeader.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.NonceHeader.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.NonceHeader.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.SignatureHeader.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.SignatureHeader.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.TimestampHeader.get -> string!
+PubSoft.AspNetCore.Authentication.ClientCredentialOptions.TimestampHeader.set -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.Claims.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.Claims.init -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.ClientCredentialVerificationResult() -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.ClientId.get -> string?
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.ClientId.init -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.Success.get -> bool
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.Success.init -> void
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.TenantId.get -> long?
+PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.TenantId.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.<Clone>$() -> PubSoft.AspNetCore.Authentication.ClientSignatureRequest!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ClientId.get -> string!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ClientId.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ClientSignatureRequest(string! ClientId, string! Signature, string! Timestamp, string! Nonce, string! Method, string! Path, string? QueryString, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]!>>! ReadBody) -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Deconstruct(out string! ClientId, out string! Signature, out string! Timestamp, out string! Nonce, out string! Method, out string! Path, out string? QueryString, out System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]!>>! ReadBody) -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Equals(PubSoft.AspNetCore.Authentication.ClientSignatureRequest? other) -> bool
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Method.get -> string!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Method.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Nonce.get -> string!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Nonce.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Path.get -> string!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Path.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.QueryString.get -> string?
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.QueryString.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ReadBody.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]!>>!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ReadBody.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Signature.get -> string!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Signature.init -> void
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Timestamp.get -> string!
+PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Timestamp.init -> void
+PubSoft.AspNetCore.Authentication.IClientAssertionVerifier
+PubSoft.AspNetCore.Authentication.IClientAssertionVerifier.VerifyAsync(string! clientId, string! assertion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult!>
+PubSoft.AspNetCore.Authentication.IClientCredentialVerifier
+PubSoft.AspNetCore.Authentication.IClientCredentialVerifier.VerifyAsync(string! clientId, string! clientSecret, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult!>!
+PubSoft.AspNetCore.Authentication.IClientSignatureVerifier
+PubSoft.AspNetCore.Authentication.IClientSignatureVerifier.VerifyAsync(PubSoft.AspNetCore.Authentication.ClientSignatureRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult!>
+PubSoft.AspNetCore.Authentication.JwtClientAssertionVerifier
+PubSoft.AspNetCore.Authentication.JwtClientAssertionVerifier.JwtClientAssertionVerifier(PubSoft.Authentication.Jwt.IClientAssertionKeyProvider! keyProvider, PubSoft.AspNetCore.Authentication.ClientAssertionOptions! options, PubSoft.Security.INonceStore! nonceStore) -> void
+PubSoft.AspNetCore.Authentication.JwtClientAssertionVerifier.VerifyAsync(string! clientId, string! assertion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult!>
+PubSoft.AspNetCore.Authentication.PrincipalSnapshotServiceCollectionExtensions
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.AllowInsecureEndpoint.get -> bool
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.AllowInsecureEndpoint.set -> void
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.CacheMinutes.get -> int
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.CacheMinutes.set -> void
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.ConfigureRequest.get -> System.Action<System.Net.Http.HttpRequestMessage!>?
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.ConfigureRequest.set -> void
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.Endpoint.get -> System.Uri?
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.Endpoint.set -> void
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.RemoteClientCredentialOptions() -> void
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.Timeout.get -> System.TimeSpan
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.Timeout.set -> void
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialServiceCollectionExtensions
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialVerifier
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialVerifier.RemoteClientCredentialVerifier(System.Net.Http.HttpClient! httpClient, PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions! options, Microsoft.Extensions.Caching.Memory.IMemoryCache? cache = null, Microsoft.Extensions.Logging.ILogger<PubSoft.AspNetCore.Authentication.RemoteClientCredentialVerifier!>? logger = null) -> void
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialVerifier.VerifyAsync(string! clientId, string! clientSecret, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult!>!
+PubSoft.AspNetCore.Authentication.RequireClientCredentialAttribute
+PubSoft.AspNetCore.Authentication.RequireClientCredentialAttribute.AllowAuthenticatedUser.get -> bool
+PubSoft.AspNetCore.Authentication.RequireClientCredentialAttribute.AllowAuthenticatedUser.set -> void
+PubSoft.AspNetCore.Authentication.RequireClientCredentialAttribute.RequireClientCredentialAttribute() -> void
+PubSoft.AspNetCore.Authorization.PermissionEndpointFilter
+PubSoft.AspNetCore.Authorization.PermissionEndpointFilter.InvokeAsync(Microsoft.AspNetCore.Http.EndpointFilterInvocationContext! context, Microsoft.AspNetCore.Http.EndpointFilterDelegate! next) -> System.Threading.Tasks.ValueTask<object?>
+PubSoft.AspNetCore.Authorization.PermissionEndpointFilter.PermissionEndpointFilter(PubSoft.Authentication.IAuthenticatedSubjectAccessor! subjectAccessor, PubSoft.Domain.ITenantContext! tenantContext, PubSoft.Authorization.PermissionAuthorizationService! authorizationService) -> void
+PubSoft.AspNetCore.Authorization.PermissionEndpointFilterExtensions
+PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationExtensions
+PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter
+PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter.OnAuthorizationAsync(Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter.PermissionMvcAuthorizationFilter(PubSoft.Authentication.IAuthenticatedSubjectAccessor! subjectAccessor, PubSoft.Domain.ITenantContext! tenantContext, PubSoft.Authorization.PermissionAuthorizationService! authorizationService) -> void
+PubSoft.AspNetCore.CorrelationAmbient
+PubSoft.AspNetCore.CorrelationIdMiddleware
+PubSoft.AspNetCore.CorrelationIdMiddleware.CorrelationIdMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.AspNetCore.CorrelationIdOptions? options = null) -> void
+PubSoft.AspNetCore.CorrelationIdMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.CorrelationIdMiddlewareExtensions
+PubSoft.AspNetCore.CorrelationIdOptions
+PubSoft.AspNetCore.CorrelationIdOptions.CorrelationIdOptions() -> void
+PubSoft.AspNetCore.CorrelationIdOptions.EchoResponseHeader.get -> bool
+PubSoft.AspNetCore.CorrelationIdOptions.EchoResponseHeader.set -> void
+PubSoft.AspNetCore.CorrelationIdOptions.Enabled.get -> bool
+PubSoft.AspNetCore.CorrelationIdOptions.Enabled.set -> void
+PubSoft.AspNetCore.CorrelationIdOptions.InboundHeaderNames.get -> string![]!
+PubSoft.AspNetCore.CorrelationIdOptions.InboundHeaderNames.set -> void
+PubSoft.AspNetCore.CorrelationIdOptions.ResponseHeaderName.get -> string!
+PubSoft.AspNetCore.CorrelationIdOptions.ResponseHeaderName.set -> void
+PubSoft.AspNetCore.CorrelationPropagationHandler
+PubSoft.AspNetCore.CorrelationPropagationHandler.CorrelationHeaderName.get -> string?
+PubSoft.AspNetCore.CorrelationPropagationHandler.CorrelationHeaderName.set -> void
+PubSoft.AspNetCore.CorrelationPropagationHandler.CorrelationPropagationHandler() -> void
+PubSoft.AspNetCore.DevelopmentOnlyAttribute
+PubSoft.AspNetCore.DevelopmentOnlyAttribute.DevelopmentOnlyAttribute() -> void
+PubSoft.AspNetCore.DevelopmentOnlyControllerConvention
+PubSoft.AspNetCore.DevelopmentOnlyControllerConvention.Apply(Microsoft.AspNetCore.Mvc.ApplicationModels.ApplicationModel! application) -> void
+PubSoft.AspNetCore.DevelopmentOnlyControllerConvention.DevelopmentOnlyControllerConvention(Microsoft.Extensions.Hosting.IHostEnvironment! environment) -> void
+PubSoft.AspNetCore.DevelopmentOnlyControllerConventionExtensions
+PubSoft.AspNetCore.EncryptionDiagnosticsOptions
+PubSoft.AspNetCore.EncryptionDiagnosticsOptions.EncryptionDiagnosticsOptions() -> void
+PubSoft.AspNetCore.EncryptionDiagnosticsOptions.ProbeCiphertext.get -> string?
+PubSoft.AspNetCore.EncryptionDiagnosticsOptions.ProbeCiphertext.set -> void
+PubSoft.AspNetCore.EncryptionDiagnosticsServiceCollectionExtensions
+PubSoft.AspNetCore.EncryptionStartupDiagnostics
+PubSoft.AspNetCore.EncryptionStartupDiagnostics.Collect() -> System.Collections.Generic.IEnumerable<PubSoft.Monitoring.StartupDiagnosticsEntry>!
+PubSoft.AspNetCore.EncryptionStartupDiagnostics.EncryptionStartupDiagnostics(System.IServiceProvider! services, PubSoft.AspNetCore.EncryptionDiagnosticsOptions? options = null) -> void
+PubSoft.AspNetCore.ExceptionHandlingMiddleware
+PubSoft.AspNetCore.ExceptionHandlingMiddleware.ExceptionHandlingMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, Microsoft.Extensions.Logging.ILogger<PubSoft.AspNetCore.ExceptionHandlingMiddleware!>! logger, Microsoft.Extensions.Hosting.IHostEnvironment! environment) -> void
+PubSoft.AspNetCore.ExceptionHandlingMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.ExceptionHandlingMiddlewareExtensions
+PubSoft.AspNetCore.GatewayRateLimitOptions
+PubSoft.AspNetCore.GatewayRateLimitOptions.ClientIdWindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.ClientIdWindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.Enabled.get -> bool
+PubSoft.AspNetCore.GatewayRateLimitOptions.Enabled.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.FailurePermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.FailurePermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.FailureRateLimitEnabled.get -> bool
+PubSoft.AspNetCore.GatewayRateLimitOptions.FailureRateLimitEnabled.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.FailureWindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.FailureWindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.ForwardLimit.get -> int?
+PubSoft.AspNetCore.GatewayRateLimitOptions.ForwardLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.GatewayRateLimitOptions() -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.HealthPathPrefixes.get -> string!
+PubSoft.AspNetCore.GatewayRateLimitOptions.HealthPathPrefixes.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.HealthPermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.HealthPermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.HealthWindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.HealthWindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.LoginPathPrefixes.get -> string!
+PubSoft.AspNetCore.GatewayRateLimitOptions.LoginPathPrefixes.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.LoginPermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.LoginPermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.LoginWindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.LoginWindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.MaxClientIdsPerIp.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.MaxClientIdsPerIp.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.MaxTrackedIps.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.MaxTrackedIps.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.NotFoundPermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.NotFoundPermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.NotFoundRateLimitEnabled.get -> bool
+PubSoft.AspNetCore.GatewayRateLimitOptions.NotFoundRateLimitEnabled.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.NotFoundWindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.NotFoundWindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthFailureLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthFailureLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthPathPrefixes.get -> string!
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthPathPrefixes.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthPerIpPermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthPerIpPermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthPermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthPermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthWindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.OAuthWindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.PerEndpoint.get -> bool
+PubSoft.AspNetCore.GatewayRateLimitOptions.PerEndpoint.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.PermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.PermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.QueueLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.QueueLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.TrustedNetworks.get -> string![]!
+PubSoft.AspNetCore.GatewayRateLimitOptions.TrustedNetworks.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.TrustedProxies.get -> string![]!
+PubSoft.AspNetCore.GatewayRateLimitOptions.TrustedProxies.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidateAnonymousPermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidateAnonymousPermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidateFailureLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidateFailureLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidatePathPrefixes.get -> string!
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidatePathPrefixes.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidatePerIpPermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidatePerIpPermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidatePermitLimit.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidatePermitLimit.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidateWindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.ValidateWindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitOptions.WindowSeconds.get -> int
+PubSoft.AspNetCore.GatewayRateLimitOptions.WindowSeconds.set -> void
+PubSoft.AspNetCore.GatewayRateLimitingExtensions
+PubSoft.AspNetCore.GlobalExceptionHandler
+PubSoft.AspNetCore.GlobalExceptionHandler.GlobalExceptionHandler(Microsoft.Extensions.Logging.ILogger<PubSoft.AspNetCore.GlobalExceptionHandler!>! logger, PubSoft.AspNetCore.GlobalExceptionHandlerOptions? options = null) -> void
+PubSoft.AspNetCore.GlobalExceptionHandler.TryHandleAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.Exception! exception, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.ArgumentExceptionStatusCode.get -> int
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.ArgumentExceptionStatusCode.set -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.CustomMappings.get -> System.Collections.Generic.Dictionary<System.Type!, int>!
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.DefaultMessage.get -> string!
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.DefaultMessage.set -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.DefaultStatusCode.get -> int
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.DefaultStatusCode.set -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.DomainExceptionStatusCode.get -> int
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.DomainExceptionStatusCode.set -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.GlobalExceptionHandlerOptions() -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.InvalidOperationExceptionStatusCode.get -> int
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.InvalidOperationExceptionStatusCode.set -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.KeyNotFoundStatusCode.get -> int
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.KeyNotFoundStatusCode.set -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.UnauthorizedAccessStatusCode.get -> int
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.UnauthorizedAccessStatusCode.set -> void
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.UnauthorizedMessage.get -> string!
+PubSoft.AspNetCore.GlobalExceptionHandlerOptions.UnauthorizedMessage.set -> void
+PubSoft.AspNetCore.HealthEndpointRouteBuilderExtensions
+PubSoft.AspNetCore.HmacValidationMiddleware
+PubSoft.AspNetCore.HmacValidationMiddleware.HmacValidationMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.AspNetCore.IAppSecretResolver! secretResolver, PubSoft.Security.HmacSignatureValidator! validator, Microsoft.Extensions.Options.IOptions<PubSoft.AspNetCore.HmacValidationOptions!>! options) -> void
+PubSoft.AspNetCore.HmacValidationMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.HmacValidationOptions
+PubSoft.AspNetCore.HmacValidationOptions.AppIdHeader.get -> string!
+PubSoft.AspNetCore.HmacValidationOptions.AppIdHeader.set -> void
+PubSoft.AspNetCore.HmacValidationOptions.ExcludedPathPrefixes.get -> string![]!
+PubSoft.AspNetCore.HmacValidationOptions.ExcludedPathPrefixes.set -> void
+PubSoft.AspNetCore.HmacValidationOptions.HmacValidationOptions() -> void
+PubSoft.AspNetCore.HmacValidationOptions.MaximumBodyBytes.get -> int
+PubSoft.AspNetCore.HmacValidationOptions.MaximumBodyBytes.set -> void
+PubSoft.AspNetCore.HmacValidationOptions.NonceHeader.get -> string!
+PubSoft.AspNetCore.HmacValidationOptions.NonceHeader.set -> void
+PubSoft.AspNetCore.HmacValidationOptions.RequireBodyHash.get -> bool
+PubSoft.AspNetCore.HmacValidationOptions.RequireBodyHash.set -> void
+PubSoft.AspNetCore.HmacValidationOptions.SignatureHeader.get -> string!
+PubSoft.AspNetCore.HmacValidationOptions.SignatureHeader.set -> void
+PubSoft.AspNetCore.HmacValidationOptions.TimestampHeader.get -> string!
+PubSoft.AspNetCore.HmacValidationOptions.TimestampHeader.set -> void
+PubSoft.AspNetCore.HmacValidationServiceCollectionExtensions
+PubSoft.AspNetCore.HttpContextTenantContext
+PubSoft.AspNetCore.HttpContextTenantContext.Change(long? tenantId) -> System.IDisposable!
+PubSoft.AspNetCore.HttpContextTenantContext.HttpContextTenantContext(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, PubSoft.AspNetCore.HttpContextTenantOptions? options = null) -> void
+PubSoft.AspNetCore.HttpContextTenantContext.TenantId.get -> long?
+PubSoft.AspNetCore.HttpContextTenantOptions
+PubSoft.AspNetCore.HttpContextTenantOptions.ClaimNames.get -> string![]!
+PubSoft.AspNetCore.HttpContextTenantOptions.ClaimNames.set -> void
+PubSoft.AspNetCore.HttpContextTenantOptions.HeaderName.get -> string!
+PubSoft.AspNetCore.HttpContextTenantOptions.HeaderName.set -> void
+PubSoft.AspNetCore.HttpContextTenantOptions.HttpContextTenantOptions() -> void
+PubSoft.AspNetCore.HttpContextTenantOptions.ReadHeader.get -> bool
+PubSoft.AspNetCore.HttpContextTenantOptions.ReadHeader.set -> void
+PubSoft.AspNetCore.IAppSecretResolver
+PubSoft.AspNetCore.IAppSecretResolver.ResolveSecretAsync(string! appId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
+PubSoft.AspNetCore.IpNormalizer
+PubSoft.AspNetCore.NonceStoreStartupDiagnostics
+PubSoft.AspNetCore.NonceStoreStartupDiagnostics.Collect() -> System.Collections.Generic.IEnumerable<PubSoft.Monitoring.StartupDiagnosticsEntry>!
+PubSoft.AspNetCore.NonceStoreStartupDiagnostics.NonceStoreStartupDiagnostics(System.IServiceProvider! services) -> void
+PubSoft.AspNetCore.ProxyDeploymentDiagnostics
+PubSoft.AspNetCore.PubSoftApplicationService
+PubSoft.AspNetCore.PubSoftApplicationService.Logger.get -> Microsoft.Extensions.Logging.ILogger!
+PubSoft.AspNetCore.PubSoftApplicationService.PubSoftApplicationService() -> void
+PubSoft.AspNetCore.PubSoftApplicationService.PubSoftApplicationService(System.IServiceProvider! serviceProvider) -> void
+PubSoft.AspNetCore.PubSoftController
+PubSoft.AspNetCore.PubSoftController.PubSoftController(PubSoft.Authentication.IAuthenticatedSubjectAccessor? subjectAccessor) -> void
+PubSoft.AspNetCore.PubSoftController.SubjectAccessor.get -> PubSoft.Authentication.IAuthenticatedSubjectAccessor?
+PubSoft.AspNetCore.PubSoftControllerBase
+PubSoft.AspNetCore.PubSoftControllerBase.Logger.get -> Microsoft.Extensions.Logging.ILogger!
+PubSoft.AspNetCore.PubSoftControllerBase.PubSoftControllerBase() -> void
+PubSoft.AspNetCore.PubSoftForwardedHeadersExtensions
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.ForwardLimit.get -> int?
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.ForwardLimit.set -> void
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.ForwardedFor.get -> bool
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.ForwardedFor.set -> void
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.ForwardedProto.get -> bool
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.ForwardedProto.set -> void
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.KnownNetworks.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.KnownProxies.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.PubSoftForwardedHeadersOptions() -> void
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.RealIp.get -> bool
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.RealIp.set -> void
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.TrustAnyProxy.get -> bool
+PubSoft.AspNetCore.PubSoftForwardedHeadersOptions.TrustAnyProxy.set -> void
+PubSoft.AspNetCore.PubSoftModuleAspNetCoreExtensions
+PubSoft.AspNetCore.PubSoftRateLimitPolicy
+PubSoft.AspNetCore.PubSoftRateLimitPolicy.CountFailuresOnly.get -> bool
+PubSoft.AspNetCore.PubSoftRateLimitPolicy.Name.get -> string!
+PubSoft.AspNetCore.PubSoftRateLimitPolicy.PubSoftRateLimitPolicy(PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions! options) -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyExtensions
+PubSoft.AspNetCore.PubSoftRateLimitPolicyMiddleware
+PubSoft.AspNetCore.PubSoftRateLimitPolicyMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.PubSoftRateLimitPolicyMiddleware.PubSoftRateLimitPolicyMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, System.Collections.Generic.IEnumerable<PubSoft.AspNetCore.PubSoftRateLimitPolicy!>! policies, System.TimeProvider? timeProvider = null) -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.AppliesTo.get -> System.Func<Microsoft.AspNetCore.Http.HttpContext!, bool>!
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.AppliesTo.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.CountFailuresOnly.get -> bool
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.CountFailuresOnly.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.IdentifierSelector.get -> System.Func<Microsoft.AspNetCore.Http.HttpContext!, string?>!
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.IdentifierSelector.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.IsFailureResponse.get -> System.Func<Microsoft.AspNetCore.Http.HttpContext!, int, bool>!
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.IsFailureResponse.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.MaxIdentifiers.get -> int
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.MaxIdentifiers.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.Name.get -> string!
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.Name.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.PubSoftRateLimitPolicyOptions() -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.RequestsPerWindow.get -> int
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.RequestsPerWindow.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.WindowSize.get -> System.TimeSpan
+PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions.WindowSize.set -> void
+PubSoft.AspNetCore.PubSoftRateLimitRejection
+PubSoft.AspNetCore.PubSoftRateLimitRejection.BodyWriter.get -> System.Func<Microsoft.AspNetCore.Http.HttpContext!, System.Threading.Tasks.Task!>!
+PubSoft.AspNetCore.PubSoftRateLimitRejection.PubSoftRateLimitRejection(System.Func<Microsoft.AspNetCore.Http.HttpContext!, System.Threading.Tasks.Task!>! bodyWriter) -> void
+PubSoft.AspNetCore.PubSoftRateLimitRejectionExtensions
+PubSoft.AspNetCore.PubSoftRateLimitingExtensions
+PubSoft.AspNetCore.PubSoftRateLimitingMiddleware
+PubSoft.AspNetCore.PubSoftRateLimitingMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.PubSoftRateLimitingMiddleware.PubSoftRateLimitingMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.Security.RateLimiter! rateLimiter) -> void
+PubSoft.AspNetCore.PubSoftRequestSaveChanges
+PubSoft.AspNetCore.PubSoftRequestSaveChanges.Activate() -> void
+PubSoft.AspNetCore.PubSoftRequestSaveChanges.IsActive.get -> bool
+PubSoft.AspNetCore.PubSoftRequestSaveChanges.PubSoftRequestSaveChanges() -> void
+PubSoft.AspNetCore.PubSoftRequestSaveChanges.Register(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! saveCallback) -> void
+PubSoft.AspNetCore.PubSoftRequestSaveChanges.RegisterServiceParticipants(System.Collections.Generic.IEnumerable<PubSoft.Domain.IPubSoftSaveParticipant!>! participants) -> void
+PubSoft.AspNetCore.PubSoftRequestSaveChanges.SaveAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.PubSoftRequestSaveChangesExtensions
+PubSoft.AspNetCore.PubSoftRequestSaveChangesMiddleware
+PubSoft.AspNetCore.PubSoftRequestSaveChangesMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.PubSoftRequestSaveChangesMiddleware.PubSoftRequestSaveChangesMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next) -> void
+PubSoft.AspNetCore.PubSoftSecurityExtensions
+PubSoft.AspNetCore.SecurityHeadersMiddleware
+PubSoft.AspNetCore.SecurityHeadersMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.SecurityHeadersMiddleware.SecurityHeadersMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.AspNetCore.SecurityHeadersOptions? options = null) -> void
+PubSoft.AspNetCore.SecurityHeadersMiddlewareExtensions
+PubSoft.AspNetCore.SecurityHeadersOptions
+PubSoft.AspNetCore.SecurityHeadersOptions.ContentSecurityPolicy.get -> string!
+PubSoft.AspNetCore.SecurityHeadersOptions.ContentSecurityPolicy.set -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.EnableHstsInDevelopment.get -> bool
+PubSoft.AspNetCore.SecurityHeadersOptions.EnableHstsInDevelopment.set -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.Enabled.get -> bool
+PubSoft.AspNetCore.SecurityHeadersOptions.Enabled.set -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.PermissionsPolicy.get -> string!
+PubSoft.AspNetCore.SecurityHeadersOptions.PermissionsPolicy.set -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.ReferrerPolicy.get -> string!
+PubSoft.AspNetCore.SecurityHeadersOptions.ReferrerPolicy.set -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.SecurityHeadersOptions() -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.StrictTransportSecurity.get -> string?
+PubSoft.AspNetCore.SecurityHeadersOptions.StrictTransportSecurity.set -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.XContentTypeOptions.get -> string!
+PubSoft.AspNetCore.SecurityHeadersOptions.XContentTypeOptions.set -> void
+PubSoft.AspNetCore.SecurityHeadersOptions.XFrameOptions.get -> string!
+PubSoft.AspNetCore.SecurityHeadersOptions.XFrameOptions.set -> void
+PubSoft.AspNetCore.ServiceDefaultsExtensions
+PubSoft.AspNetCore.StartupDiagnosticsRouteBuilderExtensions
+PubSoft.AspNetCore.TenantContextServiceCollectionExtensions
+PubSoft.AspNetCore.WebModuleContext
+PubSoft.AspNetCore.WebModuleContext.App.get -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+PubSoft.AspNetCore.WebModuleContext.App.init -> void
+PubSoft.AspNetCore.WebModuleContext.Environment.get -> Microsoft.Extensions.Hosting.IHostEnvironment?
+PubSoft.AspNetCore.WebModuleContext.Environment.init -> void
+PubSoft.AspNetCore.WebModuleContext.WebModuleContext() -> void
+PubSoft.AspNetCore.WebModuleContextExtensions
+const PubSoft.AspNetCore.GatewayRateLimitOptions.SectionName = "Gateway:RateLimit" -> string!
+const PubSoft.AspNetCore.HealthEndpointRouteBuilderExtensions.DefaultPath = "/health" -> string!
+const PubSoft.AspNetCore.StartupDiagnosticsRouteBuilderExtensions.DefaultPath = "/startup-diagnostics" -> string!
+override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Equals(object? obj) -> bool
+override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.GetHashCode() -> int
+override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ToString() -> string!
+static PubSoft.AspNetCore.AuditMiddlewareExtensions.UsePubSoftAudit(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, PubSoft.AspNetCore.AuditMiddlewareOptions? options = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.Auditing.AuditActorServiceCollectionExtensions.AddCurrentSubjectAuditActor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.Authentication.ClientAssertionServiceCollectionExtensions.AddPubSoftJwtClientAssertionVerifier(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.Authentication.ClientAssertionOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.Authentication.ClientCredentialAuthorizationExtensions.AddPubSoftClientCredential(this Microsoft.AspNetCore.Builder.RouteHandlerBuilder! endpoint) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
+static PubSoft.AspNetCore.Authentication.ClientCredentialAuthorizationExtensions.AddPubSoftClientCredential(this Microsoft.AspNetCore.Routing.RouteGroupBuilder! group) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static PubSoft.AspNetCore.Authentication.ClientCredentialAuthorizationExtensions.AddPubSoftClientCredentialAuthorization(this Microsoft.Extensions.DependencyInjection.IMvcBuilder! mvcBuilder) -> Microsoft.Extensions.DependencyInjection.IMvcBuilder!
+static PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.Fail() -> PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult!
+static PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult.Ok(string! clientId, long? tenantId = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? claims = null) -> PubSoft.AspNetCore.Authentication.ClientCredentialVerificationResult!
+static PubSoft.AspNetCore.Authentication.ClientSignatureRequest.operator !=(PubSoft.AspNetCore.Authentication.ClientSignatureRequest? left, PubSoft.AspNetCore.Authentication.ClientSignatureRequest? right) -> bool
+static PubSoft.AspNetCore.Authentication.ClientSignatureRequest.operator ==(PubSoft.AspNetCore.Authentication.ClientSignatureRequest? left, PubSoft.AspNetCore.Authentication.ClientSignatureRequest? right) -> bool
+static PubSoft.AspNetCore.Authentication.PrincipalSnapshotServiceCollectionExtensions.AddAuthenticatedSubjectAccessor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! subjectClaimType, string! trustedIssuer, string? tenantClaimType = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.Authentication.PrincipalSnapshotServiceCollectionExtensions.AddCurrentSubjectAccessor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Authentication.SubjectClaimDialect! dialect, string! trustedIssuer) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.Authentication.PrincipalSnapshotServiceCollectionExtensions.AddPrincipalSnapshotAccessor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.Authentication.RemoteClientCredentialServiceCollectionExtensions.AddPubSoftRemoteClientCredentialVerifier(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.Authorization.PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization(this Microsoft.AspNetCore.Builder.RouteHandlerBuilder! endpoint) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
+static PubSoft.AspNetCore.Authorization.PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization(this Microsoft.AspNetCore.Routing.RouteGroupBuilder! group) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationExtensions.AddPubSoftPermissionAuthorization(this Microsoft.Extensions.DependencyInjection.IMvcBuilder! mvcBuilder) -> Microsoft.Extensions.DependencyInjection.IMvcBuilder!
+static PubSoft.AspNetCore.CorrelationAmbient.Current.get -> (string! TraceId, string! SpanId, string? ParentSpanId)?
+static PubSoft.AspNetCore.CorrelationAmbient.NewSpanId() -> string!
+static PubSoft.AspNetCore.CorrelationIdMiddleware.CurrentId(Microsoft.AspNetCore.Http.HttpContext! context) -> string!
+static PubSoft.AspNetCore.CorrelationIdMiddlewareExtensions.UsePubSoftCorrelationId(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, PubSoft.AspNetCore.CorrelationIdOptions? options = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.DevelopmentOnlyControllerConventionExtensions.AddPubSoftDevelopmentOnlyControllerConvention(this Microsoft.Extensions.DependencyInjection.IMvcBuilder! builder, Microsoft.Extensions.Hosting.IHostEnvironment! environment) -> Microsoft.Extensions.DependencyInjection.IMvcBuilder!
+static PubSoft.AspNetCore.EncryptionDiagnosticsServiceCollectionExtensions.AddPubSoftEncryptionDiagnostics(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Encryption") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.ExceptionHandlingMiddlewareExtensions.UsePubSoftExceptionHandling(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.GatewayRateLimitingExtensions.AddPubSoftGatewayRateLimiting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.GatewayRateLimitingExtensions.UsePubSoftGatewayRateLimiting(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.HealthEndpointRouteBuilderExtensions.MapPubSoftHealthEndpoint(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern = "/health") -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+static PubSoft.AspNetCore.HmacValidationServiceCollectionExtensions.AddPubSoftHmacValidation(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.HmacValidationOptions!>? configure = null, System.Action<PubSoft.Security.HmacSignatureOptions!>? configureSignature = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.HmacValidationServiceCollectionExtensions.UsePubSoftHmacValidation(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.IpNormalizer.GetRemoteIp(Microsoft.AspNetCore.Http.HttpContext? context) -> string!
+static PubSoft.AspNetCore.IpNormalizer.Normalize(string? ip) -> string!
+static PubSoft.AspNetCore.ProxyDeploymentDiagnostics.HasUnprocessedForwardedHeaders(Microsoft.AspNetCore.Http.HttpContext! context) -> bool
+static PubSoft.AspNetCore.PubSoftForwardedHeadersExtensions.AddPubSoftForwardedHeaders(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.PubSoftForwardedHeadersOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.PubSoftForwardedHeadersExtensions.UsePubSoftForwardedHeaders(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, System.Action<PubSoft.AspNetCore.PubSoftForwardedHeadersOptions!>? configure = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.PubSoftModuleAspNetCoreExtensions.UsePubSoftModulesAsync(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Builder.IApplicationBuilder!>!
+static PubSoft.AspNetCore.PubSoftRateLimitPolicyExtensions.AddPubSoftRateLimitPolicy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.PubSoftRateLimitPolicyOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.PubSoftRateLimitPolicyExtensions.UsePubSoftRateLimitPolicies(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.PubSoftRateLimitRejectionExtensions.AddPubSoftRateLimitRejection(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<Microsoft.AspNetCore.Http.HttpContext!, System.Threading.Tasks.Task!>! bodyWriter) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.PubSoftRateLimitingExtensions.AddPubSoftRateLimiting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.RateLimiterOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.PubSoftRateLimitingExtensions.UsePubSoftRateLimiting(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.PubSoftRequestSaveChangesExtensions.AddPubSoftRequestSaveChanges(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.PubSoftRequestSaveChangesExtensions.UsePubSoftRequestSaveChanges(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.PubSoftSecurityExtensions.AddPubSoftSecurity(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration? configuration = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.SecurityHeadersMiddlewareExtensions.UsePubSoftSecurityHeaders(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, PubSoft.AspNetCore.SecurityHeadersOptions? options = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.ServiceDefaultsExtensions.AddPubSoftServiceDefaults(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.ServiceDefaultsExtensions.UsePubSoftServiceDefaults(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static PubSoft.AspNetCore.ServiceDefaultsExtensions.UsePubSoftServiceDefaults(this Microsoft.AspNetCore.Builder.WebApplication! app) -> Microsoft.AspNetCore.Builder.WebApplication!
+static PubSoft.AspNetCore.StartupDiagnosticsRouteBuilderExtensions.MapPubSoftStartupDiagnostics(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern = "/startup-diagnostics") -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+static PubSoft.AspNetCore.TenantContextServiceCollectionExtensions.AddPubSoftTenantContext(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.HttpContextTenantOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.WebModuleContextExtensions.GetAppBuilder(this PubSoft.Modularity.ModuleContext! context) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!

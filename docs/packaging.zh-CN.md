@@ -20,7 +20,9 @@ last-reviewed: 2026-10-13
 - 全项目启用 `Microsoft.CodeAnalysis.PublicApiAnalyzers`（`src/Directory.Build.props`）
 - 每包 `PublicAPI.Shipped.txt`（已发布 API）+ `PublicAPI.Unshipped.txt`（未发布新增）；新增公共符号必须播种，否则 RS0016 警告
 - `RS0026`（可选参数重载）为刻意的 API 风格，项目级 NoWarn
-- 正式发布后将 `Unshipped` 内容并入 `Shipped` 形成 API 兼容基线
+- 每次发布打 tag 后运行 `scripts/rotate-api-ledger.sh` 将 `Unshipped` 并入 `Shipped`——这才激活 RS0017：对已发布签名的删除或修改在编译期即失败，而不只是 pack 期
+- pack 时包验证（`Directory.Build.props` 的 `EnablePackageValidation` + `PackageValidationBaselineVersion`）将每个产物包与 nuget.org 上一已发布版本做 diff；签名消失/变更即 pack 失败（CP000x），除非在该项目 `CompatibilitySuppressions.xml` 中豁免——alpha 列车允许破坏，但每次破坏必须在入库的抑制条目中指名，抑制文件同时充当断裂清单。每次发布后即刻将基线 bump 到新 tag；`scripts/verify-release.sh` 在基线与最新 tag 漂移时失败
+- `scripts/api-breaking-manifest.sh <previous-tag>` 将消失签名清单渲染为 markdown；发布工作流将其附入 GitHub release notes 供下游升级编排
 
 ## 依赖治理
 
