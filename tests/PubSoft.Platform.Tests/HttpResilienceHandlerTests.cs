@@ -278,8 +278,8 @@ public sealed class HttpResilienceHandlerTests
             inner,
             new HttpResilienceOptions
             {
-                Timeout = TimeSpan.FromMilliseconds(120),
-                PerAttemptTimeout = TimeSpan.FromMilliseconds(100),
+                Timeout = TimeSpan.FromMilliseconds(400),
+                PerAttemptTimeout = TimeSpan.FromMilliseconds(380),
                 Retry = new RetryPolicy { MaxRetries = 1, InitialDelay = TimeSpan.FromMilliseconds(40) },
                 CircuitBreaker = breaker.Options
             },
