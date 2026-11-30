@@ -8,6 +8,7 @@
 
 - [设计原则](design-principles.zh-CN.md) — fail-closed、显式 opt-in、有界、反转依赖、AOT 策略、ambient scope 规则等贯穿全部包的规范
 - [打包与发布工程](packaging.zh-CN.md) — 版本管理、Public API 基线、依赖 allowlist、隔离 consumer 验证、AOT smoke、发布门槛
+- [版本浪潮协议](version-wave-protocol.zh-CN.md) — 基座库、二进制中间层与消费仓的原子化升级编排；消费侧 lock 文件与启动探针防线
 - [Native AOT 可行性](aot-feasibility.zh-CN.md) — 上游支持面、已标注包清单、落地验证结果
 - [安全模型](security-cryptography.zh-CN.md) — Security/Cryptography/AspNetCore 包边界、AEAD 包封格式、nonce/HMAC 语义
 - [安全与信任边界分析](security-boundary-analysis.zh-CN.md) — 外部审计：控制/责任矩阵、API 清单、优先级发现 R1-R6、宿主部署清单

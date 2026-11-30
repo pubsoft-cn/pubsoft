@@ -3,6 +3,12 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [未发布]
+
+### 新增
+- **二进制完整性探针**（`PubSoft.AspNetCore`）。`ProbeBinaryIntegrity` 在启动期对关键契约背后的实现方法强制 JIT，与已加载 PubSoft 二进制失配的中间层程序集在部署时即失败，而不是在请求路径内抛出 `MissingMethodException`。
+- **二进制兼容门禁。**pack 时包验证对每个包与上一已发布版本做 diff；有意破坏必须在入库的 `CompatibilitySuppressions.xml` 条目中指名。已发布 API 台账每次发布后轮转，对已发布 API 的删除在编译期即触发 RS0017；每次发布在 GitHub release notes 附机器生成的断裂清单。见 `docs/version-wave-protocol.md`。
+
 ## [0.1.0-alpha.24] — 2026-11-28
 
 ### 破坏性变更

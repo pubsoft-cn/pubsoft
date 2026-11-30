@@ -76,3 +76,32 @@ The library never touches credential stores, permission stores, user databases, 
 - `PubSoft.{Area}` — framework-neutral core contracts and implementations.
 - `PubSoft.{Area}.{Tech}` — technology adapters (`.AspNetCore`, `.Redis`, `.EntityFrameworkCore`, `.Http`, `.Outbox`).
 - Inter-package dependencies are governed by the `scripts/verify-package-dependencies.py` allowlist.
+
+## Binary Compatibility Discipline
+
+PubSoft is a binary dependency: downstream middle-layer packages compile against
+its signatures, and NuGet nearest-wins resolution lifts transitive references
+silently. A removed or changed public signature does not fail the middle layer's
+build - it fails at runtime JIT inside the consumer process, in the middle of
+request paths. Even in the 0.x alpha train, breaking changes are governed:
+
+- **Parameter insertion is forbidden.** Never insert or reorder parameters on a
+  published signature. Append optional parameters at the end, add an overload,
+  or introduce a new method name.
+- **Interface evolution prefers default implementations.** When an interface
+  needs a new capability, add the new member with a default body that adapts to
+  the existing member, so existing implementers keep working unmodified.
+  Changing the signature of an existing interface member kills every
+  binary-distributed implementation at JIT time.
+- **One-wave transitional shims.** When a binary break is genuinely required,
+  keep the old signature for one wave as an `[Obsolete]` forwarder, and remove
+  it only after downstream middle layers have been recompiled and republished.
+  This is blast-radius control, not permanent compatibility debt.
+- **Every break must be named.** Intentional breaks require a committed
+  `CompatibilitySuppressions.xml` entry (pack-time package validation fails
+  otherwise). The suppression files double as the machine-checkable
+  breaking-change manifest for downstream upgrade orchestration.
+- **Upgrade waves are atomic across tiers.** PubSoft release -> middle-layer
+  recompile/republish -> consumer wave, in that order. There is no safe window
+  in which consumers upgrade first: the lift is silent at restore time and the
+  failure surface is runtime-only. See `docs/version-wave-protocol.md`.

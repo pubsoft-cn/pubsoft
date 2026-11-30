@@ -3,6 +3,12 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [Unreleased]
+
+### Added
+- **Binary integrity probe** (`PubSoft.AspNetCore`). `ProbeBinaryIntegrity` force-JITs the implementation methods behind critical contracts at startup, so middle-layer assemblies mismatched against the loaded PubSoft binaries fail the deployment instead of surfacing `MissingMethodException` inside request paths.
+- **Binary-compatibility gates.** Pack-time package validation now diffs every package against the last published release; intentional breaks must be named in committed `CompatibilitySuppressions.xml` entries. Shipped API ledgers rotate after each release so removal of published API trips RS0017 at compile time, and every release publishes a machine-generated breaking-change manifest in its GitHub release notes. See `docs/version-wave-protocol.md`.
+
 ## [0.1.0-alpha.24] — 2026-11-28
 
 ### Breaking
