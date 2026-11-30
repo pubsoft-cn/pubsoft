@@ -188,6 +188,22 @@ services.AddPubSoftRemoteClientCredentialVerifier(options =>
 
 线上契约：`POST { "clientId", "clientSecret" }`；2xx 返回 `{ "success": true, "clientId", "tenantId"?, "claims"? }` 即验证通过。任何非 2xx、畸形载荷、超时（上限 15 秒）或传输错误一律 fail-closed。端点必须 https——loopback 明文仅限开发，其他明文须 `AllowInsecureEndpoint`。`CacheMinutes`（0–60，默认关）按凭证缓存正负结果；开启后注册表侧吊销/轮换的传播延迟等于该 TTL。secret 仍要上线送达远端——优先用签名/assertion 模式；本件用于把各服务收敛到单一凭证真相源。
 
+## 二进制完整性探针
+
+按 PubSoft 签名编译的中间层包，在消费进程经 NuGet nearest-wins 提升 PubSoft 后可能
+静默失配：编译器看不见不兼容，故障只在 JIT 时以 `MissingMethodException` 在请求
+路径深处出现。`ProbeBinaryIntegrity` 在启动期对关键契约背后的实现方法强制 JIT，
+把故障提前到部署时刻：
+
+```csharp
+// 构建 host 之后、接收流量之前：
+app.Services.ProbeBinaryIntegrity(typeof(IOutboxPublisher), typeof(IJobExecutor));
+```
+
+失配时抛出 `BinaryIntegrityException`，列出所有编译失败的实现——断裂的中间层在
+staging 即部署失败，而不是在生产退化为每请求 warning。开放泛型方法无实例化无法
+强制编译、会被跳过；探针只覆盖显式传入的契约——显式 opt-in，未注册的契约为空操作。
+
 ## Public API surface
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_

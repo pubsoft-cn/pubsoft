@@ -194,6 +194,25 @@ services.AddPubSoftRemoteClientCredentialVerifier(options =>
 
 Wire contract: `POST { "clientId", "clientSecret" }`; a 2xx body of `{ "success": true, "clientId", "tenantId"?, "claims"? }` verifies the pair. Any non-2xx response, malformed payload, timeout (bounded ≤ 15 s), or transport error fails closed. The endpoint must be https — loopback plaintext is permitted for development, other plaintext requires `AllowInsecureEndpoint`. `CacheMinutes` (0–60, default off) caches positive and negative results per credential; enabling it delays propagation of registry-side revocations and rotations. The secret still crosses the wire — prefer signed-credential or assertion modes where supported; this verifier exists to converge services onto a single credential source of truth.
 
+## Binary Integrity Probe
+
+Middle-layer packages compiled against PubSoft signatures can silently drift out of
+sync when NuGet nearest-wins lifts PubSoft in the consumer process: the incompatibility
+is invisible to the compiler and surfaces only as `MissingMethodException` at JIT time,
+deep inside request paths. `ProbeBinaryIntegrity` force-JITs the implementation methods
+behind critical contracts at startup, moving the failure to deployment time:
+
+```csharp
+// after building the host, before accepting traffic:
+app.Services.ProbeBinaryIntegrity(typeof(IOutboxPublisher), typeof(IJobExecutor));
+```
+
+A mismatch throws `BinaryIntegrityException` listing every implementation that failed
+compilation, so a broken middle layer fails the deployment in staging instead of
+degrading into per-request warnings in production. Open generic methods cannot be
+force-compiled without an instantiation and are skipped; probe only the contracts you
+pass - probing is explicit opt-in, and unregistered contracts are a no-op.
+
 ## Public API surface
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
@@ -244,7 +263,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`AllowAuthenticatedUser`, `AllowInsecureEndpoint`, `AppIdHeader`, `AppliesTo`, `ArgumentExceptionStatusCode`, `Audience`, `CacheMinutes`, `CallerTypeClaimType`, `CallerTypeMachine`, `CaptureActor`, `CaptureClientIp`, `CaptureUserAgent`, `ClaimNames`, `Claims`, `ClientAssertionHeader`, `ClientId`, `ClientIdClaimType`, `ClientIdHeader`, `ClientIdWindowSeconds`, `ClientSecretHeader`, `ClockSkew`, `Configuration`, `ConfigureRequest`, `ContentSecurityPolicy`, `ControllerContext`, `CorrelationHeaderName`, `CountFailuresOnly`, `DefaultMessage`, `DefaultStatusCode`, `DomainExceptionStatusCode`, `EchoResponseHeader`, `Enabled`, `EnableHstsInDevelopment`, `Endpoint`, `Environment`, `ExcludedPathPrefixes`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `ForwardedFor`, `ForwardedProto`, `ForwardLimit`, `HeaderName`, `HealthPathPrefixes`, `HealthPermitLimit`, `HealthWindowSeconds`, `IdentifierSelector`, `InboundHeaderNames`, `InnerHandler`, `InvalidOperationExceptionStatusCode`, `IsFailureResponse`, `KeyNotFoundStatusCode`, `Logger`, `LoginPathPrefixes`, `LoginPermitLimit`, `LoginWindowSeconds`, `MaxAssertionLifetime`, `MaxClientIdsPerIp`, `MaxIdentifiers`, `MaximumBodyBytes`, `MaxTrackedIps`, `MetadataProvider`, `Method`, `ModelBinderFactory`, `Nonce`, `NonceHeader`, `NotFoundPermitLimit`, `NotFoundRateLimitEnabled`, `NotFoundWindowSeconds`, `OAuthFailureLimit`, `OAuthPathPrefixes`, `OAuthPerIpPermitLimit`, `OAuthPermitLimit`, `OAuthWindowSeconds`, `ObjectValidator`, `PerEndpoint`, `PermissionsPolicy`, `PermitLimit`, `ProbeCiphertext`, `ProblemDetailsFactory`, `QueryString`, `QueueLimit`, `ReadBody`, `ReadHeader`, `RealIp`, `ReferrerPolicy`, `RequestsPerWindow`, `RequireBodyHash`, `ResponseHeaderName`, `ServiceProvider`, `Services`, `ShutdownToken`, `Signature`, `SignatureHeader`, `StrictTransportSecurity`, `Success`, `TenantId`, `Timeout`, `Timestamp`, `TimestampHeader`, `TrustAnyProxy`, `TrustedNetworks`, `TrustedProxies`, `UnauthorizedAccessStatusCode`, `UnauthorizedMessage`, `ValidateAnonymousPermitLimit`, `ValidateFailureLimit`, `ValidatePathPrefixes`, `ValidatePerIpPermitLimit`, `ValidatePermitLimit`, `ValidateWindowSeconds`, `WindowSeconds`, `WindowSize`, `XContentTypeOptions`, `XFrameOptions`
+`AllowAuthenticatedUser`, `AllowInsecureEndpoint`, `AppIdHeader`, `AppliesTo`, `ArgumentExceptionStatusCode`, `Audience`, `CacheMinutes`, `CallerTypeClaimType`, `CallerTypeMachine`, `CaptureActor`, `CaptureClientIp`, `CaptureUserAgent`, `ClaimNames`, `Claims`, `ClientAssertionHeader`, `ClientId`, `ClientIdClaimType`, `ClientIdHeader`, `ClientIdWindowSeconds`, `ClientSecretHeader`, `ClockSkew`, `Configuration`, `ConfigureRequest`, `ContentSecurityPolicy`, `ControllerContext`, `CorrelationHeaderName`, `CountFailuresOnly`, `DefaultMessage`, `DefaultStatusCode`, `DomainExceptionStatusCode`, `EchoResponseHeader`, `Enabled`, `EnableHstsInDevelopment`, `Endpoint`, `Environment`, `ExcludedPathPrefixes`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `ForwardedFor`, `ForwardedProto`, `ForwardLimit`, `HeaderName`, `HealthPathPrefixes`, `HealthPermitLimit`, `HealthWindowSeconds`, `HelpLink`, `HResult`, `IdentifierSelector`, `InboundHeaderNames`, `InnerHandler`, `InvalidOperationExceptionStatusCode`, `IsFailureResponse`, `KeyNotFoundStatusCode`, `Logger`, `LoginPathPrefixes`, `LoginPermitLimit`, `LoginWindowSeconds`, `MaxAssertionLifetime`, `MaxClientIdsPerIp`, `MaxIdentifiers`, `MaximumBodyBytes`, `MaxTrackedIps`, `MetadataProvider`, `Method`, `ModelBinderFactory`, `Nonce`, `NonceHeader`, `NotFoundPermitLimit`, `NotFoundRateLimitEnabled`, `NotFoundWindowSeconds`, `OAuthFailureLimit`, `OAuthPathPrefixes`, `OAuthPerIpPermitLimit`, `OAuthPermitLimit`, `OAuthWindowSeconds`, `ObjectValidator`, `PerEndpoint`, `PermissionsPolicy`, `PermitLimit`, `ProbeCiphertext`, `ProblemDetailsFactory`, `QueryString`, `QueueLimit`, `ReadBody`, `ReadHeader`, `RealIp`, `ReferrerPolicy`, `RequestsPerWindow`, `RequireBodyHash`, `ResponseHeaderName`, `ServiceProvider`, `Services`, `ShutdownToken`, `Signature`, `SignatureHeader`, `Source`, `StrictTransportSecurity`, `Success`, `TenantId`, `Timeout`, `Timestamp`, `TimestampHeader`, `TrustAnyProxy`, `TrustedNetworks`, `TrustedProxies`, `UnauthorizedAccessStatusCode`, `UnauthorizedMessage`, `ValidateAnonymousPermitLimit`, `ValidateFailureLimit`, `ValidatePathPrefixes`, `ValidatePerIpPermitLimit`, `ValidatePermitLimit`, `ValidateWindowSeconds`, `WindowSeconds`, `WindowSize`, `XContentTypeOptions`, `XFrameOptions`
 
 <!-- pubsoft:api-surface:end -->
 
