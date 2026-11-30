@@ -18,6 +18,18 @@ public static class AuditMiddlewareExtensions
         AuditMiddlewareOptions? options = null)
     {
         var effective = options ?? new AuditMiddlewareOptions();
+        // Fail-loud registration check: the middleware resolves the audit pipeline per request
+        // from RequestServices, outside ValidateOnBuild reach - a missing IAuditScope or
+        // IAuditSnapshotSink otherwise degrades auditing to a silent no-op for weeks.
+        var inspector = app.ApplicationServices.GetService<IServiceProviderIsService>();
+        if (inspector is not null &&
+            (!inspector.IsService(typeof(PubSoft.Auditing.IAuditScope)) || !inspector.IsService(typeof(PubSoft.Auditing.IAuditSnapshotSink))))
+            app.ApplicationServices.GetService<ILoggerFactory>()
+                ?.CreateLogger("PubSoft.AspNetCore.AuditMiddleware")
+                .LogWarning(
+                    "PubSoft audit middleware is in the pipeline but IAuditScope and/or IAuditSnapshotSink " +
+                    "are not registered - auditing is a silent no-op. Register the audit pipeline " +
+                    "(scope plus snapshot sink) or remove the middleware.");
         if (!effective.CaptureClientIp && !effective.CaptureUserAgent && !effective.CaptureActor)
             app.ApplicationServices.GetService<ILoggerFactory>()
                 ?.CreateLogger("PubSoft.AspNetCore.AuditMiddleware")

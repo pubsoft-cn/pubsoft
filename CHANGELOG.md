@@ -3,6 +3,12 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [Unreleased]
+
+### Added
+- **Controller activation startup check** (`PubSoft.AspNetCore`). `AddPubSoftControllerActivationCheck` activates every discovered controller inside the validation scope at startup, closing the ValidateOnBuild blind spot: controllers live outside the service registry, so missing constructor dependencies otherwise surface only on first request - or never for rarely-hit endpoints.
+- **Audit pipeline registration warning**. `UsePubSoftAudit` now logs a loud startup warning when the middleware is in the pipeline but `IAuditScope`/`IAuditSnapshotSink` are not registered - previously auditing degraded to a silent no-op.
+
 ## [0.1.0-alpha.25] — 2026-11-30
 
 ### Added

@@ -3,6 +3,12 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [未发布]
+
+### 新增
+- **控制器激活启动检查**（`PubSoft.AspNetCore`）。`AddPubSoftControllerActivationCheck` 启动时在校验作用域内激活每个已发现控制器，闭合 ValidateOnBuild 盲区：控制器不在服务注册表内，构造依赖缺失否则只在首请求暴露——冷门端点甚至永不暴露。
+- **审计管线注册警告**。`UsePubSoftAudit` 在中间件已入管线但 `IAuditScope`/`IAuditSnapshotSink` 未注册时打启动期大声警告——此前审计静默退化为无操作。
+
 ## [0.1.0-alpha.25] — 2026-11-30
 
 ### 新增

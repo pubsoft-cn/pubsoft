@@ -213,6 +213,23 @@ degrading into per-request warnings in production. Open generic methods cannot b
 force-compiled without an instantiation and are skipped; probe only the contracts you
 pass - probing is explicit opt-in, and unregistered contracts are a no-op.
 
+## Controller Activation Check
+
+Controllers live outside the service registry, so `ValidateOnBuild` never reaches their
+constructor dependencies - a missing registration surfaces only when the controller is
+first hit, or never for rarely-used endpoints. Register the activation check alongside
+the startup validator and every controller is activated once inside the validation scope
+at startup:
+
+```csharp
+builder.Services.AddPubSoftStartupValidation();
+builder.Services.AddPubSoftControllerActivationCheck();
+```
+
+A missing dependency aborts startup naming the controller and the unresolved type.
+Constructors must stay side-effect-free - they run once at startup. Hosts without MVC
+registered are a no-op.
+
 ## Public API surface
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
@@ -231,6 +248,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 |---|---|
 | `AddPubSoftClientCredential` |
 | `AddPubSoftClientCredentialAuthorization` |
+| `AddPubSoftControllerActivationCheck` |
 | `AddPubSoftDevelopmentOnlyControllerConvention` |
 | `AddPubSoftEncryptionDiagnostics` |
 | `AddPubSoftForwardedHeaders` |

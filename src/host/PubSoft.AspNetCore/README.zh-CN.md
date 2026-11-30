@@ -204,6 +204,20 @@ app.Services.ProbeBinaryIntegrity(typeof(IOutboxPublisher), typeof(IJobExecutor)
 staging 即部署失败，而不是在生产退化为每请求 warning。开放泛型方法无实例化无法
 强制编译、会被跳过；探针只覆盖显式传入的契约——显式 opt-in，未注册的契约为空操作。
 
+## 控制器激活检查
+
+控制器不在服务注册表内，`ValidateOnBuild` 永远触达不到它们的构造依赖——注册缺失
+只在端点首次被命中时才暴露，冷门端点甚至永不暴露。与启动校验器一并注册激活检查，
+启动时每个控制器在校验作用域内激活一次：
+
+```csharp
+builder.Services.AddPubSoftStartupValidation();
+builder.Services.AddPubSoftControllerActivationCheck();
+```
+
+依赖缺失即中止启动并指名控制器与未解析类型。构造器必须保持无副作用——启动时会
+执行一次。未注册 MVC 的宿主为空操作。
+
 ## Public API surface
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
