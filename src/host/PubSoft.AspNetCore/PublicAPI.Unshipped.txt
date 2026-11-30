@@ -1,8 +1,1 @@
 #nullable enable
-PubSoft.AspNetCore.BinaryIntegrityException
-PubSoft.AspNetCore.BinaryIntegrityException.BinaryIntegrityException(System.Collections.Generic.IReadOnlyList<string!>! failures) -> void
-PubSoft.AspNetCore.BinaryIntegrityException.Failures.get -> System.Collections.Generic.IReadOnlyList<string!>!
-PubSoft.AspNetCore.BinaryIntegrityProbe
-PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions
-static PubSoft.AspNetCore.BinaryIntegrityProbe.Probe(System.IServiceProvider! services, params System.Type![]! serviceTypes) -> void
-static PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions.ProbeBinaryIntegrity(this System.IServiceProvider! services, params System.Type![]! serviceTypes) -> void

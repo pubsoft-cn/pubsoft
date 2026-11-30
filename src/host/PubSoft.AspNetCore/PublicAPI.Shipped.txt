@@ -117,6 +117,11 @@ PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationExtensions
 PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter
 PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter.OnAuthorizationAsync(Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext! context) -> System.Threading.Tasks.Task!
 PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter.PermissionMvcAuthorizationFilter(PubSoft.Authentication.IAuthenticatedSubjectAccessor! subjectAccessor, PubSoft.Domain.ITenantContext! tenantContext, PubSoft.Authorization.PermissionAuthorizationService! authorizationService) -> void
+PubSoft.AspNetCore.BinaryIntegrityException
+PubSoft.AspNetCore.BinaryIntegrityException.BinaryIntegrityException(System.Collections.Generic.IReadOnlyList<string!>! failures) -> void
+PubSoft.AspNetCore.BinaryIntegrityException.Failures.get -> System.Collections.Generic.IReadOnlyList<string!>!
+PubSoft.AspNetCore.BinaryIntegrityProbe
+PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions
 PubSoft.AspNetCore.CorrelationAmbient
 PubSoft.AspNetCore.CorrelationIdMiddleware
 PubSoft.AspNetCore.CorrelationIdMiddleware.CorrelationIdMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.AspNetCore.CorrelationIdOptions? options = null) -> void
@@ -414,6 +419,8 @@ static PubSoft.AspNetCore.Authentication.RemoteClientCredentialServiceCollection
 static PubSoft.AspNetCore.Authorization.PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization(this Microsoft.AspNetCore.Builder.RouteHandlerBuilder! endpoint) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
 static PubSoft.AspNetCore.Authorization.PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization(this Microsoft.AspNetCore.Routing.RouteGroupBuilder! group) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
 static PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationExtensions.AddPubSoftPermissionAuthorization(this Microsoft.Extensions.DependencyInjection.IMvcBuilder! mvcBuilder) -> Microsoft.Extensions.DependencyInjection.IMvcBuilder!
+static PubSoft.AspNetCore.BinaryIntegrityProbe.Probe(System.IServiceProvider! services, params System.Type![]! serviceTypes) -> void
+static PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions.ProbeBinaryIntegrity(this System.IServiceProvider! services, params System.Type![]! serviceTypes) -> void
 static PubSoft.AspNetCore.CorrelationAmbient.Current.get -> (string! TraceId, string! SpanId, string? ParentSpanId)?
 static PubSoft.AspNetCore.CorrelationAmbient.NewSpanId() -> string!
 static PubSoft.AspNetCore.CorrelationIdMiddleware.CurrentId(Microsoft.AspNetCore.Http.HttpContext! context) -> string!

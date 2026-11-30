@@ -6,7 +6,7 @@
     <!-- Binary-compatibility gate for shipping packages only: pack-time validation diffs
          against the last published release. Must NOT leak into tests/consumer smoke -
          those projects have no published baseline package to validate against. -->
-    <PackageValidationBaselineVersion>0.1.0-alpha.24</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.1.0-alpha.25</PackageValidationBaselineVersion>
     <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
   <ItemGroup>
