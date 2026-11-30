@@ -23,6 +23,15 @@ dotnet format analyzers PubSoft.sln --verify-no-changes --diagnostics RS0016 RS0
 echo "== [4] release build =="
 dotnet build PubSoft.sln -c Release --no-restore
 
+echo "== [4.5] pack-scheme sanity: consumer smoke restore =="
+# Catches props-scope leaks (e.g. pack validation bleeding into non-shipping
+# projects) that only surface when NuGet resolves the smoke graph - cheap
+# restore, not the full smoke run.
+for smoke in tests/PubSoft.PackageConsumerSmoke tests/PubSoft.SecurityConsumerSmoke tests/PubSoft.AotSmoke; do
+  [ -d "$smoke" ] || continue
+  dotnet restore "$smoke" --nologo -v q || { echo "FAIL: smoke restore broken in $smoke"; exit 1; }
+done
+
 echo "== [5] tests =="
 # Mirror the CI env so integration tests never silently skip locally — a skipped
 # MySQL/AMQP test here runs for real in CI, so local green would lie about push safety.
