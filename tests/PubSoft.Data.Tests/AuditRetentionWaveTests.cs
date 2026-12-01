@@ -35,11 +35,11 @@ public sealed class AuditRetentionWaveTests
         var old = Rec(DateTimeOffset.UtcNow.AddDays(-30));
         var fresh = Rec(DateTimeOffset.UtcNow);
         ctx.Set<AuditLogRecord>().AddRange(old, fresh);
-        await ctx.SaveChangesAsync();
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         var cleanup = new AuditRetentionCleanup<Ctx>(ctx);
-        var deleted = await cleanup.DeleteStartedBeforeAsync(TimeSpan.FromDays(7));
+        var deleted = await cleanup.DeleteStartedBeforeAsync(TimeSpan.FromDays(7), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, deleted);
-        var remaining = await ctx.Set<AuditLogRecord>().ToListAsync();
+        var remaining = await ctx.Set<AuditLogRecord>().ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Single(remaining);
         Assert.Equal(fresh.Id, remaining[0].Id);
     }
@@ -49,15 +49,13 @@ public sealed class AuditRetentionWaveTests
     {
         using var ctx = Db();
         ctx.Set<AuditLogRecord>().Add(Rec(DateTimeOffset.UtcNow.AddDays(-30)));
-        await ctx.SaveChangesAsync();
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         var exported = new List<AuditLogRecord>();
         var cleanup = new AuditRetentionCleanup<Ctx>(ctx);
-        var deleted = await cleanup.ArchiveStartedBeforeAsync(
-            TimeSpan.FromDays(7),
-            (batch, _) => { exported.AddRange(batch); return Task.CompletedTask; });
+        var deleted = await cleanup.ArchiveStartedBeforeAsync(TimeSpan.FromDays(7), (batch, _) => { exported.AddRange(batch); return Task.CompletedTask; }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, deleted);
         Assert.Single(exported);
-        Assert.Empty(await ctx.Set<AuditLogRecord>().ToListAsync());
+        Assert.Empty(await ctx.Set<AuditLogRecord>().ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -67,10 +65,10 @@ public sealed class AuditRetentionWaveTests
         var t1 = Rec(DateTimeOffset.UtcNow.AddDays(-30)); t1.TenantId = 1;
         var host = Rec(DateTimeOffset.UtcNow.AddDays(-30)); // TenantId null = host
         ctx.Set<AuditLogRecord>().AddRange(t1, host);
-        await ctx.SaveChangesAsync();
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         var cleanup = new AuditRetentionCleanup<Ctx>(ctx);
-        var deleted = await cleanup.DeleteStartedBeforeAsync(TimeSpan.FromDays(7), tenantId: 1);
+        var deleted = await cleanup.DeleteStartedBeforeAsync(TimeSpan.FromDays(7), tenantId: 1, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, deleted); // only tenant-1 row gone
-        Assert.Single(await ctx.Set<AuditLogRecord>().Where(r => r.TenantId == null).ToListAsync());
+        Assert.Single(await ctx.Set<AuditLogRecord>().Where(r => r.TenantId == null).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 }

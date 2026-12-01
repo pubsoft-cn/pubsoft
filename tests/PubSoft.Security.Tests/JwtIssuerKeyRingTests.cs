@@ -142,7 +142,7 @@ public sealed class JwtIssuerKeyRingTests
         Assert.Equal("public, max-age=60", context.Response.Headers.CacheControl.ToString());
 
         context.Response.Body.Position = 0;
-        using var document = await JsonDocument.ParseAsync(context.Response.Body);
+        using var document = await JsonDocument.ParseAsync(context.Response.Body, cancellationToken: TestContext.Current.CancellationToken);
         var key = Assert.Single(document.RootElement.GetProperty("keys").EnumerateArray());
         Assert.Equal("RSA", key.GetProperty("kty").GetString());
         Assert.Equal("key-1", key.GetProperty("kid").GetString());

@@ -19,12 +19,12 @@ public sealed class LiftedInfraTests
         var ctx = new DefaultHttpContext();
         ctx.Response.Body = new MemoryStream();
 
-        var handled = await handler.TryHandleAsync(ctx, new DomainException("bad state"), default);
+        var handled = await handler.TryHandleAsync(ctx, new DomainException("bad state"), TestContext.Current.CancellationToken);
 
         Assert.True(handled);
         Assert.Equal(400, ctx.Response.StatusCode);
         ctx.Response.Body.Position = 0;
-        var body = await new StreamReader(ctx.Response.Body).ReadToEndAsync();
+        var body = await new StreamReader(ctx.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
         Assert.Contains("\"code\":400", body);
         Assert.Contains("bad state", body);
         Assert.Contains("traceId", body);
@@ -39,7 +39,7 @@ public sealed class LiftedInfraTests
         var ctx = new DefaultHttpContext();
         ctx.Response.Body = new MemoryStream();
 
-        await handler.TryHandleAsync(ctx, new IOException("io"), default);
+        await handler.TryHandleAsync(ctx, new IOException("io"), TestContext.Current.CancellationToken);
 
         Assert.Equal(503, ctx.Response.StatusCode);
     }
@@ -51,7 +51,7 @@ public sealed class LiftedInfraTests
         var ctx = new DefaultHttpContext();
         ctx.Response.Body = new MemoryStream();
 
-        await handler.TryHandleAsync(ctx, new Exception("boom"), default);
+        await handler.TryHandleAsync(ctx, new Exception("boom"), TestContext.Current.CancellationToken);
 
         Assert.Equal(500, ctx.Response.StatusCode);
     }
@@ -71,12 +71,12 @@ public sealed class LiftedInfraTests
             })
             .Build(), cache);
 
-        var result = await p.GetConfigAsync("k1");
+        var result = await p.GetConfigAsync("k1", TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Equal("fallback-value", result!.Val);
 
-        var cached = await p.GetConfigAsync("k1");
+        var cached = await p.GetConfigAsync("k1", TestContext.Current.CancellationToken);
         Assert.Equal("fallback-value", cached!.Val);
     }
 
@@ -89,7 +89,7 @@ public sealed class LiftedInfraTests
         var p = new TestConfigProvider(provider, new ConfigurationBuilder().Build(),
             new MemoryCache(new MemoryCacheOptions()));
 
-        Assert.Null(await p.GetConfigAsync("nope"));
+        Assert.Null(await p.GetConfigAsync("nope", TestContext.Current.CancellationToken));
     }
 
     [Fact]

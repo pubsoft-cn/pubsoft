@@ -33,7 +33,7 @@ export PUBSOFT_MYSQL="${PUBSOFT_MYSQL:-Server=localhost;Port=3307;Database=pubso
 export PUBSOFT_AMQP="${PUBSOFT_AMQP:-amqp://guest:guest@localhost:5673}"
 rm -rf coverage-results
 dotnet test PubSoft.sln --no-restore --configuration Release \
-  --collect:"XPlat Code Coverage" --settings coverage.runsettings --results-directory coverage-results
+  --coverage --coverage-output-format cobertura --results-directory coverage-results
 
 echo "== [3/6] coverage gate =="
 bash scripts/check-coverage.sh

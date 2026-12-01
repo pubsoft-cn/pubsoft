@@ -67,7 +67,7 @@ public sealed class OutboxWorkerStatusTests
             Cache = SqliteCacheMode.Shared
         }.ToString();
         await using var keeper = new SqliteConnection(connectionString);
-        await keeper.OpenAsync();
+        await keeper.OpenAsync(TestContext.Current.CancellationToken);
         var dispatched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var services = new ServiceCollection();
         services.AddDbContext<OutboxDbContext>(options => options.UseSqlite(connectionString));
@@ -80,22 +80,22 @@ public sealed class OutboxWorkerStatusTests
         await using (var setupScope = provider.CreateAsyncScope())
         {
             var context = setupScope.ServiceProvider.GetRequiredService<OutboxDbContext>();
-            await context.Database.EnsureCreatedAsync();
+            await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var seedScope = provider.CreateAsyncScope())
         {
             var context = seedScope.ServiceProvider.GetRequiredService<OutboxDbContext>();
             await new EfCoreOutboxPublisher<OutboxDbContext>(context, TestIds.Shared)
-                .PublishAsync(new OrderPlaced(1), "orders.order-placed.v1");
-            await context.SaveChangesAsync();
+                .PublishAsync(new OrderPlaced(1), "orders.order-placed.v1", cancellationToken: TestContext.Current.CancellationToken);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var worker = Assert.Single(provider.GetServices<IHostedService>().OfType<OutboxBackgroundService>());
-        await worker.StartAsync(default);
+        await worker.StartAsync(TestContext.Current.CancellationToken);
         try
         {
-            await dispatched.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await dispatched.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
             OutboxWorkerStatus snapshot;
             var tracker = provider.GetRequiredService<OutboxWorkerStatusTracker>();
@@ -104,7 +104,7 @@ public sealed class OutboxWorkerStatusTests
                 snapshot = tracker.Snapshot();
                 if (snapshot.TotalDelivered >= 1)
                     break;
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
             }
             while (DateTime.UtcNow < deadline);
             Assert.True(snapshot.TotalDelivered >= 1, $"expected delivery, got {snapshot.TotalDelivered}");
@@ -116,7 +116,7 @@ public sealed class OutboxWorkerStatusTests
         }
         finally
         {
-            await worker.StopAsync(default);
+            await worker.StopAsync(TestContext.Current.CancellationToken);
         }
     }
 
@@ -130,7 +130,7 @@ public sealed class OutboxWorkerStatusTests
             Cache = SqliteCacheMode.Shared
         }.ToString();
         await using var keeper = new SqliteConnection(connectionString);
-        await keeper.OpenAsync();
+        await keeper.OpenAsync(TestContext.Current.CancellationToken);
         var services = new ServiceCollection();
         services.AddDbContext<OutboxDbContext>(options => options.UseSqlite(connectionString));
         services.AddSingleton<ITenantContext>(new NullTenantContext());
@@ -139,15 +139,15 @@ public sealed class OutboxWorkerStatusTests
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<OutboxDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         await new EfCoreOutboxPublisher<OutboxDbContext>(context, TestIds.Shared)
-            .PublishAsync(new OrderPlaced(1), "orders.order-placed.v1");
-        await context.SaveChangesAsync();
+            .PublishAsync(new OrderPlaced(1), "orders.order-placed.v1", cancellationToken: TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         var processor = new OutboxProcessor(
             scope.ServiceProvider.GetRequiredService<IOutboxStore>(),
             scope.ServiceProvider.GetRequiredService<IOutboxDispatcher>(),
             statusTracker: scope.ServiceProvider.GetRequiredService<OutboxWorkerStatusTracker>());
-        var delivered = await processor.ProcessBatchAsync();
+        var delivered = await processor.ProcessBatchAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0, delivered);
         var snapshot = scope.ServiceProvider.GetRequiredService<OutboxWorkerStatusTracker>().Snapshot();
         Assert.Equal(0, snapshot.TotalDelivered);
@@ -166,7 +166,7 @@ public sealed class OutboxWorkerStatusTests
         services.AddPubSoftOutboxWorker();
         await using var provider = services.BuildServiceProvider();
         var worker = Assert.Single(provider.GetServices<IHostedService>().OfType<OutboxBackgroundService>());
-        await worker.StartAsync(default);
+        await worker.StartAsync(TestContext.Current.CancellationToken);
         try
         {
             var tracker = provider.GetRequiredService<OutboxWorkerStatusTracker>();
@@ -177,7 +177,7 @@ public sealed class OutboxWorkerStatusTests
                 snapshot = tracker.Snapshot();
                 if (snapshot.ConsecutivePollFailures >= 2)
                     break;
-                await Task.Delay(15);
+                await Task.Delay(15, TestContext.Current.CancellationToken);
             }
             while (DateTime.UtcNow < deadline);
             Assert.True(snapshot.ConsecutivePollFailures >= 2, $"expected consecutive failures, got {snapshot.ConsecutivePollFailures}");
@@ -187,7 +187,7 @@ public sealed class OutboxWorkerStatusTests
         }
         finally
         {
-            await worker.StopAsync(default);
+            await worker.StopAsync(TestContext.Current.CancellationToken);
         }
     }
 

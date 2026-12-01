@@ -24,8 +24,8 @@ public sealed class ParallelHealthCheckAggregatorTests
             .ToArray();
         var aggregator = new ParallelHealthCheckAggregator(checks, maxConcurrency: 2);
 
-        var checking = aggregator.CheckAllAsync();
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var checking = aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.Equal(2, Volatile.Read(ref maximumActive));
         release.TrySetResult();
         var results = await checking;
@@ -44,12 +44,12 @@ public sealed class ParallelHealthCheckAggregatorTests
             timeout: TimeSpan.FromMilliseconds(30),
             maxConcurrency: 2);
 
-        var results = await aggregator.CheckAllAsync();
+        var results = await aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, results.Count);
         Assert.Equal(AppHealthStatus.Unhealthy, results[0].Result.Status);
         Assert.Equal("Health check timed out.", results[0].Result.Description);
-        await slow.CancellationObserved.WaitAsync(TimeSpan.FromSeconds(2));
+        await slow.CancellationObserved.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.True(slow.ObservedCancellation);
         Assert.Equal(AppHealthStatus.Healthy, results[1].Result.Status);
     }

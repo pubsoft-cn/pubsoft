@@ -36,7 +36,7 @@ public sealed class HealthEndpointTests
         Assert.Equal(expectedStatusCode, context.Response.StatusCode);
         Assert.Equal("/health", endpoint.RoutePattern.RawText);
         context.Response.Body.Position = 0;
-        using var document = await JsonDocument.ParseAsync(context.Response.Body);
+        using var document = await JsonDocument.ParseAsync(context.Response.Body, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(expectedBodyStatus, document.RootElement.GetProperty("status").GetString());
         Assert.Single(document.RootElement.EnumerateObject());
         Assert.DoesNotContain("database", document.RootElement.GetRawText());

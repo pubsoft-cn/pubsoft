@@ -40,7 +40,7 @@ public sealed class OAuthExchangeWaveTests
     {
         var cfg = new Cfg(new OAuthChannelConfig { AppId = "gh1", AppSecret = "s", RedirectUri = "https://app.test/cb" });
         var p = Provider(cfg, new QueueHttp("""{"access_token":"tok1","openid":"o9","refresh_token":"r1"}"""));
-        var r = await p.ExchangeCodeAsync("gh1", "code-1");
+        var r = await p.ExchangeCodeAsync("gh1", "code-1", ct: TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal("o9", r.OpenId);
         Assert.Equal("tok1", r.AccessToken);
@@ -52,7 +52,7 @@ public sealed class OAuthExchangeWaveTests
     {
         var cfg = new Cfg(new OAuthChannelConfig { AppId = "gh1", AppSecret = "s" });
         var p = Provider(cfg, new QueueHttp("""{"error":"bad_verification_code","error_description":"expired"}"""));
-        var r = await p.ExchangeCodeAsync("gh1", "code-1");
+        var r = await p.ExchangeCodeAsync("gh1", "code-1", ct: TestContext.Current.CancellationToken);
         Assert.False(r.Success);
         Assert.Contains("bad_verification_code", r.Message);
     }
@@ -65,7 +65,7 @@ public sealed class OAuthExchangeWaveTests
             """{"access_token":"tok1"}""",
             """{"id":"42","login":"u1"}""");
         var p = Provider(cfg, http);
-        var r = await p.ExchangeCodeAsync("gh1", "code-1");
+        var r = await p.ExchangeCodeAsync("gh1", "code-1", ct: TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal(2, http.Bodies.Count); // token + userinfo
     }
@@ -74,7 +74,7 @@ public sealed class OAuthExchangeWaveTests
     public async Task ExchangeCodeMissingConfigThrows()
     {
         var p = new GitHubOAuthProvider(new NullCfg(), new HttpClient(new QueueHttp("{}")));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => p.ExchangeCodeAsync("none", "c"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => p.ExchangeCodeAsync("none", "c", ct: TestContext.Current.CancellationToken));
     }
 
     private sealed class NullCfg : IOAuthChannelConfigProvider
@@ -116,7 +116,7 @@ public sealed class OAuthUserInfoWaveTests
     {
         var p = new GitHubOAuthProvider(new Cfg(), new HttpClient(new JsonHttp(
             """{"id":"42","login":"u1","avatar_url":"https://av.test/p.png","email":"e@t.test"}""")));
-        var r = await p.GetUserInfoAsync("gh1", "tok1");
+        var r = await p.GetUserInfoAsync("gh1", "tok1", TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal("42", r.OpenId);
         Assert.Equal("u1", r.NickName);
@@ -129,7 +129,7 @@ public sealed class OAuthUserInfoWaveTests
     {
         var p = new QQOAuthProvider(new Cfg(), new HttpClient(new JsonHttp(
             """{"openid":"o-qq","nickname":"qn","figureurl_qq_1":"https://av/q.png"}""")));
-        var r = await p.GetUserInfoAsync("qq1", "tok1");
+        var r = await p.GetUserInfoAsync("qq1", "tok1", TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal("o-qq", r.OpenId);
         Assert.Equal("qn", r.NickName);

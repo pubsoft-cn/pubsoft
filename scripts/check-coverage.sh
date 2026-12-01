@@ -7,10 +7,10 @@ cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import glob, sys, xml.etree.ElementTree as ET
 lines={}
-for f in glob.glob('coverage-results/*/coverage.cobertura.xml'):
+for f in glob.glob('coverage-results/*.cobertura.xml'):
     for cls in ET.parse(f).getroot().iter('class'):
         fn=cls.get('filename','')
-        if 'PubSoft.' not in fn or fn.startswith('tests'): continue
+        if 'PubSoft.' not in fn or '/tests/' in fn or '/obj/' in fn or fn.endswith('.g.cs') or fn.endswith('.AssemblyInfo.cs'): continue
         for line in cls.iter('line'):
             k=(fn,line.get('number'))
             lines[k]=max(lines.get(k,0),int(line.get('hits',0)))

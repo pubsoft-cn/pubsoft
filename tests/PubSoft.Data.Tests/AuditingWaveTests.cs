@@ -72,7 +72,7 @@ public sealed class AuditingWaveTests
     {
         var w = new AuditLogWriter(new CaptureSink());
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            w.WriteAsync(new AuditLogEntry(Business: null!)));
+            w.WriteAsync(new AuditLogEntry(Business: null!), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class AuditingWaveTests
         var w = new AuditLogWriter(sink);
         await w.WriteAsync(new AuditLogEntry(
             new AuditBusinessContext(Category: "billing", Action: "charge", Detail: "paid"),
-            Success: true, Duration: TimeSpan.FromMilliseconds(50)));
+            Success: true, Duration: TimeSpan.FromMilliseconds(50)), TestContext.Current.CancellationToken);
         Assert.Single(sink.Snapshots);
         var s = sink.Snapshots[0];
         Assert.Equal("billing", s.Business.Category);
@@ -97,7 +97,7 @@ public sealed class AuditingWaveTests
         var w = new AuditLogWriter(sink);
         await w.WriteAsync(new AuditLogEntry(
             new AuditBusinessContext(Detail: "base"),
-            Metrics: new Dictionary<string, string> { ["retries"] = "3" }));
+            Metrics: new Dictionary<string, string> { ["retries"] = "3" }), TestContext.Current.CancellationToken);
         Assert.Contains("retries", sink.Snapshots[0].Business.Detail);
     }
 

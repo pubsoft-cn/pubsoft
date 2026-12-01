@@ -18,7 +18,7 @@ public sealed class RefreshTokenFamilyStoreContractTests
 
         Assert.Single(results, result => result == RefreshConsumeResult.Consumed);
         Assert.Equal(31, results.Count(result => result == RefreshConsumeResult.AlreadyConsumed));
-        Assert.True((await store.GetByHashAsync(hash))!.Consumed);
+        Assert.True((await store.GetByHashAsync(hash, TestContext.Current.CancellationToken))!.Consumed);
     }
 
     [Fact]
@@ -26,12 +26,12 @@ public sealed class RefreshTokenFamilyStoreContractTests
     {
         var store = new MemoryRefreshTokenFamilyStore();
         var hash = await SaveTokenAsync(store, "memory-revoked");
-        var record = (await store.GetByHashAsync(hash))!;
+        var record = (await store.GetByHashAsync(hash, TestContext.Current.CancellationToken))!;
 
-        await store.RevokeFamilyAsync(record.FamilyId, DateTimeOffset.UtcNow.AddMinutes(5));
+        await store.RevokeFamilyAsync(record.FamilyId, DateTimeOffset.UtcNow.AddMinutes(5), TestContext.Current.CancellationToken);
 
-        Assert.Equal(RefreshConsumeResult.FamilyRevoked, await store.TryConsumeAsync(hash));
-        Assert.False((await store.GetByHashAsync(hash))!.Consumed);
+        Assert.Equal(RefreshConsumeResult.FamilyRevoked, await store.TryConsumeAsync(hash, TestContext.Current.CancellationToken));
+        Assert.False((await store.GetByHashAsync(hash, TestContext.Current.CancellationToken))!.Consumed);
     }
 
     [RedisFact]

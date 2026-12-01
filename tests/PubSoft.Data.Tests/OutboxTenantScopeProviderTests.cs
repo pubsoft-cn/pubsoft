@@ -21,7 +21,7 @@ public sealed class OutboxTenantScopeProviderTests
             new TenantOutboxScopeOptions { IncludeHostScope = true });
 
         var seen = new List<long?>();
-        await foreach (var scope in provider.CreateScopesAsync())
+        await foreach (var scope in provider.CreateScopesAsync(TestContext.Current.CancellationToken))
         {
             await using (scope)
                 seen.Add(scope.ServiceProvider.GetRequiredService<ITenantContext>().TenantId);
@@ -41,7 +41,7 @@ public sealed class OutboxTenantScopeProviderTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
-            await foreach (var scope in provider.CreateScopesAsync())
+            await foreach (var scope in provider.CreateScopesAsync(TestContext.Current.CancellationToken))
                 await scope.DisposeAsync();
         });
     }
@@ -55,7 +55,7 @@ public sealed class OutboxTenantScopeProviderTests
         await using var scope = services.CreateAsyncScope();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new ScopedTenantOutboxScopeInitializer().InitializeAsync(scope.ServiceProvider, 7, default));
+            new ScopedTenantOutboxScopeInitializer().InitializeAsync(scope.ServiceProvider, 7, TestContext.Current.CancellationToken));
     }
 
     [Fact]

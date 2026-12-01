@@ -58,9 +58,9 @@ public sealed class AuditQueryServiceWaveTests
             Rec("/a", ok: true, cat: "orders", act: "created"),
             Rec("/b", ok: false, cat: "orders", act: "failed"),
             Rec("/c", ok: true, cat: "billing"));
-        var r = await s.GetListAsync(category: "orders", includeAllTenants: true);
+        var r = await s.GetListAsync(category: "orders", includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, r.TotalCount);
-        var failed = await s.GetListAsync(success: false, includeAllTenants: true);
+        var failed = await s.GetListAsync(success: false, includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Single(failed.Items);
         Assert.Equal("/b", failed.Items[0].RequestPath);
     }
@@ -69,9 +69,9 @@ public sealed class AuditQueryServiceWaveTests
     public async Task PagingClampsAndKeywordMatches()
     {
         var (_, s) = Build(Rec("/api/orders/1"), Rec("/api/users/2"), Rec("/api/orders/3"));
-        var r = await s.GetListAsync(take: 999, includeAllTenants: true); // clamp to 100
+        var r = await s.GetListAsync(take: 999, includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken); // clamp to 100
         Assert.Equal(3, r.Items.Count);
-        var kw = await s.GetListAsync(keyword: "orders", includeAllTenants: true);
+        var kw = await s.GetListAsync(keyword: "orders", includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, kw.TotalCount);
     }
 
@@ -80,14 +80,12 @@ public sealed class AuditQueryServiceWaveTests
     {
         var (_, s) = Build(Rec("/api/orders/1"), Rec("/api/users/2"));
 
-        var prefix = await s.GetListAsync(
-            keyword: "/api/orders", includeAllTenants: true, keywordMatch: AuditKeywordMatch.Prefix);
+        var prefix = await s.GetListAsync(keyword: "/api/orders", includeAllTenants: true, keywordMatch: AuditKeywordMatch.Prefix, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Single(prefix.Items);
         Assert.Equal("/api/orders/1", prefix.Items[0].RequestPath);
 
         // Interior substrings do not match under Prefix - only left-anchored hits.
-        var interior = await s.GetListAsync(
-            keyword: "orders", includeAllTenants: true, keywordMatch: AuditKeywordMatch.Prefix);
+        var interior = await s.GetListAsync(keyword: "orders", includeAllTenants: true, keywordMatch: AuditKeywordMatch.Prefix, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(interior.Items);
     }
 
@@ -96,11 +94,11 @@ public sealed class AuditQueryServiceWaveTests
     {
         var (_, s) = Build(Rec("/a"), Rec("/b"));
 
-        var deep = await s.GetListAsync(skip: int.MaxValue, includeAllTenants: true);
+        var deep = await s.GetListAsync(skip: int.MaxValue, includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, deep.TotalCount);
         Assert.Empty(deep.Items); // skip clamped to MaxSkip: beyond range, not an error
 
-        var uncounted = await s.GetListAsync(includeAllTenants: true, includeTotalCount: false);
+        var uncounted = await s.GetListAsync(includeAllTenants: true, includeTotalCount: false, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(-1, uncounted.TotalCount);
         Assert.Equal(2, uncounted.Items.Count);
     }
@@ -114,7 +112,7 @@ public sealed class AuditQueryServiceWaveTests
             new AuditLogRecord { Id = 300, RequestPath = "/newest", Success = true, StatusCode = 200, StartedAt = stamp },
             new AuditLogRecord { Id = 200, RequestPath = "/middle", Success = true, StatusCode = 200, StartedAt = stamp });
 
-        var r = await s.GetListAsync(includeAllTenants: true);
+        var r = await s.GetListAsync(includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(["/newest", "/middle", "/oldest"], r.Items.Select(i => i.RequestPath).ToList());
     }
 
@@ -126,8 +124,7 @@ public sealed class AuditQueryServiceWaveTests
             Rec("/b", traceId: "0af7651916cd43ee8448eb211c80319c"),
             Rec("/c"));
 
-        var hit = await s.GetListAsync(
-            traceId: "fbe13a8493c655cdaa63f19080c322ed", includeAllTenants: true);
+        var hit = await s.GetListAsync(traceId: "fbe13a8493c655cdaa63f19080c322ed", includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Single(hit.Items);
         Assert.Equal("/a", hit.Items[0].RequestPath);
     }
@@ -138,11 +135,11 @@ public sealed class AuditQueryServiceWaveTests
     {
         var (_, s) = Build(Rec("/x", tenant: 5), Rec("/y", tenant: 9));
 
-        var scopedOut = await s.GetListAsync();
+        var scopedOut = await s.GetListAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(scopedOut.Items);
         Assert.Equal(0, scopedOut.TotalCount);
 
-        var all = await s.GetListAsync(includeAllTenants: true);
+        var all = await s.GetListAsync(includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, all.TotalCount);
     }
 

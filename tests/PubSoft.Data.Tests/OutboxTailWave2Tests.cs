@@ -34,7 +34,7 @@ public sealed class OutboxTailWave2Tests
     public async Task AddPubSoftOutboxResolvesRegisteredEventSerializer()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var services = new ServiceCollection();
         services.AddDbContext<Ctx>(o => o.UseSqlite(connection));
         services.AddSingleton<PubSoft.Core.IIdGenerator>(PubSoft.Testing.TestIds.Shared);
@@ -47,13 +47,13 @@ public sealed class OutboxTailWave2Tests
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var ctx = scope.ServiceProvider.GetRequiredService<Ctx>();
-        await ctx.Database.EnsureCreatedAsync();
+        await ctx.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         var publisher = scope.ServiceProvider.GetRequiredService<IOutboxPublisher>();
 
-        var id = await publisher.PublishAsync(new SerializerProbeEvent(42), eventType: "tests.serializer-probe.v1");
-        await ctx.SaveChangesAsync();
+        var id = await publisher.PublishAsync(new SerializerProbeEvent(42), eventType: "tests.serializer-probe.v1", cancellationToken: TestContext.Current.CancellationToken);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var row = await ctx.Set<OutboxMessage>().FindAsync(id);
+        var row = await ctx.Set<OutboxMessage>().FindAsync(new object?[] { id }, TestContext.Current.CancellationToken);
         Assert.Contains("\"orderId\"", row!.PayloadJson);
         Assert.DoesNotContain("\"OrderId\"", row.PayloadJson);
     }

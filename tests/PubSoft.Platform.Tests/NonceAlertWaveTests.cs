@@ -27,9 +27,9 @@ public sealed class NonceAlertWaveTests
         var store = new RedisNonceStore(mux, new RedisNonceStoreOptions());
         var nonce = $"n-{Guid.NewGuid():N}";
         var exp = DateTimeOffset.UtcNow.AddMinutes(5);
-        Assert.True(await store.TryUseAsync("svc", nonce, exp));   // first claim wins
-        Assert.False(await store.TryUseAsync("svc", nonce, exp));  // replay rejected
-        Assert.True(await store.TryUseAsync("svc", nonce + "x", exp)); // different nonce ok
+        Assert.True(await store.TryUseAsync("svc", nonce, exp, TestContext.Current.CancellationToken));   // first claim wins
+        Assert.False(await store.TryUseAsync("svc", nonce, exp, TestContext.Current.CancellationToken));  // replay rejected
+        Assert.True(await store.TryUseAsync("svc", nonce + "x", exp, TestContext.Current.CancellationToken)); // different nonce ok
     }
 
     [Fact]

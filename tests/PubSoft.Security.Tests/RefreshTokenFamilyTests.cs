@@ -26,11 +26,11 @@ public sealed class RefreshTokenFamilyTests
     public async Task IssueThenRotateReturnsSuccessorInSameFamily()
     {
         var (service, _, _) = Create();
-        var issue = await service.IssueAsync("subject-1");
+        var issue = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
         Assert.StartsWith("rt_", issue.Token);
         Assert.False(string.IsNullOrEmpty(issue.FamilyId));
 
-        var rotated = await service.RotateAsync(issue.Token);
+        var rotated = await service.RotateAsync(issue.Token, TestContext.Current.CancellationToken);
         Assert.Equal(RefreshRotationVerdict.Rotated, rotated.Verdict);
         Assert.Equal(issue.FamilyId, rotated.FamilyId);
         Assert.NotNull(rotated.NewToken);
@@ -41,10 +41,10 @@ public sealed class RefreshTokenFamilyTests
     public async Task RotatedChainCanRotateRepeatedly()
     {
         var (service, _, _) = Create();
-        var token = (await service.IssueAsync("subject-1")).Token;
+        var token = (await service.IssueAsync("subject-1", TestContext.Current.CancellationToken)).Token;
         for (var i = 0; i < 5; i++)
         {
-            var rotated = await service.RotateAsync(token);
+            var rotated = await service.RotateAsync(token, TestContext.Current.CancellationToken);
             Assert.Equal(RefreshRotationVerdict.Rotated, rotated.Verdict);
             token = rotated.NewToken!;
         }
@@ -54,17 +54,17 @@ public sealed class RefreshTokenFamilyTests
     public async Task ReuseOfConsumedTokenRevokesWholeFamily()
     {
         var (service, _, _) = Create();
-        var issue = await service.IssueAsync("subject-1");
-        var rotated = await service.RotateAsync(issue.Token);
+        var issue = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
+        var rotated = await service.RotateAsync(issue.Token, TestContext.Current.CancellationToken);
         Assert.Equal(RefreshRotationVerdict.Rotated, rotated.Verdict);
 
         // Attacker replays the already-consumed first token.
-        var replay = await service.RotateAsync(issue.Token);
+        var replay = await service.RotateAsync(issue.Token, TestContext.Current.CancellationToken);
         Assert.Equal(RefreshRotationVerdict.ReuseDetected, replay.Verdict);
         Assert.Null(replay.NewToken);
 
         // The legitimate successor is now dead too — whole family revoked.
-        var successor = await service.RotateAsync(rotated.NewToken!);
+        var successor = await service.RotateAsync(rotated.NewToken!, TestContext.Current.CancellationToken);
         Assert.Equal(RefreshRotationVerdict.FamilyRevoked, successor.Verdict);
     }
 
@@ -72,19 +72,19 @@ public sealed class RefreshTokenFamilyTests
     public async Task UnknownAndMalformedTokensFailClosed()
     {
         var (service, _, _) = Create();
-        Assert.Equal(RefreshRotationVerdict.Unknown, (await service.RotateAsync("rt_not-a-token")).Verdict);
-        Assert.Equal(RefreshRotationVerdict.Unknown, (await service.RotateAsync(string.Empty)).Verdict);
-        Assert.Equal(RefreshRotationVerdict.Unknown, (await service.RotateAsync(new string('x', 513))).Verdict);
+        Assert.Equal(RefreshRotationVerdict.Unknown, (await service.RotateAsync("rt_not-a-token", TestContext.Current.CancellationToken)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.Unknown, (await service.RotateAsync(string.Empty, TestContext.Current.CancellationToken)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.Unknown, (await service.RotateAsync(new string('x', 513), TestContext.Current.CancellationToken)).Verdict);
     }
 
     [Fact]
     public async Task ExpiredTokenRotatesToExpired()
     {
         var (service, _, clock) = Create(new RefreshTokenFamilyOptions { TokenLifetime = TimeSpan.FromMinutes(5) });
-        var issue = await service.IssueAsync("subject-1");
+        var issue = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(6));
 
-        Assert.Equal(RefreshRotationVerdict.Expired, (await service.RotateAsync(issue.Token)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.Expired, (await service.RotateAsync(issue.Token, TestContext.Current.CancellationToken)).Verdict);
     }
 
     [Fact]
@@ -95,18 +95,18 @@ public sealed class RefreshTokenFamilyTests
             TokenLifetime = TimeSpan.FromDays(10),
             FamilyMaxLifetime = TimeSpan.FromDays(20)
         });
-        var issue = await service.IssueAsync("subject-1");
+        var issue = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromDays(8));
-        var first = await service.RotateAsync(issue.Token);
+        var first = await service.RotateAsync(issue.Token, TestContext.Current.CancellationToken);
         Assert.Equal(RefreshRotationVerdict.Rotated, first.Verdict);
 
         clock.Advance(TimeSpan.FromDays(8)); // day 16; successor expiry capped at day-20 family deadline
-        var second = await service.RotateAsync(first.NewToken!);
+        var second = await service.RotateAsync(first.NewToken!, TestContext.Current.CancellationToken);
         Assert.Equal(RefreshRotationVerdict.Rotated, second.Verdict);
         Assert.True(second.NewToken is not null);
 
         clock.Advance(TimeSpan.FromDays(5)); // day 21 > family max
-        var third = await service.RotateAsync(second.NewToken!);
+        var third = await service.RotateAsync(second.NewToken!, TestContext.Current.CancellationToken);
         Assert.Equal(RefreshRotationVerdict.Expired, third.Verdict);
     }
 
@@ -114,33 +114,33 @@ public sealed class RefreshTokenFamilyTests
     public async Task RevokeFamilyBlocksFurtherRotation()
     {
         var (service, _, _) = Create();
-        var issue = await service.IssueAsync("subject-1");
-        await service.RevokeFamilyAsync(issue.FamilyId);
-        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(issue.Token)).Verdict);
+        var issue = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
+        await service.RevokeFamilyAsync(issue.FamilyId, TestContext.Current.CancellationToken);
+        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(issue.Token, TestContext.Current.CancellationToken)).Verdict);
     }
 
     [Fact]
     public async Task RevokeSubjectRevokesAllFamiliesButNotOthers()
     {
         var (service, _, _) = Create();
-        var a = await service.IssueAsync("subject-1");
-        var b = await service.IssueAsync("subject-1");
-        var other = await service.IssueAsync("subject-2");
+        var a = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
+        var b = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
+        var other = await service.IssueAsync("subject-2", TestContext.Current.CancellationToken);
 
-        var revoked = await service.RevokeSubjectAsync("subject-1");
+        var revoked = await service.RevokeSubjectAsync("subject-1", TestContext.Current.CancellationToken);
         Assert.Equal(2, revoked);
-        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(a.Token)).Verdict);
-        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(b.Token)).Verdict);
-        Assert.Equal(RefreshRotationVerdict.Rotated, (await service.RotateAsync(other.Token)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(a.Token, TestContext.Current.CancellationToken)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(b.Token, TestContext.Current.CancellationToken)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.Rotated, (await service.RotateAsync(other.Token, TestContext.Current.CancellationToken)).Verdict);
     }
 
     [Fact]
     public async Task StoreKeepsOnlyTokenHash()
     {
         var (service, store, _) = Create();
-        var issue = await service.IssueAsync("subject-1");
+        var issue = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(issue.Token)));
-        var record = await store.GetByHashAsync(hash);
+        var record = await store.GetByHashAsync(hash, TestContext.Current.CancellationToken);
         Assert.NotNull(record);
         Assert.Equal("subject-1", record.Subject);
         Assert.DoesNotContain(issue.Token, record.TokenHash, StringComparison.Ordinal);
@@ -153,9 +153,9 @@ public sealed class RefreshTokenFamilyTests
         var clock = new ManualClock();
         var store = new MemoryRefreshTokenFamilyStore(maxEntries: 2, timeProvider: clock);
         var service = new RefreshTokenFamilyService(store, null, clock);
-        await service.IssueAsync("s1");
-        await service.IssueAsync("s2");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.IssueAsync("s3").AsTask());
+        await service.IssueAsync("s1", TestContext.Current.CancellationToken);
+        await service.IssueAsync("s2", TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.IssueAsync("s3", TestContext.Current.CancellationToken).AsTask());
     }
 
     [Fact]
@@ -164,10 +164,10 @@ public sealed class RefreshTokenFamilyTests
         var clock = new ManualClock();
         var store = new MemoryRefreshTokenFamilyStore(maxEntries: 2, timeProvider: clock);
         var service = new RefreshTokenFamilyService(store, new RefreshTokenFamilyOptions { TokenLifetime = TimeSpan.FromMinutes(1) }, clock);
-        await service.IssueAsync("s1");
-        await service.IssueAsync("s2");
+        await service.IssueAsync("s1", TestContext.Current.CancellationToken);
+        await service.IssueAsync("s2", TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(2));
-        await service.IssueAsync("s3"); // sweep frees capacity
+        await service.IssueAsync("s3", TestContext.Current.CancellationToken); // sweep frees capacity
     }
 
     [Fact]
@@ -176,12 +176,12 @@ public sealed class RefreshTokenFamilyTests
         var clock = new ManualClock();
         var store = new MemoryRefreshTokenFamilyStore(maxEntries: 2, timeProvider: clock);
         var service = new RefreshTokenFamilyService(store, new RefreshTokenFamilyOptions { TokenLifetime = TimeSpan.FromMinutes(1) }, clock);
-        await service.IssueAsync("s1");
-        await service.IssueAsync("s1");
+        await service.IssueAsync("s1", TestContext.Current.CancellationToken);
+        await service.IssueAsync("s1", TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(2));
-        await service.IssueAsync("s2"); // capacity pressure sweeps tokens AND the stale index entries
+        await service.IssueAsync("s2", TestContext.Current.CancellationToken); // capacity pressure sweeps tokens AND the stale index entries
 
-        Assert.Equal(0, await store.RevokeSubjectAsync("s1", clock.GetUtcNow() + TimeSpan.FromDays(1)));
+        Assert.Equal(0, await store.RevokeSubjectAsync("s1", clock.GetUtcNow() + TimeSpan.FromDays(1), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -203,8 +203,8 @@ public sealed class RefreshTokenFamilyTests
     {
         Assert.Throws<ArgumentNullException>(() => new RefreshTokenFamilyService(null!));
         var (service, _, _) = Create();
-        await Assert.ThrowsAsync<ArgumentException>(() => service.IssueAsync(string.Empty).AsTask());
-        await Assert.ThrowsAsync<ArgumentException>(() => service.IssueAsync(new string('s', 1025)).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() => service.IssueAsync(string.Empty, TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() => service.IssueAsync(new string('s', 1025), TestContext.Current.CancellationToken).AsTask());
     }
 
     [Fact]

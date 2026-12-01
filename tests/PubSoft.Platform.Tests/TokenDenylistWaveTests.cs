@@ -31,8 +31,8 @@ public sealed class TokenDenylistWaveTests
         var reader = new RedisTokenDenylist(mux, options); // second logical instance
 
         var id = TokenDenyIds.ForToken("cross-instance-token");
-        Assert.False(await reader.IsDeniedAsync(id));
-        await writer.DenyAsync(new TokenDenyEntry(id, "subject-1", DateTimeOffset.UtcNow + TimeSpan.FromMinutes(5), "logout"));
-        Assert.True(await reader.IsDeniedAsync(id));
+        Assert.False(await reader.IsDeniedAsync(id, TestContext.Current.CancellationToken));
+        await writer.DenyAsync(new TokenDenyEntry(id, "subject-1", DateTimeOffset.UtcNow + TimeSpan.FromMinutes(5), "logout"), TestContext.Current.CancellationToken);
+        Assert.True(await reader.IsDeniedAsync(id, TestContext.Current.CancellationToken));
     }
 }

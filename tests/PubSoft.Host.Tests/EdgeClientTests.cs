@@ -80,7 +80,7 @@ public sealed partial class EdgeClientTests
             requestId = "r1",
         }));
         var client = new EdgeClient(new HttpClient(stub) { BaseAddress = new Uri("https://edge.test") }, "cid", "secret", EdgeAuthScheme.Hmac);
-        var result = await client.InvokeAsync<Dictionary<string, string>>("user.get", new { id = 1 });
+        var result = await client.InvokeAsync<Dictionary<string, string>>("user.get", new { id = 1 }, TestContext.Current.CancellationToken);
         Assert.Equal("n1", result!["name"]);
         Assert.NotNull(client.LastRequestId);
         Assert.Contains("user.get", stub.LastBody);
@@ -91,7 +91,7 @@ public sealed partial class EdgeClientTests
     {
         var stub = new StubHttp(_ => JsonResponse(new { ok = false, code = "E403", message = "denied" }));
         var client = new EdgeClient(new HttpClient(stub) { BaseAddress = new Uri("https://edge.test") }, "cid", "secret");
-        var ex = await Assert.ThrowsAsync<EdgeRpcException>(() => client.InvokeAsync<string>("m", null));
+        var ex = await Assert.ThrowsAsync<EdgeRpcException>(() => client.InvokeAsync<string>("m", null, TestContext.Current.CancellationToken));
         Assert.Equal("E403", ex.Code);
         Assert.Contains("denied", ex.Message);
     }
@@ -101,7 +101,7 @@ public sealed partial class EdgeClientTests
     {
         var stub = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
         var client = new EdgeClient(new HttpClient(stub) { BaseAddress = new Uri("https://edge.test") }, "cid", "secret");
-        var ex = await Assert.ThrowsAsync<EdgeRpcException>(() => client.InvokeAsync<string>("m", null));
+        var ex = await Assert.ThrowsAsync<EdgeRpcException>(() => client.InvokeAsync<string>("m", null, TestContext.Current.CancellationToken));
         Assert.Equal("500", ex.Code);
     }
 
@@ -110,7 +110,7 @@ public sealed partial class EdgeClientTests
     {
         var stub = new StubHttp(_ => JsonResponse(new { ok = true, code = "0", message = "" }));
         var client = new EdgeClient(new HttpClient(stub) { BaseAddress = new Uri("https://edge.test") }, "cid", "secret");
-        await client.InvokeVoidAsync("ping", new { t = 1 });
+        await client.InvokeVoidAsync("ping", new { t = 1 }, TestContext.Current.CancellationToken);
         Assert.Contains("ping", stub.LastBody);
         Assert.NotNull(client.LastRequestId);
     }
@@ -165,7 +165,7 @@ public sealed partial class EdgeClientTests
         var client = new EdgeClient(new HttpClient(stub) { BaseAddress = new Uri("https://edge.test") }, "cid", "secret", EdgeAuthScheme.Hmac);
         var parameters = JsonSerializer.SerializeToElement(new { id = 7 }, EdgeJsonOptions.Default);
 
-        var result = await client.InvokeAsync("user.get", parameters, TestJsonContext.Default.UserDto);
+        var result = await client.InvokeAsync("user.get", parameters, TestJsonContext.Default.UserDto, TestContext.Current.CancellationToken);
 
         Assert.Equal("n1", result!.Name);
         Assert.NotNull(stub.LastBody);
@@ -180,7 +180,7 @@ public sealed partial class EdgeClientTests
         var client = new EdgeClient(new HttpClient(stub) { BaseAddress = new Uri("https://edge.test") }, "cid", "secret");
         var parameters = JsonSerializer.SerializeToElement(new { t = 2 }, EdgeJsonOptions.Default);
 
-        await client.InvokeVoidAsync("ping", parameters);
+        await client.InvokeVoidAsync("ping", parameters, TestContext.Current.CancellationToken);
 
         Assert.Contains("ping", stub.LastBody);
     }

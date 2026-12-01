@@ -28,7 +28,7 @@ public sealed class EfCoreHealthCheckWaveTests
     {
         var (_, sp) = Build();
         var check = new EfCoreHealthCheck<Ctx>(sp, "db");
-        var r = await check.CheckAsync();
+        var r = await check.CheckAsync(TestContext.Current.CancellationToken);
         Assert.Equal(AppHealthStatus.Healthy, r.Status);
         Assert.Equal("db", check.Name);
     }
@@ -38,7 +38,7 @@ public sealed class EfCoreHealthCheckWaveTests
     {
         var (_, sp) = Build();
         var check = new EfCoreHealthCheck<Ctx>(sp, "db", "SELECT * FROM no_such_table_xyz");
-        await Assert.ThrowsAnyAsync<Exception>(async () => await check.CheckAsync()); // probe exception propagates
+        await Assert.ThrowsAnyAsync<Exception>(async () => await check.CheckAsync(TestContext.Current.CancellationToken)); // probe exception propagates
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class EfCoreHealthCheckWaveTests
     {
         var sc = new ServiceCollection(); // no Ctx registered — resolution propagates
         var check = new EfCoreHealthCheck<Ctx>(sc.BuildServiceProvider(), "db");
-        await Assert.ThrowsAnyAsync<Exception>(async () => await check.CheckAsync());
+        await Assert.ThrowsAnyAsync<Exception>(async () => await check.CheckAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class EfCoreHealthCheckWaveTests
         var sc = new ServiceCollection();
         sc.AddDbContextFactory<Ctx>(o => o.UseSqlite(conn)); // registers IDbContextFactory<Ctx>, not Ctx
         var check = new EfCoreHealthCheck<Ctx>(sc.BuildServiceProvider(), "db");
-        var r = await check.CheckAsync();
+        var r = await check.CheckAsync(TestContext.Current.CancellationToken);
         Assert.Equal(AppHealthStatus.Healthy, r.Status);
     }
 

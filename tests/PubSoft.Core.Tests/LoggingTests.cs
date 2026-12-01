@@ -80,7 +80,7 @@ public sealed class LoggingTests
         await using var logger = new AppLogger([sink], AppLogLevel.Trace, capacity: 1, batchSize: 1);
 
         Assert.True(logger.Info("test", "first"));
-        await sink.FirstBatchStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await sink.FirstBatchStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(logger.Info("test", "second"));
         Assert.False(logger.Info("test", "overflow"));
 

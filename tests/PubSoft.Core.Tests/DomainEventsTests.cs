@@ -21,7 +21,7 @@ public sealed class DomainEventsTests
             return Task.CompletedTask;
         });
 
-        await dispatcher.DispatchAsync(new TestEvent());
+        await dispatcher.DispatchAsync(new TestEvent(), TestContext.Current.CancellationToken);
 
         Assert.Equal(["manual", "scoped"], calls);
     }
@@ -35,7 +35,7 @@ public sealed class DomainEventsTests
         var dispatcher = new DomainEventDispatcher(provider.GetRequiredService<IServiceScopeFactory>());
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => dispatcher.DispatchAsync(new TestEvent()));
+            () => dispatcher.DispatchAsync(new TestEvent(), TestContext.Current.CancellationToken));
 
         Assert.Equal("handler failed", exception.Message);
     }
@@ -47,7 +47,7 @@ public sealed class DomainEventsTests
         using var dispatcher = new DomainEventDispatcher(
             services.GetRequiredService<IServiceScopeFactory>(),
             new DomainEventOptions { Capacity = 1 });
-        await dispatcher.PublishAsync(new TestEvent());
+        await dispatcher.PublishAsync(new TestEvent(), TestContext.Current.CancellationToken);
         using var cancellation = new CancellationTokenSource();
         var blockedWrite = dispatcher.PublishAsync(new TestEvent(), cancellation.Token);
 
@@ -69,8 +69,8 @@ public sealed class DomainEventsTests
         var hostedService = Assert.Single(provider.GetServices<IHostedService>());
 
         await hostedService.StartAsync(CancellationToken.None);
-        await provider.GetRequiredService<IDomainEventDispatcher>().PublishAsync(new TestEvent());
-        await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await provider.GetRequiredService<IDomainEventDispatcher>().PublishAsync(new TestEvent(), TestContext.Current.CancellationToken);
+        await received.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await hostedService.StopAsync(CancellationToken.None);
     }
 

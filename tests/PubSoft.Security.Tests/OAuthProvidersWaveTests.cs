@@ -47,7 +47,7 @@ public sealed class OAuthProvidersWaveTests
             AppId = "app1",
             RedirectUri = "https://app.test/cb",
             CodeChallenge = "cc",
-        });
+        }, TestContext.Current.CancellationToken);
         Assert.True(result.Success, provider.Provider);
         Assert.StartsWith($"https://{expectedHost}", result.AuthorizeUrl);
         Assert.Contains("client_id=", result.AuthorizeUrl);

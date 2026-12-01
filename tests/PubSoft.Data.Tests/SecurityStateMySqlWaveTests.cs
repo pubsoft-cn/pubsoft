@@ -13,7 +13,8 @@ public sealed class SecurityStateMySqlWaveTests
 {
     private sealed class MySqlFactAttribute : FactAttribute
     {
-        public MySqlFactAttribute()
+        public MySqlFactAttribute([System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null, [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = 0)
+        : base(sourceFilePath, sourceLineNumber)
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PUBSOFT_MYSQL")))
                 Skip = "Set PUBSOFT_MYSQL to run MySQL provider integration tests.";

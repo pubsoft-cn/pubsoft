@@ -20,7 +20,7 @@ public sealed class AuditSinkIsolationWaveTests
     public async Task AuditWriteDoesNotCommitForeignTrackedChanges()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var services = new ServiceCollection();
         services.AddDbContext<TestCtx>(options => options.UseSqlite(connection));
         services.AddSingleton<ITenantContext>(new TestTenant(42));
@@ -29,7 +29,7 @@ public sealed class AuditSinkIsolationWaveTests
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var shared = scope.ServiceProvider.GetRequiredService<TestCtx>();
-        await shared.Database.EnsureCreatedAsync();
+        await shared.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         // Simulate a failed request: a business entity sits tracked but uncommitted.
         shared.BusinessRows.Add(new BusinessRow { Name = "must-not-commit" });
@@ -44,16 +44,16 @@ public sealed class AuditSinkIsolationWaveTests
             FailureCode: "boom",
             Duration: TimeSpan.FromMilliseconds(9),
             Changes: Array.Empty<AuditEntityChange>());
-        await sink.WriteAsync(snapshot);
+        await sink.WriteAsync(snapshot, TestContext.Current.CancellationToken);
 
         // The audit row is persisted - through the isolated context.
         await using var verification = new TestCtx(
             scope.ServiceProvider.GetRequiredService<DbContextOptions<TestCtx>>(), new TestTenant(42));
-        Assert.Single(await verification.Set<AuditLogRecord>().ToListAsync());
+        Assert.Single(await verification.Set<AuditLogRecord>().ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         // The foreign business change is NOT - the shared tracker is untouched and the
         // database carries no phantom commit from the audit write.
-        Assert.Empty(await verification.BusinessRows.ToListAsync());
+        Assert.Empty(await verification.BusinessRows.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private sealed class BusinessRow

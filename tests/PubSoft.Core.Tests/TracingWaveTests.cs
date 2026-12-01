@@ -152,7 +152,7 @@ public sealed class TracingWaveTests
         await write(bytes, CancellationToken.None);
 
         var file = Assert.Single(Directory.GetFiles(dir, "spans-svc-file-*.jsonl"));
-        Assert.Equal("{\"tid\":\"x\"}", (await File.ReadAllTextAsync(file)).Trim());
+        Assert.Equal("{\"tid\":\"x\"}", (await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).Trim());
     }
 
     [Fact]

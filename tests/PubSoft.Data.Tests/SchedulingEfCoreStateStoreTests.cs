@@ -16,7 +16,7 @@ public sealed class SchedulingEfCoreStateStoreTests
     public async Task StorePersistsValuesAcrossScopesAndSeparatesTenants()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var clock = new MutableTimeProvider(DateTimeOffset.Parse("2026-10-02T00:00:00Z"));
         var tenantContext = new TestTenantContext(1);
         var services = new ServiceCollection();
@@ -28,7 +28,7 @@ public sealed class SchedulingEfCoreStateStoreTests
         var store = provider.GetRequiredService<IStateStore>();
 
         await using (var setupScope = provider.CreateAsyncScope())
-            await setupScope.ServiceProvider.GetRequiredService<TestStateDbContext>().Database.EnsureCreatedAsync();
+            await setupScope.ServiceProvider.GetRequiredService<TestStateDbContext>().Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         var firstResult = new JobResult
         {
@@ -39,36 +39,36 @@ public sealed class SchedulingEfCoreStateStoreTests
             ScheduledTime = clock.GetUtcNow().AddMinutes(-5),
             IsMisfireRecovery = true
         };
-        await store.UpdateStateAsync("nightly", firstResult, default);
-        await store.SetCustomStateAsync("counter", new StateValue(7), TimeSpan.FromSeconds(5), default);
+        await store.UpdateStateAsync("nightly", firstResult, TestContext.Current.CancellationToken);
+        await store.SetCustomStateAsync("counter", new StateValue(7), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         tenantContext.TenantId = 2;
-        Assert.Null(await store.GetLastResultAsync("nightly", default));
-        Assert.Null(await store.GetCustomStateAsync<StateValue>("counter", default));
-        await store.SetCustomStateAsync("counter", new StateValue(99), null, default);
+        Assert.Null(await store.GetLastResultAsync("nightly", TestContext.Current.CancellationToken));
+        Assert.Null(await store.GetCustomStateAsync<StateValue>("counter", TestContext.Current.CancellationToken));
+        await store.SetCustomStateAsync("counter", new StateValue(99), null, TestContext.Current.CancellationToken);
 
         tenantContext.TenantId = 1;
-        var restored = await store.GetLastResultAsync("nightly", default);
+        var restored = await store.GetLastResultAsync("nightly", TestContext.Current.CancellationToken);
         Assert.NotNull(restored);
         Assert.Equal(503, restored.StatusCode);
         Assert.Equal("failed", restored.ErrorMessage);
         Assert.Equal(clock.GetUtcNow().AddMinutes(-5), restored.ScheduledTime);
         Assert.True(restored.IsMisfireRecovery);
-        Assert.Equal(7, (await store.GetCustomStateAsync<StateValue>("counter", default))?.Value);
+        Assert.Equal(7, (await store.GetCustomStateAsync<StateValue>("counter", TestContext.Current.CancellationToken))?.Value);
 
         clock.Advance(TimeSpan.FromSeconds(5));
-        Assert.Null(await store.GetCustomStateAsync<StateValue>("counter", default));
-        await store.RemoveCustomStateAsync("counter", default);
+        Assert.Null(await store.GetCustomStateAsync<StateValue>("counter", TestContext.Current.CancellationToken));
+        await store.RemoveCustomStateAsync("counter", TestContext.Current.CancellationToken);
 
         clock.Advance(TimeSpan.FromDays(8));
-        Assert.Null(await store.GetLastResultAsync("nightly", default));
+        Assert.Null(await store.GetLastResultAsync("nightly", TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task StateKeyIsUniqueWithinTenantScope()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var services = new ServiceCollection();
         services.AddDbContext<TestStateDbContext>(options => options.UseSqlite(connection));
         var tenantContext = new TestTenantContext(1);
@@ -76,7 +76,7 @@ public sealed class SchedulingEfCoreStateStoreTests
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestStateDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         var keyHash = new string('A', 64);
         context.Set<SchedulerStateRecord>().Add(new SchedulerStateRecord
@@ -88,7 +88,7 @@ public sealed class SchedulingEfCoreStateStoreTests
             ValueJson = "{}",
             UpdatedAt = DateTimeOffset.UtcNow
         });
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var duplicate = new SchedulerStateRecord
         {
@@ -100,7 +100,7 @@ public sealed class SchedulingEfCoreStateStoreTests
             UpdatedAt = DateTimeOffset.UtcNow
         };
         context.Set<SchedulerStateRecord>().Add(duplicate);
-        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
         context.Entry(duplicate).State = EntityState.Detached;
 
         // The foreign-tenant row must be written under tenant 2's own scope — the
@@ -115,10 +115,10 @@ public sealed class SchedulingEfCoreStateStoreTests
             ValueJson = "{\"value\":3}",
             UpdatedAt = DateTimeOffset.UtcNow
         });
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         tenantContext.TenantId = 1;
 
-        Assert.Equal(2, await context.Set<SchedulerStateRecord>().IgnoreQueryFilters().CountAsync());
+        Assert.Equal(2, await context.Set<SchedulerStateRecord>().IgnoreQueryFilters().CountAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class SchedulingEfCoreStateStoreTests
     {
         const string connectionString = "Data Source=SchedulerStateRace;Mode=Memory;Cache=Shared";
         await using var connection = new SqliteConnection(connectionString);
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var competingInsert = new CompetingSchedulerStateInsertInterceptor(connectionString);
         var services = new ServiceCollection();
         services.AddDbContext<TestStateDbContext>(options =>
@@ -137,13 +137,13 @@ public sealed class SchedulingEfCoreStateStoreTests
         await using (var setupScope = provider.CreateAsyncScope())
         {
             var context = setupScope.ServiceProvider.GetRequiredService<TestStateDbContext>();
-            await context.Database.EnsureCreatedAsync();
+            await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         }
 
         var store = provider.GetRequiredService<IStateStore>();
-        await store.SetCustomStateAsync("race", new StateValue(2), null, default);
+        await store.SetCustomStateAsync("race", new StateValue(2), null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(2, (await store.GetCustomStateAsync<StateValue>("race", default))?.Value);
+        Assert.Equal(2, (await store.GetCustomStateAsync<StateValue>("race", TestContext.Current.CancellationToken))?.Value);
     }
 
     [Fact]

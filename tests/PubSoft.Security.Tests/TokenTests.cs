@@ -26,8 +26,8 @@ public sealed class TokenTests
             RefreshBefore = TimeSpan.FromSeconds(10)
         });
 
-        Assert.Equal("token-a", await provider.GetTokenAsync("primary"));
-        Assert.Equal("token-a", await provider.GetTokenAsync("primary"));
+        Assert.Equal("token-a", await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
+        Assert.Equal("token-a", await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
         Assert.Equal(1, handler.RequestCount);
         Assert.Equal(TimeSpan.FromSeconds(120), cache.LastExpiry);
     }
@@ -46,7 +46,7 @@ public sealed class TokenTests
             Expiry = TimeSpan.FromHours(1),
         });
 
-        Assert.Null(await provider.GetTokenAsync("primary"));
+        Assert.Null(await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class TokenTests
             Expiry = TimeSpan.FromHours(1),
         });
 
-        Assert.Null(await provider.GetTokenAsync("primary"));
+        Assert.Null(await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -95,12 +95,12 @@ public sealed class TokenTests
             RefreshBefore = TimeSpan.FromMinutes(1)
         }, clock);
 
-        Assert.Equal("rotated", await provider.GetTokenAsync("primary"));
+        Assert.Equal("rotated", await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
         clock.Advance(TimeSpan.FromMinutes(8));
-        Assert.Equal("rotated", await provider.GetTokenAsync("primary"));
+        Assert.Equal("rotated", await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
         Assert.Equal(1, handler.RequestCount);
         clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal("rotated", await provider.GetTokenAsync("primary"));
+        Assert.Equal("rotated", await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
         Assert.Equal(2, handler.RequestCount);
     }
 
@@ -114,8 +114,8 @@ public sealed class TokenTests
             TokenPath = "data.token"
         });
 
-        Assert.Null(await provider.GetTokenAsync("missing"));
-        Assert.Null(await provider.GetTokenAsync("primary"));
+        Assert.Null(await provider.GetTokenAsync("missing", TestContext.Current.CancellationToken));
+        Assert.Null(await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
         Assert.Equal(1, handler.RequestCount);
     }
 
@@ -130,7 +130,7 @@ public sealed class TokenTests
             Url = endpoint
         }, logger: logger);
 
-        Assert.Null(await provider.GetTokenAsync("primary"));
+        Assert.Null(await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
 
         var log = string.Join(Environment.NewLine, logger.Entries);
         Assert.Contains("Token endpoint request failed.", log);
@@ -165,7 +165,7 @@ public sealed class TokenTests
             Url = "https://auth.test/token",
             Timeout = TimeSpan.FromMilliseconds(20)
         });
-        Assert.Null(await timeoutProvider.GetTokenAsync("primary"));
+        Assert.Null(await timeoutProvider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public sealed class TokenTests
         };
         request.EnableTokenUnauthorizedRetry();
 
-        using var response = await client.SendAsync(request, default);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, inner.RequestCount);
         Assert.Equal(["Bearer old", "Bearer new"], inner.AuthorizationValues);
@@ -217,7 +217,7 @@ public sealed class TokenTests
             Content = new StringContent("payload")
         };
 
-        using var response = await client.SendAsync(request, default);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(1, inner.RequestCount);
@@ -245,7 +245,7 @@ public sealed class TokenTests
             .SetTokenHeaderPrefix("Token ")
             .EnableTokenUnauthorizedRetry();
 
-        using var response = await client.SendAsync(request, default);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(["request", "request"], provider.RequestedKeys.Order().ToArray());
@@ -265,7 +265,7 @@ public sealed class TokenTests
         using var client = new HttpMessageInvoker(handler);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://service.test/");
 
-        using var response = await client.SendAsync(request, default);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, provider.GetCount);
@@ -289,7 +289,7 @@ public sealed class TokenTests
         using var client = new HttpMessageInvoker(handler);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://service.test/");
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(request, default));
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal(1, provider.GetCount);
         Assert.Equal(0, inner.RequestCount);
@@ -313,7 +313,7 @@ public sealed class TokenTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://service.test/")
             .EnableTokenUnauthorizedRetry();
 
-        using var response = await client.SendAsync(request, default);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(1, inner.RequestCount);
@@ -338,9 +338,9 @@ public sealed class TokenTests
         using var serviceProvider = services.BuildServiceProvider();
         var clientFactory = serviceProvider.GetRequiredService<IHttpClientFactory>();
 
-        using (var response = await clientFactory.CreateClient("first").GetAsync("https://service.test/first"))
+        using (var response = await clientFactory.CreateClient("first").GetAsync("https://service.test/first", TestContext.Current.CancellationToken))
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using (var response = await clientFactory.CreateClient("second").GetAsync("https://service.test/second"))
+        using (var response = await clientFactory.CreateClient("second").GetAsync("https://service.test/second", TestContext.Current.CancellationToken))
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         Assert.Equal(["first-key", "second-key"], tokenProvider.RequestedKeys.ToArray());
@@ -432,7 +432,7 @@ public sealed class TokenTests
             ConfigureRequest = request => request.Headers.TryAddWithoutValidation("X-Client-Assertion", "signed-jwt"),
         });
 
-        Assert.Equal("tok", await provider.GetTokenAsync("primary"));
+        Assert.Equal("tok", await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
         Assert.Equal("signed-jwt", handler.LastRequest!.Headers.GetValues("X-Client-Assertion").Single());
     }
 
@@ -446,7 +446,7 @@ public sealed class TokenTests
             Url = "https://auth.test/token",
         });
 
-        Assert.Null(await provider.GetTokenAsync("primary"));
+        Assert.Null(await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
     }
 
 
@@ -503,9 +503,9 @@ public sealed class TokenTests
         var providerA = CreateProvider(handler, cache, credential, distributedLock: distributedLock);
         var providerB = CreateProvider(handler, cache, credential, distributedLock: distributedLock);
 
-        var first = providerA.GetTokenAsync("primary");
-        await Task.Delay(50); // let A win the lock before B arrives
-        var second = await providerB.GetTokenAsync("primary");
+        var first = providerA.GetTokenAsync("primary", TestContext.Current.CancellationToken);
+        await Task.Delay(50, TestContext.Current.CancellationToken); // let A win the lock before B arrives
+        var second = await providerB.GetTokenAsync("primary", TestContext.Current.CancellationToken);
         var winner = await first;
 
         Assert.Equal("tok", winner);
@@ -545,8 +545,8 @@ public sealed class TokenTests
         var providerA = CreateProvider(handler, cache, credential, distributedLock: distributedLock);
         var providerB = CreateProvider(handler, cache, credential, distributedLock: distributedLock);
 
-        var first = providerA.GetTokenAsync("primary");
-        var second = providerB.GetTokenAsync("primary");
+        var first = providerA.GetTokenAsync("primary", TestContext.Current.CancellationToken);
+        var second = providerB.GetTokenAsync("primary", TestContext.Current.CancellationToken);
         var tokens = await Task.WhenAll(first, second);
 
         Assert.All(tokens, token => Assert.Equal("tok", token));

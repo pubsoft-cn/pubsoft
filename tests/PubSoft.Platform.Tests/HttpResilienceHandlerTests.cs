@@ -25,7 +25,7 @@ public sealed class HttpResilienceHandlerTests
         });
         using var client = new HttpClient(handler);
 
-        using var response = await client.GetAsync("https://service.test/status?secret=value");
+        using var response = await client.GetAsync("https://service.test/status?secret=value", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(2, inner.RequestCount);
@@ -42,7 +42,7 @@ public sealed class HttpResilienceHandlerTests
             Retry = new RetryPolicy { MaxRetries = 3, InitialDelay = TimeSpan.Zero }
         });
         using var unsafeClient = new HttpClient(unsafeHandler);
-        using var unsafeResponse = await unsafeClient.PostAsync("https://service.test/write", new StringContent("payload"));
+        using var unsafeResponse = await unsafeClient.PostAsync("https://service.test/write", new StringContent("payload"), TestContext.Current.CancellationToken);
 
         var bodyInner = new RecordingHandler(_ => Task.FromResult(
             new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
@@ -54,7 +54,7 @@ public sealed class HttpResilienceHandlerTests
         using var bodyResponse = await bodyClient.SendAsync(new HttpRequestMessage(HttpMethod.Get, "https://service.test/read")
         {
             Content = new StringContent("payload")
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, unsafeInner.RequestCount);
         Assert.Equal(1, bodyInner.RequestCount);
@@ -78,7 +78,7 @@ public sealed class HttpResilienceHandlerTests
         });
         using var timeoutClient = new HttpClient(timeoutHandler);
 
-        using var timeoutResponse = await timeoutClient.GetAsync("https://service.test/timeout");
+        using var timeoutResponse = await timeoutClient.GetAsync("https://service.test/timeout", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, timeoutResponse.StatusCode);
         Assert.Equal(2, timeoutInner.RequestCount);
 
@@ -110,14 +110,14 @@ public sealed class HttpResilienceHandlerTests
             },
             breaker));
 
-        using (var failed = await circuitClient.GetAsync("https://service.test/circuit"))
+        using (var failed = await circuitClient.GetAsync("https://service.test/circuit", TestContext.Current.CancellationToken))
             Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
-        await Task.Delay(30);
+        await Task.Delay(30, TestContext.Current.CancellationToken);
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(20));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => circuitClient.GetAsync(
             "https://service.test/circuit", cancellation.Token));
 
-        using var recovered = await circuitClient.GetAsync("https://service.test/circuit");
+        using var recovered = await circuitClient.GetAsync("https://service.test/circuit", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
         Assert.Equal(3, circuitInner.RequestCount);
     }
@@ -160,7 +160,7 @@ public sealed class HttpResilienceHandlerTests
         }));
 
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        using var response = await client.GetAsync("https://service.test/rate-limited");
+        using var response = await client.GetAsync("https://service.test/rate-limited", TestContext.Current.CancellationToken);
         var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -186,7 +186,7 @@ public sealed class HttpResilienceHandlerTests
             }
         }));
 
-        using var response = await client.GetAsync("https://service.test/unavailable");
+        using var response = await client.GetAsync("https://service.test/unavailable", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal(1, inner.RequestCount);
@@ -219,7 +219,7 @@ public sealed class HttpResilienceHandlerTests
             }
         }));
 
-        using var response = await client.GetAsync("https://service.test/unavailable");
+        using var response = await client.GetAsync("https://service.test/unavailable", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal(1, inner.RequestCount);
@@ -238,7 +238,7 @@ public sealed class HttpResilienceHandlerTests
             new HttpResilienceOptions { CircuitBreaker = rateLimitedBreaker.Options },
             rateLimitedBreaker));
 
-        using var rateLimited = await rateLimitedClient.GetAsync("https://service.test/rate-limited");
+        using var rateLimited = await rateLimitedClient.GetAsync("https://service.test/rate-limited", TestContext.Current.CancellationToken);
 
         Assert.Equal((HttpStatusCode)429, rateLimited.StatusCode);
         Assert.Equal(CircuitBreaker.State.Open, rateLimitedBreaker.GetState("service.test"));
@@ -253,7 +253,7 @@ public sealed class HttpResilienceHandlerTests
             new HttpResilienceOptions { CircuitBreaker = businessBreaker.Options },
             businessBreaker));
 
-        using var business = await businessClient.GetAsync("https://service.test/invalid");
+        using var business = await businessClient.GetAsync("https://service.test/invalid", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, business.StatusCode);
         Assert.Equal(CircuitBreaker.State.Closed, businessBreaker.GetState("service.test"));
@@ -285,7 +285,7 @@ public sealed class HttpResilienceHandlerTests
             },
             breaker));
 
-        await Assert.ThrowsAsync<TaskCanceledException>(() => client.GetAsync("https://service.test/overall-timeout"));
+        await Assert.ThrowsAsync<TaskCanceledException>(() => client.GetAsync("https://service.test/overall-timeout", TestContext.Current.CancellationToken));
 
         Assert.Equal(2, inner.RequestCount);
         Assert.Equal(CircuitBreaker.State.Open, breaker.GetState("service.test"));

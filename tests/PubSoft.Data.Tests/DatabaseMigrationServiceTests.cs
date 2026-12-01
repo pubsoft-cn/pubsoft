@@ -16,7 +16,7 @@ public sealed class DatabaseMigrationServiceTests
             [new RecordingMigrator("schema-1", events), new RecordingMigrator("schema-2", events)],
             [new RecordingSeeder("seed-1", events), new RecordingSeeder("seed-2", events)]);
 
-        await service.RunAsync();
+        await service.RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["schema-1", "schema-2", "seed-1", "seed-2"], events);
     }
@@ -29,7 +29,7 @@ public sealed class DatabaseMigrationServiceTests
             [new RecordingMigrator("schema-1", events), new FailingMigrator(events)],
             [new RecordingSeeder("seed", events)]);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RunAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RunAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(["schema-1", "schema-failed"], events);
     }
@@ -38,7 +38,7 @@ public sealed class DatabaseMigrationServiceTests
     public async Task EfCoreRegistrationRunsOnlyWhenMigrationServiceIsInvoked()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var events = new List<string>();
         var services = new ServiceCollection();
         services.AddDbContext<EmptyMigrationDbContext>(options => options.UseSqlite(connection));
@@ -51,7 +51,7 @@ public sealed class DatabaseMigrationServiceTests
         var migrationService = scope.ServiceProvider.GetRequiredService<IDatabaseMigrationService>();
 
         Assert.Empty(events);
-        await migrationService.RunAsync();
+        await migrationService.RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["seed"], events);
     }
 

@@ -32,7 +32,7 @@ public sealed class SchedulingHttpTests
             }
         });
 
-        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal(200, result.StatusCode);
@@ -48,8 +48,7 @@ public sealed class SchedulingHttpTests
         var handler = new RecordingHandler(HttpStatusCode.Unauthorized);
         var executor = CreateProbe(handler);
 
-        var result = await executor.ExecuteAsync(
-            CreateJob(new HttpExecutorConfig { Url = "https://service.test/probe" }), new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig { Url = "https://service.test/probe" }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal((int)HttpStatusCode.Unauthorized, result.StatusCode);
@@ -67,7 +66,7 @@ public sealed class SchedulingHttpTests
             Retry = new RetryPolicy { MaxRetries = 2, InitialDelay = TimeSpan.Zero }
         });
 
-        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal((int)HttpStatusCode.ServiceUnavailable, result.StatusCode);
@@ -89,7 +88,7 @@ public sealed class SchedulingHttpTests
             Timeout = TimeSpan.FromMilliseconds(20)
         });
 
-        var timeoutResult = await timeoutExecutor.ExecuteAsync(timeoutJob, new JobExecutionContext(default, false, null), default);
+        var timeoutResult = await timeoutExecutor.ExecuteAsync(timeoutJob, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(timeoutResult.Success);
         Assert.Equal("timeout", timeoutResult.ErrorMessage);
@@ -116,7 +115,7 @@ public sealed class SchedulingHttpTests
             Retry = new RetryPolicy { MaxRetries = 1, InitialDelay = TimeSpan.FromMilliseconds(30) }
         });
 
-        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal((int)HttpStatusCode.OK, result.StatusCode);
@@ -136,7 +135,7 @@ public sealed class SchedulingHttpTests
             Url = "https://service.test/action",
             Body = "{\"action\":true}",
             Retry = retry
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(defaultResult.Success);
         Assert.Equal(1, defaultHandler.RequestCount);
@@ -151,7 +150,7 @@ public sealed class SchedulingHttpTests
             Body = "{\"action\":true}",
             Retry = retry,
             AllowUnsafeRetries = true
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(optInResult.Success);
         Assert.Equal(2, optInHandler.RequestCount);
@@ -165,8 +164,8 @@ public sealed class SchedulingHttpTests
         var executor = CreateResilient(handler, new HttpExecutorOptions { CircuitFailureThreshold = 1 });
         var job = CreateJob(new HttpExecutorConfig { Url = "https://service.test/action" });
 
-        var first = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
-        var second = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var first = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+        var second = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(first.Success);
         Assert.Equal("circuit open", second.ErrorMessage);
@@ -197,13 +196,13 @@ public sealed class SchedulingHttpTests
             Options.Create(new HttpExecutorOptions()),
             breaker);
         var job = CreateJob(new HttpExecutorConfig { Url = "https://service.test/circuit" });
-        await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
-        await Task.Delay(30);
+        await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+        await Task.Delay(30, TestContext.Current.CancellationToken);
 
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(20));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), cancellation.Token));
 
-        var recovered = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var recovered = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
         Assert.True(recovered.Success);
         Assert.Equal(3, handler.RequestCount);
     }
@@ -215,7 +214,7 @@ public sealed class SchedulingHttpTests
         var executor = CreateProbe(handler);
         var job = CreateJob(new HttpExecutorConfig { Url = "https://user:password@service.test/action" });
 
-        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("Invalid HttpExecutorConfig", result.ErrorMessage);
@@ -238,7 +237,7 @@ public sealed class SchedulingHttpTests
         var executor = CreateProbe(handler);
         var job = CreateJob(new HttpExecutorConfig { Url = url });
 
-        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("Invalid HttpExecutorConfig", result.ErrorMessage);
@@ -255,7 +254,7 @@ public sealed class SchedulingHttpTests
         });
         var job = CreateJob(new HttpExecutorConfig { Url = "https://evil.test/x" });
 
-        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("Invalid HttpExecutorConfig", result.ErrorMessage);
@@ -278,8 +277,7 @@ public sealed class SchedulingHttpTests
             "https://corp.internal/c", // suffix wildcard covers the bare domain
         })
         {
-            var result = await executor.ExecuteAsync(
-                CreateJob(new HttpExecutorConfig { Url = url }), new JobExecutionContext(default, false, null), default);
+            var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig { Url = url }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
             Assert.True(result.Success, url);
         }
         Assert.Equal(3, handler.RequestCount);
@@ -339,8 +337,7 @@ public sealed class SchedulingHttpTests
             FollowRedirects = true,
         });
 
-        var result = await executor.ExecuteAsync(
-            CreateJob(new HttpExecutorConfig { Url = "https://api.example.com/start" }), new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig { Url = "https://api.example.com/start" }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("redirect target blocked", result.ErrorMessage);
@@ -355,8 +352,7 @@ public sealed class SchedulingHttpTests
             : new HttpResponseMessage(HttpStatusCode.OK));
         var executor = CreateProbe(handler, options: new HttpExecutorOptions { FollowRedirects = true });
 
-        var result = await executor.ExecuteAsync(
-            CreateJob(new HttpExecutorConfig { Url = "https://public.test/start" }), new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig { Url = "https://public.test/start" }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("redirect target blocked", result.ErrorMessage);
@@ -380,7 +376,7 @@ public sealed class SchedulingHttpTests
         {
             Url = "https://a.example.com/start",
             Token = new TokenRef { CredentialKey = "svc", HeaderName = "X-Service-Token" },
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal(2, handler.RequestCount);
@@ -403,7 +399,7 @@ public sealed class SchedulingHttpTests
             Url = "https://a.example.com/start",
             Body = "{}",
             Token = new TokenRef { CredentialKey = "svc", HeaderName = "X-Service-Token" },
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("Bearer secret-token", handler.TokenHeaders.ElementAt(1)); // same host keeps credential
@@ -416,8 +412,7 @@ public sealed class SchedulingHttpTests
         var handler = new RecordingHandler(_ => RedirectTo("https://a.example.com/loop"));
         var executor = CreateProbe(handler, options: new HttpExecutorOptions { FollowRedirects = true });
 
-        var result = await executor.ExecuteAsync(
-            CreateJob(new HttpExecutorConfig { Url = "https://a.example.com/loop" }), new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig { Url = "https://a.example.com/loop" }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("redirect limit exceeded", result.ErrorMessage);
@@ -516,7 +511,7 @@ public sealed class SchedulingHttpTests
         {
             Url = "https://a.example.com/start",
             Headers = { ["X-Custom-Key"] = "secret-value" },
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("secret-value", handler.CustomHeaders.ElementAt(0));
@@ -535,7 +530,7 @@ public sealed class SchedulingHttpTests
         {
             Url = "https://a.example.com/start",
             Headers = { ["X-Custom-Key"] = "secret-value" },
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("secret-value", handler.CustomHeaders.ElementAt(0));
@@ -554,7 +549,7 @@ public sealed class SchedulingHttpTests
         {
             Url = "https://a.example.com/start",
             Headers = { ["X-Custom-Key"] = "secret-value" },
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("secret-value", handler.CustomHeaders.ElementAt(0));
@@ -573,7 +568,7 @@ public sealed class SchedulingHttpTests
         {
             Url = "https://a.example.com/start",
             Headers = { ["X-Custom-Key"] = "secret-value" },
-        }), new JobExecutionContext(default, false, null), default);
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("secret-value", handler.CustomHeaders.ElementAt(0));
@@ -633,8 +628,7 @@ public sealed class SchedulingHttpTests
         });
         var executor = CreateResilient(handler, new HttpExecutorOptions { MaxResponseBytes = 64 });
 
-        var result = await executor.ExecuteAsync(
-            CreateJob(new HttpExecutorConfig { Url = "https://service.test/big" }), new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig { Url = "https://service.test/big" }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
     }
@@ -648,8 +642,7 @@ public sealed class SchedulingHttpTests
         });
         var executor = CreateResilient(handler, new HttpExecutorOptions { MaxResponseBytes = 64 });
 
-        var result = await executor.ExecuteAsync(
-            CreateJob(new HttpExecutorConfig { Url = "https://service.test/ok" }), new JobExecutionContext(default, false, null), default);
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig { Url = "https://service.test/ok" }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
     }

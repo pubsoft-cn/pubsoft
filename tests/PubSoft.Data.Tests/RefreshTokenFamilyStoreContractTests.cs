@@ -30,12 +30,12 @@ public sealed class RefreshTokenFamilyStoreContractTests
         await using var fixture = await SqliteSecurityFixture.CreateAsync();
         var store = fixture.CreateStore();
         var hash = await SaveTokenAsync(store, "ef-revoked");
-        var record = (await store.GetByHashAsync(hash))!;
+        var record = (await store.GetByHashAsync(hash, TestContext.Current.CancellationToken))!;
 
-        await store.RevokeFamilyAsync(record.FamilyId, DateTimeOffset.UtcNow.AddMinutes(5));
+        await store.RevokeFamilyAsync(record.FamilyId, DateTimeOffset.UtcNow.AddMinutes(5), TestContext.Current.CancellationToken);
 
-        Assert.Equal(RefreshConsumeResult.FamilyRevoked, await store.TryConsumeAsync(hash));
-        Assert.False((await store.GetByHashAsync(hash))!.Consumed);
+        Assert.Equal(RefreshConsumeResult.FamilyRevoked, await store.TryConsumeAsync(hash, TestContext.Current.CancellationToken));
+        Assert.False((await store.GetByHashAsync(hash, TestContext.Current.CancellationToken))!.Consumed);
     }
 
     private static async Task<string> SaveTokenAsync(IRefreshTokenFamilyStore store, string familyId)

@@ -24,7 +24,7 @@ public sealed class AuditLogWriterTests
             new AuditBusinessContext("Security", "PasswordReset", "User", "42", "alice", "via admin"),
             Actor: new AuditActorContext("7", "admin", true),
             Success: true,
-            Duration: TimeSpan.FromMilliseconds(150)));
+            Duration: TimeSpan.FromMilliseconds(150)), TestContext.Current.CancellationToken);
 
         var snapshot = Assert.Single(sink.Snapshots);
         Assert.Equal("Security", snapshot.Business.Category);
@@ -46,7 +46,7 @@ public sealed class AuditLogWriterTests
 
         await writer.WriteAsync(new AuditLogEntry(
             new AuditBusinessContext(Detail: "login"),
-            Metrics: new Dictionary<string, string> { ["retries"] = "2", ["ip"] = "10.0.0.1" }));
+            Metrics: new Dictionary<string, string> { ["retries"] = "2", ["ip"] = "10.0.0.1" }), TestContext.Current.CancellationToken);
 
         Assert.Equal("login | ip=10.0.0.1 retries=2", sink.Snapshots.Single().Business.Detail);
     }
@@ -59,7 +59,7 @@ public sealed class AuditLogWriterTests
 
         await writer.WriteAsync(new AuditLogEntry(
             new AuditBusinessContext(Category: "Login"),
-            Success: false));
+            Success: false), TestContext.Current.CancellationToken);
 
         var snapshot = sink.Snapshots.Single();
         Assert.False(snapshot.Success);
@@ -73,11 +73,11 @@ public sealed class AuditLogWriterTests
         var writer = new AuditLogWriter(sink);
         using var activity = new Activity("unit-test").Start();
 
-        await writer.WriteAsync(new AuditLogEntry(new AuditBusinessContext("Auth", "Login")));
+        await writer.WriteAsync(new AuditLogEntry(new AuditBusinessContext("Auth", "Login")), TestContext.Current.CancellationToken);
         Assert.Equal(activity.TraceId.ToHexString(), sink.Snapshots[^1].Request.TraceId);
 
         await writer.WriteAsync(new AuditLogEntry(
-            new AuditBusinessContext("Auth", "Login"), TraceId: "explicit-tid"));
+            new AuditBusinessContext("Auth", "Login"), TraceId: "explicit-tid"), TestContext.Current.CancellationToken);
         Assert.Equal("explicit-tid", sink.Snapshots[^1].Request.TraceId);
     }
 
@@ -85,7 +85,7 @@ public sealed class AuditLogWriterTests
     public async Task RegisteredWriterPersistsAuditLogRecord()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
 
         var services = new ServiceCollection();
         services.AddDbContext<TestDbContext>(options => options.UseSqlite(connection));
@@ -95,14 +95,14 @@ public sealed class AuditLogWriterTests
         await using var provider = services.BuildServiceProvider();
 
         var context = provider.GetRequiredService<TestDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         var writer = provider.GetRequiredService<IAuditLogWriter>();
         await writer.WriteAsync(new AuditLogEntry(
             new AuditBusinessContext("Auth", "MachineLogin", "Client", "svc-1"),
-            Actor: new AuditActorContext("svc-1", "billing-svc")));
+            Actor: new AuditActorContext("svc-1", "billing-svc")), TestContext.Current.CancellationToken);
 
-        var record = Assert.Single(await context.Set<AuditLogRecord>().AsNoTracking().ToListAsync());
+        var record = Assert.Single(await context.Set<AuditLogRecord>().AsNoTracking().ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("Auth", record.Category);
         Assert.Equal("MachineLogin", record.Action);
         Assert.Equal("svc-1", record.TargetId);

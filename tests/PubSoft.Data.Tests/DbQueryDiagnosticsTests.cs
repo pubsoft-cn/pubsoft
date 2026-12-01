@@ -18,19 +18,13 @@ public sealed class DbQueryDiagnosticsTests
             new DbQueryDiagnosticsOptions { SlowQueryThreshold = TimeSpan.FromMilliseconds(5) },
             logger);
 
-        await diagnostics.ExecuteAsync(
-            "load_user",
-            "SELECT * FROM Users WHERE Email = 'private@example.test'",
-            async _ =>
+        await diagnostics.ExecuteAsync("load_user", "SELECT * FROM Users WHERE Email = 'private@example.test'", async _ =>
             {
                 await Task.Delay(30);
                 return 1;
-            });
+            }, TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => diagnostics.ExecuteAsync<int>(
-            "save_user",
-            "UPDATE Users SET Token = 'secret-token'",
-            _ => throw new InvalidOperationException("sensitive database detail")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => diagnostics.ExecuteAsync<int>("save_user", "UPDATE Users SET Token = 'secret-token'", _ => throw new InvalidOperationException("sensitive database detail"), TestContext.Current.CancellationToken));
 
         var snapshot = diagnostics.GetSnapshot();
         Assert.Equal(2, snapshot.TotalQueries);
@@ -78,7 +72,7 @@ public sealed class DbQueryDiagnosticsTests
         });
 
         for (var index = 0; index < 100; index++)
-            await diagnostics.ExecuteAsync("read", $"SELECT {index}", _ => Task.FromResult(index));
+            await diagnostics.ExecuteAsync("read", $"SELECT {index}", _ => Task.FromResult(index), TestContext.Current.CancellationToken);
 
         var snapshot = diagnostics.GetSnapshot();
         Assert.Equal(100, snapshot.TotalQueries);

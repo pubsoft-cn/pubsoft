@@ -48,21 +48,21 @@ public sealed class DbFirstConfigProviderWaveTests
     public async Task DbHitThenCached()
     {
         var (c, p) = Build();
-        c.Items.Add(new E { K = "k1", V = "db" }); await c.SaveChangesAsync();
-        Assert.Equal("db", (await p.GetConfigAsync("k1"))!.V);
-        c.Items.First(x => x.K == "k1").V = "changed"; await c.SaveChangesAsync();
-        Assert.Equal("db", (await p.GetConfigAsync("k1"))!.V); // cache wins
+        c.Items.Add(new E { K = "k1", V = "db" }); await c.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("db", (await p.GetConfigAsync("k1", TestContext.Current.CancellationToken))!.V);
+        c.Items.First(x => x.K == "k1").V = "changed"; await c.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("db", (await p.GetConfigAsync("k1", TestContext.Current.CancellationToken))!.V); // cache wins
     }
 
     [Fact]
     public async Task InvalidateCacheRequeries()
     {
         var (c, p) = Build();
-        c.Items.Add(new E { K = "k1", V = "v1" }); await c.SaveChangesAsync();
-        await p.GetConfigAsync("k1");
-        c.Items.First(x => x.K == "k1").V = "v2"; await c.SaveChangesAsync();
+        c.Items.Add(new E { K = "k1", V = "v1" }); await c.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await p.GetConfigAsync("k1", TestContext.Current.CancellationToken);
+        c.Items.First(x => x.K == "k1").V = "v2"; await c.SaveChangesAsync(TestContext.Current.CancellationToken);
         p.InvalidateCache("k1");
-        Assert.Equal("v2", (await p.GetConfigAsync("k1"))!.V);
+        Assert.Equal("v2", (await p.GetConfigAsync("k1", TestContext.Current.CancellationToken))!.V);
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public sealed class DbFirstConfigProviderWaveTests
     {
         var (c, p) = Build();
         c.Items.AddRange(new E { K = "a", V = "1" }, new E { K = "b", V = "2" });
-        await c.SaveChangesAsync();
-        var all = await p.GetAllConfigsAsync();
+        await c.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var all = await p.GetAllConfigsAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, all.Count);
     }
 }

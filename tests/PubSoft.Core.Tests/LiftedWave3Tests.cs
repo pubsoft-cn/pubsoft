@@ -34,8 +34,8 @@ public sealed class LiftedWave3Tests
             },
         });
         var provider = new MachineTokenProvider(options);
-        var t1 = await provider.GetTokenAsync("default");
-        var t2 = await provider.GetTokenAsync("override");
+        var t1 = await provider.GetTokenAsync("default", TestContext.Current.CancellationToken);
+        var t2 = await provider.GetTokenAsync("override", TestContext.Current.CancellationToken);
         Assert.NotNull(t1); Assert.NotNull(t2); Assert.NotEqual(t1, t2);
     }
 

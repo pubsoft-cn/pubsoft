@@ -28,7 +28,7 @@ public sealed class CircuitIntegrationTests
         var http = new HttpClient(handler);
 
         // circuit-closed: inner gets hit, RecordFailure path
-        var r1 = await http.GetAsync("https://x.test/api");
+        var r1 = await http.GetAsync("https://x.test/api", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.InternalServerError, r1.StatusCode);
         var callsBefore = inner.Calls;
         Assert.True(callsBefore > 0);
@@ -37,7 +37,7 @@ public sealed class CircuitIntegrationTests
         breaker.RecordFailure("x.test"); // hits threshold → open
 
         // circuit-open: HttpRequestException before inner call
-        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("https://x.test/api"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("https://x.test/api", TestContext.Current.CancellationToken));
         Assert.Equal(callsBefore, inner.Calls); // inner NOT invoked
     }
 

@@ -62,7 +62,7 @@ public sealed class EncryptionMigratorWaveTests
     {
         var (ctx, anchor, enc) = await Open();
         await Seed(ctx, 1, "not-decryptable-possibly-legacy");   // ambiguous: plaintext or bad-key ciphertext
-        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx);
+        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, ct: TestContext.Current.CancellationToken);
         Assert.Equal(0, report.Rewritten);
         Assert.Equal(1, report.SkippedAmbiguous);
         Assert.Equal("not-decryptable-possibly-legacy", await Read(ctx, 1)); // original untouched
@@ -73,7 +73,7 @@ public sealed class EncryptionMigratorWaveTests
     {
         var (ctx, anchor, enc) = await Open();
         await Seed(ctx, 1, "real-plaintext");
-        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, treatUndecryptableAsPlaintext: true);
+        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, treatUndecryptableAsPlaintext: true, ct: TestContext.Current.CancellationToken);
         Assert.Equal(1, report.Rewritten);
         Assert.StartsWith("pubsoft:", await Read(ctx, 1));
         Assert.Equal("real-plaintext", enc.Decrypt((await Read(ctx, 1))!, System.Text.Encoding.UTF8.GetBytes("secret:value")).Plaintext);
@@ -85,7 +85,7 @@ public sealed class EncryptionMigratorWaveTests
         var (ctx, anchor, enc) = await Open();
         var legacyB64 = LegacyCbc("legacy", "legacy");
         await Seed(ctx, 1, legacyB64);
-        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx);
+        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, ct: TestContext.Current.CancellationToken);
         Assert.Equal(1, report.Rewritten);
         Assert.StartsWith("pubsoft:", await Read(ctx, 1));
     }
@@ -95,7 +95,7 @@ public sealed class EncryptionMigratorWaveTests
     {
         var (ctx, anchor, enc) = await Open();
         await Seed(ctx, 1, enc.Encrypt("done", System.Text.Encoding.UTF8.GetBytes("secret:value")));
-        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx);
+        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, ct: TestContext.Current.CancellationToken);
         Assert.Equal(0, report.Rewritten);
         Assert.Equal(0, report.SkippedAmbiguous);
     }
@@ -116,7 +116,7 @@ public sealed class EncryptionMigratorWaveTests
     {
         var (ctx, anchor, enc) = await Open();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, batchSize: 0));
+            () => new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, batchSize: 0, ct: TestContext.Current.CancellationToken));
     }
     [Fact]
     public async Task BrokenActiveKeyHaltsMigrationLoudly()
@@ -131,7 +131,7 @@ public sealed class EncryptionMigratorWaveTests
         // ciphertext requires the broken active key - the failure must halt the migration.
         await Seed(ctx, 1, LegacyCbc("legacy", "legacy"));
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new PubSoftEncryptionMigrator(broken).MigrateAsync(ctx));
+            () => new PubSoftEncryptionMigrator(broken).MigrateAsync(ctx, ct: TestContext.Current.CancellationToken));
         Assert.Contains("active key ring failed", ex.Message);
     }
 
@@ -141,10 +141,10 @@ public sealed class EncryptionMigratorWaveTests
         var enc = Service();
         var connStr = $"Data Source=migcmp{System.Guid.NewGuid():N};Mode=Memory;Cache=Shared";
         var anchor = new SqliteConnection(connStr);
-        await anchor.OpenAsync();
+        await anchor.OpenAsync(TestContext.Current.CancellationToken);
         var ctx = new CompositeCtx(new DbContextOptionsBuilder<CompositeCtx>().UseSqlite(connStr).Options, enc);
-        await ctx.Database.EnsureCreatedAsync();
-        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx);
+        await ctx.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, ct: TestContext.Current.CancellationToken);
         Assert.True(report.UnsupportedEncryptedColumns > 0, "composite-key encrypted columns must surface in the report");
     }
 

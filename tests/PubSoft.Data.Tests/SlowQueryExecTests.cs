@@ -36,7 +36,7 @@ public sealed class SlowQueryExecTests
     public async Task SlowQueryLogsWarningWhenOverThreshold()
     {
         var (ctx, log) = Setup(TimeSpan.FromTicks(-1)); // everything is "slow"
-        await ctx.Database.ExecuteSqlRawAsync("SELECT 1");
+        await ctx.Database.ExecuteSqlRawAsync("SELECT 1", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(log.Messages, m => m.Contains("SLOW QUERY"));
     }
 
@@ -52,7 +52,7 @@ public sealed class SlowQueryExecTests
     public async Task FastQueryDoesNotLogWhenUnderThreshold()
     {
         var (ctx, log) = Setup(TimeSpan.FromMinutes(5));
-        await ctx.Database.ExecuteSqlRawAsync("SELECT 1");
+        await ctx.Database.ExecuteSqlRawAsync("SELECT 1", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(log.Messages);
     }
 
@@ -61,7 +61,7 @@ public sealed class SlowQueryExecTests
     {
         var (ctx, log) = Setup(TimeSpan.FromTicks(-1));
         var sql = "SELECT " + new string(' ', 600) + "1"; // valid SQL > 500 chars
-        await ctx.Database.ExecuteSqlRawAsync(sql);
+        await ctx.Database.ExecuteSqlRawAsync(sql, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(log.Messages, m => m.Contains("...(truncated)"));
     }
 

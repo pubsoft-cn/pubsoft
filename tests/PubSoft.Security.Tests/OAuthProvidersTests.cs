@@ -36,7 +36,7 @@ public sealed class OAuthProvidersTests
             new FakeConfigProvider(new OAuthChannelConfig { AppId = "wx1", AppSecret = "s" }),
             new FakeAccessTokenProvider(), new HttpClient(http));
 
-        var result = await provider.ExchangeCodeAsync("wx1", "code1", OAuthChannelTypes.MiniProgram);
+        var result = await provider.ExchangeCodeAsync("wx1", "code1", OAuthChannelTypes.MiniProgram, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("oabc", result.OpenId);
@@ -53,7 +53,7 @@ public sealed class OAuthProvidersTests
             new FakeConfigProvider(new OAuthChannelConfig { AppId = "wx1", AppSecret = "s" }),
             new FakeAccessTokenProvider(), new HttpClient(http));
 
-        var result = await provider.ExchangeCodeAsync("wx1", "bad", OAuthChannelTypes.MiniProgram);
+        var result = await provider.ExchangeCodeAsync("wx1", "bad", OAuthChannelTypes.MiniProgram, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("invalid code", result.Message);
@@ -69,7 +69,7 @@ public sealed class OAuthProvidersTests
             new FakeConfigProvider(new OAuthChannelConfig { AppId = "corp1", AppSecret = "sec" }),
             new HttpClient(http));
 
-        var result = await provider.ExchangeCodeAsync("corp1", "code1");
+        var result = await provider.ExchangeCodeAsync("corp1", "code1", ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("zhangsan", result.UserId);
@@ -85,7 +85,7 @@ public sealed class OAuthProvidersTests
             new FakeConfigProvider(new OAuthChannelConfig { AppId = "ding1", AppSecret = "dingsec" }),
             new HttpClient(http));
 
-        var result = await provider.ExchangeCodeAsync("ding1", "dtcode");
+        var result = await provider.ExchangeCodeAsync("ding1", "dtcode", ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("doid", result.OpenId);
@@ -107,7 +107,7 @@ public sealed class OAuthProvidersTests
             new FakeConfigProvider(new OAuthChannelConfig { AppId = "gh1", AppSecret = "sec" }),
             new HttpClient(http));
 
-        var result = await provider.ExchangeCodeAsync("gh1", "code1");
+        var result = await provider.ExchangeCodeAsync("gh1", "code1", ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("12345", result.OpenId);
@@ -123,13 +123,13 @@ public sealed class OAuthProvidersTests
             new FakeConfigProvider(null), new HttpClient(http));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => provider.ExchangeCodeAsync("missing", "code"));
+            () => provider.ExchangeCodeAsync("missing", "code", ct: TestContext.Current.CancellationToken));
 
         var noSecret = new GitHubOAuthProvider(
             new FakeConfigProvider(new OAuthChannelConfig { AppId = "x", AppSecret = null }),
             new HttpClient(http));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => noSecret.ExchangeCodeAsync("x", "code"));
+            () => noSecret.ExchangeCodeAsync("x", "code", ct: TestContext.Current.CancellationToken));
         Assert.Equal(0, http.RequestCount);
     }
 
@@ -139,7 +139,7 @@ public sealed class OAuthProvidersTests
         var provider = new TwitterOAuthProvider(
             new FakeConfigProvider(null), new HttpClient(new StubHandler(Json("{}"))));
 
-        var missing = await provider.GetAuthorizeUrlAsync(new OAuthAuthorizeUrlRequest { AppId = "tw1" });
+        var missing = await provider.GetAuthorizeUrlAsync(new OAuthAuthorizeUrlRequest { AppId = "tw1" }, TestContext.Current.CancellationToken);
         Assert.False(missing.Success);
 
         var ok = await provider.GetAuthorizeUrlAsync(new OAuthAuthorizeUrlRequest
@@ -147,7 +147,7 @@ public sealed class OAuthProvidersTests
             AppId = "tw1",
             RedirectUri = "https://app.test/cb",
             CodeChallenge = "abc123",
-        });
+        }, TestContext.Current.CancellationToken);
         Assert.True(ok.Success);
         Assert.Contains("code_challenge=abc123", ok.AuthorizeUrl);
         Assert.Contains("code_challenge_method=S256", ok.AuthorizeUrl);
@@ -175,7 +175,7 @@ public sealed class OAuthProvidersTests
                 State = "st&ate#x",
                 Scope = "openid profile",
                 CodeChallenge = "abc123",
-            });
+            }, TestContext.Current.CancellationToken);
             Assert.True(result.Success, provider.GetType().Name);
             var queryIndex = result.AuthorizeUrl.IndexOf('?');
             var fragmentIndex = result.AuthorizeUrl.IndexOf('#');
@@ -224,7 +224,7 @@ public sealed class OAuthProvidersTests
             }),
             new HttpClient(http));
 
-        var result = await provider.ExchangeCodeAsync("ali1", "authcode");
+        var result = await provider.ExchangeCodeAsync("ali1", "authcode", ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("aloid", result.OpenId);
@@ -251,7 +251,7 @@ public sealed class OAuthProvidersTests
             }),
             new HttpClient(http));
 
-        var result = await provider.ExchangeCodeAsync("ali1", "authcode");
+        var result = await provider.ExchangeCodeAsync("ali1", "authcode", ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Contains("signature verification", result.Message);

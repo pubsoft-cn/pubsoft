@@ -38,35 +38,31 @@ public sealed class EfCoreTransactionExecutorTests
     public async Task ExecutorCommitsSingleContextOperation()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var context = CreateContext(connection);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
-        var result = await EfCoreTransactionExecutor.ExecuteInTransactionAsync(
-            context,
-            async (db, cancellationToken) =>
+        var result = await EfCoreTransactionExecutor.ExecuteInTransactionAsync(context, async (db, cancellationToken) =>
             {
                 db.Widgets.Add(new Widget { Id = 101, Name = "root" });
                 await db.SaveChangesAsync(cancellationToken);
                 return 7;
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(7, result);
-        Assert.Equal(1, await context.Widgets.CountAsync());
+        Assert.Equal(1, await context.Widgets.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task NestedCallJoinsRootTransactionAndRollsBackWithIt()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var context = CreateContext(connection);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         var nestedCalled = false;
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(
-            context,
-            async (db, cancellationToken) =>
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(context, async (db, cancellationToken) =>
             {
                 db.Widgets.Add(new Widget { Id = 102, Name = "root" });
                 await db.SaveChangesAsync(cancellationToken);
@@ -80,72 +76,63 @@ public sealed class EfCoreTransactionExecutorTests
                         throw new InvalidOperationException("force root rollback");
                     },
                     cancellationToken: cancellationToken);
-            }));
+            }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(nestedCalled);
-        Assert.Equal(0, await context.Widgets.CountAsync());
+        Assert.Equal(0, await context.Widgets.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task NestedCallCannotChangeIsolationLevel()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var context = CreateContext(connection);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(
-            context,
-            async (db, cancellationToken) => await EfCoreTransactionExecutor.ExecuteInTransactionAsync(
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(context, async (db, cancellationToken) => await EfCoreTransactionExecutor.ExecuteInTransactionAsync(
                 db,
                 (nestedDb, nestedCancellationToken) => Task.CompletedTask,
                 isolationLevel: DataIsolationLevel.Serializable,
-                cancellationToken: cancellationToken),
-            isolationLevel: DataIsolationLevel.ReadCommitted));
+                cancellationToken: cancellationToken), isolationLevel: DataIsolationLevel.ReadCommitted, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task NestedCallCannotSpanDbContexts()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var context = CreateContext(connection);
         await using var other = CreateContext(connection);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(
-            context,
-            async (db, cancellationToken) => await EfCoreTransactionExecutor.ExecuteInTransactionAsync(
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(context, async (db, cancellationToken) => await EfCoreTransactionExecutor.ExecuteInTransactionAsync(
                 other,
                 (nestedDb, nestedCancellationToken) => Task.CompletedTask,
-                cancellationToken: cancellationToken)));
+                cancellationToken: cancellationToken), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task ExecutorRejectsExistingDbContextTransaction()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var context = CreateContext(connection);
-        await context.Database.EnsureCreatedAsync();
-        await using var transaction = await context.Database.BeginTransactionAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(
-            context,
-            (db, cancellationToken) => Task.CompletedTask));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(context, (db, cancellationToken) => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task ExecutorRejectsAmbientTransactionScope()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var context = CreateContext(connection);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(
-            context,
-            (db, cancellationToken) => Task.CompletedTask));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EfCoreTransactionExecutor.ExecuteInTransactionAsync(context, (db, cancellationToken) => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken));
     }
 }

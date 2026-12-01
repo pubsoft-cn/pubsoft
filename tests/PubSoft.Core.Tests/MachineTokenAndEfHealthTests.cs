@@ -18,8 +18,8 @@ public sealed class MachineTokenAndEfHealthTests
         var provider = new MachineTokenProvider(Options());
         var claims = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
 
-        var first = await provider.GetTokenAsync("svc");
-        var second = await provider.GetTokenAsync("svc");
+        var first = await provider.GetTokenAsync("svc", TestContext.Current.CancellationToken);
+        var second = await provider.GetTokenAsync("svc", TestContext.Current.CancellationToken);
 
         Assert.Same(first, second);
         var jwt = claims.ReadJwtToken(first);
@@ -27,8 +27,8 @@ public sealed class MachineTokenAndEfHealthTests
         Assert.Equal("api", jwt.Audiences.Single());
         Assert.Equal("Machine", jwt.Claims.Single(c => c.Type == "caller_type").Value);
 
-        await provider.InvalidateAsync("svc");
-        var third = await provider.GetTokenAsync("svc");
+        await provider.InvalidateAsync("svc", TestContext.Current.CancellationToken);
+        var third = await provider.GetTokenAsync("svc", TestContext.Current.CancellationToken);
         Assert.NotSame(first, third);
     }
 
@@ -38,7 +38,7 @@ public sealed class MachineTokenAndEfHealthTests
         // Fail closed: an unknown key must not manufacture a valid signed token with empty
         // claims - that silently creates credentials the host never configured.
         var provider = new MachineTokenProvider(Options());
-        Assert.Null(await provider.GetTokenAsync("unknown"));
+        Assert.Null(await provider.GetTokenAsync("unknown", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class MachineTokenAndEfHealthTests
             AllowUnconfiguredCredentials = true,
         };
         var provider = new MachineTokenProvider(Microsoft.Extensions.Options.Options.Create(options));
-        var token = await provider.GetTokenAsync("unknown");
+        var token = await provider.GetTokenAsync("unknown", TestContext.Current.CancellationToken);
         var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token);
         Assert.DoesNotContain(jwt.Claims, c => c.Type == "caller_type");
     }
@@ -74,7 +74,7 @@ public sealed class MachineTokenAndEfHealthTests
 
         var tokenProvider = provider.GetRequiredService<ITokenProvider>();
         Assert.IsType<MachineTokenProvider>(tokenProvider);
-        var token = await tokenProvider.GetTokenAsync("svc");
+        var token = await tokenProvider.GetTokenAsync("svc", TestContext.Current.CancellationToken);
         var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token);
         Assert.Equal("Hwd", jwt.Issuer); // ordinal match with validator-side ValidIssuer
         Assert.Equal("Hwd", jwt.Audiences.Single());
@@ -107,7 +107,7 @@ public sealed class MachineTokenAndEfHealthTests
         services.AddPubSoftEfCoreHealthCheck<ProbeDb>();
         using var provider = services.BuildServiceProvider();
 
-        var result = await provider.GetRequiredService<IEnumerable<IAppHealthCheck>>().Single().CheckAsync();
+        var result = await provider.GetRequiredService<IEnumerable<IAppHealthCheck>>().Single().CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(AppHealthStatus.Healthy, result.Status);
     }

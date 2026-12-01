@@ -200,7 +200,7 @@ public sealed class RateLimitingMiddlewareTests
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, blocked.Response.StatusCode);
         blocked.Response.Body.Seek(0, SeekOrigin.Begin);
-        var body = await new StreamReader(blocked.Response.Body).ReadToEndAsync();
+        var body = await new StreamReader(blocked.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
         Assert.Contains("\"code\":429", body);
         Assert.DoesNotContain("rate_limit_exceeded", body);
     }
@@ -234,7 +234,7 @@ public sealed class RateLimitingMiddlewareTests
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, blocked.Response.StatusCode);
         blocked.Response.Body.Seek(0, SeekOrigin.Begin);
-        var body = await new StreamReader(blocked.Response.Body).ReadToEndAsync();
+        var body = await new StreamReader(blocked.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
         Assert.Contains("\"code\":429", body);
         Assert.DoesNotContain("rate_limit_exceeded", body);
     }

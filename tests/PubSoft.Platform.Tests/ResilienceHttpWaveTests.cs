@@ -44,7 +44,7 @@ public sealed class ResilienceHttpWaveTests
             Retry = new RetryPolicy { MaxRetries = 2, InitialDelay = TimeSpan.FromMilliseconds(1) },
         })
         { InnerHandler = inner };
-        var res = await new HttpClient(handler).GetAsync("https://x.test/api");
+        var res = await new HttpClient(handler).GetAsync("https://x.test/api", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal(2, inner.Calls);
     }
@@ -58,7 +58,7 @@ public sealed class ResilienceHttpWaveTests
             Retry = new RetryPolicy { MaxRetries = 1, InitialDelay = TimeSpan.FromMilliseconds(1) },
         })
         { InnerHandler = inner };
-        var res = await new HttpClient(handler).GetAsync("https://x.test/api");
+        var res = await new HttpClient(handler).GetAsync("https://x.test/api", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.InternalServerError, res.StatusCode);
         Assert.Equal(2, inner.Calls); // 1 attempt + 1 retry
     }
@@ -156,7 +156,7 @@ public sealed class NonRetryableWaveTests
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://service.test/exchange?code=once");
         request.MarkNonRetryable();
-        using var response = await client.SendAsync(request);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, attempts);
     }
@@ -183,7 +183,7 @@ public sealed class NonRetryableWaveTests
         };
         using var client = new HttpClient(handler);
 
-        using var response = await client.GetAsync("https://service.test/status");
+        using var response = await client.GetAsync("https://service.test/status", TestContext.Current.CancellationToken);
         Assert.Equal(2, attempts);
     }
 

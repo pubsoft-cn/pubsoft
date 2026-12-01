@@ -33,9 +33,9 @@ public sealed class OutboxTailWaveTests
     {
         using var ctx = Db();
         var pub = new EfCoreOutboxPublisher<Ctx>(ctx, PubSoft.Testing.TestIds.Shared);
-        var id = await pub.PublishAsync(new { orderId = 1 }, "tests.order-created.v1");
-        await ctx.SaveChangesAsync();
-        var saved = await ctx.Messages.FindAsync(id);
+        var id = await pub.PublishAsync(new { orderId = 1 }, "tests.order-created.v1", cancellationToken: TestContext.Current.CancellationToken);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var saved = await ctx.Messages.FindAsync(new object?[] { id }, TestContext.Current.CancellationToken);
         Assert.NotNull(saved);
         Assert.Equal(OutboxMessageStatus.Pending, saved!.Status);
         Assert.Equal(0, saved.AttemptCount);
@@ -50,9 +50,9 @@ public sealed class OutboxTailWaveTests
     {
         using var ctx = Db();
         var pub = new EfCoreOutboxPublisher<Ctx>(ctx, PubSoft.Testing.TestIds.Shared);
-        var id = await pub.PublishAsync(new { orderId = 1 }, "tests.order-created.v1", correlationId: "corr-42");
-        await ctx.SaveChangesAsync();
-        var saved = await ctx.Messages.FindAsync(id);
+        var id = await pub.PublishAsync(new { orderId = 1 }, "tests.order-created.v1", correlationId: "corr-42", cancellationToken: TestContext.Current.CancellationToken);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var saved = await ctx.Messages.FindAsync(new object?[] { id }, TestContext.Current.CancellationToken);
         Assert.Equal("corr-42", saved!.CorrelationId);
     }
 
@@ -71,9 +71,9 @@ public sealed class OutboxTailWaveTests
         using var activity = source.StartActivity("op");
         Assert.NotNull(activity);
 
-        var id = await pub.PublishAsync(new { orderId = 1 }, "tests.order-created.v1");
-        await ctx.SaveChangesAsync();
-        var saved = await ctx.Messages.FindAsync(id);
+        var id = await pub.PublishAsync(new { orderId = 1 }, "tests.order-created.v1", cancellationToken: TestContext.Current.CancellationToken);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var saved = await ctx.Messages.FindAsync(new object?[] { id }, TestContext.Current.CancellationToken);
         Assert.Equal(activity!.TraceId.ToString(), saved!.CorrelationId);
     }
 
@@ -84,9 +84,9 @@ public sealed class OutboxTailWaveTests
     {
         using var ctx = Db();
         var pub = new EfCoreOutboxPublisher<Ctx>(ctx, PubSoft.Testing.TestIds.Shared);
-        var id = await pub.PublishAsync(new OrderEvent { OrderId = 9 }, "orders.order-created.v1");
-        await ctx.SaveChangesAsync();
-        var saved = await ctx.Messages.FindAsync(id);
+        var id = await pub.PublishAsync(new OrderEvent { OrderId = 9 }, "orders.order-created.v1", cancellationToken: TestContext.Current.CancellationToken);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var saved = await ctx.Messages.FindAsync(new object?[] { id }, TestContext.Current.CancellationToken);
         Assert.NotNull(saved!.EventType);
         Assert.Equal("orders.order-created.v1", saved.EventType);
         Assert.Contains("OrderId", saved.PayloadJson); // default serializer keeps PascalCase
@@ -97,12 +97,10 @@ public sealed class OutboxTailWaveTests
     {
         using var ctx = Db();
         var pub = new EfCoreOutboxPublisher<Ctx>(ctx, PubSoft.Testing.TestIds.Shared);
-        var id = await pub.PublishAsync(
-            new OrderEvent { OrderId = 11 },
-            eventType: "orders.order-created.v1");
-        await ctx.SaveChangesAsync();
+        var id = await pub.PublishAsync(new OrderEvent { OrderId = 11 }, eventType: "orders.order-created.v1", cancellationToken: TestContext.Current.CancellationToken);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var saved = await ctx.Messages.FindAsync(id);
+        var saved = await ctx.Messages.FindAsync(new object?[] { id }, TestContext.Current.CancellationToken);
         Assert.Equal("orders.order-created.v1", saved!.EventType);
     }
 
@@ -118,9 +116,7 @@ public sealed class OutboxTailWaveTests
         using var ctx = Db();
         var pub = new EfCoreOutboxPublisher<Ctx>(ctx, PubSoft.Testing.TestIds.Shared);
 
-        await Assert.ThrowsAnyAsync<ArgumentException>(() => pub.PublishAsync(
-            new OrderEvent { OrderId = 12 },
-            eventType: eventType));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => pub.PublishAsync(new OrderEvent { OrderId = 12 }, eventType: eventType, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -129,9 +125,7 @@ public sealed class OutboxTailWaveTests
         using var ctx = Db();
         var pub = new EfCoreOutboxPublisher<Ctx>(ctx, PubSoft.Testing.TestIds.Shared);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => pub.PublishAsync(
-            new OrderEvent { OrderId = 13 },
-            eventType: new string('x', 257)));
+        await Assert.ThrowsAsync<ArgumentException>(() => pub.PublishAsync(new OrderEvent { OrderId = 13 }, eventType: new string('x', 257), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -147,10 +141,10 @@ public sealed class OutboxTailWaveTests
             PubSoft.Testing.TestIds.Shared,
             eventSerializer: serializer);
 
-        var id = await pub.PublishAsync(new OrderEvent { OrderId = 14 }, eventType: "orders.order-created.v1");
-        await ctx.SaveChangesAsync();
+        var id = await pub.PublishAsync(new OrderEvent { OrderId = 14 }, eventType: "orders.order-created.v1", cancellationToken: TestContext.Current.CancellationToken);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var saved = await ctx.Messages.FindAsync(id);
+        var saved = await ctx.Messages.FindAsync(new object?[] { id }, TestContext.Current.CancellationToken);
         Assert.Contains("\"orderId\"", saved!.PayloadJson);
         Assert.DoesNotContain("\"OrderId\"", saved.PayloadJson);
     }
@@ -160,7 +154,7 @@ public sealed class OutboxTailWaveTests
     {
         using var ctx = Db();
         var cleanup = new InboxRetentionCleanup<Ctx>(ctx);
-        var removed = await cleanup.DeleteProcessedBeforeAsync(TimeSpan.FromDays(1));
+        var removed = await cleanup.DeleteProcessedBeforeAsync(TimeSpan.FromDays(1), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(0, removed); // empty table → nothing removed
     }
 }

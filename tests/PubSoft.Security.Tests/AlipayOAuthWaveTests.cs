@@ -29,7 +29,7 @@ public sealed class AlipayOAuthWaveTests
     public async Task AuthorizeUrlEncodesParams()
     {
         var r = await P(null).GetAuthorizeUrlAsync(new OAuthAuthorizeUrlRequest
-        { AppId = "a&b", RedirectUri = "https://cb/?x=1", State = "s 1" });
+        { AppId = "a&b", RedirectUri = "https://cb/?x=1", State = "s 1" }, TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Contains("app_id=a%26b", r.AuthorizeUrl);
         Assert.Contains("redirect_uri=https%3a%2f%2fcb%2f%3fx%3d1", r.AuthorizeUrl.ToLowerInvariant());
@@ -40,10 +40,10 @@ public sealed class AlipayOAuthWaveTests
     [Fact]
     public async Task ResolveConfigThrowsOnEmptyAppId()
         => await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            P(null).ExchangeCodeAsync("  ", "code"));
+            P(null).ExchangeCodeAsync("  ", "code", ct: TestContext.Current.CancellationToken));
 
     [Fact]
     public async Task ResolveConfigThrowsOnMissingConfig()
         => await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            P(null).ExchangeCodeAsync("no-cfg", "code"));
+            P(null).ExchangeCodeAsync("no-cfg", "code", ct: TestContext.Current.CancellationToken));
 }

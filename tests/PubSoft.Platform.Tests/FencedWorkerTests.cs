@@ -30,8 +30,7 @@ public sealed class FencedExecutorTests
     {
         var executor = new FencedExecutor(new FakeFencedLock());
         FencedWorkContext? seen = null;
-        var ran = await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1),
-            (ctx, _) => { seen = ctx; return Task.CompletedTask; });
+        var ran = await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1), (ctx, _) => { seen = ctx; return Task.CompletedTask; }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(ran);
         Assert.Equal("k", seen!.LockKey);
         Assert.Equal(41, seen.FencingToken);
@@ -42,8 +41,7 @@ public sealed class FencedExecutorTests
     {
         var executor = new FencedExecutor(new InProcessDistributedLock());
         FencedWorkContext? seen = null;
-        await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1),
-            (ctx, _) => { seen = ctx; return Task.CompletedTask; });
+        await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1), (ctx, _) => { seen = ctx; return Task.CompletedTask; }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Null(seen!.FencingToken);
     }
 
@@ -52,11 +50,10 @@ public sealed class FencedExecutorTests
     {
         // no waitTimeout passed: the "try" contract skips a held lock instead of queueing
         var sharedLock = new InProcessDistributedLock();
-        await using var held = await sharedLock.AcquireAsync("k", TimeSpan.FromMinutes(1));
+        await using var held = await sharedLock.AcquireAsync("k", TimeSpan.FromMinutes(1), cancellationToken: TestContext.Current.CancellationToken);
         var executor = new FencedExecutor(sharedLock);
         var ran = false;
-        var acquired = await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1),
-            (_, _) => { ran = true; return Task.CompletedTask; });
+        var acquired = await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1), (_, _) => { ran = true; return Task.CompletedTask; }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(acquired);
         Assert.False(ran);
     }
@@ -65,13 +62,12 @@ public sealed class FencedExecutorTests
     public async Task ExplicitWaitTimeoutBlocksUntilReleased()
     {
         var sharedLock = new InProcessDistributedLock();
-        await using var held = await sharedLock.AcquireAsync("k", TimeSpan.FromMinutes(1));
+        await using var held = await sharedLock.AcquireAsync("k", TimeSpan.FromMinutes(1), cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(held);
         var executor = new FencedExecutor(sharedLock);
         var ran = false;
-        var attempt = executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1),
-            (_, _) => { ran = true; return Task.CompletedTask; }, TimeSpan.FromSeconds(5));
-        await Task.Delay(100); // still blocked while the other holder has the lock
+        var attempt = executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1), (_, _) => { ran = true; return Task.CompletedTask; }, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await Task.Delay(100, TestContext.Current.CancellationToken); // still blocked while the other holder has the lock
         Assert.False(attempt.IsCompleted);
         Assert.False(ran);
         await held.DisposeAsync();
@@ -84,11 +80,9 @@ public sealed class FencedExecutorTests
     {
         var sharedLock = new InProcessDistributedLock();
         var executor = new FencedExecutor(sharedLock);
-        await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1),
-            (_, _) => Task.CompletedTask);
+        await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1), (_, _) => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
         // re-acquisition succeeds immediately only if the first hold was released
-        var acquired = await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1),
-            (_, _) => Task.CompletedTask, TimeSpan.Zero);
+        var acquired = await executor.TryExecuteAsync("k", TimeSpan.FromMinutes(1), (_, _) => Task.CompletedTask, TimeSpan.Zero, TestContext.Current.CancellationToken);
         Assert.True(acquired);
     }
 }
@@ -112,8 +106,8 @@ public sealed class FencedWorkerTests
             o.RunOnStartup = true;
         });
         await using var sp = services.BuildServiceProvider();
-        await sp.GetServices<IHostedService>().OfType<FencedWorkerHostedService>().Single().StartAsync(CancellationToken.None);
-        var completed = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        await sp.GetServices<IHostedService>().OfType<FencedWorkerHostedService>().Single().StartAsync(TestContext.Current.CancellationToken);
+        var completed = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Same(tcs.Task, completed);
     }
 
@@ -147,8 +141,8 @@ public sealed class FencedWorkerTests
             o.RunOnStartup = true;
         });
         await using var sp = services.BuildServiceProvider();
-        await sp.GetServices<IHostedService>().OfType<FencedWorkerHostedService>().Single().StartAsync(CancellationToken.None);
-        var completed = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        await sp.GetServices<IHostedService>().OfType<FencedWorkerHostedService>().Single().StartAsync(TestContext.Current.CancellationToken);
+        var completed = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Same(tcs.Task, completed);
         Assert.True(calls >= 2);
     }

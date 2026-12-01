@@ -61,7 +61,7 @@ public sealed class MessagingContractTests
         var envelope = MessageEnvelope.Create(
             "id-2", "orders.created.v1", new OrderCreated(12, "accepted"), DateTimeOffset.UtcNow);
 
-        await dispatcher.DispatchAsync(envelope);
+        await dispatcher.DispatchAsync(envelope, TestContext.Current.CancellationToken);
 
         Assert.Equal(["first:12", "second:12"], calls);
     }
@@ -73,7 +73,7 @@ public sealed class MessagingContractTests
         var envelope = MessageEnvelope.Create(
             "id-3", "unregistered.event.v1", new OrderCreated(12, "accepted"), DateTimeOffset.UtcNow);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.DispatchAsync(envelope));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.DispatchAsync(envelope, TestContext.Current.CancellationToken));
     }
 
     [Fact]

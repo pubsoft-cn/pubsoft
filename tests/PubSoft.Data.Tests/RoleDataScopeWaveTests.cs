@@ -34,9 +34,9 @@ public sealed class RoleDataScopeWaveTests
         ctx.Set<RoleDataScope>().AddRange(
             new RoleDataScope(1, 1, "dept", 100, tenantId: 1),
             new RoleDataScope(2, 1, "site", 200, tenantId: 1));
-        await ctx.SaveChangesAsync();
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         var prov = new EfCoreRoleDataScopeProvider<Ctx>(ctx);
-        var dims = await prov.GetRoleScopesAsync(42, 1);
+        var dims = await prov.GetRoleScopesAsync(42, 1, TestContext.Current.CancellationToken);
         Assert.Equal(2, dims.Count);
     }
 
@@ -45,8 +45,8 @@ public sealed class RoleDataScopeWaveTests
     {
         using var ctx = Db();
         var prov = new EfCoreRoleDataScopeProvider<Ctx>(ctx);
-        Assert.Empty(await prov.GetRoleScopesAsync(0, 1));      // bad subjectId
-        Assert.Empty(await prov.GetRoleScopesAsync(1, 2));      // tenant mismatch (ctx tenant=1)
-        Assert.Empty(await prov.GetRoleScopesAsync(1, null));   // null tenant
+        Assert.Empty(await prov.GetRoleScopesAsync(0, 1, TestContext.Current.CancellationToken));      // bad subjectId
+        Assert.Empty(await prov.GetRoleScopesAsync(1, 2, TestContext.Current.CancellationToken));      // tenant mismatch (ctx tenant=1)
+        Assert.Empty(await prov.GetRoleScopesAsync(1, null, TestContext.Current.CancellationToken));   // null tenant
     }
 }

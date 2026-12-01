@@ -63,21 +63,21 @@ public sealed class EncryptionConverterWaveTests : IDisposable
         await using (var ctx = NewCtx())
         {
             ctx.Holders.Add(new SecretHolder { Id = 1, Secret = "plain-secret-value" });
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         string raw;
         await using (var cmd = _conn.CreateCommand())
         {
             cmd.CommandText = "SELECT Secret FROM Holders WHERE Id = 1";
-            raw = (string)(await cmd.ExecuteScalarAsync())!;
+            raw = (string)(await cmd.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
         }
         Assert.StartsWith("pubsoft:", raw);
         Assert.DoesNotContain("plain-secret-value", raw);
 
         await using (var ctx = NewCtx())
         {
-            var holder = await ctx.Holders.FindAsync(1L);
+            var holder = await ctx.Holders.FindAsync(new object?[] { 1L }, TestContext.Current.CancellationToken);
             Assert.Equal("plain-secret-value", holder!.Secret);
         }
     }

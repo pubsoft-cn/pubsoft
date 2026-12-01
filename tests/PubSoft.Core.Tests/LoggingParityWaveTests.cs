@@ -131,7 +131,7 @@ public sealed class LoggingParityWaveTests
         try
         {
             var sink = new RollingFileLogSink(dir, "app", timeProvider: time);
-            await WriteOne(sink, "hello");
+            await WriteOne(sink, "hello", TestContext.Current.CancellationToken);
 
             var files = RollFiles(dir, "app");
             Assert.Single(files);
@@ -151,9 +151,9 @@ public sealed class LoggingParityWaveTests
         try
         {
             var sink = new RollingFileLogSink(dir, "app", timeProvider: time);
-            await WriteOne(sink, "day-one");
+            await WriteOne(sink, "day-one", TestContext.Current.CancellationToken);
             time.Advance(TimeSpan.FromMinutes(2));
-            await WriteOne(sink, "day-two");
+            await WriteOne(sink, "day-two", TestContext.Current.CancellationToken);
 
             var files = RollFiles(dir, "app");
             Assert.Equal(["app-20261128.log", "app-20261129.log"], files);
@@ -171,9 +171,9 @@ public sealed class LoggingParityWaveTests
         try
         {
             var sink = new RollingFileLogSink(dir, "app", maxFileSizeBytes: 200, timeProvider: time);
-            await WriteOne(sink, new string('a', 150));
-            await WriteOne(sink, new string('b', 150));
-            await WriteOne(sink, new string('c', 150));
+            await WriteOne(sink, new string('a', 150), TestContext.Current.CancellationToken);
+            await WriteOne(sink, new string('b', 150), TestContext.Current.CancellationToken);
+            await WriteOne(sink, new string('c', 150), TestContext.Current.CancellationToken);
 
             var files = RollFiles(dir, "app");
             Assert.True(files.Length >= 2, $"expected a size roll, got {string.Join(",", files)}");
@@ -193,11 +193,11 @@ public sealed class LoggingParityWaveTests
         try
         {
             var sink = new RollingFileLogSink(dir, "app", retainedFileCountLimit: 2, timeProvider: time);
-            await WriteOne(sink, "day1");
+            await WriteOne(sink, "day1", TestContext.Current.CancellationToken);
             time.Advance(TimeSpan.FromDays(1));
-            await WriteOne(sink, "day2");
+            await WriteOne(sink, "day2", TestContext.Current.CancellationToken);
             time.Advance(TimeSpan.FromDays(1));
-            await WriteOne(sink, "day3");
+            await WriteOne(sink, "day3", TestContext.Current.CancellationToken);
 
             var files = RollFiles(dir, "app");
             Assert.Equal(["app-20261126.log", "app-20261127.log"], files);
@@ -213,11 +213,11 @@ public sealed class LoggingParityWaveTests
         try
         {
             var sink = new RollingFileLogSink(dir, "app", retainedFileAgeLimit: TimeSpan.FromDays(2), timeProvider: time);
-            await WriteOne(sink, "day1");
+            await WriteOne(sink, "day1", TestContext.Current.CancellationToken);
             time.Advance(TimeSpan.FromDays(1));
-            await WriteOne(sink, "day2");
+            await WriteOne(sink, "day2", TestContext.Current.CancellationToken);
             time.Advance(TimeSpan.FromDays(3));
-            await WriteOne(sink, "day5");
+            await WriteOne(sink, "day5", TestContext.Current.CancellationToken);
 
             var files = RollFiles(dir, "app");
             Assert.DoesNotContain("app-20261125.log", files);
@@ -234,12 +234,12 @@ public sealed class LoggingParityWaveTests
         try
         {
             var first = new RollingFileLogSink(dir, "app", maxFileSizeBytes: 200, timeProvider: time);
-            await WriteOne(first, new string('a', 150));
-            await WriteOne(first, new string('b', 150));
+            await WriteOne(first, new string('a', 150), TestContext.Current.CancellationToken);
+            await WriteOne(first, new string('b', 150), TestContext.Current.CancellationToken);
 
             // a fresh sink instance (process restart) must not overwrite the existing segments
             var second = new RollingFileLogSink(dir, "app", maxFileSizeBytes: 200, timeProvider: time);
-            await WriteOne(second, new string('c', 150));
+            await WriteOne(second, new string('c', 150), TestContext.Current.CancellationToken);
 
             var content = string.Concat(RollFiles(dir, "app").Select(f => File.ReadAllText(Path.Combine(dir, f))));
             Assert.Contains("aaa", content);

@@ -13,8 +13,8 @@ public sealed class HmacSignatureValidatorTests
         var timestamp = now.ToUnixTimeSeconds().ToString();
         var signature = HmacSignatureValidator.BuildSignature("secret", "POST", "/resource", timestamp, "nonce-1");
 
-        var first = await validator.ValidateAsync("app", signature, timestamp, "nonce-1", "POST", "/resource", null, null, "secret");
-        var second = await validator.ValidateAsync("app", signature, timestamp, "nonce-1", "POST", "/resource", null, null, "secret");
+        var first = await validator.ValidateAsync("app", signature, timestamp, "nonce-1", "POST", "/resource", null, null, "secret", TestContext.Current.CancellationToken);
+        var second = await validator.ValidateAsync("app", signature, timestamp, "nonce-1", "POST", "/resource", null, null, "secret", TestContext.Current.CancellationToken);
 
         Assert.True(first.IsValid);
         Assert.Equal("app", first.AppId);
@@ -43,8 +43,8 @@ public sealed class HmacSignatureValidatorTests
         var timestamp = now.ToUnixTimeSeconds().ToString();
         var validSignature = HmacSignatureValidator.BuildSignature("secret", "GET", "/", timestamp, "nonce");
 
-        var invalid = await validator.ValidateAsync("app", new string('0', 64), timestamp, "nonce", "GET", "/", null, null, "secret");
-        var valid = await validator.ValidateAsync("app", validSignature, timestamp, "nonce", "GET", "/", null, null, "secret");
+        var invalid = await validator.ValidateAsync("app", new string('0', 64), timestamp, "nonce", "GET", "/", null, null, "secret", TestContext.Current.CancellationToken);
+        var valid = await validator.ValidateAsync("app", validSignature, timestamp, "nonce", "GET", "/", null, null, "secret", TestContext.Current.CancellationToken);
 
         Assert.Equal("signature_mismatch", invalid.Error);
         Assert.True(valid.IsValid);
@@ -58,10 +58,10 @@ public sealed class HmacSignatureValidatorTests
         var currentTimestamp = now.ToUnixTimeSeconds().ToString();
         var expiredTimestamp = now.AddMinutes(-10).ToUnixTimeSeconds().ToString();
 
-        Assert.Equal("invalid_app_id", (await validator.ValidateAsync(" ", "sig", "1", "n", "GET", "/", null, null, "key")).Error);
-        Assert.Equal("invalid_nonce", (await validator.ValidateAsync("app", "sig", "1", " ", "GET", "/", null, null, "key")).Error);
-        Assert.Equal("invalid_signature", (await validator.ValidateAsync("app", "bad", currentTimestamp, "n", "GET", "/", null, null, "key")).Error);
-        Assert.Equal("timestamp_expired", (await validator.ValidateAsync("app", new string('0', 64), expiredTimestamp, "n", "GET", "/", null, null, "key")).Error);
+        Assert.Equal("invalid_app_id", (await validator.ValidateAsync(" ", "sig", "1", "n", "GET", "/", null, null, "key", TestContext.Current.CancellationToken)).Error);
+        Assert.Equal("invalid_nonce", (await validator.ValidateAsync("app", "sig", "1", " ", "GET", "/", null, null, "key", TestContext.Current.CancellationToken)).Error);
+        Assert.Equal("invalid_signature", (await validator.ValidateAsync("app", "bad", currentTimestamp, "n", "GET", "/", null, null, "key", TestContext.Current.CancellationToken)).Error);
+        Assert.Equal("timestamp_expired", (await validator.ValidateAsync("app", new string('0', 64), expiredTimestamp, "n", "GET", "/", null, null, "key", TestContext.Current.CancellationToken)).Error);
     }
 
     [Fact]
@@ -73,8 +73,8 @@ public sealed class HmacSignatureValidatorTests
         var bodyHash = HmacSignatureValidator.ComputeBodyHash("body"u8.ToArray());
         var signature = HmacSignatureValidator.BuildSignature("secret", "POST", "/", timestamp, "nonce", bodyHash: bodyHash);
 
-        Assert.True((await validator.ValidateAsync("app", signature, timestamp, "nonce", "POST", "/", null, bodyHash, "secret")).IsValid);
-        Assert.Equal("signature_mismatch", (await validator.ValidateAsync("app", signature, timestamp, "nonce-2", "POST", "/", null, "different", "secret")).Error);
+        Assert.True((await validator.ValidateAsync("app", signature, timestamp, "nonce", "POST", "/", null, bodyHash, "secret", TestContext.Current.CancellationToken)).IsValid);
+        Assert.Equal("signature_mismatch", (await validator.ValidateAsync("app", signature, timestamp, "nonce-2", "POST", "/", null, "different", "secret", TestContext.Current.CancellationToken)).Error);
     }
 
     [Fact]
@@ -85,9 +85,9 @@ public sealed class HmacSignatureValidatorTests
         var timestamp = now.ToUnixTimeSeconds().ToString();
         // 签名时带 query — 服务端同一 query 才放行
         var signature = HmacSignatureValidator.BuildSignature("secret", "GET", "/resource", timestamp, "n", queryString: "?a=1");
-        Assert.True((await validator.ValidateAsync("app", signature, timestamp, "n", "GET", "/resource", "?a=1", null, "secret")).IsValid);
+        Assert.True((await validator.ValidateAsync("app", signature, timestamp, "n", "GET", "/resource", "?a=1", null, "secret", TestContext.Current.CancellationToken)).IsValid);
         Assert.Equal("signature_mismatch",
-            (await validator.ValidateAsync("app", signature, timestamp, "n", "GET", "/resource", "?a=2", null, "secret")).Error);
+            (await validator.ValidateAsync("app", signature, timestamp, "n", "GET", "/resource", "?a=2", null, "secret", TestContext.Current.CancellationToken)).Error);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class HmacSignatureValidatorTests
         var timestamp = (now.ToUnixTimeSeconds() - skewSeconds).ToString();
         var signature = HmacSignatureValidator.BuildSignature("secret", "GET", "/", timestamp, "nonce-boundary");
 
-        var result = await validator.ValidateAsync("app", signature, timestamp, "nonce-boundary", "GET", "/", null, null, "secret");
+        var result = await validator.ValidateAsync("app", signature, timestamp, "nonce-boundary", "GET", "/", null, null, "secret", TestContext.Current.CancellationToken);
 
         Assert.False(result.IsValid);
         Assert.Equal("timestamp_expired", result.Error);

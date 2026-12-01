@@ -37,7 +37,7 @@ public sealed class WeChatOAuthWaveTests
     {
         var http = new Http2("""{"openid":"o1","unionid":"u1","session_key":"sk"}""");
         var p = new WeChatOAuthProvider(new Cfg(Conf), new TokenProvider(), new HttpClient(http));
-        var r = await p.ExchangeCodeAsync("wx1", "jc1", "MiniProgram");
+        var r = await p.ExchangeCodeAsync("wx1", "jc1", "MiniProgram", TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal("o1", r.OpenId);
         Assert.Equal("u1", r.UnionId);
@@ -50,7 +50,7 @@ public sealed class WeChatOAuthWaveTests
     {
         var http = new Http2("""{"openid":"o2","unionid":"u2","access_token":"t"}""");
         var p = new WeChatOAuthProvider(new Cfg(new OAuthChannelConfig { AppId = "wx2", AppSecret = "s", ChannelType = "Web" }), new TokenProvider(), new HttpClient(http));
-        var r = await p.ExchangeCodeAsync("wx2", "c1", "Web");
+        var r = await p.ExchangeCodeAsync("wx2", "c1", "Web", TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal("o2", r.OpenId);
         Assert.Contains("oauth2/access_token", http.Urls[0]);
@@ -60,7 +60,7 @@ public sealed class WeChatOAuthWaveTests
     public async Task ErrcodeFails()
     {
         var p = new WeChatOAuthProvider(new Cfg(Conf), new TokenProvider(), new HttpClient(new Http2("""{"errcode":40029,"errmsg":"invalid code"}""")));
-        var r = await p.ExchangeCodeAsync("wx1", "bad", "MiniProgram");
+        var r = await p.ExchangeCodeAsync("wx1", "bad", "MiniProgram", TestContext.Current.CancellationToken);
         Assert.False(r.Success);
         Assert.Contains("invalid code", r.Message);
     }

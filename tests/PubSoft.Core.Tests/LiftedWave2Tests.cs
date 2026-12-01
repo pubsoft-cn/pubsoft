@@ -188,8 +188,8 @@ public sealed class LiftedWave2Tests
             NullLogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider>.Instance,
             new HttpClient(new StubHttp(json)));
 
-        Assert.NotNull(await provider.ResolveSigningKeyAsync("k1"));
-        Assert.Null(await provider.ResolveSigningKeyAsync("missing"));
+        Assert.NotNull(await provider.ResolveSigningKeyAsync("k1", TestContext.Current.CancellationToken));
+        Assert.Null(await provider.ResolveSigningKeyAsync("missing", TestContext.Current.CancellationToken));
     }
 
     // ── ServiceDefaults / GatewayRateLimiting ──

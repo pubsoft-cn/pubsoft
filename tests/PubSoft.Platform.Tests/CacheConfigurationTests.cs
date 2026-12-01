@@ -51,7 +51,8 @@ public sealed class CacheConfigurationTests
 
     private sealed class RedisFactAttribute : FactAttribute
     {
-        public RedisFactAttribute()
+        public RedisFactAttribute([System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null, [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = 0)
+        : base(sourceFilePath, sourceLineNumber)
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PUBSOFT_REDIS")))
                 Skip = "Set PUBSOFT_REDIS to run Redis integration tests.";

@@ -14,7 +14,7 @@ public sealed class MonitoringTests
     {
         var check = CreateCheck(new MonitoringOptions(), new ThrowingHttpClientFactory());
 
-        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync());
+        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class MonitoringTests
 
         var check = CreateCheck(options, new TestHttpClientFactory(handler));
 
-        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync());
+        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class MonitoringTests
 
         var check = CreateCheck(options, new TestHttpClientFactory(handler));
 
-        Assert.Equal(ProbeHealth.Unreachable, await check.CheckAsync());
+        Assert.Equal(ProbeHealth.Unreachable, await check.CheckAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class MonitoringTests
 
         var check = CreateCheck(options, new TestHttpClientFactory(handler));
 
-        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync());
+        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class MonitoringTests
             ProbeTargets = ["https://probe.test/a", "https://probe.test/b", "https://probe.test/c"]
         }, new TestHttpClientFactory(handler));
 
-        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync());
+        Assert.Equal(ProbeHealth.Healthy, await check.CheckAsync(TestContext.Current.CancellationToken));
         Assert.Equal(3, peak);
     }
 

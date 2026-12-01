@@ -31,7 +31,7 @@ public sealed class DingTalkOAuthWaveTests
     public async Task ExchangeCallsGetuserinfoBycodeWithSignature()
     {
         var http = new Http2("""{"errcode":0,"user_info":{"openid":"o1","unionid":"u1","nick":"n"}}""");
-        var r = await P(http).ExchangeCodeAsync("dk1", "tmpcode");
+        var r = await P(http).ExchangeCodeAsync("dk1", "tmpcode", ct: TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal("o1", r.OpenId);
         Assert.Equal("u1", r.UnionId);
@@ -43,7 +43,7 @@ public sealed class DingTalkOAuthWaveTests
     [Fact]
     public async Task ErrcodeFails()
     {
-        var r = await P(new Http2("""{"errcode":40078,"errmsg":"invalid tmp_auth_code"}""")).ExchangeCodeAsync("dk1", "bad");
+        var r = await P(new Http2("""{"errcode":40078,"errmsg":"invalid tmp_auth_code"}""")).ExchangeCodeAsync("dk1", "bad", ct: TestContext.Current.CancellationToken);
         Assert.False(r.Success);
         Assert.Contains("invalid tmp_auth_code", r.Message);
     }
@@ -51,7 +51,7 @@ public sealed class DingTalkOAuthWaveTests
     [Fact]
     public async Task GetUserInfoIsUnsupportedByDesign()
     {
-        var r = await P(new Http2("{}")).GetUserInfoAsync("dk1", "at");
+        var r = await P(new Http2("{}")).GetUserInfoAsync("dk1", "at", TestContext.Current.CancellationToken);
         Assert.False(r.Success);
         Assert.Contains("ExchangeCodeAsync", r.Message ?? "");
     }

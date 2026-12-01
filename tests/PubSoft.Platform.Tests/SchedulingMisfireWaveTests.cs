@@ -22,7 +22,7 @@ public sealed class SchedulingMisfireWaveTests
         {
             DistributedLocking = true,
             Jobs = [Job(schedule: ScheduleMask.EveryMinute)]
-        }, scheduled);
+        }, scheduled, TestContext.Current.CancellationToken);
 
         var context = Assert.Single(executor.Contexts);
         Assert.Equal(scheduled, context.ScheduledTime);
@@ -42,7 +42,7 @@ public sealed class SchedulingMisfireWaveTests
         {
             DistributedLocking = true,
             Jobs = [Job(schedule: ScheduleMask.EveryMinute)]
-        }, new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        }, new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
 
         Assert.True(events.IndexOf("state") >= 0, $"missing state write: {string.Join(",", events)}");
         Assert.True(events.IndexOf("state") < events.IndexOf("release"),
@@ -57,18 +57,18 @@ public sealed class SchedulingMisfireWaveTests
         var options = MisfireOptions(ScheduleMasks.EveryMinutes(1), TimeSpan.FromMinutes(10));
         var baseline = new DateTimeOffset(2026, 11, 28, 0, 0, 30, TimeSpan.Zero);
 
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 0, 0, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
         executor.Clear();
-        await engine.RunDueJobsAsync(options, baseline);
+        await engine.RunDueJobsAsync(options, baseline, TestContext.Current.CancellationToken);
         Assert.Empty(executor.Contexts);
 
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 2, 30, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 2, 30, TimeSpan.Zero), TestContext.Current.CancellationToken);
 
         var context = Assert.Single(executor.Contexts);
         Assert.True(context.IsMisfireRecovery);
         Assert.Equal(new DateTimeOffset(2026, 11, 28, 0, 2, 0, TimeSpan.Zero), context.ScheduledTime);
 
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 2, 31, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 2, 31, TimeSpan.Zero), TestContext.Current.CancellationToken);
         Assert.Single(executor.Contexts);
     }
 
@@ -79,15 +79,15 @@ public sealed class SchedulingMisfireWaveTests
         var engine = CreateEngine(executor, new MemoryStateStore());
         var options = MisfireOptions(ScheduleMasks.EveryHours(1), TimeSpan.FromMinutes(45));
 
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 0, 0, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
         executor.Clear();
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 30, 0, TimeSpan.Zero));
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 5, 46, 0, TimeSpan.Zero));
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 5, 47, 0, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 30, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 5, 46, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 5, 47, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
 
         Assert.Empty(executor.Contexts);
 
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 6, 0, 0, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 6, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
         var context = Assert.Single(executor.Contexts);
         Assert.False(context.IsMisfireRecovery);
         Assert.Equal(new DateTimeOffset(2026, 11, 28, 6, 0, 0, TimeSpan.Zero), context.ScheduledTime);
@@ -100,11 +100,11 @@ public sealed class SchedulingMisfireWaveTests
         var engine = CreateEngine(executor, new MemoryStateStore());
         var options = MisfireOptions(ScheduleMasks.EveryHours(1), TimeSpan.FromHours(2));
 
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 0, 0, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
         executor.Clear();
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 30, 0, TimeSpan.Zero));
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 3, 0, 0, TimeSpan.Zero));
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 3, 0, 1, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 30, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 3, 0, 0, TimeSpan.Zero), TestContext.Current.CancellationToken);
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 3, 0, 1, TimeSpan.Zero), TestContext.Current.CancellationToken);
 
         var context = Assert.Single(executor.Contexts);
         Assert.False(context.IsMisfireRecovery);
@@ -118,7 +118,7 @@ public sealed class SchedulingMisfireWaveTests
         var engine = CreateEngine(executor, new ThrowingCustomStateStore());
         var options = MisfireOptions(ScheduleMasks.EveryMinutes(1), TimeSpan.FromMinutes(10));
 
-        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 2, 30, TimeSpan.Zero));
+        await engine.RunDueJobsAsync(options, new DateTimeOffset(2026, 11, 28, 0, 2, 30, TimeSpan.Zero), TestContext.Current.CancellationToken);
 
         Assert.Empty(executor.Contexts);
     }
@@ -146,17 +146,17 @@ public sealed class SchedulingMisfireWaveTests
         {
             MisfireWindow = TimeSpan.Zero,
             Jobs = [Job()]
-        }, DateTimeOffset.UtcNow));
+        }, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<OptionsValidationException>(() => engine.RunDueJobsAsync(new SchedulerOptions
         {
             DistributedLocking = true,
             DistributedLockLease = TimeSpan.Zero,
             Jobs = [Job()]
-        }, DateTimeOffset.UtcNow));
+        }, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<OptionsValidationException>(() => engine.RunDueJobsAsync(new SchedulerOptions
         {
             Jobs = [Job(misfirePolicy: (JobMisfirePolicy)99)]
-        }, DateTimeOffset.UtcNow));
+        }, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken));
     }
 
     [Fact]

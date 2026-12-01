@@ -32,8 +32,8 @@ public sealed class OutboxAuditSinkWaveTests
             new AuditBusinessContext("order", "created", "order-1", null),
             Success: true, StatusCode: 200, FailureCode: null, Duration: TimeSpan.FromMilliseconds(50),
             Changes: []);
-        await sink.WriteAsync(snap);
-        var msg = Assert.Single(await c.Messages.ToListAsync());
+        await sink.WriteAsync(snap, TestContext.Current.CancellationToken);
+        var msg = Assert.Single(await c.Messages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(OutboxAuditSnapshotSink<Ctx>.TargetModule, msg.TargetModule);
         Assert.Equal(OutboxAuditSnapshotSink<Ctx>.SnapshotEventType, msg.EventType);
         Assert.Contains("/api/orders", msg.PayloadJson); // snapshot serialized into payload
@@ -46,6 +46,6 @@ public sealed class OutboxAuditSinkWaveTests
         var c = new Ctx(new DbContextOptionsBuilder<Ctx>().UseSqlite("Data Source=:memory:").Options);
         c.Database.OpenConnection(); c.Database.EnsureCreated();
         var sink = new OutboxAuditSnapshotSink<Ctx>(c, new EfCoreOutboxPublisher<Ctx>(c, PubSoft.Testing.TestIds.Shared));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => sink.WriteAsync(null!).AsTask());
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sink.WriteAsync(null!, TestContext.Current.CancellationToken).AsTask());
     }
 }

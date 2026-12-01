@@ -46,7 +46,7 @@ public sealed class SaveParticipantDiscoveryTests
 
         coordinator.RegisterServiceParticipants([participant]);
         coordinator.RegisterServiceParticipants([participant]);
-        await coordinator.SaveAllAsync();
+        await coordinator.SaveAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, saves);
     }
@@ -56,7 +56,7 @@ public sealed class SaveParticipantDiscoveryTests
     {
         var saves = 0;
         var coordinator = new PubSoftRequestSaveChanges();
-        await coordinator.SaveAllAsync();
+        await coordinator.SaveAllAsync(TestContext.Current.CancellationToken);
 
         coordinator.RegisterServiceParticipants(
             [new DelegateSaveParticipant(_ => { saves++; return Task.FromResult(0); })]);

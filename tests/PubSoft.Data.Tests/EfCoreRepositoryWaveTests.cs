@@ -26,14 +26,14 @@ public sealed class EfCoreRepositoryWaveTests
     public async Task CrudRoundtrip()
     {
         var (c, r) = Repo();
-        var e = await r.InsertAsync(new E { Name = "a" }, autoSave: true);
+        var e = await r.InsertAsync(new E { Name = "a" }, autoSave: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(Guid.Empty, e.Id);
-        Assert.Equal("a", (await r.GetAsync(e.Id)).Name);
-        Assert.Null(await r.FindAsync(Guid.NewGuid()));
-        e.Name = "b"; await r.UpdateAsync(e, autoSave: true);
-        Assert.Equal("b", (await r.GetAsync(e.Id)).Name);
-        await r.DeleteAsync(e.Id, autoSave: true);
-        Assert.Empty(await c.Items.ToListAsync());
+        Assert.Equal("a", (await r.GetAsync(e.Id, TestContext.Current.CancellationToken)).Name);
+        Assert.Null(await r.FindAsync(Guid.NewGuid(), TestContext.Current.CancellationToken));
+        e.Name = "b"; await r.UpdateAsync(e, autoSave: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("b", (await r.GetAsync(e.Id, TestContext.Current.CancellationToken)).Name);
+        await r.DeleteAsync(e.Id, autoSave: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Empty(await c.Items.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -41,13 +41,13 @@ public sealed class EfCoreRepositoryWaveTests
     {
         var (c, r) = Repo();
         var es = Enumerable.Range(0, 3).Select(i => new E { Name = $"n{i}" }).ToList();
-        await r.InsertManyAsync(es, autoSave: true);
-        Assert.Equal(3, await c.Items.CountAsync());
+        await r.InsertManyAsync(es, autoSave: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(3, await c.Items.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
         foreach (var e in es) e.Name += "!";
-        await r.UpdateManyAsync(es, autoSave: true);
-        Assert.All(await c.Items.ToListAsync(), e => Assert.EndsWith("!", e.Name));
-        await r.DeleteAsync(es[0], autoSave: true);
-        Assert.Equal(2, await c.Items.CountAsync());
+        await r.UpdateManyAsync(es, autoSave: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.All(await c.Items.ToListAsync(cancellationToken: TestContext.Current.CancellationToken), e => Assert.EndsWith("!", e.Name));
+        await r.DeleteAsync(es[0], autoSave: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(2, await c.Items.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -59,14 +59,14 @@ public sealed class EfCoreRepositoryWaveTests
         var ds = await r.GetDbSetAsync();
         Assert.Same(c.Items, ds);
         ds.Add(new E { Name = "x" });
-        await r.SaveChangesAsync();
-        Assert.Equal(1, await c.Items.CountAsync());
+        await r.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1, await c.Items.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task GetAsyncMissingThrows()
     {
         var (_, r) = Repo();
-        await Assert.ThrowsAnyAsync<Exception>(() => r.GetAsync(Guid.NewGuid()));
+        await Assert.ThrowsAnyAsync<Exception>(() => r.GetAsync(Guid.NewGuid(), TestContext.Current.CancellationToken));
     }
 }

@@ -85,11 +85,11 @@ public sealed class SchedulingTests
             ]
         };
 
-        await engine.RunDueJobsAsync(options, now);
+        await engine.RunDueJobsAsync(options, now, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, executor.ExecutionCount);
         Assert.Equal(1, processor.ProcessCount);
-        Assert.True((await state.GetLastResultAsync("due", default))!.Success);
+        Assert.True((await state.GetLastResultAsync("due", TestContext.Current.CancellationToken))!.Success);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class SchedulingTests
                 .ToList()
         };
 
-        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow);
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
 
         Assert.Equal(8, executor.ExecutionCount);
         Assert.Equal(2, executor.MaximumConcurrency);
@@ -123,9 +123,9 @@ public sealed class SchedulingTests
             Jobs = [new ScheduledJob { Name = "job", ExecutorType = "throws", Schedule = ScheduleMask.EverySecond, ResultProcessors = ["after"] }]
         };
 
-        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow);
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
 
-        var result = await state.GetLastResultAsync("job", default);
+        var result = await state.GetLastResultAsync("job", TestContext.Current.CancellationToken);
         Assert.False(result!.Success);
         Assert.Equal("Job execution failed.", result.ErrorMessage);
         Assert.Equal(1, processor.ProcessCount);
@@ -175,10 +175,10 @@ public sealed class SchedulingTests
             ]
         };
 
-        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow);
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
 
         Assert.Equal(3, executor.ExecutionCount);
-        Assert.True((await state.GetLastResultAsync("job", default))!.Success);
+        Assert.True((await state.GetLastResultAsync("job", TestContext.Current.CancellationToken))!.Success);
     }
 
     [Fact]
@@ -200,10 +200,10 @@ public sealed class SchedulingTests
             ]
         };
 
-        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow);
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, executor.ExecutionCount);
-        Assert.False((await state.GetLastResultAsync("job", default))!.Success);
+        Assert.False((await state.GetLastResultAsync("job", TestContext.Current.CancellationToken))!.Success);
     }
 
     [Fact]
@@ -222,9 +222,9 @@ public sealed class SchedulingTests
         };
         var now = DateTimeOffset.UtcNow;
 
-        var first = engine.RunDueJobsAsync(options, now);
-        await Task.Delay(30); // let the first run acquire the job lock
-        await engine.RunDueJobsAsync(options, now.AddSeconds(1)); // skipped: overlap
+        var first = engine.RunDueJobsAsync(options, now, TestContext.Current.CancellationToken);
+        await Task.Delay(30, TestContext.Current.CancellationToken); // let the first run acquire the job lock
+        await engine.RunDueJobsAsync(options, now.AddSeconds(1), TestContext.Current.CancellationToken); // skipped: overlap
         Assert.Equal(1, executor.ExecutionCount);
 
         gate.SetResult();
@@ -253,9 +253,9 @@ public sealed class SchedulingTests
             ]
         };
 
-        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow);
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
 
-        var result = await state.GetLastResultAsync("job", default);
+        var result = await state.GetLastResultAsync("job", TestContext.Current.CancellationToken);
         Assert.False(result!.Success);
         Assert.Equal(408, result.StatusCode);
     }
@@ -275,8 +275,8 @@ public sealed class SchedulingTests
             Jobs = [new ScheduledJob { Name = "job", ExecutorType = "test", Schedule = ScheduleMask.EverySecond }]
         };
 
-        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow);
-        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow.AddSeconds(1));
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow.AddSeconds(1), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, executor.ExecutionCount);
     }
@@ -286,11 +286,11 @@ public sealed class SchedulingTests
     {
         var clock = new MutableTimeProvider(DateTimeOffset.Parse("2026-09-30T00:00:00Z"));
         var state = new MemoryStateStore(clock);
-        await state.SetCustomStateAsync("key", new Box { Value = 5 }, TimeSpan.FromMinutes(1), default);
+        await state.SetCustomStateAsync("key", new Box { Value = 5 }, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
 
         clock.Advance(TimeSpan.FromMinutes(1));
 
-        Assert.Null(await state.GetCustomStateAsync<Box>("key", default));
+        Assert.Null(await state.GetCustomStateAsync<Box>("key", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -298,8 +298,8 @@ public sealed class SchedulingTests
     {
         var state = new MemoryStateStore();
 
-        await Assert.ThrowsAsync<ArgumentException>(() => state.GetLastResultAsync(" ", default));
-        await Assert.ThrowsAsync<ArgumentException>(() => state.GetCustomStateAsync<Box>("\t", default));
+        await Assert.ThrowsAsync<ArgumentException>(() => state.GetLastResultAsync(" ", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentException>(() => state.GetCustomStateAsync<Box>("\t", TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -12,7 +12,7 @@ public sealed class MultiTenancyTests
     public async Task TenantModelNormalizesFieldsAndPersistsWithUniqueCodeConstraint()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<TenantDbContext>().UseSqlite(connection).Options;
         var tenant = new Tenant(1, " store-a ", " Store A ", "  Store Alpha  ");
         tenant.Update(" Updated Store ", null, "  tenant description  ");
@@ -20,12 +20,12 @@ public sealed class MultiTenancyTests
 
         await using (var context = new TenantDbContext(options))
         {
-            await context.Database.EnsureCreatedAsync();
+            await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             context.Tenants.Add(tenant);
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
             context.ChangeTracker.Clear();
 
-            var restored = await context.Tenants.SingleAsync();
+            var restored = await context.Tenants.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal("store-a", restored.Code);
             Assert.Equal("Updated Store", restored.Name);
             Assert.Equal("Updated Store", restored.DisplayName);
@@ -33,7 +33,7 @@ public sealed class MultiTenancyTests
             Assert.False(restored.IsEnabled);
 
             context.Tenants.Add(new Tenant(2, "store-a", "Duplicate"));
-            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
     }
 

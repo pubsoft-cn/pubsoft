@@ -23,12 +23,12 @@ public sealed class TokenDenylistTests
         var denylist = new MemoryTokenDenylist(timeProvider: clock);
         var id = TokenDenyIds.ForToken("compact.jwt.value");
 
-        Assert.False(await denylist.IsDeniedAsync(id));
-        await denylist.DenyAsync(new TokenDenyEntry(id, "subject-1", clock.GetUtcNow() + TimeSpan.FromMinutes(5), "logout"));
-        Assert.True(await denylist.IsDeniedAsync(id));
+        Assert.False(await denylist.IsDeniedAsync(id, TestContext.Current.CancellationToken));
+        await denylist.DenyAsync(new TokenDenyEntry(id, "subject-1", clock.GetUtcNow() + TimeSpan.FromMinutes(5), "logout"), TestContext.Current.CancellationToken);
+        Assert.True(await denylist.IsDeniedAsync(id, TestContext.Current.CancellationToken));
 
         clock.Advance(TimeSpan.FromMinutes(6));
-        Assert.False(await denylist.IsDeniedAsync(id));
+        Assert.False(await denylist.IsDeniedAsync(id, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public sealed class TokenDenylistTests
         var clock = new ManualClock();
         var denylist = new MemoryTokenDenylist(timeProvider: clock);
         var id = TokenDenyIds.ForToken("already.expired");
-        await denylist.DenyAsync(new TokenDenyEntry(id, null, clock.GetUtcNow() - TimeSpan.FromMinutes(1), null));
-        Assert.False(await denylist.IsDeniedAsync(id));
+        await denylist.DenyAsync(new TokenDenyEntry(id, null, clock.GetUtcNow() - TimeSpan.FromMinutes(1), null), TestContext.Current.CancellationToken);
+        Assert.False(await denylist.IsDeniedAsync(id, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -47,8 +47,8 @@ public sealed class TokenDenylistTests
         var clock = new ManualClock();
         var denylist = new MemoryTokenDenylist(maxEntries: 1, timeProvider: clock);
         var until = clock.GetUtcNow() + TimeSpan.FromMinutes(10);
-        await denylist.DenyAsync(new TokenDenyEntry("id-1", null, until, null));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => denylist.DenyAsync(new TokenDenyEntry("id-2", null, until, null)).AsTask());
+        await denylist.DenyAsync(new TokenDenyEntry("id-1", null, until, null), TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => denylist.DenyAsync(new TokenDenyEntry("id-2", null, until, null), TestContext.Current.CancellationToken).AsTask());
     }
 
     [Fact]
@@ -56,18 +56,18 @@ public sealed class TokenDenylistTests
     {
         var clock = new ManualClock();
         var denylist = new MemoryTokenDenylist(maxEntries: 1, timeProvider: clock);
-        await denylist.DenyAsync(new TokenDenyEntry("id-old", null, clock.GetUtcNow() + TimeSpan.FromMinutes(1), null));
+        await denylist.DenyAsync(new TokenDenyEntry("id-old", null, clock.GetUtcNow() + TimeSpan.FromMinutes(1), null), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(2));
-        await denylist.DenyAsync(new TokenDenyEntry("id-new", null, clock.GetUtcNow() + TimeSpan.FromMinutes(5), null));
-        Assert.True(await denylist.IsDeniedAsync("id-new"));
+        await denylist.DenyAsync(new TokenDenyEntry("id-new", null, clock.GetUtcNow() + TimeSpan.FromMinutes(5), null), TestContext.Current.CancellationToken);
+        Assert.True(await denylist.IsDeniedAsync("id-new", TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task InputBoundsAreEnforced()
     {
         var denylist = new MemoryTokenDenylist();
-        await Assert.ThrowsAsync<ArgumentException>(() => denylist.IsDeniedAsync(string.Empty).AsTask());
-        await Assert.ThrowsAsync<ArgumentException>(() => denylist.DenyAsync(new TokenDenyEntry(new string('x', 129), null, DateTimeOffset.UtcNow.AddMinutes(1), null)).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() => denylist.IsDeniedAsync(string.Empty, TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() => denylist.DenyAsync(new TokenDenyEntry(new string('x', 129), null, DateTimeOffset.UtcNow.AddMinutes(1), null), TestContext.Current.CancellationToken).AsTask());
         Assert.Throws<ArgumentException>(() => TokenDenyIds.ForToken(string.Empty));
     }
 

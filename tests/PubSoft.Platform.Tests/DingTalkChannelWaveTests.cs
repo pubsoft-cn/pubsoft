@@ -15,7 +15,7 @@ public sealed class DingTalkChannelWaveTests
     public async Task ErrorStatusWithSuccessShapedBodyIsFailure()
     {
         var channel = CreateChannel(HttpStatusCode.ServiceUnavailable, "{\"errcode\":0}");
-        var result = await channel.SendAsync(new NotificationMessage("c", source: "tests"));
+        var result = await channel.SendAsync(new NotificationMessage("c", source: "tests"), TestContext.Current.CancellationToken);
         Assert.False(result.Success);
     }
 
@@ -23,7 +23,7 @@ public sealed class DingTalkChannelWaveTests
     public async Task SuccessStatusWithVendorErrcodeIsSuccess()
     {
         var channel = CreateChannel(HttpStatusCode.OK, "{\"errcode\":0}");
-        var result = await channel.SendAsync(new NotificationMessage("c", source: "tests"));
+        var result = await channel.SendAsync(new NotificationMessage("c", source: "tests"), TestContext.Current.CancellationToken);
         Assert.True(result.Success);
     }
 
@@ -31,7 +31,7 @@ public sealed class DingTalkChannelWaveTests
     public async Task SuccessStatusWithVendorErrorIsFailure()
     {
         var channel = CreateChannel(HttpStatusCode.OK, "{\"errcode\":310000,\"errmsg\":\"bad\"}");
-        var result = await channel.SendAsync(new NotificationMessage("c", source: "tests"));
+        var result = await channel.SendAsync(new NotificationMessage("c", source: "tests"), TestContext.Current.CancellationToken);
         Assert.False(result.Success);
     }
 

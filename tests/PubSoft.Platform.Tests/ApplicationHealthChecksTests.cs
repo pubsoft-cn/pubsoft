@@ -17,10 +17,10 @@ public sealed class ApplicationHealthChecksTests
         };
         var aggregator = new HealthCheckAggregator(checks);
 
-        var results = await aggregator.CheckAllAsync();
+        var results = await aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["database", "queue", "storage"], results.Select(result => result.Name));
-        Assert.Equal(AppHealthStatus.Unhealthy, await aggregator.GetOverallStatusAsync());
+        Assert.Equal(AppHealthStatus.Unhealthy, await aggregator.GetOverallStatusAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -28,8 +28,8 @@ public sealed class ApplicationHealthChecksTests
     {
         var aggregator = new HealthCheckAggregator([]);
 
-        Assert.Empty(await aggregator.CheckAllAsync());
-        Assert.Equal(AppHealthStatus.Healthy, await aggregator.GetOverallStatusAsync());
+        Assert.Empty(await aggregator.CheckAllAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(AppHealthStatus.Healthy, await aggregator.GetOverallStatusAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class ApplicationHealthChecksTests
             new TestHealthCheck("queue", AppHealthCheckResult.Healthy())
         ]);
 
-        var results = await aggregator.CheckAllAsync();
+        var results = await aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, results.Count);
         Assert.Equal(AppHealthStatus.Unhealthy, results[0].Result.Status);
@@ -69,7 +69,7 @@ public sealed class ApplicationHealthChecksTests
 
         var aggregator = provider.GetRequiredService<HealthCheckAggregator>();
 
-        Assert.Equal(AppHealthStatus.Healthy, await aggregator.GetOverallStatusAsync());
+        Assert.Equal(AppHealthStatus.Healthy, await aggregator.GetOverallStatusAsync(TestContext.Current.CancellationToken));
     }
 
     private sealed class TestHealthCheck(string name, AppHealthCheckResult result) : IAppHealthCheck

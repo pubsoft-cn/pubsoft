@@ -40,13 +40,13 @@ public sealed class RefreshTokenFamilyStoreWaveTests
         var service = new RefreshTokenFamilyService(storeA, new RefreshTokenFamilyOptions { TokenLifetime = TimeSpan.FromMinutes(10) });
         var serviceB = new RefreshTokenFamilyService(storeB);
 
-        var issue = await service.IssueAsync("subject-int");
-        var rotated = await serviceB.RotateAsync(issue.Token); // rotate via the other instance
+        var issue = await service.IssueAsync("subject-int", TestContext.Current.CancellationToken);
+        var rotated = await serviceB.RotateAsync(issue.Token, TestContext.Current.CancellationToken); // rotate via the other instance
         Assert.Equal(RefreshRotationVerdict.Rotated, rotated.Verdict);
 
-        var replay = await service.RotateAsync(issue.Token); // replay on first instance
+        var replay = await service.RotateAsync(issue.Token, TestContext.Current.CancellationToken); // replay on first instance
         Assert.Equal(RefreshRotationVerdict.ReuseDetected, replay.Verdict);
-        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await serviceB.RotateAsync(rotated.NewToken!)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await serviceB.RotateAsync(rotated.NewToken!, TestContext.Current.CancellationToken)).Verdict);
     }
 
     [Fact]
@@ -57,13 +57,13 @@ public sealed class RefreshTokenFamilyStoreWaveTests
         var options = new RedisRefreshTokenFamilyStoreOptions { KeyPrefix = $"pubsoft:rtf:{Guid.NewGuid():N}:" };
         var service = new RefreshTokenFamilyService(new RedisRefreshTokenFamilyStore(mux, options));
 
-        var a = await service.IssueAsync("subject-rs");
-        var b = await service.IssueAsync("subject-rs");
-        var other = await service.IssueAsync("subject-other");
+        var a = await service.IssueAsync("subject-rs", TestContext.Current.CancellationToken);
+        var b = await service.IssueAsync("subject-rs", TestContext.Current.CancellationToken);
+        var other = await service.IssueAsync("subject-other", TestContext.Current.CancellationToken);
 
-        Assert.Equal(2, await service.RevokeSubjectAsync("subject-rs"));
-        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(a.Token)).Verdict);
-        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(b.Token)).Verdict);
-        Assert.Equal(RefreshRotationVerdict.Rotated, (await service.RotateAsync(other.Token)).Verdict);
+        Assert.Equal(2, await service.RevokeSubjectAsync("subject-rs", TestContext.Current.CancellationToken));
+        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(a.Token, TestContext.Current.CancellationToken)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.FamilyRevoked, (await service.RotateAsync(b.Token, TestContext.Current.CancellationToken)).Verdict);
+        Assert.Equal(RefreshRotationVerdict.Rotated, (await service.RotateAsync(other.Token, TestContext.Current.CancellationToken)).Verdict);
     }
 }

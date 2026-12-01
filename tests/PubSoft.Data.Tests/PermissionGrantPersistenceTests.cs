@@ -13,7 +13,7 @@ public sealed class PermissionGrantPersistenceTests
     public async Task EfProviderUnionsEnabledRoleGrantsAndExcludesDisabledOrForeignTenantRoles()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<PermissionDbContext>().UseSqlite(connection).Options;
         var catalog = new PermissionDefinitionRegistry(
         [
@@ -22,7 +22,7 @@ public sealed class PermissionGrantPersistenceTests
 
         await using (var seed = CreateContext(options, 7))
         {
-            await seed.Database.EnsureCreatedAsync();
+            await seed.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             seed.Roles.AddRange(
                 new PermissionRole(1, "reader"),
                 new PermissionRole(2, "editor"),
@@ -35,7 +35,7 @@ public sealed class PermissionGrantPersistenceTests
                 new PermissionGrantRecord(21, 1, "records", flags: (byte)PermissionFlags.Query),
                 new PermissionGrantRecord(22, 2, "records", flags: (byte)PermissionFlags.Modify),
                 new PermissionGrantRecord(23, 3, "records", flags: (byte)PermissionFlags.Delete));
-            await seed.SaveChangesAsync();
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // Foreign-tenant fixture rows go in under that tenant's own scope — the
@@ -45,105 +45,103 @@ public sealed class PermissionGrantPersistenceTests
             foreign.Roles.Add(new PermissionRole(4, "other-tenant", tenantId: 8));
             foreign.SubjectRoles.Add(new SubjectPermissionRole(14, 42, 4, tenantId: 8));
             foreign.Grants.Add(new PermissionGrantRecord(24, 4, "records", tenantId: 8, flags: (byte)PermissionFlags.Delete));
-            await foreign.SaveChangesAsync();
+            await foreign.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var context = CreateContext(options, 7);
         var provider = new EfCorePermissionGrantProvider<PermissionDbContext>(context);
-        var grants = await provider.GetGrantsAsync(42, 7);
+        var grants = await provider.GetGrantsAsync(42, 7, TestContext.Current.CancellationToken);
         var service = new PermissionAuthorizationService(catalog, provider);
 
         Assert.Equal(2, grants.Count);
-        Assert.True(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Query));
-        Assert.True(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Modify));
-        Assert.True(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Query | PermissionFlags.Modify));
-        Assert.False(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Delete));
-        Assert.False(await service.IsGrantedAsync(42, 8, "records", PermissionFlags.Query));
+        Assert.True(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Modify, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Query | PermissionFlags.Modify, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, 7, "records", PermissionFlags.Delete, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, 8, "records", PermissionFlags.Query, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task EfProviderRejectsResolutionOutsideItsTenantScope()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<PermissionDbContext>().UseSqlite(connection).Options;
         await using var context = CreateContext(options, 7);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         var provider = new EfCorePermissionGrantProvider<PermissionDbContext>(context);
 
-        Assert.Empty(await provider.GetGrantsAsync(42, 8));
+        Assert.Empty(await provider.GetGrantsAsync(42, 8, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task GrantManagerReplacesRoleGrantsAndAssignmentsForEvaluator()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<PermissionDbContext>().UseSqlite(connection).Options;
         await using var context = CreateContext(options, 7);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         context.Roles.Add(new PermissionRole(51, "operator"));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var manager = new EfCorePermissionGrantManager<PermissionDbContext>(context);
-        await manager.AssignSubjectRolesAsync(200, 7, [51]);
-        await manager.ReplaceRoleGrantsAsync(51, 7,
-        [
+        await manager.AssignSubjectRolesAsync(200, 7, [51], TestContext.Current.CancellationToken);
+        await manager.ReplaceRoleGrantsAsync(51, 7, [
             new PermissionGrantRecord(61, 51, "records", tenantId: 7,
                 flags: (byte)(PermissionFlags.Query | PermissionFlags.Modify)),
             new PermissionGrantRecord(62, 51, "records", tenantId: 7, customPermissionName: "export"),
             new PermissionGrantRecord(63, 51, "records", tenantId: 7, customPermissionName: "approve"),
             new PermissionGrantRecord(64, 51, "records", tenantId: 7, extensionFlags: 4)
-        ]);
-        await manager.ReplaceRoleGrantsAsync(51, 7,
-        [
+        ], TestContext.Current.CancellationToken);
+        await manager.ReplaceRoleGrantsAsync(51, 7, [
             new PermissionGrantRecord(61, 51, "records", tenantId: 7,
                 flags: (byte)(PermissionFlags.Query | PermissionFlags.Delete)),
             new PermissionGrantRecord(62, 51, "records", tenantId: 7, customPermissionName: "export"),
             new PermissionGrantRecord(63, 51, "records", tenantId: 7, customPermissionName: "approve"),
             new PermissionGrantRecord(64, 51, "records", tenantId: 7, extensionFlags: 4)
-        ]);
+        ], TestContext.Current.CancellationToken);
 
         var provider = new EfCorePermissionGrantProvider<PermissionDbContext>(context);
         var service = new PermissionAuthorizationService(
             new PermissionDefinitionRegistry([new TestPermissionDefinitionProvider()]), provider);
 
-        Assert.True(await service.IsGrantedAsync(200, 7, "records", PermissionFlags.Query));
-        Assert.True(await service.IsGrantedAsync(200, 7, "records", PermissionFlags.Delete));
-        Assert.False(await service.IsGrantedAsync(200, 7, "records", PermissionFlags.Modify));
-        Assert.True(await service.IsCustomPermissionGrantedAsync(200, 7, "records", "export"));
-        Assert.True(await service.IsCustomPermissionGrantedAsync(200, 7, "records", "approve"));
-        Assert.True(await service.IsExtensionPermissionGrantedAsync(200, 7, "records", 4));
-        Assert.Equal(4, await context.Grants.CountAsync(grant => grant.RoleId == 51));
+        Assert.True(await service.IsGrantedAsync(200, 7, "records", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsGrantedAsync(200, 7, "records", PermissionFlags.Delete, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(200, 7, "records", PermissionFlags.Modify, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsCustomPermissionGrantedAsync(200, 7, "records", "export", TestContext.Current.CancellationToken));
+        Assert.True(await service.IsCustomPermissionGrantedAsync(200, 7, "records", "approve", TestContext.Current.CancellationToken));
+        Assert.True(await service.IsExtensionPermissionGrantedAsync(200, 7, "records", 4, TestContext.Current.CancellationToken));
+        Assert.Equal(4, await context.Grants.CountAsync(grant => grant.RoleId == 51, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task ClientScopedRoleReplacementDoesNotRemoveAnotherClientsAssignmentsOrGrants()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<PermissionDbContext>().UseSqlite(connection).Options;
         await using var context = CreateContext(options, 7);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         context.Roles.AddRange(
             new PermissionRole(81, "reader", clientCode: "alpha"),
             new PermissionRole(82, "reader", clientCode: "beta"));
         context.Grants.AddRange(
             new PermissionGrantRecord(83, 81, "records", tenantId: 7, flags: (byte)PermissionFlags.Query),
             new PermissionGrantRecord(84, 82, "records", tenantId: 7, flags: (byte)PermissionFlags.Query));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var manager = new EfCorePermissionGrantManager<PermissionDbContext>(context);
-        await manager.AssignSubjectRolesAsync(200, 7, "alpha", [81]);
-        await manager.AssignSubjectRolesAsync(200, 7, "beta", [82]);
-        await manager.AssignSubjectRolesAsync(200, 7, "alpha", []);
+        await manager.AssignSubjectRolesAsync(200, 7, "alpha", [81], TestContext.Current.CancellationToken);
+        await manager.AssignSubjectRolesAsync(200, 7, "beta", [82], TestContext.Current.CancellationToken);
+        await manager.AssignSubjectRolesAsync(200, 7, "alpha", [], TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, await context.SubjectRoles.CountAsync(assignment => assignment.SubjectId == 200));
+        Assert.Equal(1, await context.SubjectRoles.CountAsync(assignment => assignment.SubjectId == 200, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("beta", await context.SubjectRoles
             .Where(assignment => assignment.SubjectId == 200)
             .Select(assignment => assignment.ClientCode)
-            .SingleAsync());
+            .SingleAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         var provider = new EfCorePermissionGrantProvider<PermissionDbContext>(context);
         var catalog = new PermissionDefinitionRegistry(
@@ -153,8 +151,8 @@ public sealed class PermissionGrantPersistenceTests
         ]);
         var service = new PermissionAuthorizationService(catalog, provider);
 
-        Assert.False(await service.IsGrantedAsync(200, 7, "alpha", "records", PermissionFlags.Query));
-        Assert.True(await service.IsGrantedAsync(200, 7, "beta", "records", PermissionFlags.Query));
+        Assert.False(await service.IsGrantedAsync(200, 7, "alpha", "records", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsGrantedAsync(200, 7, "beta", "records", PermissionFlags.Query, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -164,17 +162,17 @@ public sealed class PermissionGrantPersistenceTests
             new PermissionDefinitionRegistry([new TestPermissionDefinitionProvider("alpha")]),
             new LegacyGrantProvider());
 
-        Assert.False(await service.IsGrantedAsync(200, 7, "alpha", "records", PermissionFlags.Query));
+        Assert.False(await service.IsGrantedAsync(200, 7, "alpha", "records", PermissionFlags.Query, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task PermissionModuleMetadataPersistsByTenantAndClientWithoutBecomingAGrant()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<PermissionDbContext>().UseSqlite(connection).Options;
         await using var context = CreateContext(options, 7);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         context.Set<PermissionModule>().Add(new PermissionModule(
             91,
             "alpha",
@@ -183,35 +181,34 @@ public sealed class PermissionGrantPersistenceTests
             tenantId: 7,
             availableFlags: (byte)(PermissionFlags.Query | PermissionFlags.Custom),
             customPermissionsJson: "[\"export\"]"));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var metadata = await context.Set<PermissionModule>().SingleAsync();
+        var metadata = await context.Set<PermissionModule>().SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         var service = new PermissionAuthorizationService(
             new PermissionDefinitionRegistry([new TestPermissionDefinitionProvider("alpha")]),
             new EfCorePermissionGrantProvider<PermissionDbContext>(context));
 
         Assert.Equal("alpha", metadata.ClientCode);
         Assert.Equal("[\"export\"]", metadata.CustomPermissionsJson);
-        Assert.False(await service.IsGrantedAsync(200, 7, "alpha", "records", PermissionFlags.Query));
+        Assert.False(await service.IsGrantedAsync(200, 7, "alpha", "records", PermissionFlags.Query, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task GrantTableRejectsEmptyPermissionPayloads()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<PermissionDbContext>().UseSqlite(connection).Options;
         await using var context = CreateContext(options, 7);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         context.Roles.Add(new PermissionRole(51, "operator"));
         context.Grants.Add(new PermissionGrantRecord(71, 51, "records", flags: (byte)PermissionFlags.Query));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<SqliteException>(() => context.Database.ExecuteSqlRawAsync(
-            "UPDATE pubsoft_permission_grant SET Flags = 0 WHERE Id = 71"));
+        await Assert.ThrowsAsync<SqliteException>(() => context.Database.ExecuteSqlRawAsync("UPDATE pubsoft_permission_grant SET Flags = 0 WHERE Id = 71", cancellationToken: TestContext.Current.CancellationToken));
 
         var provider = new EfCorePermissionGrantProvider<PermissionDbContext>(context);
-        var grants = await provider.GetGrantsAsync(42, 7);
+        var grants = await provider.GetGrantsAsync(42, 7, TestContext.Current.CancellationToken);
         Assert.Empty(grants);
     }
 

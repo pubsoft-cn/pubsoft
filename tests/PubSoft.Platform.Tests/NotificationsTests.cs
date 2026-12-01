@@ -46,8 +46,8 @@ public sealed class NotificationsTests
         var message = CreateMessage("case-insensitive-channel");
 
         var results = await Task.WhenAll(
-            dispatcher.DispatchAsync("email", message),
-            dispatcher.DispatchAsync("EMAIL", message));
+            dispatcher.DispatchAsync("email", message, cancellationToken: TestContext.Current.CancellationToken),
+            dispatcher.DispatchAsync("EMAIL", message, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Single(results, result => result.Success && result.ProviderMessageId is null);
         Assert.Single(results, result => result.Success && result.ProviderMessageId == "suppressed-inflight");
@@ -66,8 +66,8 @@ public sealed class NotificationsTests
         var dispatcher = CreateDispatcher([channel]);
         var message = CreateMessage("retryable");
 
-        var failed = await dispatcher.DispatchAsync("sms", message);
-        var retried = await dispatcher.DispatchAsync("sms", message);
+        var failed = await dispatcher.DispatchAsync("sms", message, TestContext.Current.CancellationToken);
+        var retried = await dispatcher.DispatchAsync("sms", message, TestContext.Current.CancellationToken);
 
         Assert.False(failed.Success);
         Assert.True(retried.Success);
@@ -85,10 +85,10 @@ public sealed class NotificationsTests
             MaximumDeduplicationEntries = 1
         }, clock);
 
-        Assert.True((await dispatcher.DispatchAsync("push", CreateMessage("first"))).Success);
-        Assert.False((await dispatcher.DispatchAsync("push", CreateMessage("second"))).Success);
+        Assert.True((await dispatcher.DispatchAsync("push", CreateMessage("first"), TestContext.Current.CancellationToken)).Success);
+        Assert.False((await dispatcher.DispatchAsync("push", CreateMessage("second"), TestContext.Current.CancellationToken)).Success);
         clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.True((await dispatcher.DispatchAsync("push", CreateMessage("second"))).Success);
+        Assert.True((await dispatcher.DispatchAsync("push", CreateMessage("second"), TestContext.Current.CancellationToken)).Success);
         Assert.Equal(2, channel.SendCount);
     }
 
@@ -103,11 +103,11 @@ public sealed class NotificationsTests
         }, clock);
         var message = CreateMessage("slow-send");
 
-        Assert.True((await dispatcher.DispatchAsync("push", message)).Success);
+        Assert.True((await dispatcher.DispatchAsync("push", message, TestContext.Current.CancellationToken)).Success);
         clock.Advance(TimeSpan.FromSeconds(59));
-        Assert.Equal("suppressed", (await dispatcher.DispatchAsync("push", message)).ProviderMessageId);
+        Assert.Equal("suppressed", (await dispatcher.DispatchAsync("push", message, TestContext.Current.CancellationToken)).ProviderMessageId);
         clock.Advance(TimeSpan.FromSeconds(2));
-        Assert.True((await dispatcher.DispatchAsync("push", message)).Success);
+        Assert.True((await dispatcher.DispatchAsync("push", message, TestContext.Current.CancellationToken)).Success);
         Assert.Equal(2, channel.SendCount);
     }
 
@@ -118,7 +118,7 @@ public sealed class NotificationsTests
         var failure = new FakeChannel("b") { Result = NotificationResult.Fail("offline") };
         var dispatcher = CreateDispatcher([failure, success]);
 
-        var report = await dispatcher.DispatchToAllAsync(CreateMessage());
+        var report = await dispatcher.DispatchToAllAsync(CreateMessage(), TestContext.Current.CancellationToken);
 
         Assert.False(report.Succeeded);
         Assert.Equal(2, report.Results.Count);

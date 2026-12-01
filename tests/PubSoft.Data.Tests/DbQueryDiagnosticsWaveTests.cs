@@ -9,7 +9,7 @@ public sealed class DbQueryDiagnosticsWaveTests
     public async Task ExecuteAsyncCountsQueries()
     {
         var d = new DbQueryDiagnostics();
-        var r = await d.ExecuteAsync("read", "SELECT 1", _ => Task.FromResult(42));
+        var r = await d.ExecuteAsync("read", "SELECT 1", _ => Task.FromResult(42), TestContext.Current.CancellationToken);
         Assert.Equal(42, r);
         var snap = d.GetSnapshot();
         Assert.Equal(1, snap.TotalQueries);
@@ -23,7 +23,7 @@ public sealed class DbQueryDiagnosticsWaveTests
     {
         var d = new DbQueryDiagnostics();
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => d.ExecuteAsync<object>("write", "x", _ => throw new InvalidOperationException("boom")));
+            () => d.ExecuteAsync<object>("write", "x", _ => throw new InvalidOperationException("boom"), TestContext.Current.CancellationToken));
         var snap = d.GetSnapshot();
         Assert.Equal(1, snap.TotalErrors);
     }
@@ -32,7 +32,7 @@ public sealed class DbQueryDiagnosticsWaveTests
     public async Task ResetClearsStats()
     {
         var d = new DbQueryDiagnostics();
-        await d.ExecuteAsync("op", "sql", _ => Task.FromResult(1));
+        await d.ExecuteAsync("op", "sql", _ => Task.FromResult(1), TestContext.Current.CancellationToken);
         d.Reset();
         Assert.Equal(0, d.GetSnapshot().TotalQueries);
     }
@@ -48,7 +48,7 @@ public sealed class DbQueryDiagnosticsWaveTests
     public async Task DisabledSkipsTracking()
     {
         var d = new DbQueryDiagnostics(new DbQueryDiagnosticsOptions { Enabled = false });
-        await d.ExecuteAsync("op", "sql", _ => Task.FromResult(1));
+        await d.ExecuteAsync("op", "sql", _ => Task.FromResult(1), TestContext.Current.CancellationToken);
         Assert.Equal(0, d.GetSnapshot().TotalQueries);
     }
 }

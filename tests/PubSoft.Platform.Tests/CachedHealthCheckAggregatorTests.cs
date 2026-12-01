@@ -11,13 +11,13 @@ public sealed class CachedHealthCheckAggregatorTests
         var check = new BlockingHealthCheck(AppHealthCheckResult.Healthy());
         var aggregator = new CachedHealthCheckAggregator([check]);
 
-        var first = aggregator.CheckAllAsync();
+        var first = aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
         await check.Started.Task;
-        var second = aggregator.CheckAllAsync();
+        var second = aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
         check.Release.TrySetResult();
 
         await Task.WhenAll(first, second);
-        await aggregator.CheckAllAsync();
+        await aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, check.CallCount);
     }
@@ -33,14 +33,14 @@ public sealed class CachedHealthCheckAggregatorTests
             unhealthyCacheDuration: TimeSpan.FromSeconds(1),
             timeProvider: clock);
 
-        Assert.Equal(AppHealthStatus.Unhealthy, await aggregator.GetOverallStatusAsync());
+        Assert.Equal(AppHealthStatus.Unhealthy, await aggregator.GetOverallStatusAsync(TestContext.Current.CancellationToken));
         check.Result = AppHealthCheckResult.Healthy();
         clock.Advance(TimeSpan.FromSeconds(2));
-        Assert.Equal(AppHealthStatus.Healthy, await aggregator.GetOverallStatusAsync());
+        Assert.Equal(AppHealthStatus.Healthy, await aggregator.GetOverallStatusAsync(TestContext.Current.CancellationToken));
 
         check.Result = AppHealthCheckResult.Unhealthy("offline again");
         aggregator.InvalidateCache();
-        Assert.Equal(AppHealthStatus.Unhealthy, await aggregator.GetOverallStatusAsync());
+        Assert.Equal(AppHealthStatus.Unhealthy, await aggregator.GetOverallStatusAsync(TestContext.Current.CancellationToken));
         Assert.Equal(3, check.CallCount);
     }
 
@@ -49,13 +49,13 @@ public sealed class CachedHealthCheckAggregatorTests
     {
         var check = new BlockingHealthCheck(AppHealthCheckResult.Healthy());
         var aggregator = new CachedHealthCheckAggregator([check]);
-        var refresh = aggregator.CheckAllAsync();
+        var refresh = aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
         await check.Started.Task;
 
         aggregator.InvalidateCache();
         check.Release.TrySetResult();
         await refresh;
-        await aggregator.CheckAllAsync();
+        await aggregator.CheckAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, check.CallCount);
     }

@@ -156,10 +156,10 @@ public sealed class AuthorizationCatalogTests
         ]);
         var service = new PermissionAuthorizationService(catalog, provider);
 
-        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query));
-        Assert.False(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Modify));
-        Assert.False(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query | PermissionFlags.Modify));
-        Assert.False(await service.IsGrantedAsync(42, 7, "missing", PermissionFlags.Query));
+        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Modify, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query | PermissionFlags.Modify, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, 7, "missing", PermissionFlags.Query, TestContext.Current.CancellationToken));
         Assert.Equal((42, (long?)7), (provider.LastSubjectId, provider.LastTenantId));
     }
 
@@ -175,10 +175,10 @@ public sealed class AuthorizationCatalogTests
         var provider = new TestGrantProvider([new PermissionGrant(null, "users", PermissionFlags.Query)]);
         var service = new PermissionAuthorizationService(catalog, provider);
 
-        Assert.False(await service.IsGrantedAsync(0, null, "users", PermissionFlags.Query));
-        Assert.False(await service.IsGrantedAsync(42, 0, "users", PermissionFlags.Query));
-        Assert.False(await service.IsGrantedAsync(42, null, "users", PermissionFlags.None));
-        Assert.False(await service.IsGrantedAsync(42, null, "users", PermissionFlags.Delete));
+        Assert.False(await service.IsGrantedAsync(0, null, "users", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, 0, "users", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, null, "users", PermissionFlags.None, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, null, "users", PermissionFlags.Delete, TestContext.Current.CancellationToken));
         Assert.Equal(0, provider.CallCount);
     }
 
@@ -228,11 +228,11 @@ public sealed class AuthorizationCatalogTests
         customPermissions.Add("delete");
         var service = new PermissionAuthorizationService(catalog, provider);
 
-        Assert.True(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "export"));
-        Assert.False(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "Export"));
-        Assert.False(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "delete"));
-        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 4));
-        Assert.False(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 8));
+        Assert.True(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "export", TestContext.Current.CancellationToken));
+        Assert.False(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "Export", TestContext.Current.CancellationToken));
+        Assert.False(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "delete", TestContext.Current.CancellationToken));
+        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 4, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 8, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -251,9 +251,9 @@ public sealed class AuthorizationCatalogTests
         ]);
         var service = new PermissionAuthorizationService(catalog, provider);
 
-        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query));
-        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Modify));
-        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query | PermissionFlags.Modify));
+        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Modify, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query | PermissionFlags.Modify, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -283,11 +283,11 @@ public sealed class AuthorizationCatalogTests
         ]);
         var service = new PermissionAuthorizationService(catalog, provider);
 
-        Assert.True(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "export"));
-        Assert.True(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "archive"));
-        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 4));
-        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 8));
-        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 4 | 8));
+        Assert.True(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "export", TestContext.Current.CancellationToken));
+        Assert.True(await service.IsCustomPermissionGrantedAsync(42, 7, "users", "archive", TestContext.Current.CancellationToken));
+        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 4, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 8, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsExtensionPermissionGrantedAsync(42, 7, "users", 4 | 8, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -313,9 +313,9 @@ public sealed class AuthorizationCatalogTests
         ]);
         var service = new PermissionAuthorizationService(catalog, provider);
 
-        Assert.True(await service.IsGrantedAsync(42, null, "users", PermissionFlags.Query));
-        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query));
-        Assert.False(await service.IsGrantedAsync(42, 8, "users", PermissionFlags.Query));
+        Assert.True(await service.IsGrantedAsync(42, null, "users", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.True(await service.IsGrantedAsync(42, 7, "users", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.False(await service.IsGrantedAsync(42, 8, "users", PermissionFlags.Query, TestContext.Current.CancellationToken));
     }
 
     private static PermissionDefinitionRegistry CreateCatalog(params PermissionDefinition[] definitions) =>

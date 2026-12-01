@@ -102,34 +102,34 @@ public class IdentityContractTests
     public async Task EfIdentityMappingEnforcesTenantUsernameUniquenessAndSoftDeleteFiltering()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<IdentityDbContext>().UseSqlite(connection).Options;
         await using var context = new IdentityDbContext(options, new TestTenantContext(7));
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         context.Users.Add(new IdentityUser(101, "jane.doe", tenantId: 7));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Foreign-tenant fixture goes in under tenant 8's own scope — the write
         // guard rejects explicit foreign TenantIds on Added entities.
         await using (var foreign = new IdentityDbContext(options, new TestTenantContext(8)))
         {
             foreign.Users.Add(new IdentityUser(102, "jane.doe", tenantId: 8));
-            await foreign.SaveChangesAsync();
+            await foreign.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         context.Users.Add(new IdentityUser(103, " JANE.DOE ", tenantId: 7));
-        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
         context.Entry(context.Users.Local.Single(user => user.Id == 103)).State = EntityState.Detached;
 
-        var tenantSevenUser = await context.Users.SingleAsync(user => user.Id == 101);
+        var tenantSevenUser = await context.Users.SingleAsync(user => user.Id == 101, cancellationToken: TestContext.Current.CancellationToken);
         tenantSevenUser.IsDeleted = true;
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Empty(await context.Users.Where(user => user.Id == 101).ToListAsync());
-        Assert.True(await context.Database.CanConnectAsync());
+        Assert.Empty(await context.Users.Where(user => user.Id == 101).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(await context.Database.CanConnectAsync(TestContext.Current.CancellationToken));
 
         await using var otherTenant = new IdentityDbContext(options, new TestTenantContext(8));
-        Assert.Single(await otherTenant.Users.Where(user => user.Id == 102).ToListAsync());
+        Assert.Single(await otherTenant.Users.Where(user => user.Id == 102).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private sealed class IdentityDbContext(

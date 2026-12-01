@@ -28,7 +28,7 @@ public sealed class NonceStoreWaveTests
         var sp = new ServiceCollection().AddPubSoftRedisNonceStore(mux).BuildServiceProvider();
         var store = Assert.IsAssignableFrom<INonceStore>(sp.GetService<INonceStore>());
         var nonce = $"cov-{Guid.NewGuid():N}";
-        Assert.True(await store.TryUseAsync("test", nonce, DateTimeOffset.UtcNow.AddMinutes(1)));
-        Assert.False(await store.TryUseAsync("test", nonce, DateTimeOffset.UtcNow.AddMinutes(1))); // replay rejected
+        Assert.True(await store.TryUseAsync("test", nonce, DateTimeOffset.UtcNow.AddMinutes(1), TestContext.Current.CancellationToken));
+        Assert.False(await store.TryUseAsync("test", nonce, DateTimeOffset.UtcNow.AddMinutes(1), TestContext.Current.CancellationToken)); // replay rejected
     }
 }

@@ -13,30 +13,30 @@ public sealed class PubSoftDbContextTests
     public async Task ScopeFiltersReadCurrentContextValuesDespiteModelCaching()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var firstScope = CreateContext(options, tenantId: 1, memberId: null, isMemberScoped: false))
         {
-            await firstScope.Database.EnsureCreatedAsync();
+            await firstScope.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             firstScope.Records.AddRange(
                 new ScopeRecord { Id = 1, MemberId = 10 },
                 new ScopeRecord { Id = 2, MemberId = 20 });
-            await firstScope.SaveChangesAsync();
-            Assert.Equal(2, await firstScope.Records.CountAsync());
+            await firstScope.SaveChangesAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(2, await firstScope.Records.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
         }
 
         await using (var anotherMember = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true))
-            Assert.Equal(1, await anotherMember.Records.CountAsync());
+            Assert.Equal(1, await anotherMember.Records.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         await using (var differentMember = CreateContext(options, tenantId: 1, memberId: 20, isMemberScoped: true))
-            Assert.Equal(1, await differentMember.Records.CountAsync());
+            Assert.Equal(1, await differentMember.Records.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         await using (var anotherTenant = CreateContext(options, tenantId: 2, memberId: 20, isMemberScoped: true))
         {
             anotherTenant.Records.Add(new ScopeRecord { Id = 3, MemberId = 20 });
-            await anotherTenant.SaveChangesAsync();
-            Assert.Equal(1, await anotherTenant.Records.CountAsync());
+            await anotherTenant.SaveChangesAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(1, await anotherTenant.Records.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
         }
     }
 
@@ -44,17 +44,17 @@ public sealed class PubSoftDbContextTests
     public async Task ScopeBypassPreservesSoftDeleteAndDeleteIsConvertedToUpdate()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
         var clock = new FixedTimeProvider(new DateTimeOffset(2025, 1, 2, 3, 4, 5, TimeSpan.Zero));
 
         await using (var seed = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true, clock))
         {
-            await seed.Database.EnsureCreatedAsync();
+            await seed.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             seed.Records.Add(new ScopeRecord { Id = 1, MemberId = 10 });
-            await seed.SaveChangesAsync();
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-            seed.Records.Remove(await seed.Records.SingleAsync(record => record.Id == 1));
+            seed.Records.Remove(await seed.Records.SingleAsync(record => record.Id == 1, cancellationToken: TestContext.Current.CancellationToken));
             seed.SaveChanges();
         }
 
@@ -63,17 +63,17 @@ public sealed class PubSoftDbContextTests
         await using (var foreign = CreateContext(options, tenantId: 1, memberId: 20, isMemberScoped: true, clock))
         {
             foreign.Records.Add(new ScopeRecord { Id = 2, MemberId = 20 });
-            await foreign.SaveChangesAsync();
+            await foreign.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var scoped = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true, clock);
-        Assert.Empty(await scoped.Records.ToListAsync());
+        Assert.Empty(await scoped.Records.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
 
-        var acrossScopes = await scoped.Records.IgnoreScopeFilters().ToListAsync();
+        var acrossScopes = await scoped.Records.IgnoreScopeFilters().ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         var deleted = Assert.Single(acrossScopes);
         Assert.Equal(2, deleted.Id);
 
-        var includingDeleted = await scoped.Records.IgnoreQueryFilters().ToListAsync();
+        var includingDeleted = await scoped.Records.IgnoreQueryFilters().ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         var softDeleted = Assert.Single(includingDeleted, record => record.Id == 1);
         Assert.True(softDeleted.IsDeleted);
         Assert.Equal(clock.GetUtcNow().UtcDateTime, softDeleted.DeletionTime);
@@ -83,92 +83,92 @@ public sealed class PubSoftDbContextTests
     public async Task RepositoryFindHonorsCurrentScopeForPreviouslyTrackedEntities()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var tenantOne = CreateContext(options, tenantId: 1, memberId: null, isMemberScoped: false))
         {
-            await tenantOne.Database.EnsureCreatedAsync();
+            await tenantOne.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             tenantOne.Records.AddRange(
                 new ScopeRecord { Id = 1, MemberId = 10 },
                 new ScopeRecord { Id = 2, MemberId = 20 });
-            await tenantOne.SaveChangesAsync();
+            await tenantOne.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var tenantTwo = CreateContext(options, tenantId: 2, memberId: null, isMemberScoped: false))
         {
             tenantTwo.Records.Add(new ScopeRecord { Id = 3, MemberId = 10 });
-            await tenantTwo.SaveChangesAsync();
+            await tenantTwo.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var scoped = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true);
         var repository = new EfCoreRepository<ScopeRecord, int, ScopeDbContext>(scoped);
-        Assert.Equal(1, (await repository.FindAsync(1))?.Id);
+        Assert.Equal(1, (await repository.FindAsync(1, TestContext.Current.CancellationToken))?.Id);
 
-        await scoped.Records.IgnoreScopeFilters().SingleAsync(record => record.Id == 2);
-        await scoped.Records.IgnoreQueryFilters().SingleAsync(record => record.Id == 3);
+        await scoped.Records.IgnoreScopeFilters().SingleAsync(record => record.Id == 2, cancellationToken: TestContext.Current.CancellationToken);
+        await scoped.Records.IgnoreQueryFilters().SingleAsync(record => record.Id == 3, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Null(await repository.FindAsync(2));
-        Assert.Null(await repository.FindAsync(3));
+        Assert.Null(await repository.FindAsync(2, TestContext.Current.CancellationToken));
+        Assert.Null(await repository.FindAsync(3, TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidOperationException>(
                 () => repository.InsertManyAsync(new[] {
                     new ScopeRecord { Id = 4, TenantId = 1, MemberId = 10 },
                     new ScopeRecord { Id = 5, TenantId = 2, MemberId = 10 }
-                }));
+                }, cancellationToken: TestContext.Current.CancellationToken));
         Assert.DoesNotContain(scoped.ChangeTracker.Entries<ScopeRecord>(), entry => entry.Entity.Id == 4);
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => repository.UpdateAsync(new ScopeRecord { Id = 4, TenantId = 2, MemberId = 10 }));
+            () => repository.UpdateAsync(new ScopeRecord { Id = 4, TenantId = 2, MemberId = 10 }, cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => repository.DeleteAsync(new ScopeRecord { Id = 4, TenantId = 2, MemberId = 10 }));
+            () => repository.DeleteAsync(new ScopeRecord { Id = 4, TenantId = 2, MemberId = 10 }, cancellationToken: TestContext.Current.CancellationToken));
 
         await using var hostScope = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false);
         var hostRepository = new EfCoreRepository<ScopeRecord, int, ScopeDbContext>(hostScope);
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => hostRepository.UpdateAsync(new ScopeRecord { Id = 4, TenantId = 1, MemberId = 10 }));
+            () => hostRepository.UpdateAsync(new ScopeRecord { Id = 4, TenantId = 1, MemberId = 10 }, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task MissingMemberIdFailsClosedWhenMemberScopeIsEnabled()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var setup = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true))
         {
-            await setup.Database.EnsureCreatedAsync();
+            await setup.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             setup.Records.Add(new ScopeRecord { Id = 1, MemberId = 10 });
-            await setup.SaveChangesAsync();
+            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var invalidScope = CreateContext(options, tenantId: 1, memberId: null, isMemberScoped: true);
-        Assert.Empty(await invalidScope.Records.ToListAsync());
+        Assert.Empty(await invalidScope.Records.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
 
-        await invalidScope.Records.IgnoreScopeFilters().SingleAsync(record => record.Id == 1);
+        await invalidScope.Records.IgnoreScopeFilters().SingleAsync(record => record.Id == 1, cancellationToken: TestContext.Current.CancellationToken);
         var repository = new EfCoreRepository<ScopeRecord, int, ScopeDbContext>(invalidScope);
-        Assert.Null(await repository.FindAsync(1));
+        Assert.Null(await repository.FindAsync(1, TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => repository.InsertAsync(new ScopeRecord { Id = 2, TenantId = 1, MemberId = 10 }));
+            () => repository.InsertAsync(new ScopeRecord { Id = 2, TenantId = 1, MemberId = 10 }, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task RepositoryWritesCannotUseForgedScopeValuesToTargetAnotherRowsKey()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var setup = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true))
         {
-            await setup.Database.EnsureCreatedAsync();
+            await setup.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             setup.Records.Add(new ScopeRecord { Id = 1, MemberId = 10, Value = "tenant-one" });
-            await setup.SaveChangesAsync();
+            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var otherTenant = CreateContext(options, tenantId: 2, memberId: 20, isMemberScoped: true))
         {
             otherTenant.Records.Add(new ScopeRecord { Id = 2, MemberId = 20, Value = "tenant-two" });
-            await otherTenant.SaveChangesAsync();
+            await otherTenant.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var scoped = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true))
@@ -176,53 +176,53 @@ public sealed class PubSoftDbContextTests
             var repository = new EfCoreRepository<ScopeRecord, int, ScopeDbContext>(scoped);
             var forgedForeignRow = new ScopeRecord { Id = 2, TenantId = 1, MemberId = 10, Value = "tampered" };
 
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => repository.UpdateAsync(forgedForeignRow));
-            await repository.DeleteAsync(forgedForeignRow);
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => repository.UpdateAsync(forgedForeignRow, cancellationToken: TestContext.Current.CancellationToken));
+            await repository.DeleteAsync(forgedForeignRow, cancellationToken: TestContext.Current.CancellationToken);
             await Assert.ThrowsAsync<KeyNotFoundException>(() => repository.UpdateManyAsync(new[]
             {
                 new ScopeRecord { Id = 1, TenantId = 1, MemberId = 10, Value = "partially-updated" },
                 forgedForeignRow
-            }));
+            }, cancellationToken: TestContext.Current.CancellationToken));
 
-            Assert.Equal("tenant-one", (await repository.GetAsync(1)).Value);
+            Assert.Equal("tenant-one", (await repository.GetAsync(1, TestContext.Current.CancellationToken)).Value);
             Assert.DoesNotContain(scoped.ChangeTracker.Entries<ScopeRecord>(), entry => entry.State == EntityState.Deleted);
-            await scoped.SaveChangesAsync();
+            await scoped.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var verification = CreateContext(options, tenantId: 2, memberId: 20, isMemberScoped: true);
-        Assert.Equal("tenant-two", (await verification.Records.SingleAsync()).Value);
+        Assert.Equal("tenant-two", (await verification.Records.SingleAsync(cancellationToken: TestContext.Current.CancellationToken)).Value);
     }
 
     [Fact]
     public async Task StaleScopedUpdateCannotWriteAfterTenantOrMemberScopeChanges()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var setup = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true))
         {
-            await setup.Database.EnsureCreatedAsync();
+            await setup.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             setup.Records.Add(new ScopeRecord { Id = 1, MemberId = 10, Value = "initial" });
-            await setup.SaveChangesAsync();
+            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var staleScope = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true);
-        var staleRecord = await staleScope.Records.SingleAsync();
+        var staleRecord = await staleScope.Records.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         staleRecord.Value = "stale-write";
 
         await using (var reassignment = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false))
         {
-            var currentRecord = await reassignment.Records.IgnoreQueryFilters().SingleAsync(record => record.Id == 1);
+            var currentRecord = await reassignment.Records.IgnoreQueryFilters().SingleAsync(record => record.Id == 1, cancellationToken: TestContext.Current.CancellationToken);
             currentRecord.TenantId = 2;
             currentRecord.MemberId = 20;
-            await reassignment.SaveChangesAsync();
+            await reassignment.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => staleScope.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => staleScope.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var verify = CreateContext(options, tenantId: 2, memberId: 20, isMemberScoped: true);
-        var reassignedRecord = await verify.Records.SingleAsync();
+        var reassignedRecord = await verify.Records.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("initial", reassignedRecord.Value);
         Assert.Equal(2, reassignedRecord.TenantId);
         Assert.Equal(20, reassignedRecord.MemberId);
@@ -232,32 +232,32 @@ public sealed class PubSoftDbContextTests
     public async Task StaleScopedDeleteCannotDeleteAfterTenantOrMemberScopeChanges()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var setup = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true))
         {
-            await setup.Database.EnsureCreatedAsync();
+            await setup.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             setup.Records.Add(new ScopeRecord { Id = 1, MemberId = 10, Value = "preserve" });
-            await setup.SaveChangesAsync();
+            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var staleScope = CreateContext(options, tenantId: 1, memberId: 10, isMemberScoped: true);
-        var staleRecord = await staleScope.Records.SingleAsync();
+        var staleRecord = await staleScope.Records.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         staleScope.Records.Remove(staleRecord);
 
         await using (var reassignment = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false))
         {
-            var currentRecord = await reassignment.Records.IgnoreQueryFilters().SingleAsync(record => record.Id == 1);
+            var currentRecord = await reassignment.Records.IgnoreQueryFilters().SingleAsync(record => record.Id == 1, cancellationToken: TestContext.Current.CancellationToken);
             currentRecord.TenantId = 2;
             currentRecord.MemberId = 20;
-            await reassignment.SaveChangesAsync();
+            await reassignment.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => staleScope.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => staleScope.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var verify = CreateContext(options, tenantId: 2, memberId: 20, isMemberScoped: true);
-        var reassignedRecord = await verify.Records.SingleAsync();
+        var reassignedRecord = await verify.Records.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("preserve", reassignedRecord.Value);
         Assert.False(reassignedRecord.IsDeleted);
     }
@@ -266,7 +266,7 @@ public sealed class PubSoftDbContextTests
     public async Task ScopedRegistrationsShareRepositoryAndUnitOfWorkContext()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
 
         var services = new ServiceCollection();
         services.AddDbContext<ScopeDbContext>(options => options.UseSqlite(connection));
@@ -288,41 +288,41 @@ public sealed class PubSoftDbContextTests
         Assert.Same(repository, efRepository);
         Assert.Same(unitOfWork.DbContext, scopedServices.GetRequiredService<ScopeDbContext>());
 
-        await unitOfWork.DbContext.Database.EnsureCreatedAsync();
-        await repository.InsertAsync(new ScopeRecord { Id = 1, MemberId = 10 });
+        await unitOfWork.DbContext.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        await repository.InsertAsync(new ScopeRecord { Id = 1, MemberId = 10 }, cancellationToken: TestContext.Current.CancellationToken);
         // No activated save boundary in this scope — the insert persisted immediately,
         // and the save hook already observed the Added entry at that save.
         Assert.Equal(EntityState.Added, scopedServices.GetRequiredService<ISaveChangesHook>() is RecordingSaveChangesHook hook
             ? hook.LastState
             : null);
-        Assert.Equal(0, await unitOfWork.SaveChangesAsync());
-        Assert.Equal(1, (await repository.FindAsync(1))?.Id);
+        Assert.Equal(0, await unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, (await repository.FindAsync(1, TestContext.Current.CancellationToken))?.Id);
     }
 
     [Fact]
     public async Task SaveChangesHookSeesDeleteIntentBeforeSoftDeleteConversion()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var hook = new RecordingSaveChangesHook();
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var setup = CreateContext(options, 1, 10, true))
         {
-            await setup.Database.EnsureCreatedAsync();
+            await setup.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             setup.Records.Add(new ScopeRecord { Id = 1, MemberId = 10 });
-            await setup.SaveChangesAsync();
+            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = CreateContext(options, 1, 10, true, hook: hook))
         {
-            context.Records.Remove(await context.Records.SingleAsync());
+            context.Records.Remove(await context.Records.SingleAsync(cancellationToken: TestContext.Current.CancellationToken));
             context.SaveChanges();
         }
 
         Assert.Equal(EntityState.Deleted, hook.LastState);
         await using var verify = CreateContext(options, 1, null, false);
-        var deleted = await verify.Records.IgnoreQueryFilters().SingleAsync();
+        var deleted = await verify.Records.IgnoreQueryFilters().SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(deleted.IsDeleted);
     }
 
@@ -330,80 +330,80 @@ public sealed class PubSoftDbContextTests
     public async Task SaveChangesHookFailureAbortsDatabaseWrite()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using (var setup = CreateContext(options, 1, 10, true))
-            await setup.Database.EnsureCreatedAsync();
+            await setup.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         await using (var context = CreateContext(options, 1, 10, true, hook: new RecordingSaveChangesHook(throwOnInvoke: true)))
         {
             context.Records.Add(new ScopeRecord { Id = 1, MemberId = 10 });
-            await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
 
         await using var verify = CreateContext(options, 1, null, false);
-        Assert.Empty(await verify.Records.ToListAsync());
+        Assert.Empty(await verify.Records.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task InsertWithoutBoundaryPersistsImmediately()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using var context = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         var repository = new EfCoreRepository<ScopeRecord, int, ScopeDbContext>(context);
 
-        await repository.InsertAsync(new ScopeRecord { Id = 1, Value = "no-boundary" });
+        await repository.InsertAsync(new ScopeRecord { Id = 1, Value = "no-boundary" }, cancellationToken: TestContext.Current.CancellationToken);
 
         await using var verify = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false);
-        Assert.Single(await verify.Records.Where(r => r.Value == "no-boundary").ToListAsync());
+        Assert.Single(await verify.Records.Where(r => r.Value == "no-boundary").ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task InsertWithActivatedBoundaryStagesUntilSaveAll()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using var context = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         var boundary = new TestSaveChangesBoundary();
         var repository = new EfCoreRepository<ScopeRecord, int, ScopeDbContext>(context, boundary);
 
         boundary.Activate();
         boundary.RegisterServiceParticipants(new[] { context });
-        await repository.InsertAsync(new ScopeRecord { Id = 2, Value = "staged" });
+        await repository.InsertAsync(new ScopeRecord { Id = 2, Value = "staged" }, cancellationToken: TestContext.Current.CancellationToken);
 
         await using (var verify = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false))
-            Assert.Empty(await verify.Records.IgnoreQueryFilters().Where(r => r.Value == "staged").ToListAsync());
+            Assert.Empty(await verify.Records.IgnoreQueryFilters().Where(r => r.Value == "staged").ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
 
-        await boundary.SaveAllAsync();
+        await boundary.SaveAllAsync(TestContext.Current.CancellationToken);
 
         await using var verifyAfter = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false);
-        Assert.Single(await verifyAfter.Records.Where(r => r.Value == "staged").ToListAsync());
+        Assert.Single(await verifyAfter.Records.Where(r => r.Value == "staged").ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task InactiveBoundaryStillPersistsImmediately()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using var context = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         // Boundary exists in DI but was never activated (middleware absent / worker scope).
         var repository = new EfCoreRepository<ScopeRecord, int, ScopeDbContext>(context, new TestSaveChangesBoundary());
 
-        await repository.InsertAsync(new ScopeRecord { Id = 3, Value = "inactive-boundary" });
+        await repository.InsertAsync(new ScopeRecord { Id = 3, Value = "inactive-boundary" }, cancellationToken: TestContext.Current.CancellationToken);
 
         await using var verify = CreateContext(options, tenantId: null, memberId: null, isMemberScoped: false);
-        Assert.Single(await verify.Records.Where(r => r.Value == "inactive-boundary").ToListAsync());
+        Assert.Single(await verify.Records.Where(r => r.Value == "inactive-boundary").ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private sealed class TestSaveChangesBoundary : ISaveChangesBoundary
@@ -432,15 +432,15 @@ public sealed class PubSoftDbContextTests
     public async Task MemberScopeCannotDeleteNullMemberRecord()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<ScopeDbContext>().UseSqlite(connection).Options;
 
         await using var scoped = CreateContext(options, tenantId: null, memberId: 10, isMemberScoped: true);
-        await scoped.Database.EnsureCreatedAsync();
+        await scoped.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         var orphan = new ScopeRecord { Id = 99, MemberId = null };
         scoped.Records.Attach(orphan);
         scoped.Records.Remove(orphan);
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => scoped.SaveChangesAsync());
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => scoped.SaveChangesAsync(TestContext.Current.CancellationToken));
         Assert.Contains("outside the current member scope", ex.Message);
     }
 

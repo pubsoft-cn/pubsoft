@@ -30,7 +30,7 @@ public sealed class NotificationsWaveTests
     public async Task DispatchUnknownChannelFails()
     {
         var d = new NotificationDispatcher([]);
-        var r = await d.DispatchAsync("nope", Msg());
+        var r = await d.DispatchAsync("nope", Msg(), TestContext.Current.CancellationToken);
         Assert.False(r.Success);
         Assert.Contains("not registered", r.Message);
     }
@@ -40,7 +40,7 @@ public sealed class NotificationsWaveTests
     {
         var ch = new FakeChannel("ops");
         var d = new NotificationDispatcher([ch]);
-        var r = await d.DispatchAsync("ops", Msg());
+        var r = await d.DispatchAsync("ops", Msg(), TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Equal(1, ch.Calls);
     }
@@ -51,10 +51,10 @@ public sealed class NotificationsWaveTests
         var ch = new FakeChannel("ops");
         var options = Options.Create(new NotificationOptions { DeduplicationWindow = TimeSpan.FromMinutes(5) });
         var d = new NotificationDispatcher([ch], options);
-        await d.DispatchAsync("ops", Msg("corr-1"));
-        await d.DispatchAsync("ops", Msg("corr-1")); // duplicate → suppressed
+        await d.DispatchAsync("ops", Msg("corr-1"), TestContext.Current.CancellationToken);
+        await d.DispatchAsync("ops", Msg("corr-1"), TestContext.Current.CancellationToken); // duplicate → suppressed
         Assert.Equal(1, ch.Calls);
-        await d.DispatchAsync("ops", Msg("corr-2")); // new correlation → sent
+        await d.DispatchAsync("ops", Msg("corr-2"), TestContext.Current.CancellationToken); // new correlation → sent
         Assert.Equal(2, ch.Calls);
     }
 
@@ -94,7 +94,7 @@ public sealed class NotificationsWaveTests
         var channel = new DingTalkWebhookChannel(factory,
             Options.Create(new DingTalkWebhookOptions { WebhookUrl = "https://oapi.dingtalk.com/robot/send?access_token=x", Secret = "sec" }),
             NullLogger<DingTalkWebhookChannel>.Instance);
-        var r = await channel.SendAsync(Msg());
+        var r = await channel.SendAsync(Msg(), TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.NotNull(factory.LastRequest);
     }
@@ -106,7 +106,7 @@ public sealed class NotificationsWaveTests
         var channel = new DingTalkWebhookChannel(factory,
             Options.Create(new DingTalkWebhookOptions { WebhookUrl = "https://oapi.dingtalk.com/robot/send?access_token=x" }),
             NullLogger<DingTalkWebhookChannel>.Instance);
-        var r = await channel.SendAsync(Msg());
+        var r = await channel.SendAsync(Msg(), TestContext.Current.CancellationToken);
         Assert.False(r.Success);
     }
 
@@ -117,9 +117,9 @@ public sealed class NotificationsWaveTests
         var channel = new DingTalkWebhookChannel(factory,
             Options.Create(new DingTalkWebhookOptions { WebhookUrl = "https://oapi.dingtalk.com/robot/send?access_token=x", KeywordPrefix = "alert " }),
             NullLogger<DingTalkWebhookChannel>.Instance);
-        var r = await channel.SendAsync(Msg());
+        var r = await channel.SendAsync(Msg(), TestContext.Current.CancellationToken);
         Assert.True(r.Success);
-        var body = await factory.LastRequest!.Content!.ReadAsStringAsync();
+        var body = await factory.LastRequest!.Content!.ReadAsStringAsync(TestContext.Current.CancellationToken);
         using var doc = System.Text.Json.JsonDocument.Parse(body);
         var content = doc.RootElement.GetProperty("text").GetProperty("content").GetString();
         Assert.StartsWith("alert ", content);
@@ -163,7 +163,7 @@ public sealed class TeamsWaveTests
     {
         var channel = new PubSoft.Notifications.TeamsWebhookChannel(new StubFactory2("{}"),
             Microsoft.Extensions.Options.Options.Create(new PubSoft.Notifications.TeamsWebhookOptions()));
-        var r = await channel.SendAsync(NMsg(PubSoft.Notifications.NotificationSeverity.Info));
+        var r = await channel.SendAsync(NMsg(PubSoft.Notifications.NotificationSeverity.Info), TestContext.Current.CancellationToken);
         Assert.False(r.Success);
         Assert.Contains("not configured", r.Message);
     }
@@ -175,7 +175,7 @@ public sealed class TeamsWaveTests
         var channel = new PubSoft.Notifications.TeamsWebhookChannel(factory,
             Microsoft.Extensions.Options.Options.Create(new PubSoft.Notifications.TeamsWebhookOptions
             { WebhookUrl = "https://t.test/webhook" }));
-        var r = await channel.SendAsync(NMsg(PubSoft.Notifications.NotificationSeverity.Critical));
+        var r = await channel.SendAsync(NMsg(PubSoft.Notifications.NotificationSeverity.Critical), TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Contains("MessageCard", factory.LastBody);
         Assert.Contains("FF0000", factory.LastBody); // critical → red theme

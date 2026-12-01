@@ -127,8 +127,8 @@ public sealed class RequestSaveChangesMiddlewareTests
             return Task.CompletedTask;
         });
 
-        await saveChanges.SaveAllAsync();
-        await saveChanges.SaveAllAsync();
+        await saveChanges.SaveAllAsync(TestContext.Current.CancellationToken);
+        await saveChanges.SaveAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, calls);
         Assert.Throws<InvalidOperationException>(() => saveChanges.Register(_ => Task.CompletedTask));
@@ -148,9 +148,9 @@ public sealed class RequestSaveChangesMiddlewareTests
             await releaseCallback.Task;
         });
 
-        var firstSave = saveChanges.SaveAllAsync();
+        var firstSave = saveChanges.SaveAllAsync(TestContext.Current.CancellationToken);
         await callbackStarted.Task;
-        var secondSave = saveChanges.SaveAllAsync();
+        var secondSave = saveChanges.SaveAllAsync(TestContext.Current.CancellationToken);
 
         Assert.False(firstSave.IsCompleted);
         Assert.False(secondSave.IsCompleted);

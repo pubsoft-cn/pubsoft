@@ -182,7 +182,7 @@ public sealed class EdgeGatewayTests
         var client = host.GetTestClient();
 
         var sessionManager = host.Services.GetRequiredService<EdgeSessionManager>();
-        var key = await sessionManager.CreateAsync("test-client", "app", "jwt", userId: "u-9");
+        var key = await sessionManager.CreateAsync("test-client", "app", "jwt", userId: "u-9", ct: TestContext.Current.CancellationToken);
 
         var resp = await PostAsync(client, new
         {
@@ -292,9 +292,9 @@ public sealed class EdgeGatewayTests
                     app.Run(ctx => ctx.Response.WriteAsync("fallthrough"));
                 });
             })
-            .StartAsync();
+            .StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var resp = await host.GetTestClient().GetStringAsync("/health");
+        var resp = await host.GetTestClient().GetStringAsync("/health", TestContext.Current.CancellationToken);
         Assert.Equal("fallthrough", resp);
     }
 }

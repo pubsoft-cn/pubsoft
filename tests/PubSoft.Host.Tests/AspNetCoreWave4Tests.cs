@@ -61,7 +61,7 @@ public sealed class AspNetCoreWave4Tests
         var inner = new CaptureHandler();
         var handler = new CorrelationPropagationHandler { InnerHandler = inner };
         var client = new HttpClient(handler);
-        await client.GetAsync("https://x.test/api");
+        await client.GetAsync("https://x.test/api", TestContext.Current.CancellationToken);
         Assert.False(inner.Last!.Headers.Contains("traceparent"));
         Assert.False(inner.Last.Headers.Contains("X-Correlation-Id"));
     }

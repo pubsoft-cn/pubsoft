@@ -35,7 +35,7 @@ public sealed class WeComOAuthWaveTests
         var http = new Http2(
             """{"errcode":0,"access_token":"tk1","expires_in":7200}""",
             """{"errcode":0,"userid":"u100","user_ticket":"","openid":"wo1"}""");
-        var r = await P(http, "corpA").ExchangeCodeAsync("corpA", "code1");
+        var r = await P(http, "corpA").ExchangeCodeAsync("corpA", "code1", ct: TestContext.Current.CancellationToken);
         Assert.True(r.Success, r.Message);
         Assert.Equal(2, http.Urls.Count);
         Assert.Contains("gettoken?corpid=corpA", http.Urls[0]);
@@ -47,7 +47,7 @@ public sealed class WeComOAuthWaveTests
     {
         // gettoken errcode throws (not Fail) — token is infra prerequisite, not user-facing failure
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            P(new Http2("""{"errcode":40013,"errmsg":"invalid corpid"}"""), "corpB").ExchangeCodeAsync("corpB", "c"));
+            P(new Http2("""{"errcode":40013,"errmsg":"invalid corpid"}"""), "corpB").ExchangeCodeAsync("corpB", "c", ct: TestContext.Current.CancellationToken));
         Assert.Contains("invalid corpid", ex.Message);
     }
 
@@ -56,14 +56,14 @@ public sealed class WeComOAuthWaveTests
     {
         var r = await P(new Http2(
             """{"errcode":0,"access_token":"tk1","expires_in":7200}""",
-            """{"errcode":40029,"errmsg":"invalid code"}"""), "corpC").ExchangeCodeAsync("corpC", "bad");
+            """{"errcode":40029,"errmsg":"invalid code"}"""), "corpC").ExchangeCodeAsync("corpC", "bad", ct: TestContext.Current.CancellationToken);
         Assert.False(r.Success);
     }
 
     [Fact]
     public async Task GetUserInfoIsExchangeBound()
     {
-        var r = await P(new Http2("{}"), "corpD").GetUserInfoAsync("corpD", "at");
+        var r = await P(new Http2("{}"), "corpD").GetUserInfoAsync("corpD", "at", TestContext.Current.CancellationToken);
         Assert.False(r.Success);
     }
 }

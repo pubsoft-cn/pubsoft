@@ -174,14 +174,14 @@ public sealed class EdgeOpenApiTests
         using var host = await StartHostAsync(pseudoPaths: true);
         var client = host.GetTestClient();
 
-        var resp = await client.GetAsync("/openapi.json");
+        var resp = await client.GetAsync("/openapi.json", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        var doc = JsonNode.Parse(await resp.Content.ReadAsStringAsync())!;
+        var doc = JsonNode.Parse(await resp.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
         Assert.NotNull(doc["paths"]!["/rpc/demo.echo"]);
 
-        var ui = await client.GetAsync("/docs");
+        var ui = await client.GetAsync("/docs", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, ui.StatusCode);
-        Assert.Contains("SwaggerUIBundle", await ui.Content.ReadAsStringAsync());
+        Assert.Contains("SwaggerUIBundle", await ui.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -190,8 +190,8 @@ public sealed class EdgeOpenApiTests
         using var host = await StartHostAsync(pseudoPaths: true, environment: "Production");
         var client = host.GetTestClient();
 
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/openapi.json")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/docs")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/openapi.json", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/docs", TestContext.Current.CancellationToken)).StatusCode);
     }
 
     [Fact]
@@ -205,8 +205,8 @@ public sealed class EdgeOpenApiTests
             clientId = "test-client",
             scheme = "none",
             @params = new { },
-        });
-        var body = await resp.Content.ReadFromJsonAsync<JsonElement>(EdgeJsonOptions.Default);
+        }, cancellationToken: TestContext.Current.CancellationToken);
+        var body = await resp.Content.ReadFromJsonAsync<JsonElement>(EdgeJsonOptions.Default, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(body.GetProperty("ok").GetBoolean());
     }
 
@@ -221,7 +221,7 @@ public sealed class EdgeOpenApiTests
             clientId = "test-client",
             scheme = "none",
             @params = new { },
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
     }
 
@@ -237,12 +237,12 @@ public sealed class EdgeOpenApiTests
             scheme = "none",
             @params = new { },
         };
-        var first = await (await client.PostAsJsonAsync("/rpc/anon.ping", envelope))
-            .Content.ReadFromJsonAsync<JsonElement>(EdgeJsonOptions.Default);
+        var first = await (await client.PostAsJsonAsync("/rpc/anon.ping", envelope, cancellationToken: TestContext.Current.CancellationToken))
+            .Content.ReadFromJsonAsync<JsonElement>(EdgeJsonOptions.Default, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(first.GetProperty("ok").GetBoolean());
 
-        var second = await (await client.PostAsJsonAsync("/rpc/anon.ping", envelope))
-            .Content.ReadFromJsonAsync<JsonElement>(EdgeJsonOptions.Default);
+        var second = await (await client.PostAsJsonAsync("/rpc/anon.ping", envelope, cancellationToken: TestContext.Current.CancellationToken))
+            .Content.ReadFromJsonAsync<JsonElement>(EdgeJsonOptions.Default, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(second.GetProperty("ok").GetBoolean());
         Assert.Equal("10429", second.GetProperty("code").GetString());
     }

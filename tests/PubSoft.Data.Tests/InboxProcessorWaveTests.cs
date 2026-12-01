@@ -34,9 +34,9 @@ public sealed class InboxProcessorWaveTests
         var p = new EfCoreInboxMessageProcessor<Ctx>(ctx);
         var id = PubSoft.Testing.TestIds.Next();
         var ran = 0;
-        Assert.True(await p.ProcessOnceAsync("c1", id, _ => { ran++; return Task.CompletedTask; }));
+        Assert.True(await p.ProcessOnceAsync("c1", id, _ => { ran++; return Task.CompletedTask; }, TestContext.Current.CancellationToken));
         Assert.Equal(1, ran);
-        Assert.Equal(1, await ctx.Receipts.CountAsync());
+        Assert.Equal(1, await ctx.Receipts.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -46,8 +46,8 @@ public sealed class InboxProcessorWaveTests
         var p = new EfCoreInboxMessageProcessor<Ctx>(ctx);
         var id = PubSoft.Testing.TestIds.Next();
         var ran = 0;
-        await p.ProcessOnceAsync("c1", id, _ => { ran++; return Task.CompletedTask; });
-        Assert.False(await p.ProcessOnceAsync("c1", id, _ => { ran++; return Task.CompletedTask; })); // dedup
+        await p.ProcessOnceAsync("c1", id, _ => { ran++; return Task.CompletedTask; }, TestContext.Current.CancellationToken);
+        Assert.False(await p.ProcessOnceAsync("c1", id, _ => { ran++; return Task.CompletedTask; }, TestContext.Current.CancellationToken)); // dedup
         Assert.Equal(1, ran); // handler ran once only
     }
 
@@ -57,9 +57,9 @@ public sealed class InboxProcessorWaveTests
         using var ctx = Db();
         var p = new EfCoreInboxMessageProcessor<Ctx>(ctx);
         var id = PubSoft.Testing.TestIds.Next();
-        Assert.True(await p.ProcessOnceAsync("c1", id, _ => Task.CompletedTask));
-        Assert.True(await p.ProcessOnceAsync("c2", id, _ => Task.CompletedTask)); // different consumer → new receipt
-        Assert.Equal(2, await ctx.Receipts.CountAsync());
+        Assert.True(await p.ProcessOnceAsync("c1", id, _ => Task.CompletedTask, TestContext.Current.CancellationToken));
+        Assert.True(await p.ProcessOnceAsync("c2", id, _ => Task.CompletedTask, TestContext.Current.CancellationToken)); // different consumer → new receipt
+        Assert.Equal(2, await ctx.Receipts.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -67,8 +67,8 @@ public sealed class InboxProcessorWaveTests
     {
         using var ctx = Db();
         var p = new EfCoreInboxMessageProcessor<Ctx>(ctx);
-        await Assert.ThrowsAsync<ArgumentException>(() => p.ProcessOnceAsync("c", 0L, _ => Task.CompletedTask));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => p.ProcessOnceAsync("c", PubSoft.Testing.TestIds.Next(), null!));
-        await Assert.ThrowsAsync<ArgumentException>(() => p.ProcessOnceAsync(" ", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask));
+        await Assert.ThrowsAsync<ArgumentException>(() => p.ProcessOnceAsync("c", 0L, _ => Task.CompletedTask, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => p.ProcessOnceAsync("c", PubSoft.Testing.TestIds.Next(), null!, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentException>(() => p.ProcessOnceAsync(" ", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken));
     }
 }

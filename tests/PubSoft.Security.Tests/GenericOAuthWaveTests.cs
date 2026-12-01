@@ -32,7 +32,7 @@ public sealed class GenericOAuthWaveTests
     [Fact]
     public async Task AuthorizeUrlContainsEndpoints()
     {
-        var r = await P(new Http2("")).GetAuthorizeUrlAsync(new OAuthAuthorizeUrlRequest { AppId = "gh1", RedirectUri = "https://cb", State = "s" });
+        var r = await P(new Http2("")).GetAuthorizeUrlAsync(new OAuthAuthorizeUrlRequest { AppId = "gh1", RedirectUri = "https://cb", State = "s" }, TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Contains("github.com/login/oauth/authorize", r.AuthorizeUrl);
         Assert.Contains("client_id=gh1", r.AuthorizeUrl);
@@ -43,7 +43,7 @@ public sealed class GenericOAuthWaveTests
     public async Task ExchangeCodePostsTokenEndpoint()
     {
         var http = new Http2("""{"access_token":"tok","token_type":"bearer","scope":"read:user"}""");
-        var r = await P(http).ExchangeCodeAsync("gh1", "code1");
+        var r = await P(http).ExchangeCodeAsync("gh1", "code1", ct: TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Contains("github.com/login/oauth/access_token", http.Urls[0]);
     }
@@ -52,7 +52,7 @@ public sealed class GenericOAuthWaveTests
     public async Task GetUserInfoFetchesEndpoint()
     {
         var http = new Http2("""{"id":123,"login":"user1"}""");
-        var r = await P(http).GetUserInfoAsync("gh1", "tok");
+        var r = await P(http).GetUserInfoAsync("gh1", "tok", TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Contains("api.github.com/user", http.Urls[0]);
     }

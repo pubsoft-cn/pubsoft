@@ -163,15 +163,15 @@ public sealed class DualJwtWaveTests
         var cache = new MemoryCache(new MemoryCacheOptions());
         var provider = NewKeyProvider(handler, cache);
 
-        var key1 = await provider.ResolveSigningKeyAsync("key1");
+        var key1 = await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken);
         Assert.NotNull(key1);
 
         // JWKS drops key1 — once the cached set expires, the old key ID must stop resolving.
         handler.Json = jwksV2;
         cache.Remove("jwks_keys");
 
-        Assert.Null(await provider.ResolveSigningKeyAsync("key1"));
-        Assert.NotNull(await provider.ResolveSigningKeyAsync("key2"));
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        Assert.NotNull(await provider.ResolveSigningKeyAsync("key2", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -181,18 +181,18 @@ public sealed class DualJwtWaveTests
         var cache = new MemoryCache(new MemoryCacheOptions());
         var provider = NewKeyProvider(handler, cache);
 
-        Assert.Null(await provider.ResolveSigningKeyAsync("key1"));
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
 
         // Within the TTL an empty set is served from cache — no refetch storm, and a
         // key appearing in JWKS is honored only after the cached set expires.
         var fetchCount = handler.FetchCount;
-        Assert.Null(await provider.ResolveSigningKeyAsync("key1"));
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
         Assert.Equal(fetchCount, handler.FetchCount);
 
         handler.Json = JwksJson("key1");
-        Assert.Null(await provider.ResolveSigningKeyAsync("key1"));
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
         cache.Remove("jwks_keys");
-        Assert.NotNull(await provider.ResolveSigningKeyAsync("key1"));
+        Assert.NotNull(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
     }
 
     private static ServiceProvider BuildProvider(Dictionary<string, string?> values)

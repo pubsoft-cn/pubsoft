@@ -66,7 +66,7 @@ public sealed class AmqpOutboxTests
         typeof(OutboxMessage).GetProperty("AggregateKey")!.SetValue(msg, "order-7");
         typeof(OutboxMessage).GetProperty("CorrelationId")!.SetValue(msg, "trace-1");
 
-        await d.DispatchAsync(msg);
+        await d.DispatchAsync(msg, TestContext.Current.CancellationToken);
 
         Assert.Equal("ext.order.created", channel.LastRoutingKey);
         Assert.Equal("pubsoft.outbox", channel.LastExchange);
@@ -89,7 +89,7 @@ public sealed class AmqpOutboxTests
         await using var d = new AmqpOutboxDispatcher(
             new AmqpOutboxOptions(), null, _ => Task.FromResult<IChannel>(channel));
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}")));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken));
         Assert.Contains("unroutable", ex.Message);
     }
 
@@ -99,7 +99,7 @@ public sealed class AmqpOutboxTests
         var channel = new FakeChannel();
         await using var d = new AmqpOutboxDispatcher(
             new AmqpOutboxOptions { MaxPayloadBytes = 8 }, null, _ => Task.FromResult<IChannel>(channel));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", new string('x', 64))));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", new string('x', 64)), TestContext.Current.CancellationToken));
         Assert.False(channel.Published);
     }
 
@@ -229,7 +229,8 @@ public sealed class AmqpOutboxIntegrationTests
 {
     private sealed class AmqpFactAttribute : FactAttribute
     {
-        public AmqpFactAttribute()
+        public AmqpFactAttribute([System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null, [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = 0)
+        : base(sourceFilePath, sourceLineNumber)
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PUBSOFT_AMQP")))
                 Skip = "Set PUBSOFT_AMQP to run AMQP broker integration tests.";

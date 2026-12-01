@@ -21,7 +21,7 @@ public sealed class RemoteClientCredentialVerifierTests
                 new { success = true, clientId = "svc-billing", tenantId = 42, claims = new { scope = "read" } });
         });
 
-        var result = await verifier.VerifyAsync("svc-billing", "secret-1");
+        var result = await verifier.VerifyAsync("svc-billing", "secret-1", TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("svc-billing", result.ClientId);
@@ -29,7 +29,7 @@ public sealed class RemoteClientCredentialVerifierTests
         Assert.Equal("read", result.Claims?["scope"]);
 
         Assert.NotNull(captured);
-        var body = await captured!.Content!.ReadAsStringAsync();
+        var body = await captured!.Content!.ReadAsStringAsync(TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(body);
         Assert.Equal("svc-billing", document.RootElement.GetProperty("clientId").GetString());
         Assert.Equal("secret-1", document.RootElement.GetProperty("clientSecret").GetString());
@@ -52,7 +52,7 @@ public sealed class RemoteClientCredentialVerifierTests
             return Json(HttpStatusCode.OK, new { success = true, clientId = "svc-billing" });
         }, options);
 
-        var result = await verifier.VerifyAsync("svc-billing", "secret-1");
+        var result = await verifier.VerifyAsync("svc-billing", "secret-1", TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("svc-caller", captured!.Headers.GetValues("X-Client-Id").Single());
@@ -65,7 +65,7 @@ public sealed class RemoteClientCredentialVerifierTests
     public async Task NonSuccessStatusFailsClosed(HttpStatusCode status)
     {
         var verifier = Verifier(_ => new HttpResponseMessage(status));
-        var result = await verifier.VerifyAsync("c", "s");
+        var result = await verifier.VerifyAsync("c", "s", TestContext.Current.CancellationToken);
         Assert.False(result.Success);
     }
 
@@ -73,23 +73,23 @@ public sealed class RemoteClientCredentialVerifierTests
     public async Task MalformedOrDeclinedPayloadsFailClosed()
     {
         var declined = Verifier(_ => Json(HttpStatusCode.OK, new { success = false }));
-        Assert.False((await declined.VerifyAsync("c", "s")).Success);
+        Assert.False((await declined.VerifyAsync("c", "s", TestContext.Current.CancellationToken)).Success);
 
         var missingClientId = Verifier(_ => Json(HttpStatusCode.OK, new { success = true }));
-        Assert.False((await missingClientId.VerifyAsync("c", "s")).Success);
+        Assert.False((await missingClientId.VerifyAsync("c", "s", TestContext.Current.CancellationToken)).Success);
 
         var garbage = Verifier(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("not json", Encoding.UTF8, "application/json")
         });
-        Assert.False((await garbage.VerifyAsync("c", "s")).Success);
+        Assert.False((await garbage.VerifyAsync("c", "s", TestContext.Current.CancellationToken)).Success);
     }
 
     [Fact]
     public async Task TransportErrorsFailClosed()
     {
         var verifier = Verifier(_ => throw new HttpRequestException("connection refused"));
-        Assert.False((await verifier.VerifyAsync("c", "s")).Success);
+        Assert.False((await verifier.VerifyAsync("c", "s", TestContext.Current.CancellationToken)).Success);
     }
 
     [Fact]
@@ -101,13 +101,13 @@ public sealed class RemoteClientCredentialVerifierTests
         options.CacheMinutes = 5;
 
         var failing = Verifier(_ => { calls++; return new HttpResponseMessage(HttpStatusCode.Unauthorized); }, options, cache);
-        await failing.VerifyAsync("c", "bad");
-        await failing.VerifyAsync("c", "bad");
+        await failing.VerifyAsync("c", "bad", TestContext.Current.CancellationToken);
+        await failing.VerifyAsync("c", "bad", TestContext.Current.CancellationToken);
         Assert.Equal(1, calls);
 
         var succeeding = Verifier(_ => { calls++; return Json(HttpStatusCode.OK, new { success = true, clientId = "c" }); }, options, cache);
-        await succeeding.VerifyAsync("c", "good");
-        await succeeding.VerifyAsync("c", "good");
+        await succeeding.VerifyAsync("c", "good", TestContext.Current.CancellationToken);
+        await succeeding.VerifyAsync("c", "good", TestContext.Current.CancellationToken);
         Assert.Equal(2, calls);
     }
 

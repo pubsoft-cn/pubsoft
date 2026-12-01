@@ -47,8 +47,8 @@ public sealed class AuthorizationWaveTests
     {
         var reg = new PermissionDefinitionRegistry([new DefProvider(Def("kms"))]);
         var svc = new PermissionAuthorizationService(reg, new GrantProvider([new PermissionGrant(1, "kms", PermissionFlags.Query)]));
-        Assert.True(await svc.IsGrantedAsync(1, 1, "kms", PermissionFlags.Query));
-        Assert.False(await svc.IsGrantedAsync(1, 1, "other", PermissionFlags.Query)); // no grant for module
+        Assert.True(await svc.IsGrantedAsync(1, 1, "kms", PermissionFlags.Query, TestContext.Current.CancellationToken));
+        Assert.False(await svc.IsGrantedAsync(1, 1, "other", PermissionFlags.Query, TestContext.Current.CancellationToken)); // no grant for module
     }
 
     [Fact]
@@ -56,6 +56,6 @@ public sealed class AuthorizationWaveTests
     {
         var reg = new PermissionDefinitionRegistry([new DefProvider(Def("kms"))]);
         var svc = new PermissionAuthorizationService(reg, new GrantProvider([new PermissionGrant(1, "kms", PermissionFlags.Query)]));
-        Assert.False(await svc.IsGrantedAsync(1, 1, "kms", PermissionFlags.Modify)); // read grant insufficient for write
+        Assert.False(await svc.IsGrantedAsync(1, 1, "kms", PermissionFlags.Modify, TestContext.Current.CancellationToken)); // read grant insufficient for write
     }
 }

@@ -32,15 +32,15 @@ public sealed class MonitoringSchedulingTests
             Channels = ["email"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1, "private failure details"), default);
+        await processor.ProcessAsync(job, FailedResult(1, "private failure details"), TestContext.Current.CancellationToken);
         Assert.Empty(channel.Messages);
 
-        await processor.ProcessAsync(job, FailedResult(2, "private failure details"), default);
+        await processor.ProcessAsync(job, FailedResult(2, "private failure details"), TestContext.Current.CancellationToken);
         var confirmed = Assert.Single(channel.Messages);
         Assert.Contains("Unhealthy", confirmed.Content);
         Assert.DoesNotContain("private failure details", confirmed.Content);
 
-        await processor.ProcessAsync(job, SuccessfulResult(3), default);
+        await processor.ProcessAsync(job, SuccessfulResult(3), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, channel.Messages.Count);
         Assert.Contains("recovered", channel.Messages[1].Title, StringComparison.OrdinalIgnoreCase);
@@ -59,11 +59,11 @@ public sealed class MonitoringSchedulingTests
             Channels = ["email"]
         });
 
-        await processor.ProcessAsync(recoveryJob, FailedResult(1), default);
+        await processor.ProcessAsync(recoveryJob, FailedResult(1), TestContext.Current.CancellationToken);
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(recoveryJob, FailedResult(2), default);
+        await processor.ProcessAsync(recoveryJob, FailedResult(2), TestContext.Current.CancellationToken);
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(recoveryJob, SuccessfulResult(3), default);
+        await processor.ProcessAsync(recoveryJob, SuccessfulResult(3), TestContext.Current.CancellationToken);
         Assert.Empty(channel.Messages);
 
         var failureJob = CreateJob(new AlertRule
@@ -72,7 +72,7 @@ public sealed class MonitoringSchedulingTests
             Condition = AlertConditionType.EveryFailure,
             Channels = ["email"]
         });
-        await processor.ProcessAsync(failureJob, FailedResult(4), default);
+        await processor.ProcessAsync(failureJob, FailedResult(4), TestContext.Current.CancellationToken);
         Assert.Single(channel.Messages);
     }
 
@@ -92,13 +92,13 @@ public sealed class MonitoringSchedulingTests
             });
         var job = CreateJob();
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(job, FailedResult(2), default);
-        await processor.ProcessAsync(job, FailedResult(3), default);
+        await processor.ProcessAsync(job, FailedResult(2), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(job, FailedResult(3), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(3));
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(job, SuccessfulResult(4), default);
+        await processor.ProcessAsync(job, SuccessfulResult(4), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(envChannel.Messages);
         Assert.Equal(NotificationSeverity.Critical, message.Severity);
@@ -123,10 +123,10 @@ public sealed class MonitoringSchedulingTests
             });
         var job = CreateJob();
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(1));
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
 
         Assert.Empty(envChannel.Messages);
     }
@@ -149,12 +149,12 @@ public sealed class MonitoringSchedulingTests
         jobB.Name = "job-b";
 
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(jobA, FailedResult(1), default);
-        await processor.ProcessAsync(jobB, FailedResult(2), default);
+        await processor.ProcessAsync(jobA, FailedResult(1), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(jobB, FailedResult(2), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(5));
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(jobA, SuccessfulResult(3), default);
-        await processor.ProcessAsync(jobB, SuccessfulResult(4), default);
+        await processor.ProcessAsync(jobA, SuccessfulResult(3), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(jobB, SuccessfulResult(4), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(envChannel.Messages);
         Assert.Equal("2", message.TemplateParameters["suppressedCount"]);
@@ -175,8 +175,8 @@ public sealed class MonitoringSchedulingTests
             });
         var job = CreateJob();
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
-        await processor.ProcessAsync(job, FailedResult(2), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(job, FailedResult(2), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(envChannel.Messages);
         Assert.Contains("unreachable since", message.Content);
@@ -195,9 +195,9 @@ public sealed class MonitoringSchedulingTests
         var processor = CreateProcessor([envChannel], probe, threshold: 1);
         var job = CreateJob();
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
 
         Assert.Empty(envChannel.Messages);
     }
@@ -222,15 +222,15 @@ public sealed class MonitoringSchedulingTests
         var job = CreateJob();
 
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(3));
         probe.Health = ProbeHealth.Healthy;
         envChannel.Result = NotificationResult.Fail("envops down");
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
         Assert.Equal(1, envChannel.SendCount);
 
         envChannel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(3), default);
+        await processor.ProcessAsync(job, SuccessfulResult(3), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, envChannel.SendCount);
         Assert.Equal(envChannel.Messages[0].CorrelationId, envChannel.Messages[1].CorrelationId);
@@ -253,10 +253,10 @@ public sealed class MonitoringSchedulingTests
         var job = CreateJob();
 
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(2));
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, envChannel.Messages.Count);
         Assert.NotEqual(envChannel.Messages[0].CorrelationId, envChannel.Messages[1].CorrelationId);
@@ -285,12 +285,12 @@ public sealed class MonitoringSchedulingTests
         var job = CreateJob();
 
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(2));
         probe.Health = ProbeHealth.Healthy;
         envChannel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
-        await processor.ProcessAsync(job, SuccessfulResult(3), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(job, SuccessfulResult(3), TestContext.Current.CancellationToken);
 
         Assert.Single(envChannel.Messages, message => message.Content.Contains("unreachable since"));
         Assert.Single(envChannel.Messages, message => message.Content.Contains("egress outage"));
@@ -319,24 +319,24 @@ public sealed class MonitoringSchedulingTests
         jobB.Name = "job-b";
 
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(jobA, FailedResult(1), default);
+        await processor.ProcessAsync(jobA, FailedResult(1), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(3));
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(jobA, SuccessfulResult(2), default);
+        await processor.ProcessAsync(jobA, SuccessfulResult(2), TestContext.Current.CancellationToken);
         Assert.Equal(1, envChannel.SendCount);
 
         // the first flush pass retries the failed summary once
-        await processor.ProcessAsync(jobA, SuccessfulResult(3), default);
+        await processor.ProcessAsync(jobA, SuccessfulResult(3), TestContext.Current.CancellationToken);
         Assert.Equal(2, envChannel.SendCount);
 
         // another job executing within the retry interval must not multiply the retry
-        await processor.ProcessAsync(jobB, SuccessfulResult(4), default);
-        await processor.ProcessAsync(jobA, SuccessfulResult(5), default);
+        await processor.ProcessAsync(jobB, SuccessfulResult(4), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(jobA, SuccessfulResult(5), TestContext.Current.CancellationToken);
         Assert.Equal(2, envChannel.SendCount);
 
         // once the retry interval elapses the next execution retries again
         clock.Advance(TimeSpan.FromMinutes(2));
-        await processor.ProcessAsync(jobB, SuccessfulResult(6), default);
+        await processor.ProcessAsync(jobB, SuccessfulResult(6), TestContext.Current.CancellationToken);
         Assert.Equal(3, envChannel.SendCount);
     }
 
@@ -385,12 +385,12 @@ public sealed class MonitoringSchedulingTests
             Channels = ["email"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         probe.Health = ProbeHealth.Unreachable;
-        await processor.ProcessAsync(job, FailedResult(2), default);
+        await processor.ProcessAsync(job, FailedResult(2), TestContext.Current.CancellationToken);
         probe.Health = ProbeHealth.Healthy;
-        await processor.ProcessAsync(job, SuccessfulResult(3), default);
-        await processor.ProcessAsync(job, SuccessfulResult(4), default);
+        await processor.ProcessAsync(job, SuccessfulResult(3), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(job, SuccessfulResult(4), TestContext.Current.CancellationToken);
 
         Assert.Empty(channel.Messages);
         Assert.Contains(logger.Messages, message => message.Contains("inhibited"));
@@ -400,7 +400,7 @@ public sealed class MonitoringSchedulingTests
     public async Task PendingAlertsSurviveEfCoreStateStoreSerialization()
     {
         await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var services = new ServiceCollection();
         services.AddSingleton<PubSoft.Domain.ITenantContext>(new StubTenantContext(null));
         services.AddDbContext<FakeDbContext>(options => options.UseSqlite(connection));
@@ -427,11 +427,11 @@ public sealed class MonitoringSchedulingTests
             Channels = ["email"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         Assert.Equal(1, channel.SendCount);
 
         channel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, channel.SendCount);
     }
@@ -458,14 +458,14 @@ public sealed class MonitoringSchedulingTests
             Channels = ["email"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
-        await processor.ProcessAsync(job, FailedResult(2), default);
-        await processor.ProcessAsync(job, FailedResult(3), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(job, FailedResult(2), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(job, FailedResult(3), TestContext.Current.CancellationToken);
         Assert.Equal(6, channel.SendCount);
         Assert.Contains(logger.Messages, message => message.Contains("dropping the oldest entry"));
 
         channel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(4), default);
+        await processor.ProcessAsync(job, SuccessfulResult(4), TestContext.Current.CancellationToken);
 
         Assert.Equal(8, channel.SendCount);
     }
@@ -478,13 +478,13 @@ public sealed class MonitoringSchedulingTests
         {
             var job = CreateJob();
             job.Name = $"job-{index}";
-            await processor.ProcessAsync(job, SuccessfulResult(1), default);
+            await processor.ProcessAsync(job, SuccessfulResult(1), TestContext.Current.CancellationToken);
         }
 
         var overflow = CreateJob();
         overflow.Name = "job-overflow";
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => processor.ProcessAsync(overflow, SuccessfulResult(2), default));
+            () => processor.ProcessAsync(overflow, SuccessfulResult(2), TestContext.Current.CancellationToken));
         Assert.Contains("job-lock table is full", exception.Message);
     }
 
@@ -506,7 +506,7 @@ public sealed class MonitoringSchedulingTests
             Channels = []
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         Assert.Empty(channel.Messages);
         Assert.Contains(logger.Messages, message => message.Contains("Channels"));
@@ -530,14 +530,14 @@ public sealed class MonitoringSchedulingTests
             },
             new AlertRule { Name = "recovered", Condition = AlertConditionType.Recovered, Channels = ["email"] });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         await processor.ProcessAsync(job, new JobResult
         {
             Success = true,
             StatusCode = 200,
             DelayMs = 250,
             ExecutedAt = DateTimeOffset.Parse("2026-10-01T00:00:03Z")
-        }, default);
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(5, channel.Messages.Count);
         Assert.Contains(channel.Messages, message => message.Title!.Contains("degraded", StringComparison.OrdinalIgnoreCase));
@@ -560,14 +560,14 @@ public sealed class MonitoringSchedulingTests
             Throttle = TimeSpan.FromMinutes(10)
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         channel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, FailedResult(2), default);
-        await processor.ProcessAsync(job, FailedResult(3), default);
+        await processor.ProcessAsync(job, FailedResult(2), TestContext.Current.CancellationToken);
+        await processor.ProcessAsync(job, FailedResult(3), TestContext.Current.CancellationToken);
         Assert.Equal(2, channel.SendCount);
 
         clock.Advance(TimeSpan.FromMinutes(11));
-        await processor.ProcessAsync(job, FailedResult(4), default);
+        await processor.ProcessAsync(job, FailedResult(4), TestContext.Current.CancellationToken);
         Assert.Equal(3, channel.SendCount);
     }
 
@@ -586,7 +586,7 @@ public sealed class MonitoringSchedulingTests
                 """).RootElement.Clone()
         };
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(channel.Messages);
         Assert.Equal(NotificationSeverity.Critical, message.Severity);
@@ -608,7 +608,7 @@ public sealed class MonitoringSchedulingTests
             TemplateCode = "ALERT_DOWN"
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(channel.Messages);
         Assert.Equal(["+1234567890"], message.Recipients);
@@ -628,7 +628,7 @@ public sealed class MonitoringSchedulingTests
             TemplateParameters = new Dictionary<string, string> { ["code"] = "8000", ["job"] = "declared-name" }
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(channel.Messages);
         Assert.Equal("8000", message.TemplateParameters["code"]);
@@ -651,7 +651,7 @@ public sealed class MonitoringSchedulingTests
                 """).RootElement.Clone()
         };
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(channel.Messages);
         Assert.Equal("8000", message.TemplateParameters["code"]);
@@ -674,7 +674,7 @@ public sealed class MonitoringSchedulingTests
         var channel = new TestChannel("sms");
         var processor = CreateProcessor([channel], threshold: 1);
 
-        await processor.ProcessAsync(bound.Jobs[0], FailedResult(1), default);
+        await processor.ProcessAsync(bound.Jobs[0], FailedResult(1), TestContext.Current.CancellationToken);
 
         var message = Assert.Single(channel.Messages);
         Assert.Equal("8000", message.TemplateParameters["code"]);
@@ -699,7 +699,7 @@ public sealed class MonitoringSchedulingTests
                 """).RootElement.Clone()
         };
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         Assert.Contains(logger.Messages, message => message.Contains("Alert rule 1"));
     }
@@ -717,11 +717,11 @@ public sealed class MonitoringSchedulingTests
             Channels = ["dingtalk"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         Assert.Single(channel.Messages);
 
         channel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, channel.SendCount);
         Assert.Equal(2, channel.Messages.Count);
@@ -740,9 +740,9 @@ public sealed class MonitoringSchedulingTests
             Channels = ["dingtalk"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         channel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, channel.SendCount);
     }
@@ -761,9 +761,9 @@ public sealed class MonitoringSchedulingTests
             Channels = ["dingtalk", "email"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         failing.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, delivered.SendCount);
         Assert.Equal(2, failing.SendCount);
@@ -793,14 +793,14 @@ public sealed class MonitoringSchedulingTests
             Channels = ["dingtalk"]
         });
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(9));
-        await processor.ProcessAsync(job, SuccessfulResult(2), default);
+        await processor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
         Assert.Equal(2, channel.SendCount);
 
         clock.Advance(TimeSpan.FromMinutes(2));
         channel.Result = NotificationResult.Ok();
-        await processor.ProcessAsync(job, SuccessfulResult(3), default);
+        await processor.ProcessAsync(job, SuccessfulResult(3), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, channel.SendCount);
         Assert.Contains(logger.Messages, message => message.Contains("Dropping expired pending alert"));
@@ -828,7 +828,7 @@ public sealed class MonitoringSchedulingTests
             Options.Create(new SchedulerOptions { Jobs = [job, skipped] }),
             logger);
 
-        await lint.StartAsync(default);
+        await lint.StartAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(logger.Messages, message => message.Contains("test-job") && message.Contains("invalid"));
         Assert.DoesNotContain(logger.Messages, message => message.Contains("unrelated-job"));
@@ -853,7 +853,7 @@ public sealed class MonitoringSchedulingTests
                 """).RootElement.Clone()
         };
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         Assert.Contains(logger.Messages, message =>
             message.Contains("Alert rule 1") && message.Contains("duplicated", StringComparison.OrdinalIgnoreCase));
@@ -875,7 +875,7 @@ public sealed class MonitoringSchedulingTests
             ResultProcessorConfig = JsonDocument.Parse("""{"Rules":[{"Condition":"bogus"}]}""").RootElement.Clone()
         };
 
-        await processor.ProcessAsync(job, FailedResult(1), default);
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
 
         Assert.Contains(logger.Messages, message => message.Contains("not valid JSON", StringComparison.OrdinalIgnoreCase));
     }
