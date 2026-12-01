@@ -5,6 +5,16 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ## [未发布]
 
+### 破坏性变更
+- **Edge 签名请求现在强制单次 nonce。** Hmac/Md5 请求必须携带 `nonce`；签名时间窗内重放同一 nonce 将被拒绝（`10401`）。宿主必须注册 `INonceStore`（如 `MemoryNonceStore` 或分布式实现）——未注册存储时签名验证 fail-closed。
+- **成员作用域写入在未绑定成员时 fail-closed。** 成员作用域激活但无当前成员时，持久化实体一律拒绝——即便其 `MemberId` 为 null；此前 `null == null` 判等会静默通过守卫并产生幽灵行。
+- **`EfCoreAuditSnapshotSink<TDbContext>` 构造函数变更**（已按 CP0002 显式抑制）。审计持久化改为经隔离上下文实例写入，不再使用请求作用域上下文：保存审计记录不再可能意外提交失败请求遗留的跟踪变更。
+
+### 修复
+- **权限授予读取使用单一一致快照**，并在内存中按序数复核 client code——数据库大小写不敏感排序规则不再能跨 client code 扩大授权。
+- **权限管理拒绝脏工作单元。** 授权管理器在共享上下文跟踪外部待提交变更时抛出异常，不再将其静默裹入权限事务。
+- **Outbox 租约归属在领取后复核。** 在原子租约更新与批次读取之间被其他 worker 重新认领的行将被排除，不再按他人租约处理。
+
 ### 新增
 - **控制器激活启动检查**（`PubSoft.AspNetCore`）。`AddPubSoftControllerActivationCheck` 启动时在校验作用域内激活每个已发现控制器，闭合 ValidateOnBuild 盲区：控制器不在服务注册表内，构造依赖缺失否则只在首请求暴露——冷门端点甚至永不暴露。
 - **审计管线注册警告**。`UsePubSoftAudit` 在中间件已入管线但 `IAuditScope`/`IAuditSnapshotSink` 未注册时打启动期大声警告——此前审计静默退化为无操作。

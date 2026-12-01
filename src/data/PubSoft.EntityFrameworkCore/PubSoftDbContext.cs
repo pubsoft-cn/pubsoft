@@ -122,17 +122,22 @@ public abstract class PubSoftDbContext : DbContext, IPubSoftSaveParticipant
 
         foreach (var entry in ChangeTracker.Entries<IMemberScoped>())
         {
-            if (entry.State is EntityState.Added or EntityState.Modified
-                && IsMemberScoped
-                && entry.Entity.MemberId != CurrentMemberId)
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+                continue;
+            if (!IsMemberScoped)
+                continue;
+            // Fail-closed: an active member scope with no bound member cannot attribute
+            // writes. null == null would otherwise pass the comparison below and emit
+            // ghost rows with null MemberId. Shared/system rows must be written outside
+            // a member scope instead.
+            if (CurrentMemberId is null)
                 throw new InvalidOperationException(
-                    $"Cannot write {entry.Entity.GetType().Name} with MemberId {entry.Entity.MemberId?.ToString() ?? "null"} " +
-                    "outside the current member scope.");
-            if (entry.State == EntityState.Deleted
-                && IsMemberScoped
-                && entry.Entity.MemberId != CurrentMemberId)
+                    $"Cannot write {entry.Entity.GetType().Name}: the member scope is active but no member is bound. " +
+                    "Bind a member or leave the member scope for shared/system rows.");
+            var verb = entry.State == EntityState.Deleted ? "delete" : "write";
+            if (entry.Entity.MemberId != CurrentMemberId)
                 throw new InvalidOperationException(
-                    $"Cannot delete {entry.Entity.GetType().Name} with MemberId {entry.Entity.MemberId?.ToString() ?? "null"} " +
+                    $"Cannot {verb} {entry.Entity.GetType().Name} with MemberId {entry.Entity.MemberId?.ToString() ?? "null"} " +
                     "outside the current member scope.");
         }
 

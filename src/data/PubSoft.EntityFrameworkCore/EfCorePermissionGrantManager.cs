@@ -37,6 +37,7 @@ public sealed class EfCorePermissionGrantManager<TDbContext>(TDbContext dbContex
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         ApplyGrantReplacement(existing, snapshot);
+        AssertOnlyPermissionEntriesPending();
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -88,8 +89,34 @@ public sealed class EfCorePermissionGrantManager<TDbContext>(TDbContext dbContex
             TenantId = tenantId,
             ClientCode = clientCode
         }));
+        AssertOnlyPermissionEntriesPending();
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Fail-closed guard: this manager shares the ambient scoped context, and SaveChanges
+    /// would commit anything else the caller left tracked - including business changes from
+    /// an unrelated flow. Refuse to save when foreign entities are pending instead of
+    /// silently committing them inside the permission transaction.
+    /// </summary>
+    private void AssertOnlyPermissionEntriesPending()
+    {
+        var foreign = _dbContext.ChangeTracker.Entries()
+            .Where(entry => entry.State is Microsoft.EntityFrameworkCore.EntityState.Added
+                or Microsoft.EntityFrameworkCore.EntityState.Modified
+                or Microsoft.EntityFrameworkCore.EntityState.Deleted)
+            .Select(entry => entry.Entity.GetType())
+            .Where(type => type != typeof(PermissionRole)
+                && type != typeof(PermissionGrantRecord)
+                && type != typeof(SubjectPermissionRole))
+            .Distinct()
+            .ToArray();
+        if (foreign.Length > 0)
+            throw new InvalidOperationException(
+                "Permission administration requires a clean unit of work: the shared context tracks foreign changes " +
+                $"({string.Join(", ", foreign.Select(type => type.Name))}) that would be committed by the permission save. " +
+                "Resolve the manager in a dedicated scope or complete the business unit of work first.");
     }
 
     private void ValidateScope(long? tenantId)

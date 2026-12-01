@@ -48,6 +48,8 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 | `hmac` | HMAC-SHA256 signature | Third-party apps, devices (default) |
 | `session` | sessionKey | Mini-program/H5 after login |
 | `md5` | MD5 signature | Legacy clients unable to use HMAC |
+
+**Replay protection (required):** signed requests (`hmac`/`md5`) must carry a unique `nonce`; the gateway atomically consumes each nonce through `INonceStore` and rejects replays inside the signature window. Register a store in the host - `PubSoft.Security.MemoryNonceStore` for single-node deployments or a distributed implementation (e.g. Redis-backed) for multi-node gateways. Without a registered store, signature verification fails closed.
 | `none` | — | Login/public endpoints |
 
 ## Sessions

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PubSoft.Security;
 
 namespace PubSoft.Edge;
 
@@ -120,7 +121,7 @@ public sealed class EdgeGatewayMiddleware
         EdgeContext edgeContext;
         try
         {
-            edgeContext = await AuthenticateAsync(context, request, signKeyProvider, logger).ConfigureAwait(false);
+            edgeContext = await AuthenticateAsync(context, request, signKeyProvider, logger, _timeProvider, _options.TimestampToleranceSeconds).ConfigureAwait(false);
             if (!edgeContext.IsVerified && request.Scheme != EdgeAuthScheme.None)
             {
                 // Failure response was already written by AuthenticateAsync.
@@ -149,7 +150,8 @@ public sealed class EdgeGatewayMiddleware
 
     private static async Task<EdgeContext> AuthenticateAsync(
         HttpContext context, EdgeRpcRequest request,
-        IEdgeSignKeyProvider? signKeyProvider, ILogger? logger)
+        IEdgeSignKeyProvider? signKeyProvider, ILogger? logger,
+        TimeProvider? timeProvider = null, long timestampToleranceSeconds = 0)
     {
         var baseContext = new EdgeContext
         {
@@ -166,7 +168,7 @@ public sealed class EdgeGatewayMiddleware
 
             case EdgeAuthScheme.Hmac:
             case EdgeAuthScheme.Md5:
-                return await AuthenticateSignatureAsync(context, request, signKeyProvider, baseContext, logger).ConfigureAwait(false);
+                return await AuthenticateSignatureAsync(context, request, signKeyProvider, baseContext, logger, timeProvider ?? TimeProvider.System, timestampToleranceSeconds).ConfigureAwait(false);
 
             case EdgeAuthScheme.Session:
                 return await AuthenticateSessionAsync(context, request, baseContext, logger).ConfigureAwait(false);
@@ -179,7 +181,8 @@ public sealed class EdgeGatewayMiddleware
 
     private static async Task<EdgeContext> AuthenticateSignatureAsync(
         HttpContext context, EdgeRpcRequest request,
-        IEdgeSignKeyProvider? signKeyProvider, EdgeContext baseContext, ILogger? logger)
+        IEdgeSignKeyProvider? signKeyProvider, EdgeContext baseContext, ILogger? logger,
+        TimeProvider timeProvider, long timestampToleranceSeconds)
     {
         if (signKeyProvider is null)
         {
@@ -202,6 +205,31 @@ public sealed class EdgeGatewayMiddleware
                 ? $"{result.ErrorMessage}, signing payload: {result.SignPayload}"
                 : result.ErrorMessage ?? "Signature verification failed";
             await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SignatureInvalid, msg)).ConfigureAwait(false);
+            return baseContext with { IsVerified = false };
+        }
+
+        // Replay hardening: the nonce is inside the signed payload, so once consumed it
+        // cannot be replayed within the timestamp window. Fail-closed - signature schemes
+        // require a nonce and a registered INonceStore.
+        if (string.IsNullOrWhiteSpace(request.Nonce))
+        {
+            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.NonceRequired, "nonce is required for signature schemes")).ConfigureAwait(false);
+            return baseContext with { IsVerified = false };
+        }
+        var nonceStore = context.RequestServices.GetService<INonceStore>();
+        if (nonceStore is null)
+        {
+            logger?.LogError("INonceStore not registered - signature authentication is fail-closed without replay protection");
+            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SignServiceNotConfigured, "Nonce store not configured")).ConfigureAwait(false);
+            return baseContext with { IsVerified = false };
+        }
+        var nonceTtl = TimeSpan.FromSeconds(Math.Max(2 * timestampToleranceSeconds, 600));
+        var consumed = await nonceStore.TryUseAsync(
+            $"edge-sign:{request.ClientId}", request.Nonce,
+            timeProvider.GetUtcNow().Add(nonceTtl), context.RequestAborted).ConfigureAwait(false);
+        if (!consumed)
+        {
+            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.NonceReused, "nonce already consumed - replay rejected")).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 

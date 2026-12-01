@@ -5,6 +5,16 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ## [Unreleased]
 
+### Breaking
+- **Edge signed requests now enforce single-use nonces.** Hmac/Md5 requests must carry a `nonce`; replaying a nonce inside the signature window is rejected (`10401`). Hosts must register `INonceStore` (e.g. `MemoryNonceStore` or a distributed implementation) - signature verification fails closed when no store is registered.
+- **Member scope writes fail closed when no member is bound.** With member scoping active but no current member, persisted entities are rejected even when their `MemberId` is null - previously `null == null` silently passed the guard and emitted ghost rows.
+- **`EfCoreAuditSnapshotSink<TDbContext>` constructor changed** (suppressed as CP0002). Audit persistence now writes through an isolated context instance instead of the request-scoped one: saving an audit record can no longer commit foreign tracked changes left behind by a failing request.
+
+### Fixed
+- **Permission grant reads use one consistent snapshot** and re-validate client codes ordinally in memory - case-insensitive database collations can no longer widen authorization across client codes.
+- **Permission administration refuses dirty units of work.** The grant manager throws when the shared context tracks foreign pending changes instead of silently committing them inside the permission transaction.
+- **Outbox lease ownership is verified after claiming.** Rows re-claimed by another worker between the atomic lease update and the batch read are excluded instead of being processed under a foreign lease.
+
 ### Added
 - **Controller activation startup check** (`PubSoft.AspNetCore`). `AddPubSoftControllerActivationCheck` activates every discovered controller inside the validation scope at startup, closing the ValidateOnBuild blind spot: controllers live outside the service registry, so missing constructor dependencies otherwise surface only on first request - or never for rarely-hit endpoints.
 - **Audit pipeline registration warning**. `UsePubSoftAudit` now logs a loud startup warning when the middleware is in the pipeline but `IAuditScope`/`IAuditSnapshotSink` are not registered - previously auditing degraded to a silent no-op.

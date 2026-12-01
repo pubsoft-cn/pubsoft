@@ -8,5 +8,6 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../PubSoft.Edge.Core/PubSoft.Edge.Core.csproj" />
     <ProjectReference Include="../../core/PubSoft.Core/PubSoft.Core.csproj" />
+    <ProjectReference Include="../../security/PubSoft.Security/PubSoft.Security.csproj" />
   </ItemGroup>
 </Project>

@@ -68,6 +68,7 @@ public sealed class EfCoreOutboxStore<TDbContext> : IOutboxStore
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        var claimedTokens = new Dictionary<long, Guid>(candidateIds.Count);
         var claimedIds = new List<long>(candidateIds.Count);
         foreach (var messageId in candidateIds)
         {
@@ -89,17 +90,32 @@ public sealed class EfCoreOutboxStore<TDbContext> : IOutboxStore
                     .SetProperty(message => message.NextAttemptAt, (DateTimeOffset?)null), cancellationToken)
                 .ConfigureAwait(false);
             if (updated == 1)
+            {
+                claimedTokens[messageId] = leaseToken;
                 claimedIds.Add(messageId);
+            }
         }
 
-        var claimedMessages = candidateIds.Count == 0 || claimedIds.Count == 0
-            ? []
-            : await messages.AsNoTracking()
+        // Verify the row still carries the token this worker wrote: a row re-claimed by
+        // another worker between the atomic update and this read must not be processed
+        // under a foreign lease - completion would either fail closed or, worse, race.
+        var claimedMessages = new List<OutboxMessage>(claimedTokens.Count);
+        if (claimedTokens.Count > 0)
+        {
+            var batch = await messages.AsNoTracking()
                 .Where(message => claimedIds.Contains(message.Id))
                 .OrderBy(message => message.OccurredAt)
                 .ThenBy(message => message.Id)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
+            foreach (var message in batch)
+            {
+                if (message.LeaseToken.HasValue
+                    && claimedTokens.TryGetValue(message.Id, out var token)
+                    && message.LeaseToken.Value == token)
+                    claimedMessages.Add(message);
+            }
+        }
 
         foreach (var message in claimedMessages)
             _dbContext.Entry(message).State = EntityState.Detached;

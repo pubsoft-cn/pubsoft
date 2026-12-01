@@ -39,6 +39,8 @@ public static class EdgeErrorCodes
     public const string SignatureInvalid = "10401";
     /// <summary>nonce is required for signature schemes.</summary>
     public const string NonceRequired = "10401";
+    /// <summary>The nonce was already consumed - replay of a signed request.</summary>
+    public const string NonceReused = "10401";
     /// <summary>sessionKey is empty.</summary>
     public const string SessionKeyRequired = "10401";
     /// <summary>sessionKey expired or does not exist.</summary>

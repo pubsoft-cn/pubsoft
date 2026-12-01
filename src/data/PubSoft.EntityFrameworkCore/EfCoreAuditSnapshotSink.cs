@@ -6,9 +6,15 @@ namespace PubSoft.EntityFrameworkCore.Auditing;
 
 
 /// <summary>EF audit sink writing request snapshots plus entity changes with Snowflake ids.</summary>
-public sealed class EfCoreAuditSnapshotSink<TDbContext>(TDbContext dbContext, PubSoft.Core.IIdGenerator idGenerator) : IAuditSnapshotSink
+public sealed class EfCoreAuditSnapshotSink<TDbContext>(
+    DbContextOptions<TDbContext> options,
+    PubSoft.Core.IIdGenerator idGenerator,
+    IServiceProvider serviceProvider) : IAuditSnapshotSink
     where TDbContext : DbContext
 {
+    // Writes go through an isolated context instance built from the same options: SaveChanges
+    // on the shared request context would also commit whatever business state the request
+    // left tracked - including changes from a request that is now failing.
     /// <inheritdoc />
     public async ValueTask WriteAsync(AuditRequestSnapshot snapshot, CancellationToken cancellationToken = default)
     {
@@ -51,10 +57,19 @@ public sealed class EfCoreAuditSnapshotSink<TDbContext>(TDbContext dbContext, Pu
             });
         }
 
-        dbContext.Set<AuditLogRecord>().Add(record);
-        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await using var isolated = CreateIsolatedContext(options);
+        isolated.Set<AuditLogRecord>().Add(record);
+        await isolated.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+
+    private TDbContext CreateIsolatedContext(DbContextOptions<TDbContext> options)
+    {
+        // The isolated instance shares the same database but not the request's change tracker.
+        // ActivatorUtilities resolves ambient constructor dependencies (tenant/member scope
+        // contexts) from the current scope, so the isolated context stays correctly scoped.
+        return Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<TDbContext>(serviceProvider, options);
+    }
     /// <summary>Truncates overlong fields to the column cap -- better a truncated trail than dropping the whole audit record.</summary>
     private static string? Truncate(string? value, int maxLength)
         => value is null || value.Length <= maxLength ? value : value[..maxLength];

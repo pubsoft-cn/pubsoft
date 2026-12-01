@@ -48,6 +48,8 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 | `hmac` | HMAC-SHA256 签名 | 三方应用、设备（默认） |
 | `session` | sessionKey | 小程序/H5 登录后 |
 | `md5` | MD5 签名 | 无法用 HMAC 的遗留客户端 |
+
+**重放防护（必需）：** 签名请求（`hmac`/`md5`）必须携带唯一 `nonce`；网关通过 `INonceStore` 原子消费每个 nonce，签名时间窗内的重放一律拒绝。宿主须注册存储——单节点可用 `PubSoft.Security.MemoryNonceStore`，多节点网关须用分布式实现（如 Redis 支持）。未注册存储时签名验证 fail-closed。
 | `none` | — | 登录/公开端点 |
 
 ## 会话

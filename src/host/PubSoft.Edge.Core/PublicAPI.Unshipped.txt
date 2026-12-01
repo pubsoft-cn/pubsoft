@@ -1,1 +1,2 @@
 #nullable enable
+const PubSoft.Edge.EdgeErrorCodes.NonceReused = "10401" -> string!

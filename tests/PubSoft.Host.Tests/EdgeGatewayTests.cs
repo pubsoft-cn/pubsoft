@@ -59,6 +59,7 @@ public sealed class EdgeGatewayTests
                     services.AddEdgeGateway();
                     services.AddEdgeInMemorySession();
                     services.AddSingleton<IEdgeSignKeyProvider, TestKeyProvider>();
+                    services.AddSingleton<PubSoft.Security.INonceStore>(new PubSoft.Security.MemoryNonceStore());
                     services.AddEdgeHandler<EchoHandler>();
                     services.AddEdgeHandler<LoginHandler>();
                     services.AddEdgeHandler<SchemeLockedHandler>();
@@ -78,10 +79,10 @@ public sealed class EdgeGatewayTests
     }
 
     private static object SignedRequest(EdgeAuthScheme scheme, string method, object? parameters = null,
-        long? timestamp = null, string? requestId = "r1", string? credential = null)
+        long? timestamp = null, string? requestId = "r1", string? credential = null, string? nonceOverride = null)
     {
         var ts = timestamp ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var nonce = "n1";
+        var nonce = nonceOverride ?? $"n{Guid.NewGuid():N}";
         var cred = credential ?? (scheme == EdgeAuthScheme.Md5
             ? EdgeSigner.SignMd5(method, ts, nonce, requestId, parameters, Secret)
             : EdgeSigner.SignHmac(method, ts, nonce, requestId, parameters, Secret));
@@ -128,6 +129,31 @@ public sealed class EdgeGatewayTests
         var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Md5, "echo.test", new { text = "dev" }));
         Assert.True(resp.GetProperty("ok").GetBoolean());
         Assert.Equal("dev", resp.GetProperty("data").GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task Gateway_Hmac_Replayed_Nonce_Should_Be_Rejected()
+    {
+        using var host = await StartHostAsync();
+        var client = host.GetTestClient();
+        var first = SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = "hi" }, nonceOverride: "replay-fixed-nonce");
+        var second = SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = "hi" }, nonceOverride: "replay-fixed-nonce");
+        var ok = await PostAsync(client, first);
+        Assert.True(ok.GetProperty("ok").GetBoolean());
+        var replayed = await PostAsync(client, second);
+        Assert.False(replayed.GetProperty("ok").GetBoolean());
+        Assert.Equal("10401", replayed.GetProperty("code").GetString());
+        Assert.Contains("replay", replayed.GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Gateway_Hmac_Missing_Nonce_Should_Be_Rejected()
+    {
+        using var host = await StartHostAsync();
+        var client = host.GetTestClient();
+        var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = "hi" }, nonceOverride: ""));
+        Assert.False(resp.GetProperty("ok").GetBoolean());
+        Assert.Equal("10401", resp.GetProperty("code").GetString());
     }
 
     [Fact]

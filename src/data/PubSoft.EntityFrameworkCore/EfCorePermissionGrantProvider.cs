@@ -32,7 +32,11 @@ public sealed class EfCorePermissionGrantProvider<TDbContext>(TDbContext dbConte
         if (subjectId <= 0 || tenantId is <= 0 || _dbContext.CurrentTenantId != tenantId)
             return [];
 
-        var roleIds = await _dbContext.Set<SubjectPermissionRole>()
+        // One round trip so the grant snapshot is consistent, and ordinal re-validation
+        // in memory: database collation equality (case-insensitive on common MySQL
+        // collations) must not widen client scope - 'appa' must never match roles or
+        // assignments stored as 'AppA'.
+        var rows = await _dbContext.Set<SubjectPermissionRole>()
             .Where(assignment => assignment.TenantId == tenantId
                 && assignment.ClientCode == clientCode // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
                 && assignment.SubjectId == subjectId)
@@ -41,15 +45,20 @@ public sealed class EfCorePermissionGrantProvider<TDbContext>(TDbContext dbConte
                     && role.ClientCode == clientCode && role.IsEnabled), // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
                 assignment => assignment.RoleId,
                 role => role.Id,
-                (_, role) => role.Id)
-            .Distinct()
+                (assignment, role) => new { AssignmentCode = assignment.ClientCode, RoleCode = role.ClientCode, RoleId = role.Id })
+            .Join(
+                _dbContext.Set<PermissionGrantRecord>().Where(grant => grant.TenantId == tenantId),
+                ar => ar.RoleId,
+                grant => grant.RoleId,
+                (ar, grant) => new { ar.AssignmentCode, ar.RoleCode, Grant = grant })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var grantRows = await _dbContext.Set<PermissionGrantRecord>()
-            .Where(grant => grant.TenantId == tenantId && roleIds.Contains(grant.RoleId))
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var grantRows = rows
+            .Where(row => string.Equals(row.AssignmentCode, clientCode, StringComparison.Ordinal)
+                && string.Equals(row.RoleCode, clientCode, StringComparison.Ordinal))
+            .Select(row => row.Grant)
+            .ToArray();
 
         return grantRows.Select(grant => new PermissionGrant(
                 grant.TenantId,

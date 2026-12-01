@@ -50,6 +50,34 @@ public sealed class ScopeWriteGuardWaveTests
     }
 
     [Fact]
+    public void NullMemberEntityWithUnboundScopeIsRejected()
+    {
+        // The audit reproduction: member scope active but no member bound must fail
+        // closed - null == null previously passed the guard and emitted ghost rows.
+        var c = Setup(7, null, true);
+        c.Es.Add(new E { MemberId = null });
+        Assert.Throws<InvalidOperationException>(() => c.SaveChanges());
+    }
+
+    [Fact]
+    public void BoundMemberEntityWithUnboundScopeIsRejected()
+    {
+        var c = Setup(7, null, true);
+        c.Es.Add(new E { MemberId = 3 });
+        Assert.Throws<InvalidOperationException>(() => c.SaveChanges());
+    }
+
+    [Fact]
+    public void NullMemberEntityOutsideMemberScopeStillPersists()
+    {
+        // Shared/system rows remain legitimate when no member scope is active.
+        var c = Setup(7, null, false);
+        c.Es.Add(new E { MemberId = null });
+        c.SaveChanges();
+        Assert.Single(c.Es);
+    }
+
+    [Fact]
     public void AddedEntityWithinScopePersists()
     {
         var c = Setup(7, 3, true);

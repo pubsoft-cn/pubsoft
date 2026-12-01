@@ -20,6 +20,10 @@ last-reviewed: 2026-11-09
 
 ## 未发布的正确性强化波次
 
+- **破坏性：Edge 签名请求强制单次 nonce。** Hmac/Md5 请求必须携带 `nonce`；签名时间窗内重放将被拒绝。宿主须注册 `INonceStore`（单节点可用 `MemoryNonceStore`，多节点网关须用分布式实现）——未注册存储时签名验证 fail-closed。近期 SDK 版本的 Edge 客户端已携带 nonce；使用旧版自定义客户端时须确认该字段存在。
+- **破坏性：成员作用域写入在未绑定成员时 fail-closed。** 此前依赖在成员作用域激活时写入 `MemberId = null` 行的流程，须改为绑定成员上下文或显式在成员作用域外操作。
+- **破坏性：`EfCoreAuditSnapshotSink` 构造函数变更。** 直接构造非常规用法（经 `AddPubSoftEfCoreAuditPersistence` 的 DI 注册不受影响）；更重要的是行为变化——审计写入不再提交外部跟踪变更，意外依赖该副作用的流程须自行保存其工作单元。
+
 - **破坏性：outbox 事件契约键现为必填。** `IOutboxPublisher.PublishAsync` 必须显式传 `eventType`——CLR 全名回退已移除。按 CLR 类型名匹配 inbox 路由的消费者须迁移到稳定键（审计快照用 `pubsoft.auditing.snapshot.v1`），或升级前排空 outbox。
 - **破坏性（行为）：MQTT inbox 确认改为手动。** `MqttInboxSubscriber` 关闭 MQTTnet 自动确认，仅在 inbox 登记加 handler 完成后确认。handler 失败现在触发 broker 重投而非静默丢失——依赖原先失败即丢弃行为的消费者必须能处理重投（inbox 去重使其安全）。
 - **Edge 信封 wire 格式钉死。** `EdgeAuthScheme` 成员无论序列化命名策略如何均序列化为 `hmac`/`session`/`none`/`md5`；新的源生成信封路径与反射路径字节一致。大小写不敏感解析的消费者不受影响。
