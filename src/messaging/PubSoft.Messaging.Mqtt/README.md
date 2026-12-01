@@ -57,13 +57,20 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
         ConsumerName = "order-svc",         // InboxReceipt dedup identity — per logical consumer
         PersistentSession = true,           // + SessionExpirySeconds (default 24h) for offline durability
     },
-    inboxProcessor,
-    (eventType, payloadJson, ct) => HandleEventAsync(eventType, payloadJson, ct)));
+    sp.GetRequiredService<IServiceScopeFactory>(),       // scope per message: inbox receipt and
+    (eventType, payloadJson, scoped, ct) =>              // handler share one scoped DbContext/tenant
+        HandleEventAsync(scoped, eventType, payloadJson, ct)));
 ```
 
 Delivery semantics: QoS1 at-least-once + `InboxReceipt` exactly-once-effective.
 No offset/replay — for durable event log with replay use a dedicated broker
 (Kafka / NATS JetStream).
+
+A successful `DispatchAsync` means the *broker* accepted the message (PUBACK); it
+does not guarantee a subscriber that was offline can ever receive it. Offline
+catch-up needs BOTH a persistent-session-capable broker AND the subscriber's
+`PersistentSession = true` with `SessionExpirySeconds` — the wiring responsibility
+is the host's, not this package's.
 
 ### Acknowledgement and failure semantics
 

@@ -94,7 +94,7 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
             try
             {
                 var jwks = await _options.FetchJwks!(clientId, cancellationToken).ConfigureAwait(false);
-                keys = Parse(jwks);
+                keys = Parse(jwks, _options.MaxKeysPerDocument);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -145,7 +145,7 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
         return oldest;
     }
 
-    private static IReadOnlyList<KeySnapshot>? Parse(string? jwksJson)
+    private static IReadOnlyList<KeySnapshot>? Parse(string? jwksJson, int maxKeysPerDocument)
     {
         if (string.IsNullOrWhiteSpace(jwksJson))
             return null;
@@ -160,7 +160,13 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
             return null;
         }
 
-        var keys = new List<KeySnapshot>();
+        // Key-count cap applies before parsing a single JWK: an oversized document is
+        // anomalous enough to fail closed (legitimate client-assertion JWKS documents
+        // carry a handful of keys), and skipping it bounds both parse CPU and memory.
+        if (set.Keys.Count > maxKeysPerDocument)
+            return null;
+
+        var keys = new List<KeySnapshot>(Math.Min(set.Keys.Count, maxKeysPerDocument));
         foreach (var jwk in set.Keys)
         {
             // GetSigningKeys() converts to RsaSecurityKey and drops the JWK view - filter the

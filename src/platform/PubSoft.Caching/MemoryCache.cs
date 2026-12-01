@@ -110,11 +110,13 @@ public sealed class MemoryCache : ICache, IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         // Bounded coordination: single-flight is an optimization, not a semantic - when too
         // many factories are in flight (hung or simply hot), run without coordination rather
-        // than growing the table without limit.
+        // than growing the table without limit. Cancellation on both paths detaches the caller
+        // only - the factory itself is never cancelled (it may still write back for the cache
+        // and for other joiners), so a hung factory blocks nobody's cancellation.
         if (_factoryRegistrations.Count >= MaxInFlightFactories)
         {
             var directSnapshot = SnapshotGeneration(key);
-            var directValue = (T?)await factory().ConfigureAwait(false);
+            var directValue = (T?)await factory().WaitAsync(cancellationToken).ConfigureAwait(false);
             if (directValue is not null)
                 WriteBackIfUntouched(key, directValue, expiry, directSnapshot);
             return directValue!;
@@ -129,18 +131,26 @@ public sealed class MemoryCache : ICache, IDisposable
                 key));
         }
         var factoryTask = registration.InFlight;
-        try
-        {
-            var value = (T?)await factoryTask.Value.ConfigureAwait(false);
-            if (value is not null)
-                WriteBackIfUntouched(key, value, expiry, registration.GenerationSnapshot);
-            return value!;
-        }
-        finally
-        {
-            ((ICollection<KeyValuePair<string, FactoryRegistration>>)_factoryRegistrations)
-                .Remove(new KeyValuePair<string, FactoryRegistration>(key, registration));
-        }
+        // Registration lives as long as the factory task, not the caller: a cancelled waiter
+        // must not deregister a still-running factory (new callers would then spawn a second
+        // factory for the same key), and a completed/faulted factory must always release the
+        // table slot. Removal is a key+value pair match, so duplicate continuations are safe.
+        _ = factoryTask.Value.ContinueWith( // pubsoft:exempt PUBSOFT062 "cleanup continuation: pair-removal cannot throw; ordering irrelevant"
+            static (_, state) =>
+            {
+                var (table, k, reg) =
+                    ((ConcurrentDictionary<string, FactoryRegistration> Table, string Key, FactoryRegistration Reg))state!;
+                ((ICollection<KeyValuePair<string, FactoryRegistration>>)table)
+                    .Remove(new KeyValuePair<string, FactoryRegistration>(k, reg));
+            },
+            (_factoryRegistrations, key, registration),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        var value = (T?)await factoryTask.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (value is not null)
+            WriteBackIfUntouched(key, value, expiry, registration.GenerationSnapshot);
+        return value!;
     }
 
     /// <inheritdoc />

@@ -176,4 +176,84 @@ public sealed class RedisDistributedLockTests
             Assert.NotNull(await db.KeyTimeToLiveAsync(fixture.Prefix + "lock:{bounded}:fence"));
         }
     }
+
+    [RedisFact]
+    public async Task Acquire_RejectsKeysAndPrefixesContainingBraces()
+    {
+        // Audit: a leading '}' yields an empty Cluster hash tag and pushes the :fence suffix
+        // outside it - lock and fence keys land in different slots and the fencing script's
+        // co-slot assumption silently breaks. Fail closed at the API boundary instead.
+        await using var fixture = await LockFixture.ConnectAsync();
+        var lck = new RedisDistributedLock(
+            fixture.Connection, new RedisDistributedLockOptions { KeyPrefix = fixture.Prefix + "lock:" });
+        var badPrefix = new RedisDistributedLock(
+            fixture.Connection, new RedisDistributedLockOptions { KeyPrefix = fixture.Prefix + "lo{ck:" });
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => lck.AcquireAsync("}leading", TimeSpan.FromMinutes(1)));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => lck.AcquireAsync("in{ner", TimeSpan.FromMinutes(1)));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => lck.AcquireAsync("trailing}", TimeSpan.FromMinutes(1)));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => badPrefix.AcquireAsync("clean-key", TimeSpan.FromMinutes(1)));
+
+        await using var handle = Assert.IsAssignableFrom<IFencedLockHandle>(
+            await lck.AcquireAsync("clean-key", TimeSpan.FromMinutes(1)));
+    }
+
+    [RedisFact]
+    public async Task Extend_RenewsFenceCounterTtlUnderFiniteRetention()
+    {
+        // Audit: renewal only touched the lock key - with finite FenceRetention the counter
+        // could expire mid-hold and the next token regressed. Extend must carry the fence TTL
+        // forward with the lease.
+        await using var fixture = await LockFixture.ConnectAsync();
+        var lck = new RedisDistributedLock(
+            fixture.Connection, new RedisDistributedLockOptions
+            {
+                KeyPrefix = fixture.Prefix + "lock:",
+                FenceRetention = TimeSpan.FromSeconds(2)
+            });
+        var db = fixture.Connection.GetDatabase();
+        var fenceKey = fixture.Prefix + "lock:{renewed}:fence";
+
+        await using var handle = Assert.IsAssignableFrom<IFencedLockHandle>(
+            await lck.AcquireAsync("renewed", TimeSpan.FromSeconds(5)));
+        await Task.Delay(1100);
+        var beforeExtend = await db.KeyTimeToLiveAsync(fenceKey);
+        Assert.NotNull(beforeExtend);
+
+        Assert.True(await handle.ExtendAsync(TimeSpan.FromSeconds(5)));
+        var afterExtend = await db.KeyTimeToLiveAsync(fenceKey);
+
+        Assert.NotNull(afterExtend);
+        Assert.True(afterExtend > beforeExtend,
+            $"fence TTL should be pushed forward by Extend (before={beforeExtend}, after={afterExtend})");
+    }
+
+    [RedisFact]
+    public async Task Acquire_PollutedFenceCounterLeavesNoOrphanLease()
+    {
+        // Audit: SET NX ran before INCR - a non-integer counter errored the script after the
+        // lease was already written, leaving an ownerless lease blocking the key until expiry.
+        // The counter increments first now, so a polluted fence errors with no lease written.
+        await using var fixture = await LockFixture.ConnectAsync();
+        var lck = new RedisDistributedLock(
+            fixture.Connection, new RedisDistributedLockOptions { KeyPrefix = fixture.Prefix + "lock:" });
+        var db = fixture.Connection.GetDatabase();
+        var lockKey = fixture.Prefix + "lock:{polluted}";
+        var fenceKey = fixture.Prefix + "lock:{polluted}:fence";
+
+        await db.StringSetAsync(fenceKey, "not-an-integer");
+        await Assert.ThrowsAnyAsync<Exception>(
+            () => lck.AcquireAsync("polluted", TimeSpan.FromSeconds(5), waitTimeout: TimeSpan.FromMilliseconds(50)));
+
+        Assert.False(await db.KeyExistsAsync(lockKey), "errored acquire must not leave an ownerless lease");
+
+        await db.StringSetAsync(fenceKey, "5");
+        await using var handle = Assert.IsAssignableFrom<IFencedLockHandle>(
+            await lck.AcquireAsync("polluted", TimeSpan.FromMinutes(1)));
+        Assert.Equal(6, handle.FencingToken);
+    }
 }

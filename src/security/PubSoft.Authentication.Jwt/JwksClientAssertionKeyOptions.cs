@@ -30,6 +30,13 @@ public sealed class JwksClientAssertionKeyOptions
     /// </summary>
     public int MaxCacheEntries { get; set; } = 1024;
 
+    /// <summary>
+    /// Maximum number of JWKs accepted from a single fetched JWKS document (default 64).
+    /// A document claiming more keys is rejected as a miss before any key is parsed:
+    /// an oversized document burns parse CPU and could crowd an entire cache entry.
+    /// </summary>
+    public int MaxKeysPerDocument { get; set; } = 64;
+
     internal void Validate()
     {
         ArgumentNullException.ThrowIfNull(FetchJwks);
@@ -39,5 +46,7 @@ public sealed class JwksClientAssertionKeyOptions
             throw new ArgumentOutOfRangeException(nameof(MissCacheDuration), "MissCacheDuration must be positive.");
         if (MaxCacheEntries <= 0)
             throw new ArgumentOutOfRangeException(nameof(MaxCacheEntries), "MaxCacheEntries must be positive.");
+        if (MaxKeysPerDocument <= 0)
+            throw new ArgumentOutOfRangeException(nameof(MaxKeysPerDocument), "MaxKeysPerDocument must be positive.");
     }
 }

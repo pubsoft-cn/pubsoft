@@ -33,6 +33,26 @@ public sealed class AmqpInboxOptions
     /// <summary>Prefix stripped from the routing key to derive the event type; empty -> full key used.</summary>
     public string EventTypePrefix { get; set; } = "outbox.";
 
+    /// <summary>
+    /// Queue type for the declared inbox queue (e.g. "quorum"). Required for
+    /// <see cref="DeliveryLimit"/>; classic queues cannot count deliveries.
+    /// </summary>
+    public string? QueueType { get; set; }
+    /// <summary>
+    /// Poison bound: maximum deliveries before the broker drops or dead-letters the
+    /// message (quorum queues only - requires <see cref="QueueType"/> = "quorum").
+    /// Without a bound, a poisoned message nacked with requeue loops forever.
+    /// </summary>
+    public int? DeliveryLimit { get; set; }
+    /// <summary>
+    /// Dead-letter exchange for messages the broker discards (delivery-limit excess,
+    /// TTL expiry, or a non-requeue nack). Pair with <see cref="DeliveryLimit"/> so
+    /// converged poison lands somewhere inspectable instead of vanishing.
+    /// </summary>
+    public string? DeadLetterExchange { get; set; }
+    /// <summary>Routing key used when dead-lettering; the queue name when unset.</summary>
+    public string? DeadLetterRoutingKey { get; set; }
+
     internal AmqpInboxOptions CloneAndValidate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(BrokerUri);
@@ -52,6 +72,10 @@ public sealed class AmqpInboxOptions
         if (!double.IsFinite(ReconnectJitterRatio) || ReconnectJitterRatio is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(ReconnectJitterRatio), "Reconnect jitter ratio must be a finite value between 0 and 1.");
         ArgumentNullException.ThrowIfNull(EventTypePrefix);
+        if (DeliveryLimit is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(DeliveryLimit), "Delivery limit must be positive.");
+        if (DeliveryLimit is not null && !string.Equals(QueueType, "quorum", StringComparison.Ordinal))
+            throw new ArgumentException("DeliveryLimit requires QueueType = \"quorum\" - only quorum queues count deliveries.", nameof(DeliveryLimit));
         return (AmqpInboxOptions)MemberwiseClone();
     }
 }

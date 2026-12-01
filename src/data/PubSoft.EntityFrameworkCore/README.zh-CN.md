@@ -51,7 +51,7 @@ services.AddPubSoftUnitOfWork<AppDbContext>();
 
 可选 `ISaveChangesHook` 在租户赋值之后、软删转换之前的两条保存路径上执行；可检查或暂存原始变更意图，抛异常则不调 `SaveChanges`。钩子为同步且不得做 I/O。`AddPubSoftSaveChangesHook<TDbContext, THook>()` 注册 scoped。
 
-`AddPubSoftAuditChangeCapture()` 注册 scoped 有界 `IAuditChangeCollector`、`IAuditScope` 与 `AuditChangeCaptureHook`；派生 `PubSoftDbContext` 须把注入的 `ISaveChangesHook` 传给基类构造。捕获记录实体类型、键、变更种类、时间戳与变更字段名。值默认不采集；启用后配置的敏感字段名替换为 `[REDACTED]`。collector 容量满时整批拒绝并阻止数据库保存。`IAuditScope` 将调用方提供的请求元数据、业务语义与 collector 快照合并为不可变内存结果——不捕获请求体或异常消息。可选 `PubSoft.AspNetCore` `UsePubSoftAudit()` 中间件 finalize scope 并把快照发给 `IAuditSnapshotSink`。
+`AddPubSoftAuditChangeCapture()` 注册 scoped 有界 `IAuditChangeCollector`、`IAuditScope` 与 `AuditChangeCaptureHook`；派生 `PubSoftDbContext` 须把注入的 `ISaveChangesHook` 传给基类构造。捕获记录实体类型、键、变更种类、时间戳与变更字段名。值默认不采集；启用后配置的敏感字段名替换为 `[REDACTED]`。collector 容量满时整批拒绝并阻止数据库保存。`IAuditScope` 将调用方提供的请求元数据、业务语义与 collector 快照合并为不可变内存结果——不捕获请求体或异常消息。快照记录的是*变更意图*而非已提交状态：它在 `SaveChanges` 执行前构建且不感知事务——事务回滚的变更仍可能出现在 `success: true` 快照里（success 语义是请求结果而非提交）。需要提交级审计的宿主须自行引入事务感知机制，不能只信请求状态。可选 `PubSoft.AspNetCore` `UsePubSoftAudit()` 中间件 finalize scope 并把快照发给 `IAuditSnapshotSink`。
 
 持久化审计存储：派生 context 暴露 `DbSet<AuditLogRecord>`/`DbSet<AuditEntityChangeRecord>`，`base.OnModelCreating` 后调 `modelBuilder.ConfigurePubSoftAuditPersistence()`，并注册 `AddPubSoftEfCoreAuditPersistence<AppDbContext>()`。审计记录使用 sink 端赋值的 Snowflake `long` id——注册共享 `IIdGenerator`（`PubSoft.DependencyInjection` 的 `services.AddPubSoftIdGenerator(workerId)`）是硬前置，sink 构造期解析，缺失即 DI 失败。scoped sink 经宿主 context 写日志与变更记录。两种记录都实现 `IMultiTenant`；`PubSoftDbContext` 自动赋当前租户并应用动态租户过滤器。EF model 须在基类 scope 过滤器构建前发现两个 DbSet。持久化的值 JSON 只含 collector opt-in/脱敏策略已许可的值。审计 Outbox 转发由可选 `PubSoft.Auditing.Outbox` 提供。
 

@@ -14,6 +14,7 @@ jobs:
       PUBSOFT_REDIS: localhost:7000,abortConnect=false
       PUBSOFT_MYSQL: Server=localhost;User=root;Password=pubsoft-it;AllowUserVariables=True
       PUBSOFT_AMQP: amqp://guest:guest@localhost:5673
+      PUBSOFT_MQTT: mqtt://localhost:1883
       # Org-private token lists reach the PUBSOFT002 analyzer via env → MSBuild
       # property → CompilerVisibleProperty — never committed to the repo.
       PUBSOFT_FORBIDDEN_PATTERNS: ${{ secrets.PUBSOFT_FORBIDDEN_PATTERNS || vars.PUBSOFT_FORBIDDEN_PATTERNS }}
@@ -66,6 +67,21 @@ jobs:
           done
           docker logs pubsoft-test-rabbitmq 2>&1 | tail -30
           exit 1
+      - name: Start Mosquitto
+        # MQTT integration tests skip without a broker. The image's shipped no-auth
+        # config listens on 1883 with anonymous access — fine for ephemeral CI.
+        run: |
+          docker run -d --name pubsoft-test-mqtt -p 1883:1883 \
+            eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
+          for i in $(seq 1 30); do
+            if timeout 2 bash -c 'echo > /dev/tcp/localhost/1883' 2>/dev/null; then
+              echo "mosquitto ready after $((i * 2))s"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs pubsoft-test-mqtt 2>&1 | tail -20
+          exit 1
       - name: Restore
         run: dotnet restore PubSoft.sln
       - name: Format check
@@ -73,14 +89,14 @@ jobs:
       - name: Public API ledger drift check
         run: dotnet format analyzers PubSoft.sln --verify-no-changes --diagnostics RS0016 RS0017 --severity warn
       - name: Test (with coverage)
-        run: dotnet test PubSoft.sln --no-restore --configuration Release --collect:"XPlat Code Coverage" --settings coverage.runsettings --results-directory coverage-results
+        run: dotnet test PubSoft.sln --no-restore --configuration Release --coverage --coverage-output-format cobertura --results-directory coverage-results
       - name: Coverage gate (>=70% union line coverage)
         # Implementation shared with the local release gate — never diverge copies.
         run: bash scripts/check-coverage.sh
       - name: Coverage report (ReportGenerator)
         run: |
           dotnet tool install --global dotnet-reportgenerator-globaltool
-          reportgenerator "-reports:coverage-results/*/coverage.cobertura.xml" "-targetdir:coverage-report" "-reporttypes:HtmlInline;MarkdownSummary"
+          reportgenerator "-reports:coverage-results/*.cobertura.xml" "-targetdir:coverage-report" "-reporttypes:HtmlInline;MarkdownSummary"
           cat coverage-report/Summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload coverage artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

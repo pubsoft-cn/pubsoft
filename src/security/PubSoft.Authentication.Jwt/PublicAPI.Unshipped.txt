@@ -1,1 +1,3 @@
 #nullable enable
+PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxKeysPerDocument.get -> int
+PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxKeysPerDocument.set -> void

@@ -47,13 +47,22 @@ services.AddHostedService(sp => new AmqpInboxSubscriber(
         ConsumerName = "order-svc",                       // InboxReceipt 去重标识——按逻辑消费者
         PrefetchCount = 16,
     },
-    sp.GetRequiredService<IInboxMessageProcessor>(),
-    (eventType, payloadJson, ct) => HandleEventAsync(eventType, payloadJson, ct)));
+    sp.GetRequiredService<IServiceScopeFactory>(),      // 逐消息 scope：inbox receipt 与
+    (eventType, payloadJson, scoped, ct) =>             // handler 共享同一 scoped DbContext/租户
+        HandleEventAsync(scoped, eventType, payloadJson, ct)));
 ```
 
+IServiceScopeFactory 重载为每次投递创建 DI scope、在 scope 内解析
+`IInboxMessageProcessor` 并把 scope 传给 handler——scoped（EF 后端）处理器保证每消息一个
+scoped DbContext，单例订阅者不捕获任何上下文。IInboxMessageProcessor 重载仅适用于
+singleton 安全的处理器；从根容器解析 scoped 处理器会在 ValidateScopes 下抛异常，或把
+DbContext 钉在整个进程生命周期上。
+
 订阅端手动 ack：`IInboxMessageProcessor` 返回（已处理或已登记 receipt）后才 ack。
-handler 或 processor 失败会 nack + `requeue: true`，broker 会重新投递——毒消息
-重投循环用死信 exchange 或 quorum 队列 `x-delivery-limit` 收敛。缺少
+handler 或 processor 失败会 reject + `requeue: true`，broker 会重新投递——毒消息
+重投循环用死信 exchange 或 quorum 队列 `x-delivery-limit` 收敛（`QueueType`/
+`DeliveryLimit`/`DeadLetterExchange` 选项）。用 reject 而非 nack，因为 RabbitMQ 4.3
+起 `basic.nack` 重投不再计入 delivery-limit——reject 在所有版本都计数。缺少
 `x-outbox-id` header 的投递会被 ack 后丢弃（非 outbox 流量）。
 `DeclareTopology = false` 切换为外部托管拓扑——队列须已存在并完成绑定。
 断线后按 `ReconnectDelay` 退避重连并重新订阅。 重连延迟带有有界对称抖动（`ReconnectJitterRatio`，默认 0.2 即 80%-120% 区间），broker 重启后副本群不会同步重连；比率设 0 可恢复固定节拍。

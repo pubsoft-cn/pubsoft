@@ -48,16 +48,26 @@ services.AddHostedService(sp => new AmqpInboxSubscriber(
         ConsumerName = "order-svc",                       // InboxReceipt dedup identity — per logical consumer
         PrefetchCount = 16,
     },
-    sp.GetRequiredService<IInboxMessageProcessor>(),
-    (eventType, payloadJson, ct) => HandleEventAsync(eventType, payloadJson, ct)));
+    sp.GetRequiredService<IServiceScopeFactory>(),        // scope per message: inbox receipt and
+    (eventType, payloadJson, scoped, ct) =>               // handler share one scoped DbContext/tenant
+        HandleEventAsync(scoped, eventType, payloadJson, ct)));
 ```
+
+The IServiceScopeFactory overload creates a DI scope per delivery, resolves
+`IInboxMessageProcessor` inside it, and hands the scope to your handler — scoped (EF-backed)
+processors keep one scoped DbContext per message and nothing is captured by the singleton
+subscriber. The IInboxMessageProcessor overload remains for singleton-safe processors only;
+resolving a scoped processor from the root provider fails under ValidateScopes or pins a
+DbContext for the process lifetime.
 
 The subscriber consumes with manual ack: a delivery is acked only after
 `IInboxMessageProcessor` completes (handled or already receipted). Handler or
-processor failures nack with `requeue: true`, so the broker redelivers — bound
+processor failures reject with `requeue: true`, so the broker redelivers — bound
 poison-message redelivery loops with a dead-letter exchange or a quorum-queue
-`x-delivery-limit`. Deliveries without an `x-outbox-id` header are acked and
-dropped (not outbox traffic). `DeclareTopology = false` switches to
+`x-delivery-limit` (`QueueType`/`DeliveryLimit`/`DeadLetterExchange` options). We
+reject rather than nack because `basic.nack` requeue stopped counting toward the
+limit in RabbitMQ 4.3 — reject is counted on every version. Deliveries without
+an `x-outbox-id` header are acked and dropped (not outbox traffic). `DeclareTopology = false` switches to
 externally-managed topology — the queue must then already exist and be bound.
 The reconnect loop re-subscribes after connection loss with `ReconnectDelay`
 backoff. The reconnect delay carries bounded symmetric jitter (`ReconnectJitterRatio`, default 0.2 = the 80%-120% band) so a replica fleet does not reconnect in lockstep after a broker restart; set the ratio to 0 for a deterministic cadence.
@@ -90,6 +100,6 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`BindingKey`, `BrokerUri`, `ConsumerName`, `DeclareTopology`, `EventTypePrefix`, `Exchange`, `ExchangeType`, `Mandatory`, `MaxPayloadBytes`, `PrefetchCount`, `PublishTimeout`, `Queue`, `ReconnectDelay`, `ReconnectJitterRatio`, `RoutingKeyPrefix`
+`BindingKey`, `BrokerUri`, `ConsumerName`, `DeadLetterExchange`, `DeadLetterRoutingKey`, `DeclareTopology`, `DeliveryLimit`, `EventTypePrefix`, `Exchange`, `ExchangeType`, `Mandatory`, `MaxPayloadBytes`, `PrefetchCount`, `PublishTimeout`, `Queue`, `QueueType`, `ReconnectDelay`, `ReconnectJitterRatio`, `RoutingKeyPrefix`
 
 <!-- pubsoft:api-surface:end -->

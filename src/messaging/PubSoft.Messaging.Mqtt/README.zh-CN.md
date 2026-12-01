@@ -56,12 +56,17 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
         ConsumerName = "order-svc",         // InboxReceipt 去重身份——按逻辑消费者
         PersistentSession = true,           // + SessionExpirySeconds（默认 24h）离线持久
     },
-    inboxProcessor,
-    (eventType, payloadJson, ct) => HandleEventAsync(eventType, payloadJson, ct)));
+    sp.GetRequiredService<IServiceScopeFactory>(),       // 逐消息 scope：inbox receipt 与
+    (eventType, payloadJson, scoped, ct) =>              // handler 共享同一 scoped DbContext/租户
+        HandleEventAsync(scoped, eventType, payloadJson, ct)));
 ```
 
 投递语义：QoS1 at-least-once + `InboxReceipt` 等效 exactly-once。
 无 offset/回放语义——需要持久事件日志与回放请用专职 MQ（Kafka / NATS JetStream）。
+
+`DispatchAsync` 成功仅表示 *broker* 已受理（PUBACK），不保证当时离线的订阅者
+日后可补收。离线补收需同时满足：broker 支持持久会话 + 订阅端 `PersistentSession
+= true` 并配 `SessionExpirySeconds`——这组编排责任在宿主侧，不在本包。
 
 ### 确认与失败语义
 

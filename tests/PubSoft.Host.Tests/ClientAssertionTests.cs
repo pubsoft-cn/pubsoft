@@ -18,7 +18,7 @@ public sealed class ClientAssertionTests
         var verifier = Verifier(new StubKeyProvider(publicKey));
 
         var assertion = ClientAssertion.Sign(key, "svc-caller", "svc-target");
-        var result = await verifier.VerifyAsync("svc-caller", assertion);
+        var result = await verifier.VerifyAsync("svc-caller", assertion, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("svc-caller", result.ClientId);
@@ -32,16 +32,16 @@ public sealed class ClientAssertionTests
         var verifier = Verifier(new StubKeyProvider(publicKey));
 
         var wrongAudience = ClientAssertion.Sign(key, "c", "other-service");
-        Assert.False((await verifier.VerifyAsync("c", wrongAudience)).Success);
+        Assert.False((await verifier.VerifyAsync("c", wrongAudience, TestContext.Current.CancellationToken)).Success);
 
         // iss is pinned to the presented client id: an assertion minted by another client fails.
         var otherClientAssertion = ClientAssertion.Sign(key, "other-client", "svc-target");
-        Assert.False((await verifier.VerifyAsync("c", otherClientAssertion)).Success);
+        Assert.False((await verifier.VerifyAsync("c", otherClientAssertion, TestContext.Current.CancellationToken)).Success);
 
         var unknown = Verifier(new StubKeyProvider(null));
-        Assert.False((await unknown.VerifyAsync("ghost", ClientAssertion.Sign(key, "ghost", "svc-target"))).Success);
+        Assert.False((await unknown.VerifyAsync("ghost", ClientAssertion.Sign(key, "ghost", "svc-target"), TestContext.Current.CancellationToken)).Success);
 
-        Assert.False((await verifier.VerifyAsync("c", "not-a-jwt")).Success);
+        Assert.False((await verifier.VerifyAsync("c", "not-a-jwt", TestContext.Current.CancellationToken)).Success);
     }
 
     [Fact]
@@ -53,8 +53,31 @@ public sealed class ClientAssertionTests
 
         // Same assertion presented twice -- the jti reservation rejects the replay.
         var assertion = ClientAssertion.Sign(key, "c", "svc-target", TimeSpan.FromMinutes(5));
-        Assert.True((await verifier.VerifyAsync("c", assertion)).Success);
-        Assert.False((await verifier.VerifyAsync("c", assertion)).Success);
+        Assert.True((await verifier.VerifyAsync("c", assertion, TestContext.Current.CancellationToken)).Success);
+        Assert.False((await verifier.VerifyAsync("c", assertion, TestContext.Current.CancellationToken)).Success);
+    }
+
+    [Fact]
+    public async Task ExpiredWithinClockSkewStillVerifiesAndRejectsReplay()
+    {
+        // Audit: signature validation tolerates ClockSkew past exp but the nonce was recorded
+        // with the raw exp - a skew-valid assertion then died at the nonce step because the
+        // store refuses already-expired entries. The nonce must cover the same window the
+        // signature accepts: exp + skew.
+        using var key = JwtSigning.CreateRsaKey("k1");
+        var verifier = Verifier(new StubKeyProvider(PublicMaterialOf(key)));
+
+        var past = new PubSoft.Testing.TestTimeProvider(DateTimeOffset.UtcNow - TimeSpan.FromSeconds(70));
+        var assertion = JwtSigning.CreateAccessToken(key, "c", "svc-target",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["sub"] = "c",
+                ["jti"] = Guid.NewGuid().ToString("N")
+            }, TimeSpan.FromSeconds(60), past); // nbf = -70s, exp = -10s; default skew = 30s
+
+        Assert.True((await verifier.VerifyAsync("c", assertion, TestContext.Current.CancellationToken)).Success);
+        // The recorded nonce covers exp+skew, so the same assertion still cannot replay.
+        Assert.False((await verifier.VerifyAsync("c", assertion, TestContext.Current.CancellationToken)).Success);
     }
 
     [Fact]
@@ -71,7 +94,7 @@ public sealed class ClientAssertionTests
                 ["sub"] = "c",
                 ["jti"] = Guid.NewGuid().ToString("N")
             }, TimeSpan.FromMinutes(10));
-        Assert.False((await verifier.VerifyAsync("c", tenMinuteAssertion)).Success);
+        Assert.False((await verifier.VerifyAsync("c", tenMinuteAssertion, TestContext.Current.CancellationToken)).Success);
     }
 
     [Fact]

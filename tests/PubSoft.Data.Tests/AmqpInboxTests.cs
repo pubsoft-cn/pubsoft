@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Messaging.Amqp;
 using PubSoft.Messaging.Outbox;
 using RabbitMQ.Client;
@@ -82,7 +83,7 @@ public sealed class AmqpInboxTests
                 return Task.CompletedTask;
             });
 
-        await subscriber.StartAsync(default);
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
         await channel.WaitForConsumeAsync();
         await channel.DeliverAsync(
             deliveryTag: 7,
@@ -90,7 +91,7 @@ public sealed class AmqpInboxTests
             outboxId: 42,
             payload: """{"id":7}""");
         await channel.WaitForAckAsync();
-        await subscriber.StopAsync(default);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
 
         var call = Assert.Single(inbox.Calls);
         Assert.Equal("order-svc", call.Consumer);
@@ -113,11 +114,11 @@ public sealed class AmqpInboxTests
         using var subscriber = CreateSubscriber(channel, inbox,
             (_, _, _) => { Interlocked.Increment(ref handlerCalls); return Task.CompletedTask; });
 
-        await subscriber.StartAsync(default);
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
         await channel.WaitForConsumeAsync();
         await channel.DeliverAsync(9, "outbox.e", 100, "{}");
         await channel.WaitForAckAsync();
-        await subscriber.StopAsync(default);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, handlerCalls);
         Assert.Equal(9UL, channel.Acks.Single());
@@ -130,11 +131,11 @@ public sealed class AmqpInboxTests
         var inbox = new FakeInbox();
         using var subscriber = CreateSubscriber(channel, inbox, (_, _, _) => Task.CompletedTask);
 
-        await subscriber.StartAsync(default);
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
         await channel.WaitForConsumeAsync();
         await channel.DeliverAsync(3, "outbox.e", outboxId: null, payload: "{}");
         await channel.WaitForAckAsync();
-        await subscriber.StopAsync(default);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(inbox.Calls);
         Assert.Equal(3UL, channel.Acks.Single());
@@ -148,16 +149,63 @@ public sealed class AmqpInboxTests
         using var subscriber = CreateSubscriber(channel, inbox,
             (_, _, _) => throw new InvalidOperationException("handler blew up"));
 
-        await subscriber.StartAsync(default);
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
         await channel.WaitForConsumeAsync();
         await channel.DeliverAsync(5, "outbox.e", 55, "{}");
         await channel.WaitForNackAsync();
-        await subscriber.StopAsync(default);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
 
         var nack = Assert.Single(channel.Nacks);
         Assert.Equal(5UL, nack.DeliveryTag);
         Assert.True(nack.Requeue);
         Assert.Empty(channel.Acks);
+    }
+
+    [Fact]
+    public async Task ScopedCtorResolvesInboxPerDeliveryAndDisposesScope()
+    {
+        // Audit: subscriber is a singleton hosted service - a scoped (EF-backed) inbox or
+        // handler dependency must not be captured from the root provider. Each delivery gets
+        // its own scope; receipt and handler share it; the scope dies with the delivery.
+        var channel = new FakeChannel();
+        var services = new ServiceCollection()
+            .AddScoped<FakeInbox>()
+            .AddScoped<IInboxMessageProcessor>(sp => sp.GetRequiredService<FakeInbox>())
+            .BuildServiceProvider();
+
+        var seen = new List<(IServiceProvider Scope, FakeInbox Inbox)>();
+        using var subscriber = new AmqpInboxSubscriber(
+            new AmqpInboxOptions
+            {
+                ConsumerName = "order-svc",
+                ReconnectDelay = TimeSpan.FromMilliseconds(10)
+            },
+            services.GetRequiredService<IServiceScopeFactory>(),
+            (eventType, payload, scopeProvider, _) =>
+            {
+                var inbox = scopeProvider.GetRequiredService<FakeInbox>();
+                lock (seen) seen.Add((scopeProvider, inbox));
+                return Task.CompletedTask;
+            },
+            logger: null,
+            channelFactory: _ => Task.FromResult<IChannel>(channel));
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await channel.WaitForConsumeAsync();
+        await channel.DeliverAsync(7, "outbox.e", 42, "{}");
+        await channel.DeliverAsync(8, "outbox.e", 43, "{}");
+        while (channel.Acks.Count < 2) await Task.Delay(20, TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, channel.Acks.Count);
+        Assert.Equal(2, seen.Count);
+        Assert.NotSame(seen[0].Scope, seen[1].Scope);
+        Assert.Equal(42, Assert.Single(seen[0].Inbox.Calls).Id);
+        Assert.Equal(43, Assert.Single(seen[1].Inbox.Calls).Id);
+        foreach (var (scope, _) in seen)
+        {
+            Assert.Throws<ObjectDisposedException>(() => scope.GetRequiredService<FakeInbox>());
+        }
     }
 
     private static AmqpInboxSubscriber CreateSubscriber(
@@ -319,7 +367,12 @@ public sealed class AmqpInboxTests
             TProperties basicProperties, System.Buffers.ReadOnlySequence<byte> body, IDisposable? publishActivity, CancellationToken cancellationToken = default)
             where TProperties : IReadOnlyBasicProperties, IAmqpHeader => throw new NotImplementedException();
         public ValueTask<ulong> GetNextPublishSequenceNumberAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
-        public ValueTask BasicRejectAsync(ulong deliveryTag, bool requeue, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public ValueTask BasicRejectAsync(ulong deliveryTag, bool requeue, CancellationToken cancellationToken = default)
+        {
+            lock (Nacks) Nacks.Add((deliveryTag, requeue));
+            _nacked.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
         public Task<BasicGetResult?> BasicGetAsync(string queue, bool autoAck, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task CloseAsync(ushort replyCode, string replyText, bool abort, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task CloseAsync(ShutdownEventArgs reason, bool abort) => throw new NotImplementedException();
@@ -344,7 +397,8 @@ public sealed class AmqpInboxIntegrationTests
 {
     private sealed class AmqpFactAttribute : FactAttribute
     {
-        public AmqpFactAttribute()
+        public AmqpFactAttribute([System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null, [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = 0)
+        : base(sourceFilePath, sourceLineNumber)
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PUBSOFT_AMQP")))
                 Skip = "Set PUBSOFT_AMQP to run AMQP broker integration tests.";
@@ -416,6 +470,101 @@ public sealed class AmqpInboxIntegrationTests
             await cleanupChannel.QueueDeleteAsync(queue, ifUnused: false, ifEmpty: false);
             await cleanupChannel.ExchangeDeleteAsync(exchange);
         }
+    }
+
+    [AmqpFact]
+    public async Task PoisonDeliveryConvergesToDeadLetterAtLimit()
+    {
+        // Audit finding: an always-failing handler nacks requeue forever. The broker-side
+        // bound is a quorum queue delivery limit + dead-letter exchange - the library
+        // exposes both as declare arguments and this test proves the wire behaviour.
+        var broker = Environment.GetEnvironmentVariable("PUBSOFT_AMQP")!;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var exchange = $"pubsoft.test.poison.{suffix}";
+        var queue = $"pubsoft.test.poison.{suffix}";
+        var dlx = $"pubsoft.test.poison.{suffix}.dlx";
+        var dlq = $"pubsoft.test.poison.{suffix}.dlq";
+
+        var subscriber = new AmqpInboxSubscriber(
+            new AmqpInboxOptions
+            {
+                BrokerUri = broker,
+                Exchange = exchange,
+                Queue = queue,
+                QueueType = "quorum",
+                DeliveryLimit = 2,
+                DeadLetterExchange = dlx,
+                ConsumerName = "poison-consumer",
+                ReconnectDelay = TimeSpan.FromMilliseconds(200)
+            },
+            new RecordingInbox(),
+            (_, _, _) => throw new InvalidOperationException("poison payload"),
+            new ConsoleLogger());
+
+        await using var cleanup = await new ConnectionFactory { Uri = new Uri(broker) }.CreateConnectionAsync();
+        await using var cleanupChannel = await cleanup.CreateChannelAsync();
+        try
+        {
+            // probe: same args the subscriber will pass - validates broker acceptance up front
+            var probeArgs = new Dictionary<string, object?>
+            {
+                ["x-queue-type"] = "quorum",
+                ["x-delivery-limit"] = 2,
+                ["x-dead-letter-exchange"] = dlx,
+            };
+            await cleanupChannel.QueueDeclareAsync(
+                $"pubsoft.test.probe.{suffix}", durable: true, exclusive: false, autoDelete: false,
+                arguments: probeArgs, passive: false, noWait: false);
+            await cleanupChannel.QueueDeleteAsync($"pubsoft.test.probe.{suffix}", ifUnused: false, ifEmpty: false);
+
+            // dead-letter topology is host-managed: subscriber only declares its own queue args
+            await cleanupChannel.ExchangeDeclareAsync(dlx, RabbitMQ.Client.ExchangeType.Fanout, durable: true, autoDelete: false);
+            await cleanupChannel.QueueDeclareAsync(dlq, durable: true, exclusive: false, autoDelete: false);
+            await cleanupChannel.QueueBindAsync(dlq, dlx, routingKey: "");
+
+            await subscriber.StartAsync(default);
+            await Task.Delay(1500);
+
+            var props = new BasicProperties
+            {
+                Headers = new Dictionary<string, object?>
+                {
+                    [OutboxHeaders.OutboxMessageId] = Encoding.UTF8.GetBytes("1")
+                }
+            };
+            await cleanupChannel.BasicPublishAsync(exchange, routingKey: "outbox.poison",
+                mandatory: false, basicProperties: props,
+                body: new ReadOnlyMemory<byte>(System.Text.Encoding.UTF8.GetBytes("""{"poison":true}""")));
+
+            // delivery-limit=2: deliver -> nack -> redeliver -> nack -> broker dead-letters
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+            RabbitMQ.Client.BasicGetResult? dead = null;
+            while (DateTime.UtcNow < deadline && dead is null)
+            {
+                await Task.Delay(400);
+                dead = await cleanupChannel.BasicGetAsync(dlq, autoAck: true);
+            }
+            Assert.NotNull(dead);
+            Assert.Contains("poison", System.Text.Encoding.UTF8.GetString(dead!.Body.ToArray()));
+        }
+        finally
+        {
+            await subscriber.StopAsync(default);
+            subscriber.Dispose();
+            await cleanupChannel.QueueDeleteAsync(dlq, ifUnused: false, ifEmpty: false);
+            await cleanupChannel.QueueDeleteAsync(queue, ifUnused: false, ifEmpty: false);
+            await cleanupChannel.ExchangeDeleteAsync(dlx);
+            await cleanupChannel.ExchangeDeleteAsync(exchange);
+        }
+    }
+
+    private sealed class ConsoleLogger : Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Amqp.AmqpInboxSubscriber>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId,
+            TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Console.Error.WriteLine($"[sub] {formatter(state, exception)} {exception?.Message}");
     }
 
     private sealed class RecordingInbox : IInboxMessageProcessor

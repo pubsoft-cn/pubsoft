@@ -9,21 +9,27 @@ namespace PubSoft.Caching.Redis;
 /// compare-and-delete release, and a monotonic fencing token per acquisition.
 /// </summary>
 /// <remarks>
-/// Acquire is a single atomic Lua script (SET NX + INCR fence) and release only deletes when the
-/// owner token still matches. There is no automatic renewal: choose an expiry
+/// Acquire is a single atomic Lua script (EXISTS check + INCR fence + SET lease -- INCR runs
+/// before SET so a polluted counter cannot leave an ownerless lease) and release only deletes
+/// when the owner token still matches. There is no automatic renewal: choose an expiry
 /// longer than the protected operation, or use <see cref="IFencedLockHandle.ExtendAsync"/>;
 /// expiry during a hold is a real possibility the fencing token exists to defend against.
 /// Lock and fence keys share a Redis Cluster hash tag. Redis failures propagate -- there is no
 /// in-memory fallback. Mutual exclusion still assumes the protected resource honors fencing.
+/// Cancelling <see cref="AcquireAsync"/> abandons the wait, not the operation: if Redis already
+/// acquired the lock, the lease is released best-effort so no ownerless lease blocks the key.
 /// </remarks>
 public sealed class RedisDistributedLock : IDistributedLock
 {
     // KEYS[1] = lock key, KEYS[2] = fence key; ARGV[1] = owner token, ARGV[2] = lease ms,
     // ARGV[3] = fence ttl ms, or -1 to keep the counter persistent (PERSIST clears any
     // TTL left by a previously finite-retention deployment).
+    // EXISTS-then-SET inside one atomic script is NX-equivalent; INCR runs before SET so a
+    // polluted/non-integer counter errors out *without* leaving an ownerless lease behind.
     private const string AcquireScript = """
-        if redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2], 'NX') then
+        if redis.call('EXISTS', KEYS[1]) == 0 then
             local fence = redis.call('INCR', KEYS[2])
+            redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
             if tonumber(ARGV[3]) > 0 then
                 redis.call('PEXPIRE', KEYS[2], ARGV[3])
             else
@@ -37,8 +43,22 @@ public sealed class RedisDistributedLock : IDistributedLock
     private const string ReleaseScript =
         "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end";
 
-    private const string ExtendScript =
-        "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('PEXPIRE', KEYS[1], ARGV[2]) else return 0 end";
+    // KEYS[1] = lock key, KEYS[2] = fence key; ARGV[1] = owner token, ARGV[2] = lease ms,
+    // ARGV[3] = fence ttl ms (lease + retention), or -1 to keep the counter persistent.
+    // Renewing the lease must also extend a finite-retention fence counter - otherwise the
+    // counter can expire mid-hold and the next acquisition's token regresses.
+    private const string ExtendScript = """
+        if redis.call('GET', KEYS[1]) == ARGV[1] then
+            redis.call('PEXPIRE', KEYS[1], ARGV[2])
+            if tonumber(ARGV[3]) > 0 then
+                redis.call('PEXPIRE', KEYS[2], ARGV[3])
+            else
+                redis.call('PERSIST', KEYS[2])
+            end
+            return 1
+        end
+        return 0
+        """;
 
     private static readonly TimeSpan MinPollInterval = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan MaxPollInterval = TimeSpan.FromMilliseconds(200);
@@ -95,23 +115,33 @@ public sealed class RedisDistributedLock : IDistributedLock
             ? _timeProvider.GetUtcNow() + wait
             : (DateTimeOffset?)null;
         var pollInterval = MinPollInterval;
-        var fenceTtlMilliseconds = _options.FenceRetention == Timeout.InfiniteTimeSpan
-            ? -1L
-            : (long)Math.Ceiling((expiry + _options.FenceRetention).TotalMilliseconds);
+        var fenceTtlMilliseconds = FenceTtlMilliseconds(expiry);
 
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var ownerToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-            var result = await Database.ScriptEvaluateAsync(
+            var evalTask = Database.ScriptEvaluateAsync(
                     AcquireScript,
                     [lockKey, fenceKey],
-                    [ownerToken, (long)expiry.TotalMilliseconds, fenceTtlMilliseconds])
-                .WaitAsync(cancellationToken)
-                .ConfigureAwait(false);
+                    [ownerToken, (long)expiry.TotalMilliseconds, fenceTtlMilliseconds]);
+            RedisResult result;
+            try
+            {
+                result = await evalTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Abandoning the wait does not undo the script: Redis may still acquire the
+                // lock, which would leave an ownerless lease blocking the key until expiry.
+                // If the evaluation completes with an acquisition, release it best-effort -
+                // cancellation means the outcome was unknown, not that nothing happened.
+                _ = ReleaseIfAcquiredAsync(evalTask, lockKey, ownerToken); // pubsoft:exempt PUBSOFT062 "fire-and-forget cleanup: internally swallows all faults; the lease TTL is the backstop"
+                throw;
+            }
 
             if (!result.IsNull)
-                return new LockHandle(this, key, lockKey, ownerToken, (long)result!);
+                return new LockHandle(this, key, lockKey, fenceKey, ownerToken, (long)result!);
 
             var remaining = deadline - _timeProvider.GetUtcNow();
             if (remaining is { } left && left <= TimeSpan.Zero)
@@ -125,6 +155,21 @@ public sealed class RedisDistributedLock : IDistributedLock
         }
     }
 
+    private async Task ReleaseIfAcquiredAsync(Task<RedisResult> evalTask, RedisKey lockKey, string ownerToken)
+    {
+        try
+        {
+            var result = await evalTask.ConfigureAwait(false);
+            if (!result.IsNull)
+                await ReleaseAsync(lockKey, ownerToken).ConfigureAwait(false);
+        }
+        catch // pubsoft:exempt PUBSOFT041 "best-effort cleanup: eval or release failure leaves the lease to expire on its own - no lock stuck, nothing actionable to log"
+        {
+            // Best-effort only: if the evaluation or the cleanup itself fails, the lease
+            // still expires on its own - worse than a prompt release, never a stuck lock.
+        }
+    }
+
     private async Task ReleaseAsync(RedisKey lockKey, string ownerToken)
     {
         await Database.ScriptEvaluateAsync(ReleaseScript, [lockKey], [ownerToken])
@@ -133,6 +178,7 @@ public sealed class RedisDistributedLock : IDistributedLock
 
     private async Task<bool> ExtendAsync(
         RedisKey lockKey,
+        RedisKey fenceKey,
         string ownerToken,
         TimeSpan expiry,
         CancellationToken cancellationToken)
@@ -142,15 +188,20 @@ public sealed class RedisDistributedLock : IDistributedLock
 
         var extended = await Database.ScriptEvaluateAsync(
                 ExtendScript,
-                [lockKey],
-                [ownerToken, (long)expiry.TotalMilliseconds])
+                [lockKey, fenceKey],
+                [ownerToken, (long)expiry.TotalMilliseconds, FenceTtlMilliseconds(expiry)])
             .WaitAsync(cancellationToken)
             .ConfigureAwait(false);
         return (long)extended! == 1;
     }
 
+    private long FenceTtlMilliseconds(TimeSpan lease)
+        => _options.FenceRetention == Timeout.InfiniteTimeSpan
+            ? -1L
+            : (long)Math.Ceiling((lease + _options.FenceRetention).TotalMilliseconds);
+
     private sealed class LockHandle(
-        RedisDistributedLock owner, string key, RedisKey lockKey, string ownerToken, long fencingToken)
+        RedisDistributedLock owner, string key, RedisKey lockKey, RedisKey fenceKey, string ownerToken, long fencingToken)
         : IFencedLockHandle
     {
         private int _disposed;
@@ -160,7 +211,7 @@ public sealed class RedisDistributedLock : IDistributedLock
         public long FencingToken => fencingToken;
 
         public Task<bool> ExtendAsync(TimeSpan expiry, CancellationToken cancellationToken = default)
-            => owner.ExtendAsync(lockKey, ownerToken, expiry, cancellationToken);
+            => owner.ExtendAsync(lockKey, fenceKey, ownerToken, expiry, cancellationToken);
 
         public async ValueTask DisposeAsync()
         {

@@ -126,7 +126,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`ActiveKeyId`, `CacheDuration`, `FetchJwks`, `KeyId`, `MaxCacheEntries`, `MissCacheDuration`, `Parameters`
+`ActiveKeyId`, `CacheDuration`, `FetchJwks`, `KeyId`, `MaxCacheEntries`, `MaxKeysPerDocument`, `MissCacheDuration`, `Parameters`
 
 <!-- pubsoft:api-surface:end -->
 

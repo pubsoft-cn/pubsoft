@@ -64,7 +64,11 @@ public sealed class NotificationMessage
     public NotificationSeverity Severity { get; }
     /// <summary>Originating component.</summary>
     public string? Source { get; }
-    /// <summary>Correlation id.</summary>
+    /// <summary>
+    /// Correlation id. This is also the deduplication identity: within
+    /// <c>NotificationOptions.DeduplicationWindow</c>, messages sharing the same
+    /// (channel, correlationId) pair are suppressed as duplicates.
+    /// </summary>
     public string? CorrelationId { get; }
 
     private static string? NormalizeOptional(string? value)

@@ -2,6 +2,7 @@ using System.Text;
 using MQTTnet;
 using MQTTnet.Packets;
 using MQTTnet.Protocol;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PubSoft.Core;
@@ -18,12 +19,16 @@ namespace PubSoft.Messaging.Mqtt;
 public sealed class MqttInboxSubscriber : BackgroundService
 {
     private readonly MqttInboxOptions _options;
-    private readonly IInboxMessageProcessor _inbox;
-    private readonly Func<string, string, CancellationToken, Task> _handler;
+    private readonly IInboxMessageProcessor? _inbox;
+    private readonly Func<string, string, CancellationToken, Task>? _handler;
+    private readonly IServiceScopeFactory? _scopeFactory;
+    private readonly Func<string, string, IServiceProvider, CancellationToken, Task>? _scopedHandler;
     private readonly ILogger<MqttInboxSubscriber>? _logger;
 
     /// <param name="options">Inbox subscriber configuration (broker, topic filter, session).</param>
-    /// <param name="inbox">Inbox dedup pipeline -- receipts are recorded through IInboxMessageProcessor.</param>
+    /// <param name="inbox">Inbox dedup pipeline -- receipts are recorded through IInboxMessageProcessor.
+    /// The instance is captured for the subscriber's lifetime: only pass a singleton-safe processor.
+    /// For scoped (EF-backed) processors use the IServiceScopeFactory overload.</param>
     /// <param name="handler">(eventType, payloadJson, ct) -- invoked once per unique message id.</param>
     /// <param name="logger">Optional logger - subscription rejections are surfaced as errors.</param>
     public MqttInboxSubscriber(
@@ -35,6 +40,26 @@ public sealed class MqttInboxSubscriber : BackgroundService
         _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
         _inbox = inbox ?? throw new ArgumentNullException(nameof(inbox));
         _handler = handler ?? throw new ArgumentNullException(nameof(handler));
+        _logger = logger;
+    }
+
+    /// <param name="options">Inbox subscriber configuration (broker, topic filter, session).</param>
+    /// <param name="scopeFactory">Creates a DI scope per delivered message: the inbox processor
+    /// is resolved inside the scope and disposed with it - the correct path for scoped
+    /// (EF-backed) processors whose DbContext must not be captured by this singleton.</param>
+    /// <param name="handler">(eventType, payloadJson, scopedProvider, ct) -- invoked once per
+    /// unique message id; resolve scoped dependencies from scopedProvider so handler and
+    /// inbox receipt share one DbContext/tenant scope.</param>
+    /// <param name="logger">Optional logger - subscription rejections are surfaced as errors.</param>
+    public MqttInboxSubscriber(
+        MqttInboxOptions options,
+        IServiceScopeFactory scopeFactory,
+        Func<string, string, IServiceProvider, CancellationToken, Task> handler,
+        ILogger<MqttInboxSubscriber>? logger = null)
+    {
+        _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
+        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        _scopedHandler = handler ?? throw new ArgumentNullException(nameof(handler));
         _logger = logger;
     }
 
@@ -131,11 +156,26 @@ public sealed class MqttInboxSubscriber : BackgroundService
                 ? e.ApplicationMessage.Topic[_options.EventTypePrefix.Length..]
                 : e.ApplicationMessage.Topic;
             var payload = e.ApplicationMessage.Payload.IsEmpty ? "" : Encoding.UTF8.GetString(e.ApplicationMessage.Payload);
-            await _inbox.ProcessOnceAsync(
-                _options.ConsumerName,
-                messageId.Value,
-                token => _handler(eventType, payload, token),
-                ct).ConfigureAwait(false);
+            if (_scopeFactory is not null)
+            {
+                // Per-message scope: inbox receipt and handler share one scoped DbContext/tenant
+                // context, and the scope is disposed with the delivery - no root-captured context.
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var inbox = scope.ServiceProvider.GetRequiredService<IInboxMessageProcessor>();
+                await inbox.ProcessOnceAsync(
+                    _options.ConsumerName,
+                    messageId.Value,
+                    token => _scopedHandler!(eventType, payload, scope.ServiceProvider, token),
+                    ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await _inbox!.ProcessOnceAsync(
+                    _options.ConsumerName,
+                    messageId.Value,
+                    token => _handler!(eventType, payload, token),
+                    ct).ConfigureAwait(false);
+            }
             e.IsHandled = true;
             await e.AcknowledgeAsync(ct).ConfigureAwait(false);
         }

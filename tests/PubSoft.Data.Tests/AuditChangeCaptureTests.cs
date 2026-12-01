@@ -16,16 +16,16 @@ public sealed class AuditChangeCaptureTests
     public async Task SensitiveValuesAreRedactedWhenValueCaptureIsEnabled()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<AuditDbContext>().UseSqlite(connection).Options;
         var services = CreateServices(options, captureValues: true);
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         context.Records.Add(new AuditedRecord { Id = 1, Name = "Ada", PasswordHash = "hash-secret" });
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var collector = scope.ServiceProvider.GetRequiredService<IAuditChangeCollector>();
         var created = Assert.Single(collector.GetSnapshot());
@@ -40,16 +40,16 @@ public sealed class AuditChangeCaptureTests
     public async Task ValueCaptureDefaultsOffAndCollectorLimitAbortsSave()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<AuditDbContext>().UseSqlite(connection).Options;
         var services = CreateServices(options, captureValues: false, maxChanges: 1);
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         context.Records.Add(new AuditedRecord { Id = 1, Name = "first", PasswordHash = "secret" });
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         var change = Assert.Single(scope.ServiceProvider.GetRequiredService<IAuditChangeCollector>().GetSnapshot());
         Assert.Contains(change.Properties, property => property.Name == nameof(AuditedRecord.Name));
         Assert.All(change.Properties, property =>
@@ -59,31 +59,31 @@ public sealed class AuditChangeCaptureTests
         });
 
         context.Records.Add(new AuditedRecord { Id = 2, Name = "second", PasswordHash = "secret" });
-        await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var verify = CreateContext(options);
-        Assert.Single(await verify.Records.IgnoreQueryFilters().ToListAsync());
+        Assert.Single(await verify.Records.IgnoreQueryFilters().ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task CaptureRecordsCreatedUpdatedAndDeletedIntent()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<AuditDbContext>().UseSqlite(connection).Options;
         var services = CreateServices(options, captureValues: true);
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         var record = new AuditedRecord { Id = 1, Name = "before", PasswordHash = "secret" };
         context.Records.Add(record);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         record.Name = "after";
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         context.Records.Remove(record);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var changes = scope.ServiceProvider.GetRequiredService<IAuditChangeCollector>().GetSnapshot();
         Assert.Collection(changes,
@@ -97,23 +97,49 @@ public sealed class AuditChangeCaptureTests
     }
 
     [Fact]
+    public async Task RolledBackChangesRemainInTheSnapshotAsIntent()
+    {
+        // Contract regression for the audit boundary: the collector records change
+        // *intent* before SaveChanges and is not transaction-aware - a rolled-back
+        // change still appears in the snapshot while nothing persisted.
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var options = new DbContextOptionsBuilder<AuditDbContext>().UseSqlite(connection).Options;
+        var services = CreateServices(options, captureValues: true);
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+
+        await using var transaction = await context.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        context.Records.Add(new AuditedRecord { Id = 9, Name = "phantom" });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await transaction.RollbackAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(await context.Records.IgnoreQueryFilters().ToListAsync(TestContext.Current.CancellationToken));
+        var changes = scope.ServiceProvider.GetRequiredService<IAuditChangeCollector>().GetSnapshot();
+        var created = Assert.Single(changes);
+        Assert.Equal(AuditChangeKind.Created, created.Kind);
+    }
+
+    [Fact]
     public async Task AuditScopeCombinesRequestBusinessAndEntityChangesIntoImmutableSnapshot()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<AuditDbContext>().UseSqlite(connection).Options;
         var services = CreateServices(options, captureValues: false);
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         var auditScope = scope.ServiceProvider.GetRequiredService<IAuditScope>();
         auditScope.Initialize(new AuditRequestContext(DateTimeOffset.UtcNow, "POST", "/api/records", "192.0.2.1"));
         auditScope.SetBusiness(category: "Record", action: "Create", targetId: "1");
         auditScope.SetBusiness(action: "Created", detail: "manual business detail");
         context.Records.Add(new AuditedRecord { Id = 1, Name = "Ada", PasswordHash = "secret" });
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var snapshot = auditScope.Finalize(success: true, statusCode: 201);
         Assert.NotNull(snapshot);
@@ -182,7 +208,7 @@ public sealed class AuditChangeCaptureTests
     public async Task EfAuditSinkPersistsTenantScopedSnapshotAndDoesNotRecaptureAuditRows()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
         var options = new DbContextOptionsBuilder<AuditDbContext>().UseSqlite(connection).Options;
         var services = CreateServices(options, captureValues: true, tenantId: 42);
         services.AddSingleton<PubSoft.Core.IIdGenerator>(PubSoft.Testing.TestIds.Shared);
@@ -190,11 +216,11 @@ public sealed class AuditChangeCaptureTests
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
         var record = new AuditedRecord { Id = 1, Name = "Ada", PasswordHash = "private-hash" };
         context.Records.Add(record);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         var auditScope = scope.ServiceProvider.GetRequiredService<IAuditScope>();
         auditScope.Initialize(new AuditRequestContext(
             DateTimeOffset.UtcNow,
@@ -205,22 +231,22 @@ public sealed class AuditChangeCaptureTests
         var snapshot = auditScope.Finalize(success: true, statusCode: 201);
         Assert.NotNull(snapshot);
 
-        await scope.ServiceProvider.GetRequiredService<IAuditSnapshotSink>().WriteAsync(snapshot);
+        await scope.ServiceProvider.GetRequiredService<IAuditSnapshotSink>().WriteAsync(snapshot, TestContext.Current.CancellationToken);
 
-        var persisted = await context.AuditLogs.SingleAsync();
+        var persisted = await context.AuditLogs.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(42, persisted.TenantId);
         Assert.Equal("actor-42", persisted.SubjectId);
         Assert.Equal("Ada", persisted.SubjectName);
         Assert.True(persisted.IsAdministrator);
         Assert.Equal("Record", persisted.Category);
-        var persistedChange = Assert.Single(await context.AuditEntityChanges.ToListAsync());
+        var persistedChange = Assert.Single(await context.AuditEntityChanges.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(persisted.Id, persistedChange.AuditLogId);
         Assert.Contains("[REDACTED]", persistedChange.PropertiesJson);
         Assert.DoesNotContain("private-hash", persistedChange.PropertiesJson);
         Assert.Single(scope.ServiceProvider.GetRequiredService<IAuditChangeCollector>().GetSnapshot());
 
         await using var otherTenant = new AuditDbContext(options, new TenantContext(43));
-        Assert.Empty(await otherTenant.AuditLogs.ToListAsync());
+        Assert.Empty(await otherTenant.AuditLogs.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

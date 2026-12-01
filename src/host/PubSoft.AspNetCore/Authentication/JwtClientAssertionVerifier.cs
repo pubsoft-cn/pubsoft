@@ -86,8 +86,13 @@ public sealed class JwtClientAssertionVerifier : IClientAssertionVerifier
                 || exp - issued.Value > _options.MaxAssertionLifetime.TotalSeconds)
                 return ClientCredentialVerificationResult.Fail();
 
-            // Replay rejection: the jti may not be reused within the assertion's own validity window.
-            var jtiExpiry = DateTimeOffset.FromUnixTimeSeconds(exp);
+            // Replay rejection: the jti may not be reused within the assertion's full acceptance
+            // window - the signature check tolerates ClockSkew past exp, so the nonce must live
+            // through exp + skew. Recording the raw exp made skew-valid assertions fail at the
+            // nonce step and would let the nonce die while the assertion is still acceptable.
+            var jtiExpiry = exp > DateTimeOffset.MaxValue.ToUnixTimeSeconds() - (long)_options.ClockSkew.TotalSeconds
+                ? DateTimeOffset.MaxValue
+                : DateTimeOffset.FromUnixTimeSeconds(exp) + _options.ClockSkew;
             if (!await _nonceStore.TryUseAsync($"client-assertion:{clientId}", jti, jtiExpiry, cancellationToken).ConfigureAwait(false))
                 return ClientCredentialVerificationResult.Fail();
 

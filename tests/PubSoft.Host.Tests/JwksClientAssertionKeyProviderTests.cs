@@ -13,7 +13,7 @@ public sealed class JwksClientAssertionKeyProviderTests
         using var signer = JwtSigning.CreateRsaKey("kid-1");
         var provider = Provider(_ => Task.FromResult<string?>(Jwks(signer)));
 
-        var key = await provider.GetPublicKeyAsync("svc-caller", "kid-1");
+        var key = await provider.GetPublicKeyAsync("svc-caller", "kid-1", TestContext.Current.CancellationToken);
 
         Assert.NotNull(key);
         Assert.Equal("kid-1", key.KeyId);
@@ -32,10 +32,10 @@ public sealed class JwksClientAssertionKeyProviderTests
         using var key2 = JwtSigning.CreateRsaKey("kid-2");
         var provider = Provider(_ => Task.FromResult<string?>(Jwks(key1, key2)));
 
-        Assert.Null(await provider.GetPublicKeyAsync("c", "kid-missing"));
+        Assert.Null(await provider.GetPublicKeyAsync("c", "kid-missing", TestContext.Current.CancellationToken));
         // kid-less assertion against a multi-key set is ambiguous - fail closed.
-        Assert.Null(await provider.GetPublicKeyAsync("c", null));
-        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-2"));
+        Assert.Null(await provider.GetPublicKeyAsync("c", null, TestContext.Current.CancellationToken));
+        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-2", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class JwksClientAssertionKeyProviderTests
         using var signer = JwtSigning.CreateRsaKey("kid-1");
         var provider = Provider(_ => Task.FromResult<string?>(Jwks(signer)));
 
-        Assert.NotNull(await provider.GetPublicKeyAsync("c", null));
+        Assert.NotNull(await provider.GetPublicKeyAsync("c", null, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -57,8 +57,8 @@ public sealed class JwksClientAssertionKeyProviderTests
             return Task.FromResult<string?>(null);
         });
 
-        Assert.Null(await provider.GetPublicKeyAsync("ghost", "kid-1"));
-        Assert.Null(await provider.GetPublicKeyAsync("ghost", "kid-1"));
+        Assert.Null(await provider.GetPublicKeyAsync("ghost", "kid-1", TestContext.Current.CancellationToken));
+        Assert.Null(await provider.GetPublicKeyAsync("ghost", "kid-1", TestContext.Current.CancellationToken));
         Assert.Equal(1, calls);
     }
 
@@ -66,14 +66,14 @@ public sealed class JwksClientAssertionKeyProviderTests
     public async Task FetchFailuresAndMalformedJwksFailClosed()
     {
         var provider = Provider(_ => Task.FromException<string?>(new HttpRequestException("down")));
-        Assert.Null(await provider.GetPublicKeyAsync("c", "kid-1"));
+        Assert.Null(await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken));
 
         var malformed = Provider(_ => Task.FromResult<string?>("not-json"));
-        Assert.Null(await malformed.GetPublicKeyAsync("c", "kid-1"));
+        Assert.Null(await malformed.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken));
 
         var nonRsa = Provider(_ => Task.FromResult<string?>(
             """{"keys":[{"kty":"EC","kid":"e1","crv":"P-256","x":"a","y":"b"}]}"""));
-        Assert.Null(await nonRsa.GetPublicKeyAsync("c", "e1"));
+        Assert.Null(await nonRsa.GetPublicKeyAsync("c", "e1", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -87,8 +87,8 @@ public sealed class JwksClientAssertionKeyProviderTests
             return Task.FromResult<string?>(Jwks(signer));
         });
 
-        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-1"));
-        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-1"));
+        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken));
+        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken));
         Assert.Equal(1, calls);
     }
 
@@ -102,7 +102,7 @@ public sealed class JwksClientAssertionKeyProviderTests
         });
 
         foreach (var index in Enumerable.Range(0, 9))
-            Assert.Null(await provider.GetPublicKeyAsync($"client-{index}", "kid-1"));
+            Assert.Null(await provider.GetPublicKeyAsync($"client-{index}", "kid-1", TestContext.Current.CancellationToken));
 
         var entries = (System.Collections.ICollection)typeof(JwksClientAssertionKeyProvider)
             .GetField("_entries", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
@@ -123,12 +123,12 @@ public sealed class JwksClientAssertionKeyProviderTests
             MissCacheDuration = TimeSpan.FromMilliseconds(60)
         });
 
-        var key = await provider.GetPublicKeyAsync("c", "kid-1");
+        var key = await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken);
         Assert.NotNull(key);
 
         version = 1;
-        await Task.Delay(120); // past CacheDuration: next lookup refreshes the set
-        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-2"));
+        await Task.Delay(120, TestContext.Current.CancellationToken); // past CacheDuration: next lookup refreshes the set
+        Assert.NotNull(await provider.GetPublicKeyAsync("c", "kid-2", TestContext.Current.CancellationToken));
 
         // The parameters handed out before the refresh must still verify - immutable value data.
         using var material = MaterialOf(key);
@@ -143,11 +143,11 @@ public sealed class JwksClientAssertionKeyProviderTests
         using var signer = JwtSigning.CreateRsaKey("kid-1");
         var provider = Provider(_ => Task.FromResult<string?>(Jwks(signer)));
 
-        var first = await provider.GetPublicKeyAsync("c", "kid-1");
+        var first = await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken);
         Assert.NotNull(first);
         first.Parameters.Modulus![0] ^= 0xFF; // callers get private arrays - mutation stays local
 
-        var second = await provider.GetPublicKeyAsync("c", "kid-1");
+        var second = await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken);
         Assert.NotNull(second);
         using var material = MaterialOf(second);
         var claims = JwtSigning.ValidateAccessToken(
@@ -189,9 +189,37 @@ public sealed class JwksClientAssertionKeyProviderTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => provider.GetPublicKeyAsync("svc-caller", "kid-1", cts.Token).AsTask());
 
-        var key = await provider.GetPublicKeyAsync("svc-caller", "kid-1");
+        var key = await provider.GetPublicKeyAsync("svc-caller", "kid-1", TestContext.Current.CancellationToken);
         Assert.NotNull(key);
         Assert.Equal(2, fetches);
+    }
+
+    [Fact]
+    public async Task JwksDocumentExceedingKeyCapFailsClosedBeforeParsing()
+    {
+        // Audit finding: MaxCacheEntries bounds client-id entries, but a single JWKS
+        // document could claim unlimited keys - each parsed with RSA validation CPU
+        // and all held under one cache entry. Documents over the cap are rejected as
+        // a miss before any key is parsed.
+        using var signer = JwtSigning.CreateRsaKey("kid-1");
+        var p = signer.Rsa.ExportParameters(false);
+        var keys = string.Join(",", Enumerable.Range(0, 5).Select(i =>
+            $$"""{"kty":"RSA","kid":"kid-{{i}}","use":"sig","alg":"RS256","n":"{{B64(p.Modulus!)}}","e":"{{B64(p.Exponent!)}}"}"""));
+        var oversized = $$"""{"keys":[{{keys}}]}""";
+
+        var provider = new JwksClientAssertionKeyProvider(new JwksClientAssertionKeyOptions
+        {
+            FetchJwks = (_, _) => Task.FromResult<string?>(oversized),
+            MaxKeysPerDocument = 4,
+        });
+
+        Assert.Null(await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection()
+            .AddPubSoftJwksClientAssertionKeyProvider(o =>
+            {
+                o.FetchJwks = (_, _) => Task.FromResult<string?>(null);
+                o.MaxKeysPerDocument = 0;
+            }));
     }
 
     private static JwksClientAssertionKeyProvider Provider(Func<string, Task<string?>> fetch)

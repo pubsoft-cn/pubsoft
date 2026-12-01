@@ -92,7 +92,7 @@ public abstract class OAuthProviderBase : IOAuthProvider
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         if (nonRetryable)
             request.MarkNonRetryable();
-        using var response = await HttpClient.SendAsync(request, ct).ConfigureAwait(false);
+        using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         var text = await ReadBoundedStringAsync(response, ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();
@@ -101,7 +101,8 @@ public abstract class OAuthProviderBase : IOAuthProvider
     /// <summary>POST a body and parse the JSON response without any serializer metadata.</summary>
     protected async Task<JsonElement> PostJsonAsync(string url, HttpContent body, CancellationToken ct)
     {
-        using var response = await HttpClient.PostAsync(url, body, ct).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = body };
+        using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         // A non-success status is never a successful token/user-info exchange - parsing the
         // error body as if it were a payload can manufacture empty-but-successful results.
         if (!response.IsSuccessStatusCode)
@@ -114,7 +115,7 @@ public abstract class OAuthProviderBase : IOAuthProvider
     /// <summary>Send a request and parse the JSON response without any serializer metadata.</summary>
     protected async Task<JsonElement> SendJsonAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        using var response = await HttpClient.SendAsync(request, ct).ConfigureAwait(false);
+        using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         // A non-success status is never a successful token/user-info exchange - parsing the
         // error body as if it were a payload can manufacture empty-but-successful results.
         if (!response.IsSuccessStatusCode)
@@ -124,7 +125,12 @@ public abstract class OAuthProviderBase : IOAuthProvider
         return doc.RootElement.Clone();
     }
 
-    /// <summary>Bounded response-body read -- throws InvalidDataException past the cap instead of buffering the entire upstream payload.</summary>
+    /// <summary>
+    /// Bounded response-body read on the raw network stream - callers must request
+    /// <see cref="HttpCompletionOption.ResponseHeadersRead"/> so the cap applies before
+    /// HttpClient buffers the payload. Throws InvalidDataException past the cap; grows in
+    /// chunks so small responses do not allocate the full bound.
+    /// </summary>
     private static async Task<string> ReadBoundedStringAsync(HttpResponseMessage response, CancellationToken ct)
     {
         using (response)
@@ -132,14 +138,27 @@ public abstract class OAuthProviderBase : IOAuthProvider
             if (response.Content.Headers.ContentLength > MaxResponseBytes)
                 throw new InvalidDataException($"OAuth provider response exceeded {MaxResponseBytes} bytes");
             await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            var bytes = new byte[MaxResponseBytes + 1];
+            var chunks = new List<byte[]>();
             var total = 0;
-            int read;
-            while (total <= MaxResponseBytes
-                   && (read = await stream.ReadAsync(bytes.AsMemory(total, Math.Min(8192, bytes.Length - total)), ct).ConfigureAwait(false)) > 0)
+            while (true)
+            {
+                var chunk = new byte[Math.Min(8192, MaxResponseBytes + 1 - total)];
+                var read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), ct).ConfigureAwait(false);
+                if (read <= 0)
+                    break;
                 total += read;
-            if (total > MaxResponseBytes)
-                throw new InvalidDataException($"OAuth provider response exceeded {MaxResponseBytes} bytes");
+                if (total > MaxResponseBytes)
+                    throw new InvalidDataException($"OAuth provider response exceeded {MaxResponseBytes} bytes");
+                chunks.Add(read == chunk.Length ? chunk : chunk[..read]);
+            }
+
+            var bytes = new byte[total];
+            var offset = 0;
+            foreach (var chunk in chunks)
+            {
+                chunk.CopyTo(bytes, offset);
+                offset += chunk.Length;
+            }
             return System.Text.Encoding.UTF8.GetString(bytes, 0, total);
         }
     }
