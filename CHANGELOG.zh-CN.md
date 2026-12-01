@@ -3,9 +3,11 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
-## [未发布]
+## [0.1.0-alpha.26] — 2026-12-01
 
-### 破坏性变更- **未配置凭证 key 的机器 token 默认拒绝签发。** `MachineTokenProvider` 不再为未知 key 签发空 claims 的有效 token——静默回退会制造宿主从未配置的凭证。依赖旧行为的宿主须通过 `MachineTokenOptions.AllowUnconfiguredCredentials` 显式 opt-in。
+### 破坏性变更- **`IOutboundContractRegistry` 新增 `Register` 成员**（CP0006 抑制）。接口实现方须补充显式注册方法；仅消费内置注册表的调用方不受影响。手动注册是程序集扫描之外的 AOT 安全路径。
+- **AMQP/MQTT inbox 订阅者：scoped 处理器的推荐构造方式变更。** 新增 `IServiceScopeFactory` 重载为每次投递创建 DI scope，receipt 与 handler 共享同一 scoped DbContext；把 scoped `IInboxMessageProcessor` 传给原重载会被单例订阅者捕获（`ValidateScopes` 下抛异常，否则把上下文钉满进程生命周期）。原重载保留给 singleton 安全的处理器。
+- **未配置凭证 key 的机器 token 默认拒绝签发。** `MachineTokenProvider` 不再为未知 key 签发空 claims 的有效 token——静默回退会制造宿主从未配置的凭证。依赖旧行为的宿主须通过 `MachineTokenOptions.AllowUnconfiguredCredentials` 显式 opt-in。
 - **钉钉投递要求 HTTP 成功与厂商 errcode 双重满足。** 非 2xx webhook 响应即便 body 解析为 `errcode: 0` 也判定失败——代理或上游故障不再能抑制未送达通知的重试。
 - **畸形 token 过期数据判定获取失败。** `HttpTokenProvider` 对非正数或非数字的 `expires_in` 按获取失败处理，不再回退静态有效期缓存——失效 token 不再被继续使用。
 - **携带凭证的 HTTP 客户端不再跟随重定向。** OAuth providers、微信 token provider、Teams/钉钉 webhook 渠道已禁用自动重定向（`DisableAutoRedirects`）：重定向响应以可检查的 3xx 结果呈现，不再被静默重放——连同凭证——到重定向指向的任意源。合法使用重定向的端点现在必须配置最终 URL。
@@ -17,6 +19,12 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **`EfCoreAuditSnapshotSink<TDbContext>` 构造函数变更**（已按 CP0002 显式抑制）。审计持久化改为经隔离上下文实例写入，不再使用请求作用域上下文：保存审计记录不再可能意外提交失败请求遗留的跟踪变更。
 
 ### 修复
+- **RabbitMQ 4.3+ 毒消息投递现在可收敛。** AMQP 订阅者重投路径由 `basic.nack` 改为 `basic.reject`——RabbitMQ 4.3 起 `nack(requeue)` 不再计入 quorum 队列 delivery-limit，毒消息在配置 `x-delivery-limit` 下仍可无限重投；`reject` 在全部支持版本上计数。新增 `AmqpInboxOptions.QueueType`/`DeliveryLimit`/`DeadLetterExchange`/`DeadLetterRoutingKey` 声明收敛拓扑。
+- **JWKS 单文档密钥数有界。** `JwksClientAssertionKeyOptions.MaxKeysPerDocument`（默认 64）在解析前 fail-closed——单份恶意 JWKS 不再能烧干 RSA 验证 CPU 或以数千 key 占满缓存条目。
+- **Redis fencing 在续租与错误下保持。** 续租现在同步延长有限保留期 fence 计数器 TTL（此前计数器可在持锁期间过期致下一 token 回退）；获取脚本先 INCR 再写租约，计数器污染不再留下无句柄租约；取消 `AcquireAsync` 会尽力释放 Redis 实际已取得的租约，不再任其等过期。
+- **缓存单飞等待响应调用方取消。** `MemoryCache.GetOrSetAsync` 取消即脱离等待但不杀共享 factory，登记生命周期严格跟随任务本身——取消的等待者不再能为同一 key 引发第二个 factory。
+- **客户端断言防重放覆盖完整接受窗口。** nonce 存储收到 `exp + ClockSkew`——skew 窗口内仍合法的 assertion 正常通过验证而非死在 nonce 步，jti 在整个窗口关闭前不可重放。
+- **OAuth 响应体流式限长。** 所有 provider 调用使用 `ResponseHeadersRead` 加分块字节上限——超限响应不再先整段缓冲才被检查。
 - **进行中通知抑制可诚实区分。** 在首次发送进行中就被抑制的重复调用现在报告 `suppressed-inflight` 而非 `suppressed`——按 `Success` 完成 outbox 式意图的调用方不再混淆"投递未知"与"已送达"。
 - **加密迁移诚实性三连修复。** 复合/无主键实体的加密列计入报告（`UnsupportedEncryptedColumns`）不再静默跳过；CAS 守卫按字节比较（排序规则等值不再能覆盖并发大小写变体写入还误报成功）；轮转密文生成时的活动密钥故障响亮中止迁移，不再被当成不可解密值吞没。
 - **调度器状态存储不再丢失并发写入。** 过期条目删除在两个实现中都改为条件/原子——内存存储按 pair 匹配移除、EF Core 存储用单条带谓词 `DELETE`——与过期观测并发写入的新值不再被误删。
@@ -27,6 +35,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **Outbox 租约归属在领取后复核。** 在原子租约更新与批次读取之间被其他 worker 重新认领的行将被排除，不再按他人租约处理。
 
 ### 新增
+- **面向 AOT/裁剪宿主的免反射快路径。** 领域事件：`DomainEventOptions.RegisteredHandlersOnly` 经 `AddPubSoftDomainEventHandler` 登记的编译期类型化 invoker 分发——含值类型事件、零 `MakeGenericType`。Outbound：`IOutboundContractRegistry.Register` 加 `OutboundContractFieldSet` 委托 getter 替代 attribute 扫描与 `GetValue`；`ApiContractMetadata.RequiredValidator` 替代 attribute 校验；`AddOutboundEngine()` 无扫描接线 DI。映射：`Map(source, mapper)`/`MapList(source, mapper)` 显式委托重载，`Convert<S,D>` converter 升级为完整映射路径；表达式编译默认路径已诚实标注 `RequiresDynamicCode`。逐 API 的 JIT-only↔AOT 路径对照见 `docs/aot-feasibility`。
 - **控制器激活启动检查**（`PubSoft.AspNetCore`）。`AddPubSoftControllerActivationCheck` 启动时在校验作用域内激活每个已发现控制器，闭合 ValidateOnBuild 盲区：控制器不在服务注册表内，构造依赖缺失否则只在首请求暴露——冷门端点甚至永不暴露。
 - **审计管线注册警告**。`UsePubSoftAudit` 在中间件已入管线但 `IAuditScope`/`IAuditSnapshotSink` 未注册时打启动期大声警告——此前审计静默退化为无操作。
 

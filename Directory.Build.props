@@ -17,7 +17,7 @@
          for the whole wave (pack scripts use seconds-of-day); without it each
          project falls back to its own tick stamp, so always pass the shared
          stamp when packing the full solution. -->
-    <PubSoftVersion>0.1.0-alpha.25</PubSoftVersion>
+    <PubSoftVersion>0.1.0-alpha.26</PubSoftVersion>
     <!-- Binary-compatibility gate: pack-time validation diffs the produced assemblies
          against the last published release on nuget.org. Any vanished or changed public
          signature fails the pack (CP000x) unless explicitly suppressed in that project's
