@@ -17,7 +17,9 @@ public sealed class DomainEventDispatcher : IDomainEventDispatcher, IDisposable
     private readonly Channel<IDomainEvent> _channel;
     private readonly object _handlerGate = new();
     private readonly Dictionary<Type, List<Func<IDomainEvent, CancellationToken, Task>>> _manualHandlers = [];
+    private readonly Dictionary<Type, List<Func<IServiceProvider, IDomainEvent, CancellationToken, Task>>> _registeredInvokers = [];
     private readonly ConcurrentDictionary<Type, MethodInfo> _handlerMethods = new();
+    private readonly bool _registeredHandlersOnly;
 
     /// <summary>Creates a dispatcher; <paramref name="options"/> bounds the publish channel.</summary>
     public DomainEventDispatcher(
@@ -27,7 +29,9 @@ public sealed class DomainEventDispatcher : IDomainEventDispatcher, IDisposable
     {
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _logger = logger;
-        var capacity = (options ?? new DomainEventOptions()).ValidateAndGetCapacity();
+        var effectiveOptions = options ?? new DomainEventOptions();
+        _registeredHandlersOnly = effectiveOptions.RegisteredHandlersOnly;
+        var capacity = effectiveOptions.ValidateAndGetCapacity();
         _channel = Channel.CreateBounded<IDomainEvent>(new BoundedChannelOptions(capacity)
         {
             SingleReader = true,
@@ -35,6 +39,26 @@ public sealed class DomainEventDispatcher : IDomainEventDispatcher, IDisposable
             FullMode = BoundedChannelFullMode.Wait,
             AllowSynchronousContinuations = false
         });
+    }
+
+    /// <summary>Creates a dispatcher fed by registration-time handler records (the AOT-safe path).</summary>
+    internal DomainEventDispatcher(
+        IServiceScopeFactory scopeFactory,
+        IEnumerable<DomainEventHandlerRegistration> handlerRegistrations,
+        DomainEventOptions? options = null,
+        ILogger<DomainEventDispatcher>? logger = null)
+        : this(scopeFactory, options, logger)
+    {
+        foreach (var registration in handlerRegistrations)
+        {
+            if (!_registeredInvokers.TryGetValue(registration.EventType, out var invokers))
+            {
+                invokers = [];
+                _registeredInvokers.Add(registration.EventType, invokers);
+            }
+
+            invokers.Add(registration.Invoker);
+        }
     }
 
     internal ChannelReader<IDomainEvent> Reader => _channel.Reader;
@@ -125,6 +149,33 @@ public sealed class DomainEventDispatcher : IDomainEventDispatcher, IDisposable
                     throw;
                 LogHandlerFailure(handler.Method.DeclaringType?.Name ?? "ManualHandler", eventType, exception);
             }
+        }
+
+        if (_registeredHandlersOnly)
+        {
+            if (_registeredInvokers.TryGetValue(eventType, out var registeredInvokers))
+            {
+                await using var handlerScope = _scopeFactory.CreateAsyncScope();
+                foreach (var invoker in registeredInvokers)
+                {
+                    try
+                    {
+                        await invoker(handlerScope.ServiceProvider, @event, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception exception)
+                    {
+                        if (!isolateHandlerFailures)
+                            throw;
+                        LogHandlerFailure("RegisteredHandler", eventType, exception);
+                    }
+                }
+            }
+
+            return;
         }
 
         await using var scope = _scopeFactory.CreateAsyncScope();

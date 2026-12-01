@@ -20,6 +20,9 @@ public static class ObjectMapper
     }
 
     /// <summary>Registers and compiles a mapping configuration.</summary>
+    [RequiresDynamicCode(
+        "Mapping configuration compiles expression trees; under NativeAOT the interpreter may be " +
+        "unavailable or degraded - register a delegate converter via Convert<TSource,TDestination> instead.")]
     public static void Register<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TSource,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TDestination>(
@@ -31,7 +34,15 @@ public static class ObjectMapper
         s_mappings[new TypePair(typeof(TSource), typeof(TDestination))] = builder.Compile();
     }
 
-    /// <summary>Maps one object, compiling and caching a property-name mapping when needed.</summary>
+    /// <summary>
+    /// Maps one object. A converter registered via <see cref="Convert{TSource,TDestination}"/> takes
+    /// precedence and runs reflection-free; otherwise a property-name mapping is compiled and cached.
+    /// AOT/trimming hosts should register a converter or use the <see cref="Map{TSource,TDestination}(TSource,Func{TSource,TDestination})"/>
+    /// overload with an explicit delegate - the implicit path compiles expression trees.
+    /// </summary>
+    [RequiresDynamicCode(
+        "The implicit property mapping compiles expression trees; under NativeAOT the interpreter may be " +
+        "unavailable or degraded - register a converter via Convert<TSource,TDestination> or pass an explicit mapper.")]
     public static TDestination Map<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TSource,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TDestination>(
@@ -42,12 +53,25 @@ public static class ObjectMapper
             return default!; // pubsoft:exempt PUBSOFT046 "null-source maps to default by contract"
 
         var key = new TypePair(typeof(TSource), typeof(TDestination));
+        if (s_converters.TryGetValue(key, out var converter))
+            return ((Func<TSource, TDestination>)converter)(source);
+
         var mapping = s_mappings.GetOrAdd(key, _ => new MappingBuilder<TSource, TDestination>().Compile());
         return ((Func<TSource, TDestination>)mapping)(source);
     }
 
+    /// <summary>Maps one object through an explicit delegate - the reflection-free fast path.</summary>
+    public static TDestination Map<TSource, TDestination>(TSource source, Func<TSource, TDestination> mapper)
+    {
+        ArgumentNullException.ThrowIfNull(mapper);
+        return source is null ? default! : mapper(source); // pubsoft:exempt PUBSOFT046 "null-source maps to default by contract"
+    }
+
     /// <summary>Maps a sequence into a list, preserving null elements for reference destinations.</summary>
     [PubSoft.Core.BoundedCost("mapper output contract - caller owns the returned list instance")]
+    [RequiresDynamicCode(
+        "The implicit property mapping compiles expression trees; under NativeAOT the interpreter may be " +
+        "unavailable or degraded - use the MapList overload taking an explicit mapper.")]
     public static List<TDestination> MapList<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TSource,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TDestination>(
@@ -61,6 +85,23 @@ public static class ObjectMapper
             : [];
         foreach (var item in source)
             result.Add(Map<TSource, TDestination>(item));
+        return result;
+    }
+
+    /// <summary>Maps a sequence through an explicit delegate - the reflection-free fast path.</summary>
+    [PubSoft.Core.BoundedCost("mapper output contract - caller owns the returned list instance")]
+    public static List<TDestination> MapList<TSource, TDestination>(
+        IEnumerable<TSource> source,
+        Func<TSource, TDestination> mapper)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(mapper);
+
+        var result = source.TryGetNonEnumeratedCount(out var count)
+            ? new List<TDestination>(count)
+            : [];
+        foreach (var item in source)
+            result.Add(item is null ? default! : mapper(item)); // pubsoft:exempt PUBSOFT046 "null elements map to default by contract"
         return result;
     }
 

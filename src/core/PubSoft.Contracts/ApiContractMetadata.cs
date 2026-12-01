@@ -21,4 +21,10 @@ public sealed class ApiContractMetadata
     public IReadOnlyList<string> Aliases { get; init; } = [];
     /// <summary>Field-name policy for the wire format.</summary>
     public INamingPolicy NamingPolicy { get; init; } = CamelCaseNamingPolicy.Instance;
+    /// <summary>
+    /// Optional delegate returning the first required-field error for a request, or null when valid.
+    /// Set by manual registration to keep required-field validation reflection-free (AOT/trimming path);
+    /// when null the engine falls back to attribute-driven reflection validation.
+    /// </summary>
+    public Func<object, string?>? RequiredValidator { get; init; }
 }

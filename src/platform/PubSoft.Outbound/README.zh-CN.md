@@ -43,7 +43,40 @@ public sealed class ReadRecordRequest : IApiRequest<ReadRecordResponse>, IContra
 
 ## Trimming 与 Native AOT 边界
 
-程序集扫描、契约元数据发现、request 构建、response 映射与 runtime-typed JSON 转换使用反射。相关公开入口带有 `RequiresUnreferencedCode` / `RequiresDynamicCode` 标注；它们目前**不是**受支持的 Native AOT 执行路径。包级 `IsAotCompatible` 只覆盖非反射 primitive 与 analyzer 可见性，不代表这些已标注的 contract-mapping API 可 AOT。需要 Native AOT 的宿主在显式 source-generated metadata 路径出现之前，不得依赖程序集扫描或运行时契约映射。因此 Native AOT smoke consumer 会执行非反射包路径，但刻意不执行这些已标注的 outbound 路径。
+默认管线（程序集扫描、attribute 元数据解析、`[ApiField]` 驱动的 request 构建、attribute 驱动的 response 映射、runtime-typed JSON 转换）使用反射；相关入口带有 `RequiresUnreferencedCode` / `RequiresDynamicCode` 标注，仍为仅 JIT 路径。
+
+AOT/裁剪宿主可走全委托管线——每个反射环节均有编译期对应件：
+
+| 反射路径（JIT） | 委托路径（AOT 可用） |
+|---|---|
+| `AddOutboundContracts` + `options.Assemblies` 扫描 | `AddOutboundEngine()` + `IOutboundContractRegistry.Register(metadata)`，手工构造 `ApiContractMetadata` |
+| `ContractRequestBuilder.BuildParams(request)`（`[ApiField]` 发现） | `OutboundContractFieldSet.BuildParams(request)`——逐字段 `Func<object, object?>` getter；`IgnoreIfDefault` 须设 `DefaultValue`/`ShouldOmit`（无反射可还原 CLR 默认值） |
+| 引擎内 `RequiredFieldValidator` attribute 扫描 | 注册元数据上的 `ApiContractMetadata.RequiredValidator` 委托 |
+| `ContractResponseMapper` / `ContractJsonDeserializer` | provider 内 source-generated `JsonSerializer.Deserialize(element, MyContext.Default.TResponse)` |
+
+```csharp
+services.AddOutboundEngine();
+
+// 宿主启动时
+registry.Register(new ApiContractMetadata
+{
+    OperationId = "records.read",
+    RoutePrefix = "records",
+    RouteAction = "read",
+    RequestType = typeof(ReadRecordRequest),
+    ResponseType = typeof(ReadRecordResponse),
+    RequiredValidator = r => ((ReadRecordRequest)r).RecordId is null ? "record_id required." : null
+});
+
+var fields = new OutboundContractFieldSet(
+[
+    new OutboundContractField("record_id", FieldSource.Query, EmitBehavior.IgnoreIfNull, false,
+        r => ((ReadRecordRequest)r).RecordId)
+]);
+var parameters = fields.BuildParams(request);
+```
+
+诚实残余：`OutboundEngine.ExecuteAsync` 因 JIT 兜底分支存在仍带标注；当所有契约均以委托注册时，运行期不执行任何反射。`Register` fail-closed——重复 operation id/别名与重复 request type 注册均抛异常。
 
 ## Public API surface
 

@@ -34,7 +34,7 @@ public sealed class OutboundEngineWaveTests
     {
         var p = new Provider("a", "op.get", new Resp { Code = 7 });
         var engine = Engine(p);
-        var r = await engine.ExecuteAsync<Req, Resp>(new Req { Id = 1 }, "profile", 1L);
+        var r = await engine.ExecuteAsync<Req, Resp>(new Req { Id = 1 }, "profile", 1L, TestContext.Current.CancellationToken);
         Assert.Equal(7, r.Code);
         Assert.Equal(1, p.Calls);
     }
@@ -44,7 +44,7 @@ public sealed class OutboundEngineWaveTests
     {
         var engine = Engine(new Provider("a", "op.other", new Resp()));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            engine.ExecuteAsync<Req, Resp>(new Req(), "profile", 1L));
+            engine.ExecuteAsync<Req, Resp>(new Req(), "profile", 1L, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class OutboundEngineWaveTests
             new Provider("a", "op.get", new Resp()),
             new Provider("b", "op.get", new Resp()));
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            engine.ExecuteAsync<Req, Resp>(new Req(), "profile", 1L));
+            engine.ExecuteAsync<Req, Resp>(new Req(), "profile", 1L, TestContext.Current.CancellationToken));
         Assert.Contains("More than one", ex.Message);
     }
 
@@ -64,7 +64,7 @@ public sealed class OutboundEngineWaveTests
         var p = new Provider("a", "op.norm", new Resp());
         var engine = Engine(p);
         var req = new NormReq { Value = "  hi  " };
-        await engine.ExecuteAsync<NormReq, Resp>(req, "profile", 1L);
+        await engine.ExecuteAsync<NormReq, Resp>(req, "profile", 1L, TestContext.Current.CancellationToken);
         Assert.Equal("hi", req.Value);      // Normalize trimmed
         Assert.True(req.Normalized);
     }
@@ -75,5 +75,31 @@ public sealed class OutboundEngineWaveTests
         public bool Normalized;
         [ApiField("v")] public string? Value { get; set; }
         public void Normalize() { Normalized = true; Value = Value?.Trim(); }
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncPrefersMetadataRequiredValidator()
+    {
+        var registry = new OutboundContractRegistry();
+        registry.Register(new ApiContractMetadata
+        {
+            OperationId = "op.get",
+            RoutePrefix = "op",
+            RouteAction = "get",
+            RequestType = typeof(Req),
+            ResponseType = typeof(Resp),
+            RequiredValidator = request => ((Req)request).Id == 0 ? "id required." : null
+        });
+        var p = new Provider("a", "op.get", new Resp { Code = 9 });
+        var engine = new OutboundEngine([p], registry);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            engine.ExecuteAsync<Req, Resp>(new Req { Id = 0 }, "profile", 1L, TestContext.Current.CancellationToken));
+        Assert.Equal("id required.", ex.Message);
+        Assert.Equal(0, p.Calls);
+
+        var ok = await engine.ExecuteAsync<Req, Resp>(new Req { Id = 3 }, "profile", 1L, TestContext.Current.CancellationToken);
+        Assert.Equal(9, ok.Code);
+        Assert.Equal(1, p.Calls);
     }
 }

@@ -20,10 +20,21 @@ using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Events;
 
 services.AddPubSoftEvents(options => options.Capacity = 2_000);
-services.AddScoped<IDomainEventHandler<OrderSubmitted>, UpdateOrderProjection>();
+services.AddPubSoftDomainEventHandler<OrderSubmitted, UpdateOrderProjection>(); // scoped 注册 + invoker 记录
 ```
 
-`Capacity` 取值 1–100,000，默认 1,000。`AddPubSoftEvents` 同时注册后台 hosted service，宿主启动后 `PublishAsync` 即开始消费。
+`Capacity` 取值 1–100,000，默认 1,000。`AddPubSoftEvents` 同时注册后台 hosted service，宿主启动后 `PublishAsync` 即开始消费。`AddPubSoftDomainEventHandler` 以 scoped 注册 handler **并记录编译期类型化 invoker**——优先于裸 `AddScoped<IDomainEventHandler<T>, H>`，同一注册在 `RegisteredHandlersOnly` 模式下同样可分发。
+
+### AOT / 裁剪
+
+默认 DI handler 查找在运行时闭合泛型（`MakeGenericType` + `MethodInfo.Invoke`）——仅 JIT 可用；NativeAOT 下即使零 DI handler，值类型事件也会失败。AOT/裁剪宿主应：
+
+```csharp
+services.AddPubSoftEvents(options => options.RegisteredHandlersOnly = true);
+services.AddPubSoftDomainEventHandler<OrderSubmitted, UpdateOrderProjection>();
+```
+
+`RegisteredHandlersOnly` 模式下所有 DI handler 经记录委托调用——零运行时反射，`struct` 事件同样可分发。裸 `AddScoped<IDomainEventHandler<T>, H>` 注册在该模式下**不会被发现**（明示边界）；`RegisterHandler<TEvent>` 委托 handler 两种模式均可用。
 
 事件载荷建议使用不可变对象——队列在进程内传递对象引用，不序列化或快照。
 

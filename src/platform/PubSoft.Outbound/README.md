@@ -42,7 +42,40 @@ Register the request assembly with `AddOutboundContracts(options => options.Asse
 
 ## Trimming and Native AOT boundary
 
-Assembly scanning, contract metadata discovery, request building, response mapping, and runtime-typed JSON conversion use reflection. The public entry points carry `RequiresUnreferencedCode` / `RequiresDynamicCode` annotations. They are **not** a supported Native AOT execution path today; the package-level `IsAotCompatible` marker covers only the non-reflection primitives and analyzer visibility, not these annotated contract-mapping APIs. Hosts that require Native AOT must not depend on assembly scanning or runtime contract mapping until an explicitly source-generated metadata path exists. The Native AOT smoke consumer therefore exercises non-reflection packages but deliberately does not execute these annotated outbound paths.
+The default pipeline (assembly scanning, attribute metadata resolution, `[ApiField]`-driven request building, attribute-driven response mapping, runtime-typed JSON conversion) uses reflection; those entry points carry `RequiresUnreferencedCode` / `RequiresDynamicCode` and remain JIT-only.
+
+A fully delegate-driven pipeline exists for AOT/trimming hosts - every reflection step has a compile-time counterpart:
+
+| Reflection path (JIT) | Delegate path (AOT-safe) |
+|---|---|
+| `AddOutboundContracts` + `options.Assemblies` scan | `AddOutboundEngine()` + `IOutboundContractRegistry.Register(metadata)` with a hand-built `ApiContractMetadata` |
+| `ContractRequestBuilder.BuildParams(request)` (`[ApiField]` discovery) | `OutboundContractFieldSet.BuildParams(request)` - per-field `Func<object, object?>` getters; set `DefaultValue`/`ShouldOmit` for `IgnoreIfDefault` (no reflection to recover the CLR default) |
+| `RequiredFieldValidator` attribute scan inside the engine | `ApiContractMetadata.RequiredValidator` delegate on the registered metadata |
+| `ContractResponseMapper` / `ContractJsonDeserializer` | Source-generated `JsonSerializer.Deserialize(element, MyContext.Default.TResponse)` inside your provider |
+
+```csharp
+services.AddOutboundEngine();
+
+// at host startup
+registry.Register(new ApiContractMetadata
+{
+    OperationId = "records.read",
+    RoutePrefix = "records",
+    RouteAction = "read",
+    RequestType = typeof(ReadRecordRequest),
+    ResponseType = typeof(ReadRecordResponse),
+    RequiredValidator = r => ((ReadRecordRequest)r).RecordId is null ? "record_id required." : null
+});
+
+var fields = new OutboundContractFieldSet(
+[
+    new OutboundContractField("record_id", FieldSource.Query, EmitBehavior.IgnoreIfNull, false,
+        r => ((ReadRecordRequest)r).RecordId)
+]);
+var parameters = fields.BuildParams(request);
+```
+
+Residual honesty: `OutboundEngine.ExecuteAsync` still carries the annotation because the JIT fallback branch exists; when every contract is registered with delegates, no reflection executes at runtime. `Register` is fail-closed - duplicate operation ids/aliases and repeat request-type registration throw.
 
 ## Public API surface
 
@@ -56,7 +89,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`NamingPolicy`
+`ApiName`, `DefaultValue`, `Flatten`, `Getter`, `NamingPolicy`, `NestedFields`, `ShouldOmit`, `Source`
 
 <!-- pubsoft:api-surface:end -->
 

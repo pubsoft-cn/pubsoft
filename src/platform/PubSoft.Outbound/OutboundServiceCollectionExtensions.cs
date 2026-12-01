@@ -32,6 +32,23 @@ public static class OutboundServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Registers an empty contract registry + engine without assembly scanning - the
+    /// reflection-free (AOT/trimming) registration path. Register contracts explicitly via
+    /// <see cref="IOutboundContractRegistry.Register"/> at host startup, with
+    /// <see cref="ApiContractMetadata.RequiredValidator"/> and <see cref="OutboundContractFieldSet"/>
+    /// for a fully delegate-driven pipeline.
+    /// </summary>
+    public static IServiceCollection AddOutboundEngine(
+        this IServiceCollection services,
+        INamingPolicy? namingPolicy = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton<IOutboundContractRegistry>(_ => new OutboundContractRegistry(namingPolicy ?? CamelCaseNamingPolicy.Instance));
+        services.AddSingleton<IOutboundEngine, OutboundEngine>();
+        return services;
+    }
+
     /// <summary>Registers the external-facing outbound SDK facade.</summary>
     public static IServiceCollection AddExternalOutboundSdk(this IServiceCollection services)
     {

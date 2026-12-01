@@ -64,6 +64,21 @@ last-reviewed: 2026-10-13
 
 **Pending upstream verification before marking:** `Caching.Redis`, `Security.Redis` (StackExchange.Redis has no commitment), `Authentication.Jwt.AspNetCore` (JwtBearer/IdentityModel).
 
+## Per-API Fast-Path Lookup (2026-12 update)
+
+Every reflection hotspot has a compile-time counterpart - annotation tells you what is dangerous, this table tells you what to use instead:
+
+| API / feature | JIT default path | AOT-safe path |
+|---|---|---|
+| **Events** DI handler dispatch | `AddScoped<IDomainEventHandler<T>,H>` + runtime `MakeGenericType`/`MethodInfo.Invoke` — fails for `struct` events under NativeAOT | `AddPubSoftEvents(o => o.RegisteredHandlersOnly = true)` + `AddPubSoftDomainEventHandler<TEvent,THandler>` — compile-time-typed invokers; `RegisterHandler<T>` delegate handlers work in both modes |
+| **Outbound** contract registration | `AddOutboundContracts` + `options.Assemblies` reflection scan | `AddOutboundEngine()` + `IOutboundContractRegistry.Register(metadata)` with hand-built `ApiContractMetadata` (fail-closed on duplicate ids/types) |
+| **Outbound** request param building | `ContractRequestBuilder.BuildParams` (`[ApiField]` discovery) | `OutboundContractFieldSet.BuildParams` — per-field delegate getters; `IgnoreIfDefault` requires explicit `DefaultValue`/`ShouldOmit` |
+| **Outbound** required-field validation | `RequiredFieldValidator` attribute scan inside engine | `ApiContractMetadata.RequiredValidator` delegate on registered metadata |
+| **Outbound** response mapping | `ContractResponseMapper`/`ContractJsonDeserializer` (`Activator`+`SetValue`+`MakeGenericType`) | Source-generated `JsonSerializer.Deserialize(element, MyContext.Default.TResponse)` inside the provider |
+| **Mapping** object mapping | `ObjectMapper.Register`/`Map`/`MapList` compile expression trees — annotated `RequiresDynamicCode`; interpreter fallback under AOT is functional but degraded | `ObjectMapper.Convert<S,D>(delegate)` (takes precedence in `Map`), or the `Map(source, mapper)`/`MapList(source, mapper)` explicit-delegate overloads |
+
+Residual boundary: `OutboundEngine.ExecuteAsync` keeps its annotation because the JIT fallback branch exists — with all contracts registered via delegates, no reflection executes at runtime. A source generator that emits field sets/metadata is the planned full form of the manual path.
+
 ## Implications for Host Ecosystems
 
 ASP.NET Core MVC / EF Core / ABP hosts — **business services stay JIT forever** (no upstream AOT commitments). The value of AOT compatibility is PubSoft being consumed by other scenarios: CLIs, agents, edge functions. AOT investment should stay inside the low-cost leaf-package annotation band; no AOT compromises are made for the EF/ASP.NET adapter layers.

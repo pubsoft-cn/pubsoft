@@ -24,7 +24,7 @@ public sealed class DomainEventWaveTests
             .AddPubSoftDomainEventHandler<Ping, PingHandler>()
             .BuildServiceProvider();
         var dispatcher = sp.GetRequiredService<DomainEventDispatcher>();
-        await dispatcher.DispatchAsync(new Ping());
+        await dispatcher.DispatchAsync(new Ping(), TestContext.Current.CancellationToken);
         Assert.Equal(1, PingHandler.Count);
     }
 }

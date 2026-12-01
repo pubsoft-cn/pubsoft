@@ -15,6 +15,13 @@ public interface IOutboundContractRegistry
     ApiContractMetadata GetMetadata(
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type requestType);
 
+    /// <summary>
+    /// Registers a single contract explicitly - the reflection-free alternative to
+    /// <see cref="ScanAssembly"/> for AOT/trimming hosts. Duplicate operation ids or
+    /// aliases throw, matching scan semantics.
+    /// </summary>
+    void Register(ApiContractMetadata metadata);
+
     /// <summary>Discovers contract types in an assembly.</summary>
     [RequiresUnreferencedCode("Assembly scanning discovers contract types that may be trimmed.")]
     void ScanAssembly(Assembly assembly);
@@ -72,6 +79,14 @@ public sealed class OutboundContractRegistry : IOutboundContractRegistry
     }
 
     /// <inheritdoc />
+    public void Register(ApiContractMetadata metadata)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentNullException.ThrowIfNull(metadata.RequestType);
+        AddRange([metadata], failOnRegisteredType: true);
+    }
+
+    /// <inheritdoc />
     [RequiresUnreferencedCode("Assembly scanning discovers contract types that may be trimmed.")]
     [PubSoft.Core.BoundedCost("assembly scan is opt-in and runs at registration, not per request")]
     public void ScanAssembly(Assembly assembly)
@@ -91,13 +106,22 @@ public sealed class OutboundContractRegistry : IOutboundContractRegistry
             .Select(type => OutboundContractMetadataResolver.Resolve(type, _namingPolicy))
             .ToArray();
 
+        AddRange(discovered);
+    }
+
+    private void AddRange(IReadOnlyList<ApiContractMetadata> discovered, bool failOnRegisteredType = false)
+    {
         lock (_gate)
         {
             var staged = new Dictionary<string, ApiContractMetadata>(StringComparer.OrdinalIgnoreCase);
             foreach (var metadata in discovered)
             {
                 if (_scannedTypes.Contains(metadata.RequestType))
+                {
+                    if (failOnRegisteredType)
+                        throw new InvalidOperationException($"Contract for '{metadata.RequestType.Name}' is already registered.");
                     continue;
+                }
 
                 foreach (var key in new[] { metadata.OperationId }.Concat(metadata.Aliases))
                 {

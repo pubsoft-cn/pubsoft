@@ -14,7 +14,8 @@ using PubSoft.OAuth;
 // Serialization uses a source-generated context, matching the documented host contract.
 var services = new ServiceCollection();
 services.AddPubSoftInProcessDistributedLock();
-services.AddPubSoftEvents();
+services.AddPubSoftEvents(options => options.RegisteredHandlersOnly = true);
+services.AddPubSoftDomainEventHandler<SmokeStructEvent, SmokeStructEventHandler>();
 services.AddSingleton<PubSoft.OAuth.IOAuthChannelConfigProvider, SmokeChannelConfigProvider>();
 services.AddPubSoftOAuthProviders();
 await using var provider = services.BuildServiceProvider();
@@ -49,7 +50,11 @@ if (string.Join(',', moduleCalls) != "dep.init,dep.sd")
 await using (await provider.GetRequiredService<IDistributedLock>()
     .AcquireAsync("smoke", TimeSpan.FromMinutes(1)) ?? throw new InvalidOperationException("lock"))
 {
-    var mapped = ObjectMapper.Map<SourceDto, DestDto>(new SourceDto { Name = "smoke", Count = 3 });
+    // Explicit delegate mapper: the implicit Map<TSource,TDest> path compiles expression trees
+    // (interpreted under NativeAOT - functional but degraded); the delegate overload is the
+    // reflection-free fast path documented for AOT hosts.
+    var mapped = ObjectMapper.Map(new SourceDto { Name = "smoke", Count = 3 },
+        s => new DestDto { Name = s.Name, Count = s.Count });
     if (mapped is not { Name: "smoke", Count: 3 })
     {
         Console.Error.WriteLine($"mapped={{Name={mapped?.Name},Count={mapped?.Count}}}");
@@ -65,6 +70,15 @@ await using (await provider.GetRequiredService<IDistributedLock>()
     if (!handled)
         return Fail("message dispatch");
 }
+
+// Value-type domain event dispatch — the audit-reproduced AOT failure. With
+// RegisteredHandlersOnly the invoker is a compile-time-typed delegate; the legacy
+// MakeGenericType/GetServices path is never touched.
+SmokeStructEventHandler.Hits = 0;
+await provider.GetRequiredService<IDomainEventDispatcher>()
+    .DispatchAsync(new SmokeStructEvent { OccurredOn = DateTimeOffset.UtcNow, Tag = 42 });
+if (SmokeStructEventHandler.Hits != 1 || SmokeStructEventHandler.LastTag != 42)
+    return Fail("value-type domain event dispatch");
 
 var signingKey = JwtSigning.CreateSymmetricKey("aot-smoke-key");
 var accessToken = JwtSigning.CreateAccessToken(
@@ -138,6 +152,25 @@ public sealed class SmokeDepModule(List<string> calls) : PubSoft.Modularity.IPub
     public void ConfigureServices(PubSoft.Modularity.ModuleContext context) { }
     public void OnInitialization(PubSoft.Modularity.ModuleContext context) => calls.Add("dep.init");
     public void OnShutdown(PubSoft.Modularity.ModuleContext context) => calls.Add("dep.sd");
+}
+
+public struct SmokeStructEvent : PubSoft.Events.IDomainEvent
+{
+    public DateTimeOffset OccurredOn { get; init; }
+    public int Tag { get; init; }
+}
+
+public sealed class SmokeStructEventHandler : PubSoft.Events.IDomainEventHandler<SmokeStructEvent>
+{
+    public static int Hits;
+    public static int LastTag;
+
+    public Task HandleAsync(SmokeStructEvent @event, CancellationToken cancellationToken = default)
+    {
+        Hits++;
+        LastTag = @event.Tag;
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class PingHandler(Action onHandled) : IMessageHandler<Ping>

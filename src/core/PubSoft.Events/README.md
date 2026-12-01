@@ -21,10 +21,21 @@ using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Events;
 
 services.AddPubSoftEvents(options => options.Capacity = 2_000);
-services.AddScoped<IDomainEventHandler<OrderSubmitted>, UpdateOrderProjection>();
+services.AddPubSoftDomainEventHandler<OrderSubmitted, UpdateOrderProjection>(); // scoped registration + invoker record
 ```
 
-`Capacity` must be between 1 and 100,000; the default is 1,000. `AddPubSoftEvents` also registers a hosted background service, so `PublishAsync` begins consuming once the host starts.
+`Capacity` must be between 1 and 100,000; the default is 1,000. `AddPubSoftEvents` also registers a hosted background service, so `PublishAsync` begins consuming once the host starts. `AddPubSoftDomainEventHandler` registers the handler scoped AND records a compile-time-typed invoker - prefer it over raw `AddScoped<IDomainEventHandler<T>, H>` so the same registration works under `RegisteredHandlersOnly`.
+
+### AOT / trimming
+
+The default DI handler lookup resolves `IDomainEventHandler<TEvent>` by closing the generic at runtime (`MakeGenericType` + `MethodInfo.Invoke`) - JIT-only, and it fails for value-type events under NativeAOT even when no DI handler exists. For AOT/trimmed hosts:
+
+```csharp
+services.AddPubSoftEvents(options => options.RegisteredHandlersOnly = true);
+services.AddPubSoftDomainEventHandler<OrderSubmitted, UpdateOrderProjection>();
+```
+
+In `RegisteredHandlersOnly` mode every DI handler is invoked through its recorded delegate - no runtime reflection, including `struct` events. Raw `AddScoped<IDomainEventHandler<T>, H>` registrations are NOT discovered in this mode (documented boundary); delegate handlers via `RegisterHandler<TEvent>` work in both modes.
 
 Prefer immutable event payloads. The queue passes the event object reference within the process; it does not serialize or snapshot the payload.
 
@@ -69,7 +80,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Capacity`
+`Capacity`, `RegisteredHandlersOnly`
 
 <!-- pubsoft:api-surface:end -->
 

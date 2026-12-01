@@ -18,8 +18,16 @@ public static class DomainEventServiceCollectionExtensions
         configure?.Invoke(options);
         options.ValidateAndGetCapacity();
 
-        services.TryAddSingleton(new DomainEventOptions { Capacity = options.Capacity });
-        services.TryAddSingleton<DomainEventDispatcher>();
+        services.TryAddSingleton(new DomainEventOptions
+        {
+            Capacity = options.Capacity,
+            RegisteredHandlersOnly = options.RegisteredHandlersOnly
+        });
+        services.TryAddSingleton(provider => new DomainEventDispatcher(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetServices<DomainEventHandlerRegistration>(),
+            provider.GetService<DomainEventOptions>(),
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<DomainEventDispatcher>>()));
         services.TryAddSingleton<IDomainEventDispatcher>(provider =>
             provider.GetRequiredService<DomainEventDispatcher>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, DomainEventBackgroundService>());
@@ -29,7 +37,11 @@ public static class DomainEventServiceCollectionExtensions
 /// <summary>Domain event handler registration helpers.</summary>
 public static class DomainEventHandlerServiceCollectionExtensions
 {
-    /// <summary>Registers a scoped domain event handler for <typeparamref name="TEvent"/>.</summary>
+    /// <summary>
+    /// Registers a scoped domain event handler for <typeparamref name="TEvent"/> and records a
+    /// compile-time-typed invoker so that <see cref="DomainEventOptions.RegisteredHandlersOnly"/> mode
+    /// dispatches it without runtime reflection (Native AOT / trimming safe, including value-type events).
+    /// </summary>
     public static IServiceCollection AddPubSoftDomainEventHandler<TEvent, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>(this IServiceCollection services)
         where TEvent : IDomainEvent
         where THandler : class, IDomainEventHandler<TEvent>
@@ -37,6 +49,10 @@ public static class DomainEventHandlerServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<THandler>();
         services.AddScoped<IDomainEventHandler<TEvent>, THandler>();
+        services.AddSingleton(new DomainEventHandlerRegistration(
+            typeof(TEvent),
+            (provider, @event, cancellationToken) =>
+                ((THandler)provider.GetRequiredService(typeof(THandler))).HandleAsync((TEvent)@event, cancellationToken)));
         return services;
     }
 }

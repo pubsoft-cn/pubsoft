@@ -1,1 +1,35 @@
 #nullable enable
+override PubSoft.Outbound.OutboundContractField.Equals(object? obj) -> bool
+override PubSoft.Outbound.OutboundContractField.GetHashCode() -> int
+override PubSoft.Outbound.OutboundContractField.ToString() -> string!
+PubSoft.Outbound.IOutboundContractRegistry.Register(PubSoft.Contracts.ApiContractMetadata! metadata) -> void
+PubSoft.Outbound.OutboundContractField
+PubSoft.Outbound.OutboundContractField.<Clone>$() -> PubSoft.Outbound.OutboundContractField!
+PubSoft.Outbound.OutboundContractField.ApiName.get -> string!
+PubSoft.Outbound.OutboundContractField.ApiName.init -> void
+PubSoft.Outbound.OutboundContractField.Deconstruct(out string! ApiName, out PubSoft.Contracts.FieldSource Source, out PubSoft.Contracts.EmitBehavior Emit, out bool Flatten, out System.Func<object!, object?>! Getter, out PubSoft.Outbound.OutboundContractFieldSet? NestedFields, out System.Func<object?, bool>? ShouldOmit, out object? DefaultValue) -> void
+PubSoft.Outbound.OutboundContractField.DefaultValue.get -> object?
+PubSoft.Outbound.OutboundContractField.DefaultValue.init -> void
+PubSoft.Outbound.OutboundContractField.Emit.get -> PubSoft.Contracts.EmitBehavior
+PubSoft.Outbound.OutboundContractField.Emit.init -> void
+PubSoft.Outbound.OutboundContractField.Equals(PubSoft.Outbound.OutboundContractField? other) -> bool
+PubSoft.Outbound.OutboundContractField.Flatten.get -> bool
+PubSoft.Outbound.OutboundContractField.Flatten.init -> void
+PubSoft.Outbound.OutboundContractField.Getter.get -> System.Func<object!, object?>!
+PubSoft.Outbound.OutboundContractField.Getter.init -> void
+PubSoft.Outbound.OutboundContractField.NestedFields.get -> PubSoft.Outbound.OutboundContractFieldSet?
+PubSoft.Outbound.OutboundContractField.NestedFields.init -> void
+PubSoft.Outbound.OutboundContractField.OutboundContractField(string! ApiName, PubSoft.Contracts.FieldSource Source, PubSoft.Contracts.EmitBehavior Emit, bool Flatten, System.Func<object!, object?>! Getter, PubSoft.Outbound.OutboundContractFieldSet? NestedFields = null, System.Func<object?, bool>? ShouldOmit = null, object? DefaultValue = null) -> void
+PubSoft.Outbound.OutboundContractField.ShouldOmit.get -> System.Func<object?, bool>?
+PubSoft.Outbound.OutboundContractField.ShouldOmit.init -> void
+PubSoft.Outbound.OutboundContractField.Source.get -> PubSoft.Contracts.FieldSource
+PubSoft.Outbound.OutboundContractField.Source.init -> void
+PubSoft.Outbound.OutboundContractFieldSet
+PubSoft.Outbound.OutboundContractFieldSet.BuildParams(object! request, params PubSoft.Contracts.FieldSource[]! excludeSources) -> System.Collections.Generic.Dictionary<string!, string?>!
+PubSoft.Outbound.OutboundContractFieldSet.BuildParamsObject(object! request, params PubSoft.Contracts.FieldSource[]! excludeSources) -> System.Collections.Generic.Dictionary<string!, object?>!
+PubSoft.Outbound.OutboundContractFieldSet.Fields.get -> System.Collections.Generic.IReadOnlyList<PubSoft.Outbound.OutboundContractField!>!
+PubSoft.Outbound.OutboundContractFieldSet.OutboundContractFieldSet(System.Collections.Generic.IEnumerable<PubSoft.Outbound.OutboundContractField!>! fields) -> void
+PubSoft.Outbound.OutboundContractRegistry.Register(PubSoft.Contracts.ApiContractMetadata! metadata) -> void
+static PubSoft.Outbound.OutboundContractField.operator !=(PubSoft.Outbound.OutboundContractField? left, PubSoft.Outbound.OutboundContractField? right) -> bool
+static PubSoft.Outbound.OutboundContractField.operator ==(PubSoft.Outbound.OutboundContractField? left, PubSoft.Outbound.OutboundContractField? right) -> bool
+static PubSoft.Outbound.OutboundServiceCollectionExtensions.AddOutboundEngine(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Contracts.INamingPolicy? namingPolicy = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

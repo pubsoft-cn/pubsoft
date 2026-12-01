@@ -47,7 +47,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Aliases`, `Behavior`, `Flatten`, `IsEncrypted`, `IsRequired`, `NamingPolicy`, `OperationId`, `Order`, `ProfileId`, `RequestType`, `ResponseType`, `RouteAction`, `RoutePrefix`, `RouteSuffix`, `Source`, `TenantId`
+`Aliases`, `Behavior`, `Flatten`, `IsEncrypted`, `IsRequired`, `NamingPolicy`, `OperationId`, `Order`, `ProfileId`, `RequestType`, `RequiredValidator`, `ResponseType`, `RouteAction`, `RoutePrefix`, `RouteSuffix`, `Source`, `TenantId`
 
 <!-- pubsoft:api-surface:end -->
 

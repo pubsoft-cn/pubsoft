@@ -64,6 +64,21 @@ last-reviewed: 2026-10-13
 
 **待验证后定级**：`Caching.Redis`、`Security.Redis`（StackExchange.Redis 上游未承诺）、`Authentication.Jwt.AspNetCore`（JwtBearer/IdentityModel）。
 
+## API 级快路径对照表（2026-12 更新）
+
+每个反射热点均有编译期对应件——标注告诉你哪里危险，本表告诉你该用哪个：
+
+| API / 能力 | JIT 默认路径 | AOT 可用路径 |
+|---|---|---|
+| **Events** DI handler 分发 | `AddScoped<IDomainEventHandler<T>,H>` + 运行时 `MakeGenericType`/`MethodInfo.Invoke`——NativeAOT 下 `struct` 事件失败 | `AddPubSoftEvents(o => o.RegisteredHandlersOnly = true)` + `AddPubSoftDomainEventHandler<TEvent,THandler>`——编译期类型化 invoker；`RegisterHandler<T>` 委托 handler 两模式通用 |
+| **Outbound** 契约注册 | `AddOutboundContracts` + `options.Assemblies` 反射扫描 | `AddOutboundEngine()` + `IOutboundContractRegistry.Register(metadata)` 手工构造 `ApiContractMetadata`（重复 id/类型 fail-closed） |
+| **Outbound** request 参数构建 | `ContractRequestBuilder.BuildParams`（`[ApiField]` 发现） | `OutboundContractFieldSet.BuildParams`——逐字段委托 getter；`IgnoreIfDefault` 须显式 `DefaultValue`/`ShouldOmit` |
+| **Outbound** required 字段校验 | 引擎内 `RequiredFieldValidator` attribute 扫描 | 注册元数据的 `ApiContractMetadata.RequiredValidator` 委托 |
+| **Outbound** response 映射 | `ContractResponseMapper`/`ContractJsonDeserializer`（`Activator`+`SetValue`+`MakeGenericType`） | provider 内 source-generated `JsonSerializer.Deserialize(element, MyContext.Default.TResponse)` |
+| **Mapping** 对象映射 | `ObjectMapper.Register`/`Map`/`MapList` 编译表达式树——已标 `RequiresDynamicCode`；AOT 下解释器兜底功能正常但性能降级 | `ObjectMapper.Convert<S,D>(委托)`（`Map` 中优先命中），或 `Map(source, mapper)`/`MapList(source, mapper)` 显式委托重载 |
+
+诚实残余：`OutboundEngine.ExecuteAsync` 因 JIT 兜底分支存在仍带标注——全契约委托注册时运行期零反射。源码生成器输出字段集/元数据是手动路径的规划完全体。
+
 ## 对宿主生态的含义
 
 ASP.NET Core MVC / EF Core / ABP 宿主——**业务服务永远走 JIT**（上游均不发布 AOT 兼容承诺）。AOT 兼容的价值在 PubSoft 作为通用库被其他场景消费：CLI、agent、边缘函数。因此 AOT 投入应限定在叶子包标注这一低成本区间，不为 EF/ASP.NET 适配层做任何 AOT 妥协。
