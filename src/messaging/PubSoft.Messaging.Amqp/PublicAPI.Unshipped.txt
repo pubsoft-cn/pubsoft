@@ -1,10 +1,1 @@
 #nullable enable
-PubSoft.Messaging.Amqp.AmqpInboxSubscriber.AmqpInboxSubscriber(PubSoft.Messaging.Amqp.AmqpInboxOptions! options, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, System.Func<string!, string!, System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Amqp.AmqpInboxSubscriber!>? logger = null) -> void
-PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterExchange.get -> string?
-PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterExchange.set -> void
-PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterRoutingKey.get -> string?
-PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterRoutingKey.set -> void
-PubSoft.Messaging.Amqp.AmqpInboxOptions.DeliveryLimit.get -> int?
-PubSoft.Messaging.Amqp.AmqpInboxOptions.DeliveryLimit.set -> void
-PubSoft.Messaging.Amqp.AmqpInboxOptions.QueueType.get -> string?
-PubSoft.Messaging.Amqp.AmqpInboxOptions.QueueType.set -> void

@@ -1,2 +1,1 @@
 #nullable enable
-PubSoft.OAuth.OAuthProviderBase.FetchJsonAsync(string! url, bool nonRetryable, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Text.Json.JsonElement>!

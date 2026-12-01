@@ -1,4 +1,5 @@
 #nullable enable
+PubSoft.Resilience.Http.BoundedHttpContentExtensions
 PubSoft.Resilience.Http.HttpResilienceOptions
 PubSoft.Resilience.Http.HttpResilienceOptions.CircuitBreaker.get -> PubSoft.Resilience.CircuitBreakerOptions?
 PubSoft.Resilience.Http.HttpResilienceOptions.CircuitBreaker.set -> void
@@ -9,9 +10,15 @@ PubSoft.Resilience.Http.HttpResilienceOptions.Retry.get -> PubSoft.Resilience.Re
 PubSoft.Resilience.Http.HttpResilienceOptions.Retry.set -> void
 PubSoft.Resilience.Http.HttpResilienceOptions.Timeout.get -> System.TimeSpan
 PubSoft.Resilience.Http.HttpResilienceOptions.Timeout.set -> void
+PubSoft.Resilience.Http.HttpResilienceRequestExtensions
 PubSoft.Resilience.Http.HttpResilienceServiceCollectionExtensions
 PubSoft.Resilience.Http.PubSoftHttpResilienceHandler
 PubSoft.Resilience.Http.PubSoftHttpResilienceHandler.PubSoftHttpResilienceHandler(PubSoft.Resilience.Http.HttpResilienceOptions! options, PubSoft.Resilience.CircuitBreaker? circuitBreaker = null, Microsoft.Extensions.Logging.ILogger<PubSoft.Resilience.Http.PubSoftHttpResilienceHandler!>? logger = null, System.TimeProvider? timeProvider = null) -> void
+PubSoft.Resilience.Http.SecureRedirectHttpClientBuilderExtensions
+static PubSoft.Resilience.Http.BoundedHttpContentExtensions.ReadAsByteArrayBoundedAsync(this System.Net.Http.HttpContent! content, int maxBytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]!>!
+static PubSoft.Resilience.Http.BoundedHttpContentExtensions.ReadAsStringBoundedAsync(this System.Net.Http.HttpContent! content, int maxBytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+static PubSoft.Resilience.Http.HttpResilienceRequestExtensions.MarkNonRetryable(this System.Net.Http.HttpRequestMessage! request) -> void
 static PubSoft.Resilience.Http.HttpResilienceServiceCollectionExtensions.AddPubSoftHttpResilience(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 static PubSoft.Resilience.Http.HttpResilienceServiceCollectionExtensions.AddPubSoftHttpResilience(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder, Microsoft.Extensions.Configuration.IConfigurationSection! section) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 static PubSoft.Resilience.Http.HttpResilienceServiceCollectionExtensions.AddPubSoftHttpResilience(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder, System.Action<PubSoft.Resilience.Http.HttpResilienceOptions!>? configure) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+static PubSoft.Resilience.Http.SecureRedirectHttpClientBuilderExtensions.DisableAutoRedirects(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!

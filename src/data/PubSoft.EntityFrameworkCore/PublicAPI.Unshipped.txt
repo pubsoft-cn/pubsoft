@@ -1,4 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.EfCoreAuditSnapshotSink(TDbContext! dbContext, PubSoft.Core.IIdGenerator! idGenerator) -> void
-PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.EfCoreAuditSnapshotSink(Microsoft.EntityFrameworkCore.DbContextOptions<TDbContext!>! options, PubSoft.Core.IIdGenerator! idGenerator, System.IServiceProvider! serviceProvider) -> void
-PubSoft.EntityFrameworkCore.EncryptionMigrationReport.UnsupportedEncryptedColumns.get -> int

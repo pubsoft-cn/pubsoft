@@ -7,8 +7,14 @@ PubSoft.Messaging.Amqp.AmqpInboxOptions.BrokerUri.get -> string!
 PubSoft.Messaging.Amqp.AmqpInboxOptions.BrokerUri.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxOptions.ConsumerName.get -> string!
 PubSoft.Messaging.Amqp.AmqpInboxOptions.ConsumerName.set -> void
+PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterExchange.get -> string?
+PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterExchange.set -> void
+PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterRoutingKey.get -> string?
+PubSoft.Messaging.Amqp.AmqpInboxOptions.DeadLetterRoutingKey.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxOptions.DeclareTopology.get -> bool
 PubSoft.Messaging.Amqp.AmqpInboxOptions.DeclareTopology.set -> void
+PubSoft.Messaging.Amqp.AmqpInboxOptions.DeliveryLimit.get -> int?
+PubSoft.Messaging.Amqp.AmqpInboxOptions.DeliveryLimit.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxOptions.EventTypePrefix.get -> string!
 PubSoft.Messaging.Amqp.AmqpInboxOptions.EventTypePrefix.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxOptions.Exchange.get -> string!
@@ -19,11 +25,14 @@ PubSoft.Messaging.Amqp.AmqpInboxOptions.PrefetchCount.get -> ushort
 PubSoft.Messaging.Amqp.AmqpInboxOptions.PrefetchCount.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxOptions.Queue.get -> string!
 PubSoft.Messaging.Amqp.AmqpInboxOptions.Queue.set -> void
+PubSoft.Messaging.Amqp.AmqpInboxOptions.QueueType.get -> string?
+PubSoft.Messaging.Amqp.AmqpInboxOptions.QueueType.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxOptions.ReconnectDelay.get -> System.TimeSpan
 PubSoft.Messaging.Amqp.AmqpInboxOptions.ReconnectDelay.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxOptions.ReconnectJitterRatio.get -> double
 PubSoft.Messaging.Amqp.AmqpInboxOptions.ReconnectJitterRatio.set -> void
 PubSoft.Messaging.Amqp.AmqpInboxSubscriber
+PubSoft.Messaging.Amqp.AmqpInboxSubscriber.AmqpInboxSubscriber(PubSoft.Messaging.Amqp.AmqpInboxOptions! options, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, System.Func<string!, string!, System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Amqp.AmqpInboxSubscriber!>? logger = null) -> void
 PubSoft.Messaging.Amqp.AmqpInboxSubscriber.AmqpInboxSubscriber(PubSoft.Messaging.Amqp.AmqpInboxOptions! options, PubSoft.Messaging.Outbox.IInboxMessageProcessor! inbox, System.Func<string!, string!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Amqp.AmqpInboxSubscriber!>? logger = null) -> void
 PubSoft.Messaging.Amqp.AmqpOutboxDispatcher
 PubSoft.Messaging.Amqp.AmqpOutboxDispatcher.AmqpOutboxDispatcher(PubSoft.Messaging.Amqp.AmqpOutboxOptions! options, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Amqp.AmqpOutboxDispatcher!>? logger = null) -> void

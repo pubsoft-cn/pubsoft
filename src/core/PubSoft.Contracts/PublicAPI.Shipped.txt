@@ -9,6 +9,8 @@ PubSoft.Contracts.ApiContractMetadata.OperationId.get -> string!
 PubSoft.Contracts.ApiContractMetadata.OperationId.init -> void
 PubSoft.Contracts.ApiContractMetadata.RequestType.get -> System.Type!
 PubSoft.Contracts.ApiContractMetadata.RequestType.init -> void
+PubSoft.Contracts.ApiContractMetadata.RequiredValidator.get -> System.Func<object!, string?>?
+PubSoft.Contracts.ApiContractMetadata.RequiredValidator.init -> void
 PubSoft.Contracts.ApiContractMetadata.ResponseType.get -> System.Type!
 PubSoft.Contracts.ApiContractMetadata.ResponseType.init -> void
 PubSoft.Contracts.ApiContractMetadata.RouteAction.get -> string!

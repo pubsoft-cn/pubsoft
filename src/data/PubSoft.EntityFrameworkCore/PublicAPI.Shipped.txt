@@ -1,4 +1,5 @@
 #nullable enable
+*REMOVED*PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.EfCoreAuditSnapshotSink(TDbContext! dbContext, PubSoft.Core.IIdGenerator! idGenerator) -> void
 PubSoft.EntityFrameworkCore.AuditChangeCaptureHook
 PubSoft.EntityFrameworkCore.AuditChangeCaptureHook.AuditChangeCaptureHook(PubSoft.Auditing.IAuditChangeCollector! collector, PubSoft.Auditing.AuditChangeCollectorOptions? options = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.EntityFrameworkCore.AuditChangeCaptureHook.BeforeSaveChanges(Microsoft.EntityFrameworkCore.DbContext! context) -> void
@@ -82,6 +83,7 @@ PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.AuditRete
 PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.DeleteStartedBeforeAsync(System.TimeSpan retention, int batchSize = 500, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.DeleteStartedBeforeAsync(System.TimeSpan retention, long? tenantId, int batchSize = 500, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>
+PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.EfCoreAuditSnapshotSink(Microsoft.EntityFrameworkCore.DbContextOptions<TDbContext!>! options, PubSoft.Core.IIdGenerator! idGenerator, System.IServiceProvider! serviceProvider) -> void
 PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.WriteAsync(PubSoft.Auditing.AuditRequestSnapshot! snapshot, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 PubSoft.EntityFrameworkCore.DbContextOptionsBuilderDiagnosticsExtensions
 PubSoft.EntityFrameworkCore.DbFirstConfigProvider<TEntity, TInfo>
@@ -163,6 +165,7 @@ PubSoft.EntityFrameworkCore.EncryptionMigrationReport.Conflicts.get -> int
 PubSoft.EntityFrameworkCore.EncryptionMigrationReport.EncryptionMigrationReport() -> void
 PubSoft.EntityFrameworkCore.EncryptionMigrationReport.Rewritten.get -> int
 PubSoft.EntityFrameworkCore.EncryptionMigrationReport.SkippedAmbiguous.get -> int
+PubSoft.EntityFrameworkCore.EncryptionMigrationReport.UnsupportedEncryptedColumns.get -> int
 PubSoft.EntityFrameworkCore.EncryptionModelBuilderExtensions
 PubSoft.EntityFrameworkCore.IEfCoreRepository<TEntity, TKey>
 PubSoft.EntityFrameworkCore.IEfCoreRepository<TEntity, TKey>.GetDbSetAsync() -> System.Threading.Tasks.Task<Microsoft.EntityFrameworkCore.DbSet<TEntity!>!>!

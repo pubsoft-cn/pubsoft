@@ -74,6 +74,7 @@ const PubSoft.Edge.EdgeErrorCodes.InternalError = "10500" -> string!
 const PubSoft.Edge.EdgeErrorCodes.MethodNotFound = "10404" -> string!
 const PubSoft.Edge.EdgeErrorCodes.MethodRequired = "10400" -> string!
 const PubSoft.Edge.EdgeErrorCodes.NonceRequired = "10401" -> string!
+const PubSoft.Edge.EdgeErrorCodes.NonceReused = "10401" -> string!
 const PubSoft.Edge.EdgeErrorCodes.NotFound = "10404" -> string!
 const PubSoft.Edge.EdgeErrorCodes.ParamsInvalid = "10400" -> string!
 const PubSoft.Edge.EdgeErrorCodes.ParamsValidationFailed = "10400" -> string!

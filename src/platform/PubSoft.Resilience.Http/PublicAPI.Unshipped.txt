@@ -1,8 +1,1 @@
 #nullable enable
-PubSoft.Resilience.Http.BoundedHttpContentExtensions
-PubSoft.Resilience.Http.HttpResilienceRequestExtensions
-PubSoft.Resilience.Http.SecureRedirectHttpClientBuilderExtensions
-static PubSoft.Resilience.Http.BoundedHttpContentExtensions.ReadAsByteArrayBoundedAsync(this System.Net.Http.HttpContent! content, int maxBytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]!>!
-static PubSoft.Resilience.Http.BoundedHttpContentExtensions.ReadAsStringBoundedAsync(this System.Net.Http.HttpContent! content, int maxBytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
-static PubSoft.Resilience.Http.HttpResilienceRequestExtensions.MarkNonRetryable(this System.Net.Http.HttpRequestMessage! request) -> void
-static PubSoft.Resilience.Http.SecureRedirectHttpClientBuilderExtensions.DisableAutoRedirects(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!

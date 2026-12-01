@@ -1,3 +1,1 @@
 #nullable enable
-static PubSoft.Mapping.ObjectMapper.Map<TSource, TDestination>(TSource source, System.Func<TSource, TDestination>! mapper) -> TDestination
-static PubSoft.Mapping.ObjectMapper.MapList<TSource, TDestination>(System.Collections.Generic.IEnumerable<TSource>! source, System.Func<TSource, TDestination>! mapper) -> System.Collections.Generic.List<TDestination>!

@@ -128,6 +128,7 @@ PubSoft.OAuth.OAuthPhoneResult.Success.get -> bool
 PubSoft.OAuth.OAuthPhoneResult.Success.set -> void
 PubSoft.OAuth.OAuthProviderBase
 PubSoft.OAuth.OAuthProviderBase.FetchJsonAsync(string! url, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Text.Json.JsonElement>!
+PubSoft.OAuth.OAuthProviderBase.FetchJsonAsync(string! url, bool nonRetryable, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Text.Json.JsonElement>!
 PubSoft.OAuth.OAuthProviderBase.OAuthProviderBase(PubSoft.OAuth.IOAuthChannelConfigProvider! configProvider, System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Logging.ILogger? logger = null) -> void
 PubSoft.OAuth.OAuthProviderBase.PostJsonAsync(string! url, System.Net.Http.HttpContent! body, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Text.Json.JsonElement>!
 PubSoft.OAuth.OAuthProviderBase.SendJsonAsync(System.Net.Http.HttpRequestMessage! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Text.Json.JsonElement>!

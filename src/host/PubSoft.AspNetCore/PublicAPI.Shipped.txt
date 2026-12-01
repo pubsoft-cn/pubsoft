@@ -122,6 +122,7 @@ PubSoft.AspNetCore.BinaryIntegrityException.BinaryIntegrityException(System.Coll
 PubSoft.AspNetCore.BinaryIntegrityException.Failures.get -> System.Collections.Generic.IReadOnlyList<string!>!
 PubSoft.AspNetCore.BinaryIntegrityProbe
 PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions
+PubSoft.AspNetCore.ControllerActivationServiceCollectionExtensions
 PubSoft.AspNetCore.CorrelationAmbient
 PubSoft.AspNetCore.CorrelationIdMiddleware
 PubSoft.AspNetCore.CorrelationIdMiddleware.CorrelationIdMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.AspNetCore.CorrelationIdOptions? options = null) -> void
@@ -421,6 +422,7 @@ static PubSoft.AspNetCore.Authorization.PermissionEndpointFilterExtensions.AddPu
 static PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationExtensions.AddPubSoftPermissionAuthorization(this Microsoft.Extensions.DependencyInjection.IMvcBuilder! mvcBuilder) -> Microsoft.Extensions.DependencyInjection.IMvcBuilder!
 static PubSoft.AspNetCore.BinaryIntegrityProbe.Probe(System.IServiceProvider! services, params System.Type![]! serviceTypes) -> void
 static PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions.ProbeBinaryIntegrity(this System.IServiceProvider! services, params System.Type![]! serviceTypes) -> void
+static PubSoft.AspNetCore.ControllerActivationServiceCollectionExtensions.AddPubSoftControllerActivationCheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.AspNetCore.CorrelationAmbient.Current.get -> (string! TraceId, string! SpanId, string? ParentSpanId)?
 static PubSoft.AspNetCore.CorrelationAmbient.NewSpanId() -> string!
 static PubSoft.AspNetCore.CorrelationIdMiddleware.CurrentId(Microsoft.AspNetCore.Http.HttpContext! context) -> string!

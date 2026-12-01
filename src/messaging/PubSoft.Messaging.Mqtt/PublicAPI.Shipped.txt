@@ -1,4 +1,5 @@
 #nullable enable
+*REMOVED*PubSoft.Messaging.Mqtt.MqttInboxSubscriber.MqttInboxSubscriber(PubSoft.Messaging.Mqtt.MqttInboxOptions! options, PubSoft.Messaging.Outbox.IInboxMessageProcessor! inbox, System.Func<string!, string!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler) -> void
 PubSoft.Messaging.Mqtt.MqttInboxHeaders
 PubSoft.Messaging.Mqtt.MqttInboxOptions
 PubSoft.Messaging.Mqtt.MqttInboxOptions.BrokerUri.get -> string!
@@ -29,7 +30,9 @@ PubSoft.Messaging.Mqtt.MqttInboxOptions.TopicFilter.set -> void
 PubSoft.Messaging.Mqtt.MqttInboxOptions.Username.get -> string?
 PubSoft.Messaging.Mqtt.MqttInboxOptions.Username.set -> void
 PubSoft.Messaging.Mqtt.MqttInboxSubscriber
+PubSoft.Messaging.Mqtt.MqttInboxSubscriber.MqttInboxSubscriber(PubSoft.Messaging.Mqtt.MqttInboxOptions! options, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, System.Func<string!, string!, System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Mqtt.MqttInboxSubscriber!>? logger = null) -> void
 PubSoft.Messaging.Mqtt.MqttInboxSubscriber.MqttInboxSubscriber(PubSoft.Messaging.Mqtt.MqttInboxOptions! options, PubSoft.Messaging.Outbox.IInboxMessageProcessor! inbox, System.Func<string!, string!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler) -> void
+PubSoft.Messaging.Mqtt.MqttInboxSubscriber.MqttInboxSubscriber(PubSoft.Messaging.Mqtt.MqttInboxOptions! options, PubSoft.Messaging.Outbox.IInboxMessageProcessor! inbox, System.Func<string!, string!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Mqtt.MqttInboxSubscriber!>? logger = null) -> void
 PubSoft.Messaging.Mqtt.MqttOutboxDispatcher
 PubSoft.Messaging.Mqtt.MqttOutboxDispatcher.DispatchAsync(PubSoft.Messaging.Outbox.OutboxMessage! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Messaging.Mqtt.MqttOutboxDispatcher.DisposeAsync() -> System.Threading.Tasks.ValueTask

@@ -1,3 +1,1 @@
 #nullable enable
-PubSoft.Contracts.ApiContractMetadata.RequiredValidator.get -> System.Func<object!, string?>?
-PubSoft.Contracts.ApiContractMetadata.RequiredValidator.init -> void
