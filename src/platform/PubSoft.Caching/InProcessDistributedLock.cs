@@ -132,16 +132,28 @@ public sealed class InProcessDistributedLock : IDistributedLock, IDisposable
 
     private void EvictIdleEntries()
     {
+        var now = _timeProvider.GetUtcNow();
         foreach (var pair in _entries)
         {
             var entry = pair.Value;
             lock (entry.Sync)
             {
-                if (entry.Removed || entry.HolderToken != 0 || entry.WaiterCount != 0 || entry.Semaphore.CurrentCount != 1)
+                if (entry.Removed || entry.WaiterCount != 0)
+                    continue;
+                // An expired lease no longer guarantees mutual exclusion for its holder - the
+                // fencing-token philosophy already treats it as lost - so the entry is as
+                // evictable as an idle one. Zeroing the holder token makes the zombie's late
+                // release a no-op even though it still references this entry.
+                var expiredHoldover = entry.HolderToken != 0 && entry.ExpiryUtc <= now;
+                var idle = entry.HolderToken == 0 && entry.Semaphore.CurrentCount == 1;
+                if (!idle && !expiredHoldover)
                     continue;
 
                 if (_entries.TryRemove(pair))
+                {
                     entry.Removed = true;
+                    entry.HolderToken = 0;
+                }
             }
         }
     }

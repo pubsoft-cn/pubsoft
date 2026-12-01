@@ -83,25 +83,35 @@ public sealed class HttpTokenProvider : ITokenProvider
                 cached = await GetFreshTokenAsync(cacheKey, credential, cancellationToken).ConfigureAwait(false);
                 if (cached is not null)
                     return cached.Value;
+
+                // The guard must live across the fetch itself - releasing it after the
+                // double-check but before the fetch would let every instance stampede the
+                // token endpoint concurrently, which is exactly what the lock exists to prevent.
+                return await FetchAndCacheAsync().ConfigureAwait(false);
             }
 
-            var fetched = await FetchTokenAsync(credential, cancellationToken).ConfigureAwait(false);
-            if (fetched is null)
-                return null;
+            return await FetchAndCacheAsync().ConfigureAwait(false);
 
-            var lifetime = fetched.ExpiresIn is { } dynamicExpiry && dynamicExpiry < credential.Expiry
-                ? dynamicExpiry
-                : credential.Expiry;
-            if (lifetime <= TimeSpan.Zero)
-                return null;
+            async Task<string?> FetchAndCacheAsync()
+            {
+                var fetched = await FetchTokenAsync(credential, cancellationToken).ConfigureAwait(false);
+                if (fetched is null)
+                    return null;
 
-            var now = _timeProvider.GetUtcNow();
-            var refreshWindow = credential.RefreshBefore < TimeSpan.FromTicks(lifetime.Ticks / 2)
-                ? credential.RefreshBefore
-                : TimeSpan.FromTicks(lifetime.Ticks / 2);
-            var entry = new TokenEntry(fetched.Value, now + lifetime, now + lifetime - refreshWindow);
-            await _cache.SetAsync(cacheKey, entry, lifetime, cancellationToken).ConfigureAwait(false);
-            return entry.Value;
+                var lifetime = fetched.ExpiresIn is { } dynamicExpiry && dynamicExpiry < credential.Expiry
+                    ? dynamicExpiry
+                    : credential.Expiry;
+                if (lifetime <= TimeSpan.Zero)
+                    return null;
+
+                var now = _timeProvider.GetUtcNow();
+                var refreshWindow = credential.RefreshBefore < TimeSpan.FromTicks(lifetime.Ticks / 2)
+                    ? credential.RefreshBefore
+                    : TimeSpan.FromTicks(lifetime.Ticks / 2);
+                var entry = new TokenEntry(fetched.Value, now + lifetime, now + lifetime - refreshWindow);
+                await _cache.SetAsync(cacheKey, entry, lifetime, cancellationToken).ConfigureAwait(false);
+                return entry.Value;
+            }
         }
         finally
         {

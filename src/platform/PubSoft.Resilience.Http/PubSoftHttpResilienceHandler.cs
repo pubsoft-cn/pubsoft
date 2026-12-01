@@ -185,7 +185,8 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
     private void RecordFailure(string circuitKey) => _circuitBreaker?.RecordFailure(circuitKey);
 
     private static bool CanRetry(HttpRequestMessage request)
-        => request.Content is null
+        => !HttpResilienceRequestExtensions.IsNonRetryable(request)
+            && request.Content is null
             && (request.Method == HttpMethod.Get
                 || request.Method == HttpMethod.Head
                 || request.Method == HttpMethod.Options

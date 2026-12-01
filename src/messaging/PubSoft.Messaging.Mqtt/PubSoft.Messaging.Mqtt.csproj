@@ -12,4 +12,8 @@
         <PackageReference Include="MQTTnet" />
         <ProjectReference Include="../PubSoft.Messaging.Outbox/PubSoft.Messaging.Outbox.csproj" />
     </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="PubSoft.Data.Tests" />
+    </ItemGroup>
+
 </Project>

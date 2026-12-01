@@ -96,6 +96,12 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
                 var jwks = await _options.FetchJwks!(clientId, cancellationToken).ConfigureAwait(false);
                 keys = Parse(jwks);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Caller abort is not endpoint knowledge: caching it as a negative result would
+                // let one cancelled request poison the miss cache for every later caller.
+                throw;
+            }
             catch (Exception) // pubsoft:exempt PUBSOFT041 "fetch/parse failure becomes a negative-cache miss; fail closed by design"
             {
             }

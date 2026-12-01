@@ -35,7 +35,7 @@ services.AddExecutor<ReportExecutor>();
 services.AddResultProcessor<LoggingResultProcessor>();
 ```
 
-`AddPubSoftScheduler` 注册 hosted worker 与 `MemoryStateStore`（宿主已注册其他 `IStateStore` 时除外）。多副本部署设 `SchedulerOptions.DistributedLocking = true`——每个到期 job 经宿主 `IDistributedLock`（Redis 实现在 `PubSoft.Caching.Redis`）抢 `pubsoft:sched:{jobName}` 锁；开启但无锁注册时全部跳过（fail-closed 而非静默并发）。`DistributedLockLease`（默认 5min）必须覆盖最长执行、重试以及 result state 写入。PubSoft 刻意不自动续租——续租会掩盖卡死 job，并把已丢失的正确性边界无限延长。获取到的锁句柄实现 `IFencedLockHandle` 时，其 fencing token 会通过 `JobExecutionContext.FencingToken` 暴露给 executor；受保护资源必须校验该 token，因为 lease 到期本身无法召回已在执行的旧持有者。租约会一直持有到 result state 写完，随后 best-effort 释放。job 名大小写不敏感唯一；每个配置的 executor/processor 名运行时须可解析。executor 与 processor 为单例——保持线程安全，需要 DbContext 等 scoped 工作时用 `IServiceScopeFactory`。
+`AddPubSoftScheduler` 注册 hosted worker 与 `MemoryStateStore`（宿主已注册其他 `IStateStore` 时除外）。多副本部署设 `SchedulerOptions.DistributedLocking = true`——每个到期 job 经宿主 `IDistributedLock`（Redis 实现在 `PubSoft.Caching.Redis`）抢 `pubsoft:sched:{jobName}` 锁；开启但无锁注册时全部跳过（fail-closed 而非静默并发）。锁只提供互斥而非每 tick 仅执行一次：一个实例上快速完成并释放的 job，可能被 tick 稍晚到达的另一实例就同一发生点再次获取执行。因此 executor 必须按调度发生点幂等；发生点级 exactly-once 刻意不在保障范围。`DistributedLockLease`（默认 5min）必须覆盖最长执行、重试以及 result state 写入。PubSoft 刻意不自动续租——续租会掩盖卡死 job，并把已丢失的正确性边界无限延长。获取到的锁句柄实现 `IFencedLockHandle` 时，其 fencing token 会通过 `JobExecutionContext.FencingToken` 暴露给 executor；受保护资源必须校验该 token，因为 lease 到期本身无法召回已在执行的旧持有者。租约会一直持有到 result state 写完，随后 best-effort 释放。job 名大小写不敏感唯一；每个配置的 executor/processor 名运行时须可解析。executor 与 processor 为单例——保持线程安全，需要 DbContext 等 scoped 工作时用 `IServiceScopeFactory`。
 
 ## 排程位掩码
 
@@ -88,7 +88,7 @@ options.Jobs.Add(new ScheduledJob
 重试是单次到点内的延迟兜底，不替代幂等设计；重试会整体重跑 `ExecuteAsync`——attempt 内的工作须保持幂等。
 
 
-`JobMisfirePolicy.FireOnce` 是按 job 显式开启的恢复策略。当前 tick 非精确匹配时，引擎找该 tick 之前最近一次计划发生点；若它仍在 `SchedulerOptions.MisfireWindow`（默认 5 分钟，上限 7 天）内，且已存 last result 的 `ScheduledTime` 更旧，则只补跑这一次，并置 `JobExecutionContext.IsMisfireRecovery = true`；更早的错过发生点压缩进这一次，不逐个回放。启用分布式锁时，租约内会复查水位线。恢复要求存在一次引擎写入的历史结果——从未执行过的 job 无可信水位线；内存状态也无法跨进程重启恢复。状态写失败可能导致下一次评估重复副作用，因此 misfire job 仍必须幂等。
+`JobMisfirePolicy.FireOnce` 是按 job 显式开启的恢复策略。当前 tick 非精确匹配时，引擎找该 tick 之前最近一次计划发生点；若它仍在 `SchedulerOptions.MisfireWindow`（默认 5 分钟，上限 7 天）内，且已存 last result 的 `ScheduledTime` 更旧，则只补跑这一次，并置 `JobExecutionContext.IsMisfireRecovery = true`；更早的错过发生点压缩进这一次，不逐个回放。启用分布式锁时，租约内会复查水位线。恢复要求存在一次引擎写入的历史结果——从未执行过的 job 无可信水位线；内存状态也无法跨进程重启恢复。状态写失败可能导致下一次评估重复副作用，因此 misfire job 仍必须幂等。引擎另按 job 名持有进程内 misfire 水位，快路径可跳过状态存储读取：同一进程生命周期内，job 名共享其水位生命周期。若宿主显式回退持久化状态或刻意将同名任务重建为新生命周期，内存水位可领先于存储并抑制存储本可触发的补跑——进程内复用同名 job 应视为同一逻辑任务，重置状态时须重启进程。
 
 默认 `MemoryStateStore` 进程内且易失——last result 保留 7 天，custom state 支持可选过期。适合开发或可接受重启丢状态的单进程部署。持久化用 `PubSoft.Scheduling.EntityFrameworkCore` 并按生产 provider 验证。持久化本身仍不提供原子读改写，也不能让外部副作用 exactly-once；它只让 lease/misfire 水位线跨重启存活。
 

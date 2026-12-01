@@ -13,8 +13,12 @@ public sealed class SchedulerOptions
     public int MaxConcurrentJobs { get; set; } = 16;
 
     /// <summary>
-    /// Guard every job with a shared <see cref="PubSoft.Caching.IDistributedLock"/> so only one
-    /// instance runs a given job per tick. Fail-closed: enabled without a registered lock skips jobs.
+    /// Guard every job with a shared <see cref="PubSoft.Caching.IDistributedLock"/> for mutual
+    /// exclusion - at any moment at most one instance executes a given job. This is NOT
+    /// once-per-tick semantics: a fast job completed and released on one instance can be picked
+    /// up for the same occurrence by another instance whose tick arrives later, so executors
+    /// must be idempotent per scheduled occurrence. Fail-closed: enabled without a registered
+    /// lock skips jobs.
     /// </summary>
     public bool DistributedLocking { get; set; }
     /// <summary>

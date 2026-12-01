@@ -275,3 +275,26 @@ public sealed class MqttFailurePathTests
         Assert.Equal("ext/outbox/", o.TopicPrefix);
     }
 }
+
+public sealed class MqttSubscriptionFailureWaveTests
+{
+    [Theory]
+    [InlineData(MqttClientSubscribeResultCode.GrantedQoS0, false)]
+    [InlineData(MqttClientSubscribeResultCode.GrantedQoS1, false)]
+    [InlineData(MqttClientSubscribeResultCode.GrantedQoS2, false)]
+    [InlineData(MqttClientSubscribeResultCode.NotAuthorized, true)]
+    [InlineData(MqttClientSubscribeResultCode.TopicFilterInvalid, true)]
+    [InlineData(MqttClientSubscribeResultCode.UnspecifiedError, true)]
+    public void SubscriptionResultCodesClassifyFailures(MqttClientSubscribeResultCode code, bool expectFailure)
+    {
+        // Regression seam for the idle-spin finding: broker rejection arrives as reason codes,
+        // not exceptions - granted QoS codes (0-2) are success, everything else must be treated
+        // as refusal or the service idles forever without receiving anything.
+        var failed = MqttInboxSubscriber.HasSubscriptionFailure(new[] { code }, out var reason);
+        Assert.Equal(expectFailure, failed);
+        if (expectFailure)
+            Assert.Contains(code.ToString(), reason);
+        else
+            Assert.Equal("", reason);
+    }
+}

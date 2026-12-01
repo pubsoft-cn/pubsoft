@@ -1,1 +1,2 @@
 #nullable enable
+PubSoft.Messaging.Mqtt.MqttInboxSubscriber.MqttInboxSubscriber(PubSoft.Messaging.Mqtt.MqttInboxOptions! options, PubSoft.Messaging.Outbox.IInboxMessageProcessor! inbox, System.Func<string!, string!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Mqtt.MqttInboxSubscriber!>? logger = null) -> void

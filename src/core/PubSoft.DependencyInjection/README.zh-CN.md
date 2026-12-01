@@ -58,6 +58,6 @@ services.AddPubSoftStartupCheck("my-client",
 services.AddPubSoftStartupValidation();
 ```
 
-失败检查聚合后默认中止启动（`StartupValidationFailureMode.Fail`）；灰度期可设 `FailureMode = Warn` 改记录日志放行。PubSoft 自带 `AddTokenHandler` 会自动登记检查——未调用 `AddPubSoftStartupValidation` 时检查处于惰性。`ValidateDetail`（`OptionsBuilder` 扩展）接受 `Func<TOptions, string?>`，让能说清原因的校验器把字段级错误带进 `OptionsValidationException`，而不是静态的"options are invalid"。
+失败检查聚合后默认中止启动（`StartupValidationFailureMode.Fail`）；灰度期可设 `FailureMode = Warn` 改记录日志放行。PubSoft 自带 `AddTokenHandler` 会自动登记检查——未调用 `AddPubSoftStartupValidation` 时检查处于惰性。`ValidateDetail`（`OptionsBuilder` 扩展）接受 `Func<TOptions, string?>`，让能说清原因的校验器把字段级错误带进 `OptionsValidationException`，而不是静态的"options are invalid"。检查异常的 message 会原样进入聚合失败文本（Warn 模式下进入日志）——抛出 `password=...` 的检查会把该值泄漏进任何捕获启动失败的接收器。检查作者对此边界负责：异常消息不得包含密钥、连接串或租户数据；引用配置项用键名而非值。
 
 `GetNonEmpty(key)` 读取 `IConfiguration` 值，缺失/空串/空白一律视为缺失——`config["key"] ?? fallback` 会静默接受 `""`，使其通过"已配置"检查后在使用期才失败。

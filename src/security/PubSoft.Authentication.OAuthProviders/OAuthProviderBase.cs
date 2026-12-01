@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
+using PubSoft.Resilience.Http;
+
 namespace PubSoft.OAuth;
 
 /// <summary>
@@ -78,8 +80,20 @@ public abstract class OAuthProviderBase : IOAuthProvider
 
     /// <summary>GET a URL and parse the JSON body without any serializer metadata.</summary>
     protected async Task<JsonElement> FetchJsonAsync(string url, CancellationToken ct)
+        => await FetchJsonAsync(url, nonRetryable: false, ct).ConfigureAwait(false);
+
+    /// <summary>Fetches a JSON document from the provider endpoint.</summary>
+    /// <param name="url">Endpoint URL.</param>
+    /// <param name="nonRetryable">When true, marks the request non-retryable for operations that
+    /// consume server-side state on the first attempt (e.g. one-time authorization codes).</param>
+    /// <param name="ct">Cancellation token.</param>
+    protected async Task<JsonElement> FetchJsonAsync(string url, bool nonRetryable, CancellationToken ct)
     {
-        var text = await ReadBoundedStringAsync(await HttpClient.GetAsync(url, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (nonRetryable)
+            request.MarkNonRetryable();
+        using var response = await HttpClient.SendAsync(request, ct).ConfigureAwait(false);
+        var text = await ReadBoundedStringAsync(response, ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();
     }

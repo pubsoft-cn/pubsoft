@@ -3,6 +3,7 @@ using MQTTnet;
 using MQTTnet.Packets;
 using MQTTnet.Protocol;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using PubSoft.Core;
 using PubSoft.Messaging.Outbox;
 
@@ -19,18 +20,38 @@ public sealed class MqttInboxSubscriber : BackgroundService
     private readonly MqttInboxOptions _options;
     private readonly IInboxMessageProcessor _inbox;
     private readonly Func<string, string, CancellationToken, Task> _handler;
+    private readonly ILogger<MqttInboxSubscriber>? _logger;
 
     /// <param name="options">Inbox subscriber configuration (broker, topic filter, session).</param>
     /// <param name="inbox">Inbox dedup pipeline -- receipts are recorded through IInboxMessageProcessor.</param>
     /// <param name="handler">(eventType, payloadJson, ct) -- invoked once per unique message id.</param>
+    /// <param name="logger">Optional logger - subscription rejections are surfaced as errors.</param>
     public MqttInboxSubscriber(
         MqttInboxOptions options,
         IInboxMessageProcessor inbox,
-        Func<string, string, CancellationToken, Task> handler)
+        Func<string, string, CancellationToken, Task> handler,
+        ILogger<MqttInboxSubscriber>? logger = null)
     {
         _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
         _inbox = inbox ?? throw new ArgumentNullException(nameof(inbox));
         _handler = handler ?? throw new ArgumentNullException(nameof(handler));
+        _logger = logger;
+    }
+
+    // Subscription rejection does not throw - it surfaces as per-item reason codes in the
+    // result. Success codes are GrantedQoS0/1/2 (0-2); anything else means the broker refused
+    // the subscription (ACL, invalid filter) and no message will ever arrive.
+    internal static bool HasSubscriptionFailure(MqttClientSubscribeResult result, out string reason)
+        => HasSubscriptionFailure(result.Items.Select(item => item.ResultCode), out reason);
+
+    internal static bool HasSubscriptionFailure(IEnumerable<MqttClientSubscribeResultCode> resultCodes, out string reason)
+    {
+        var failures = resultCodes
+            .Where(code => (int)code > 2)
+            .Select(code => code.ToString()) // pubsoft:exempt PUBSOFT027 "enum name render on non-hot path (rejection log line)"
+            .ToArray();
+        reason = string.Join(",", failures);
+        return failures.Length > 0;
     }
 
     internal static long? ExtractMessageId(MqttApplicationMessage message)
@@ -54,7 +75,19 @@ public sealed class MqttInboxSubscriber : BackgroundService
             {
                 if (!client.IsConnected)
                     await ConnectAsync(client, stoppingToken).ConfigureAwait(false);
-                await client.SubscribeAsync(filter, (MqttQualityOfServiceLevel)_options.QualityOfService, stoppingToken).ConfigureAwait(false);
+                var subscribeResult = await client.SubscribeAsync(filter, (MqttQualityOfServiceLevel)_options.QualityOfService, stoppingToken).ConfigureAwait(false);
+                if (HasSubscriptionFailure(subscribeResult, out var failureReason))
+                {
+                    // Without this check the service would enter the idle loop below and spin
+                    // forever - connected, silent, and receiving nothing. Rejection is almost
+                    // always a configuration fault (ACL/filter), so make it loud and retry with
+                    // backoff rather than idling or crashing on transient broker states.
+                    _logger?.LogError(
+                        "MQTT subscription for {Filter} was rejected by the broker ({Reason}); no messages will be received - retrying with backoff.",
+                        filter, failureReason);
+                    await Task.Delay(BoundedJitter.Apply(_options.ReconnectDelay, _options.ReconnectJitterRatio), stoppingToken).ConfigureAwait(false);
+                    continue;
+                }
                 // idle until disconnected or stopped
                 while (client.IsConnected && !stoppingToken.IsCancellationRequested)
                     await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);

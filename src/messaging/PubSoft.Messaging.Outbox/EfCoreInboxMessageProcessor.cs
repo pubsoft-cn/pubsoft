@@ -55,6 +55,9 @@ public sealed class EfCoreInboxMessageProcessor<TDbContext> : IInboxMessageProce
         }
         catch (DbUpdateException)
         {
+            // Unique-key admission conflict: another consumer may have committed the same
+            // receipt. Roll back, drop the tracked admission token, and re-check outside the
+            // transaction; a confirmed existing receipt means duplicate delivery.
             _dbContext.ChangeTracker.Clear();
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
             await transaction.DisposeAsync().ConfigureAwait(false);
@@ -66,14 +69,21 @@ public sealed class EfCoreInboxMessageProcessor<TDbContext> : IInboxMessageProce
 
             throw;
         }
+        catch
+        {
+            // Any non-constraint failure (interceptor, cancellation, transport) leaves the
+            // receipt tracked as Added. If the host keeps reusing this context, the next
+            // unrelated SaveChanges would commit an admission token for a message whose handler
+            // never ran - redelivery would then be swallowed as a false duplicate. The tracker
+            // must be cleared on every failure path so the receipt never outlives its
+            // transaction.
+            _dbContext.ChangeTracker.Clear();
+            throw;
+        }
 
         try
         {
             await handler(cancellationToken).ConfigureAwait(false);
-            // The receipt row doubles as the dedup admission token, so it is inserted before
-            // the handler runs - but ProcessedAt must mean completion: the retention cleanup
-            // measures the dedup window from it, and admission-time stamping silently shortens
-            // that window by the handler's duration. Stamp completion inside the same transaction.
             _dbContext.Entry(receipt).Property(nameof(InboxReceipt.ProcessedAt)).CurrentValue = _timeProvider.GetUtcNow();
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

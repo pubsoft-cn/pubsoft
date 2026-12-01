@@ -167,6 +167,33 @@ public sealed class JwksClientAssertionKeyProviderTests
             .AddPubSoftJwksClientAssertionKeyProvider(_ => { }));
     }
 
+    [Fact]
+    public async Task CallerCancellationDoesNotPoisonNegativeCache()
+    {
+        // Regression for the audit finding: one caller's aborted fetch must not become a
+        // negative-cache miss for later callers - the endpoint may be perfectly healthy.
+        using var signer = JwtSigning.CreateRsaKey("kid-1");
+        var fetches = 0;
+        var provider = new JwksClientAssertionKeyProvider(new JwksClientAssertionKeyOptions
+        {
+            FetchJwks = async (_, ct) =>
+            {
+                fetches++;
+                if (fetches == 1)
+                    await Task.Delay(TimeSpan.FromSeconds(30), ct);
+                return (string?)Jwks(signer);
+            },
+        });
+
+        using var cts = new CancellationTokenSource(100);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.GetPublicKeyAsync("svc-caller", "kid-1", cts.Token).AsTask());
+
+        var key = await provider.GetPublicKeyAsync("svc-caller", "kid-1");
+        Assert.NotNull(key);
+        Assert.Equal(2, fetches);
+    }
+
     private static JwksClientAssertionKeyProvider Provider(Func<string, Task<string?>> fetch)
         => new(new JwksClientAssertionKeyOptions { FetchJwks = (clientId, _) => fetch(clientId) });
 

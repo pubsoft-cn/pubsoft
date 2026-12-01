@@ -522,6 +522,47 @@ public sealed class TokenTests
         }
     }
 
+    [Fact]
+    public async Task DistributedGuardIsHeldAcrossTheFetchItself()
+    {
+        // Regression for the audit finding: the cross-instance guard must span the fetch, not
+        // only the double-check. Uses a genuinely asynchronous slow fetch - a synchronous
+        // Thread.Sleep handler would run the winner inline on the test thread and make the
+        // race structurally unreachable, which is why the pre-fix regression stayed green.
+        var fetches = 0;
+        var handler = new AsyncSlowHandler(() => Interlocked.Increment(ref fetches));
+        var cache = new RecordingCache();
+        var distributedLock = new PubSoft.Caching.InProcessDistributedLock();
+        var credential = new TokenCredential
+        {
+            Url = "https://tokens.example.test/issue",
+            Method = "GET",
+            TokenPath = "token",
+            Expiry = TimeSpan.FromMinutes(30),
+            RefreshBefore = TimeSpan.FromMinutes(5),
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+        var providerA = CreateProvider(handler, cache, credential, distributedLock: distributedLock);
+        var providerB = CreateProvider(handler, cache, credential, distributedLock: distributedLock);
+
+        var first = providerA.GetTokenAsync("primary");
+        var second = providerB.GetTokenAsync("primary");
+        var tokens = await Task.WhenAll(first, second);
+
+        Assert.All(tokens, token => Assert.Equal("tok", token));
+        Assert.Equal(1, fetches);
+    }
+
+    private sealed class AsyncSlowHandler(Action onFetch) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            onFetch();
+            await Task.Delay(300, cancellationToken);
+            return JsonResponse("{\"token\":\"tok\"}");
+        }
+    }
+
     private static HttpTokenProvider CreateProvider(
         HttpMessageHandler handler,
         ICache cache,

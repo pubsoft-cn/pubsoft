@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PubSoft.Domain;
@@ -210,6 +211,62 @@ public sealed class OutboxTests
         Assert.Equal(1, handlerCalls);
         Assert.Single(await context.Orders.ToListAsync());
         Assert.Single(await context.Set<InboxReceipt>().ToListAsync());
+    }
+
+    [Fact]
+    public async Task InboxFailedAdmissionSaveLeavesNoOrphanReceiptInTracker()
+    {
+        // Regression for the audit finding: a non-DbUpdateException failure of the first save
+        // (interceptor/cancellation/transport) must not leave the admission token tracked - a
+        // reused context would otherwise commit it with unrelated work and the message would be
+        // swallowed as a false duplicate without its handler ever running.
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var saboteur = new OneShotSaveSaboteur();
+        var options = new DbContextOptionsBuilder<OutboxDbContext>()
+            .UseSqlite(connection)
+            .AddInterceptors(saboteur)
+            .Options;
+        await using var context = new OutboxDbContext(options, new TenantContext(73));
+        await context.Database.EnsureCreatedAsync();
+        var processor = new EfCoreInboxMessageProcessor<OutboxDbContext>(context);
+        var handlerRuns = 0;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => processor.ProcessOnceAsync(
+            "consumer", 9001, _ =>
+            {
+                handlerRuns++;
+                return Task.CompletedTask;
+            }));
+        Assert.Equal(0, handlerRuns);
+        Assert.False(context.ChangeTracker.HasChanges());
+
+        context.Orders.Add(new OrderRecord { Id = 6, Name = "unrelated" });
+        await context.SaveChangesAsync();
+        Assert.Empty(await context.Set<InboxReceipt>().IgnoreQueryFilters().ToListAsync());
+
+        var redelivered = await processor.ProcessOnceAsync("consumer", 9001, _ =>
+        {
+            handlerRuns++;
+            return Task.CompletedTask;
+        });
+        Assert.True(redelivered);
+        Assert.Equal(1, handlerRuns);
+    }
+
+    private sealed class OneShotSaveSaboteur : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        private int _armed = 1;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (System.Threading.Interlocked.Exchange(ref _armed, 0) == 1)
+                throw new InvalidOperationException("injected admission failure");
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     [Fact]

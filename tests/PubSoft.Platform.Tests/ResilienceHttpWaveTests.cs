@@ -131,3 +131,65 @@ public sealed class ResilienceHttpWaveTests
     }
 
 }
+
+public sealed class NonRetryableWaveTests
+{
+    [Fact]
+    public async Task MarkedRequestIsNotRetriedOnRetryableStatus()
+    {
+        var attempts = 0;
+        var inner = new CountingHandler(_ =>
+        {
+            attempts++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        });
+        var handler = new PubSoftHttpResilienceHandler(new HttpResilienceOptions
+        {
+            Timeout = TimeSpan.FromSeconds(5),
+            PerAttemptTimeout = TimeSpan.FromSeconds(2),
+            Retry = new RetryPolicy { MaxRetries = 3, InitialDelay = TimeSpan.Zero }
+        })
+        {
+            InnerHandler = inner
+        };
+        using var client = new HttpClient(handler);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://service.test/exchange?code=once");
+        request.MarkNonRetryable();
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(1, attempts);
+    }
+
+    [Fact]
+    public async Task UnmarkedGetIsStillRetried()
+    {
+        var attempts = 0;
+        var inner = new CountingHandler(_ =>
+        {
+            attempts++;
+            return Task.FromResult(attempts == 1
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(HttpStatusCode.OK));
+        });
+        var handler = new PubSoftHttpResilienceHandler(new HttpResilienceOptions
+        {
+            Timeout = TimeSpan.FromSeconds(5),
+            PerAttemptTimeout = TimeSpan.FromSeconds(2),
+            Retry = new RetryPolicy { MaxRetries = 3, InitialDelay = TimeSpan.Zero }
+        })
+        {
+            InnerHandler = inner
+        };
+        using var client = new HttpClient(handler);
+
+        using var response = await client.GetAsync("https://service.test/status");
+        Assert.Equal(2, attempts);
+    }
+
+    private sealed class CountingHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => respond(request);
+    }
+}

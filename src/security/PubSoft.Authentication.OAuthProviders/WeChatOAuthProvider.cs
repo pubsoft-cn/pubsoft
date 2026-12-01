@@ -61,7 +61,9 @@ public sealed class WeChatOAuthProvider : OAuthProviderBase
             : $"https://api.weixin.qq.com/sns/jscode2session?appid={config.AppId}&secret={config.AppSecret}&js_code={Uri.EscapeDataString(code)}&grant_type=authorization_code";
 
         var sw = Stopwatch.StartNew();
-        var response = await FetchJsonAsync(url, ct).ConfigureAwait(false);
+        // One-time codes can be consumed by the first attempt even when the response is lost -
+        // a blind retry would then fail with code-invalid and mask the original outcome.
+        var response = await FetchJsonAsync(url, nonRetryable: true, ct).ConfigureAwait(false);
         sw.Stop();
         Logger?.LogInformation("WeChat OAuth appId={AppId} channel={Channel} elapsed={Elapsed}ms", appId, channelType, sw.ElapsedMilliseconds);
 

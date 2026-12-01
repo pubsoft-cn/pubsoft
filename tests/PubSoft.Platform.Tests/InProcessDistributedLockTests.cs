@@ -123,3 +123,41 @@ public sealed class InProcessDistributedLockTests
             () => mutex.AcquireAsync("key", TimeSpan.FromMinutes(1)));
     }
 }
+
+public sealed class InProcessLockEvictionWaveTests
+{
+    [Fact]
+    public async Task ExpiredUndisposedEntryDoesNotBlockCapacityForOtherKeys()
+    {
+        // Regression for the audit finding: a lease whose expiry has passed carries no mutual
+        // exclusion guarantee anymore, so its entry must not permanently occupy table capacity
+        // when the zombie holder never disposes and nobody contends for the old key.
+        var time = new PubSoft.Testing.TestTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var mutex = new InProcessDistributedLock(timeProvider: time, maxEntries: 1);
+        var zombie = await mutex.AcquireAsync("old", TimeSpan.FromMinutes(1), TimeSpan.Zero);
+        Assert.NotNull(zombie);
+
+        time.Advance(TimeSpan.FromMinutes(2));
+
+        await using var other = await mutex.AcquireAsync("new", TimeSpan.FromMinutes(1), TimeSpan.Zero);
+        Assert.NotNull(other);
+
+        // the zombie's late disposal must be a harmless no-op - no assertion possible beyond
+        // the absence of failure, but the path must execute
+        await zombie.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task UnexpiredHeldEntryStillBlocksCapacity()
+    {
+        var time = new PubSoft.Testing.TestTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var mutex = new InProcessDistributedLock(timeProvider: time, maxEntries: 1);
+        var held = await mutex.AcquireAsync("old", TimeSpan.FromMinutes(10), TimeSpan.Zero);
+        Assert.NotNull(held);
+
+        var blocked = await mutex.AcquireAsync("new", TimeSpan.FromMinutes(1), TimeSpan.Zero);
+        Assert.Null(blocked);
+
+        await held.DisposeAsync();
+    }
+}
