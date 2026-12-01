@@ -33,6 +33,38 @@ public sealed class TokenTests
     }
 
     [Fact]
+    public async Task NonPositiveDynamicExpiryFailsFetchInsteadOfStaticFallback()
+    {
+        // expires_in: 0 means the token is already expired - caching it under the static
+        // lifetime would keep a dead token in use for the full configured hour.
+        var handler = new QueueHandler(_ => Task.FromResult(JsonResponse("{\"data\":{\"access_token\":\"dead-token\",\"expires_in\":0}}")));
+        var provider = CreateProvider(handler, new RecordingCache(), new TokenCredential
+        {
+            Url = "https://auth.test/token",
+            TokenPath = "data.access_token",
+            ExpiryPath = "data.expires_in",
+            Expiry = TimeSpan.FromHours(1),
+        });
+
+        Assert.Null(await provider.GetTokenAsync("primary"));
+    }
+
+    [Fact]
+    public async Task StringTypedExpiryFailsFetchInsteadOfThrowing()
+    {
+        var handler = new QueueHandler(_ => Task.FromResult(JsonResponse("{\"data\":{\"access_token\":\"token-a\",\"expires_in\":\"0\"}}")));
+        var provider = CreateProvider(handler, new RecordingCache(), new TokenCredential
+        {
+            Url = "https://auth.test/token",
+            TokenPath = "data.access_token",
+            ExpiryPath = "data.expires_in",
+            Expiry = TimeSpan.FromHours(1),
+        });
+
+        Assert.Null(await provider.GetTokenAsync("primary"));
+    }
+
+    [Fact]
     public async Task ProviderSingleFlightsConcurrentCacheMisses()
     {
         var handler = new QueueHandler(async _ =>

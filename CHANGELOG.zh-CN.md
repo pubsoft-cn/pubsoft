@@ -5,7 +5,9 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ## [未发布]
 
-### 破坏性变更
+### 破坏性变更- **未配置凭证 key 的机器 token 默认拒绝签发。** `MachineTokenProvider` 不再为未知 key 签发空 claims 的有效 token——静默回退会制造宿主从未配置的凭证。依赖旧行为的宿主须通过 `MachineTokenOptions.AllowUnconfiguredCredentials` 显式 opt-in。
+- **钉钉投递要求 HTTP 成功与厂商 errcode 双重满足。** 非 2xx webhook 响应即便 body 解析为 `errcode: 0` 也判定失败——代理或上游故障不再能抑制未送达通知的重试。
+- **畸形 token 过期数据判定获取失败。** `HttpTokenProvider` 对非正数或非数字的 `expires_in` 按获取失败处理，不再回退静态有效期缓存——失效 token 不再被继续使用。
 - **携带凭证的 HTTP 客户端不再跟随重定向。** OAuth providers、微信 token provider、Teams/钉钉 webhook 渠道已禁用自动重定向（`DisableAutoRedirects`）：重定向响应以可检查的 3xx 结果呈现，不再被静默重放——连同凭证——到重定向指向的任意源。合法使用重定向的端点现在必须配置最终 URL。
 - **Redis 锁键不得含花括号。** 含 `{`/`}` 的 key 或前缀会破坏 Cluster hash tag——该 tag 保证锁与围栏计数器同槽；现在响亮拒绝，不再静默弱化互斥。
 - **容量边界现在显式失败或降级。** `MemoryStateStore` 超过 4096 条目即抛出（生产请用 EF Core store）；调度器 overlap 守卫在超过 1024 个不同动态 job 名时 fail-closed 跳过执行；熔断器/regex 缓存/in-flight factory 缓存超 cap 后降级为无记忆或不协调行为，不再无界增长。确切语义见各包 README。
@@ -15,6 +17,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **`EfCoreAuditSnapshotSink<TDbContext>` 构造函数变更**（已按 CP0002 显式抑制）。审计持久化改为经隔离上下文实例写入，不再使用请求作用域上下文：保存审计记录不再可能意外提交失败请求遗留的跟踪变更。
 
 ### 修复
+- **进行中通知抑制可诚实区分。** 在首次发送进行中就被抑制的重复调用现在报告 `suppressed-inflight` 而非 `suppressed`——按 `Success` 完成 outbox 式意图的调用方不再混淆"投递未知"与"已送达"。
 - **加密迁移诚实性三连修复。** 复合/无主键实体的加密列计入报告（`UnsupportedEncryptedColumns`）不再静默跳过；CAS 守卫按字节比较（排序规则等值不再能覆盖并发大小写变体写入还误报成功）；轮转密文生成时的活动密钥故障响亮中止迁移，不再被当成不可解密值吞没。
 - **调度器状态存储不再丢失并发写入。** 过期条目删除在两个实现中都改为条件/原子——内存存储按 pair 匹配移除、EF Core 存储用单条带谓词 `DELETE`——与过期观测并发写入的新值不再被误删。
 - **Inbox `ProcessedAt` 意为完成时刻。** 去重回执仍在 handler 运行前插入（准入令牌），但时间戳在同一事务内更新为完成时刻——保留窗口不再被 handler 时长静默缩短。

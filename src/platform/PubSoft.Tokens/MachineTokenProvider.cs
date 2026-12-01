@@ -30,8 +30,16 @@ public sealed class MachineTokenProvider : ITokenProvider, IDisposable
         if (_cache.TryGetValue(credentialKey, out var cached) && cached.ExpiresAt - _options.RefreshBefore > now)
             return Task.FromResult<string?>(cached.Token);
 
-        var claims = _options.Credentials.TryGetValue(credentialKey, out var credential)
-            ? credential.Claims
+        var isConfigured = _options.Credentials.TryGetValue(credentialKey, out var credential);
+        if (!isConfigured && !_options.AllowUnconfiguredCredentials)
+        {
+            // Fail closed: signing a valid token with empty claims for an unknown key silently
+            // manufactures credentials the host never configured. Cache nothing either - the
+            // unknown-key call would otherwise pin an entry per distinct key forever.
+            return Task.FromResult<string?>(null);
+        }
+        var claims = isConfigured
+            ? credential!.Claims
             : new Dictionary<string, string>(StringComparer.Ordinal);
         var keyMaterial = credential?.SigningKey is { } key
             ? JwtSigning.ImportSymmetricKey(credential.KeyId ?? _options.KeyId, key)

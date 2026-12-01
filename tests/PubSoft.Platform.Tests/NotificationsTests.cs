@@ -32,7 +32,9 @@ public sealed class NotificationsTests
             .Select(_ => dispatcher.DispatchAsync("EMAIL", message)));
 
         Assert.Single(results, result => result.Success && result.ProviderMessageId is null);
-        Assert.Equal(15, results.Count(result => result.ProviderMessageId == "suppressed"));
+        // Duplicates racing the in-flight send must be honestly distinguishable from
+        // suppressions of already-delivered notifications.
+        Assert.Equal(15, results.Count(result => result.ProviderMessageId == "suppressed-inflight"));
         Assert.Equal(1, channel.SendCount);
     }
 
@@ -48,7 +50,7 @@ public sealed class NotificationsTests
             dispatcher.DispatchAsync("EMAIL", message));
 
         Assert.Single(results, result => result.Success && result.ProviderMessageId is null);
-        Assert.Single(results, result => result.Success && result.ProviderMessageId == "suppressed");
+        Assert.Single(results, result => result.Success && result.ProviderMessageId == "suppressed-inflight");
         Assert.Equal(1, channel.SendCount);
     }
 

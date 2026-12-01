@@ -20,6 +20,10 @@ Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet
 
 ## unreleased correctness hardening waves
 
+- **Breaking: unconfigured machine credential keys are refused.** Hosts relying on empty-claim tokens for unknown keys must set `MachineTokenOptions.AllowUnconfiguredCredentials = true` - preferably configure the keys properly instead.
+- **Breaking: DingTalk non-2xx responses now fail.** Verify webhook availability in staging; deliveries previously reported as successful through failing proxies will now surface as failures and retry.
+- **Breaking: malformed `expires_in` fails the token fetch.** Token endpoints returning non-positive or string-typed expiry values were already broken in practice - they now fail visibly instead of being cached.
+
 - **Breaking: credential-bearing clients no longer follow redirects.** If a webhook or OAuth endpoint legitimately redirects, configure its final URL - the redirect is no longer followed automatically (this is what prevents credential replay to attacker-controlled origins).
 - **Breaking: Redis lock keys must not contain `{` or `}`.** Hosts passing brace-containing keys must rename them; such keys never had correct Cluster co-slot behavior.
 - **Behavioral: capacity bounds are now enforced.** Memory state store, scheduler overlap guards, circuit breaker host tracking and cache internals cap their growth - see the changelog for exact caps and degradation modes; workloads relying on unbounded growth will now fail or degrade explicitly.

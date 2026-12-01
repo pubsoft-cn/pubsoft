@@ -63,13 +63,18 @@ public sealed class NotificationDispatcher
         if (_options.DeduplicationWindow > TimeSpan.Zero && message.CorrelationId is { } correlationId)
         {
             key = new DeduplicationKey(channel.Name.Trim(), correlationId);
-            if (!TryReserve(key.Value, _timeProvider.GetUtcNow(), out var suppressed))
+            if (!TryReserve(key.Value, _timeProvider.GetUtcNow(), out var suppressed, out var inFlight))
                 return NotificationResult.Fail("Notification deduplication capacity is full.");
             if (suppressed)
             {
+                // Distinguish the suppression kind honestly: a completed suppression means the
+                // notification was delivered inside the window; an in-flight suppression only
+                // means another caller is sending right now - the outcome is still unknown and
+                // callers completing outbox-style intents on Success must not treat it as proof
+                // of delivery.
                 _logger?.LogDebug("Notification suppressed for channel {Channel} and correlation {CorrelationId}.",
                     normalizedName, correlationId);
-                return NotificationResult.Ok("suppressed");
+                return NotificationResult.Ok(inFlight ? "suppressed-inflight" : "suppressed");
             }
         }
 
@@ -121,7 +126,11 @@ public sealed class NotificationDispatcher
     }
 
     private bool TryReserve(DeduplicationKey key, DateTimeOffset now, out bool suppressed)
+        => TryReserve(key, now, out suppressed, out _);
+
+    private bool TryReserve(DeduplicationKey key, DateTimeOffset now, out bool suppressed, out bool inFlight)
     {
+        inFlight = false;
         lock (_deduplicationLock)
         {
             // Expired entries never suppress (the lookup below compares the expiry), so sweeping is only needed
@@ -139,6 +148,7 @@ public sealed class NotificationDispatcher
             if (_recent.TryGetValue(key, out var expiry))
             {
                 suppressed = expiry is null || expiry > now;
+                inFlight = suppressed && expiry is null;
                 return true;
             }
 

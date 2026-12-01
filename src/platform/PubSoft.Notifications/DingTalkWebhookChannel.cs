@@ -61,6 +61,14 @@ public sealed class DingTalkWebhookChannel : INotificationChannel
             var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
             var resp = await http.PostAsync(url, content, cancellationToken).ConfigureAwait(false);
             var body = await resp.Content.ReadAsStringBoundedAsync(65536, cancellationToken).ConfigureAwait(false);
+            // Success requires BOTH a successful HTTP status and the vendor success code - a
+            // proxy or upstream failure can return an error status with an errcode-shaped body,
+            // and reporting success there suppresses retries of a notification never delivered.
+            if (!resp.IsSuccessStatusCode)
+            {
+                _logger?.LogWarning("DingTalk webhook returned HTTP {StatusCode}", (int)resp.StatusCode);
+                return NotificationResult.Fail($"http-{(int)resp.StatusCode}");
+            }
             var node = JsonNode.Parse(body);
             var errcode = node?["errcode"]?.GetValue<int>();
 

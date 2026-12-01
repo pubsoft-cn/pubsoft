@@ -98,7 +98,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`AllowInsecureUrl`, `Audience`, `Claims`, `ConfigureRequest`, `Credentials`, `DefaultCredentialKey`, `DefaultHeaderName`, `DefaultHeaderPrefix`, `Expiry`, `ExpiryPath`, `Headers`, `InnerHandler`, `Issuer`, `KeyId`, `Lifetime`, `Method`, `RefreshBefore`, `SigningKey`, `Timeout`, `TokenPath`
+`AllowInsecureUrl`, `AllowUnconfiguredCredentials`, `Audience`, `Claims`, `ConfigureRequest`, `Credentials`, `DefaultCredentialKey`, `DefaultHeaderName`, `DefaultHeaderPrefix`, `Expiry`, `ExpiryPath`, `Headers`, `InnerHandler`, `Issuer`, `KeyId`, `Lifetime`, `Method`, `RefreshBefore`, `SigningKey`, `Timeout`, `TokenPath`
 
 <!-- pubsoft:api-surface:end -->
 

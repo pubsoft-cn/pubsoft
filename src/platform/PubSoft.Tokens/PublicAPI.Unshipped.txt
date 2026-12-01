@@ -1,1 +1,3 @@
 #nullable enable
+PubSoft.Tokens.MachineTokenOptions.AllowUnconfiguredCredentials.get -> bool
+PubSoft.Tokens.MachineTokenOptions.AllowUnconfiguredCredentials.set -> void

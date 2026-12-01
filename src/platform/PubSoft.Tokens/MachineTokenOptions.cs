@@ -12,6 +12,12 @@ public sealed class MachineTokenOptions
     public required string SigningKey { get; set; }
     /// <summary>Default key id.</summary>
     public string KeyId { get; set; } = "machine";
+    /// <summary>
+    /// Opt-in legacy escape hatch: when true, unknown credential keys are issued tokens with empty
+    /// claims under the default signing key. Default false - unknown keys are refused (fail closed).
+    /// </summary>
+    public bool AllowUnconfiguredCredentials { get; set; }
+
     /// <summary>Token lifetime (max 1 day).</summary>
     public TimeSpan Lifetime { get; set; } = TimeSpan.FromHours(1);
     /// <summary>Refresh margin before expiry.</summary>

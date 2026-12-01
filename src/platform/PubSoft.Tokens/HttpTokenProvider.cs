@@ -214,9 +214,21 @@ public sealed class HttpTokenProvider : ITokenProvider
 
             TimeSpan? dynamicExpiry = null;
             if (credential.ExpiryPath is { } expiryPath
-                && TryGetPath(document.RootElement, expiryPath, out var expiryElement)
-                && expiryElement.TryGetInt64(out var seconds) && seconds > 0)
+                && TryGetPath(document.RootElement, expiryPath, out var expiryElement))
             {
+                // Fail closed on malformed expiry data: a non-positive value means the token is
+                // already expired - falling back to the static lifetime would keep a dead token
+                // in use. A non-numeric field is a malformed response, not a missing one.
+                if (expiryElement.ValueKind != JsonValueKind.Number)
+                {
+                    _logger?.LogWarning("Token response expiry field is not a number; treating the fetch as failed.");
+                    return null;
+                }
+                if (!expiryElement.TryGetInt64(out var seconds) || seconds <= 0)
+                {
+                    _logger?.LogWarning("Token response expiry is not a positive duration; treating the token as already expired.");
+                    return null;
+                }
                 try { dynamicExpiry = TimeSpan.FromSeconds(seconds); }
                 catch (OverflowException) { dynamicExpiry = credential.Expiry; }
             }

@@ -33,9 +33,25 @@ public sealed class MachineTokenAndEfHealthTests
     }
 
     [Fact]
-    public async Task MachineToken_UnknownCredential_YieldsClaimlessToken()
+    public async Task MachineToken_UnknownCredential_IsRefusedByDefault()
     {
+        // Fail closed: an unknown key must not manufacture a valid signed token with empty
+        // claims - that silently creates credentials the host never configured.
         var provider = new MachineTokenProvider(Options());
+        Assert.Null(await provider.GetTokenAsync("unknown"));
+    }
+
+    [Fact]
+    public async Task MachineToken_UnknownCredential_OptInYieldsClaimlessToken()
+    {
+        var options = new MachineTokenOptions
+        {
+            Issuer = "issuer",
+            Audience = "api",
+            SigningKey = System.Convert.ToBase64String(new byte[48]),
+            AllowUnconfiguredCredentials = true,
+        };
+        var provider = new MachineTokenProvider(Microsoft.Extensions.Options.Options.Create(options));
         var token = await provider.GetTokenAsync("unknown");
         var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token);
         Assert.DoesNotContain(jwt.Claims, c => c.Type == "caller_type");

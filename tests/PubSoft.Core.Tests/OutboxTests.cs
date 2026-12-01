@@ -213,6 +213,29 @@ public sealed class OutboxTests
     }
 
     [Fact]
+    public async Task InboxReceiptProcessedAtReflectsCompletionNotAdmission()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<OutboxDbContext>().UseSqlite(connection).Options;
+        await using var context = new OutboxDbContext(options, new TenantContext(73));
+        await context.Database.EnsureCreatedAsync();
+        var clock = new TestTimeProvider(DateTimeOffset.Parse("2025-01-01T00:00:00Z"));
+        var processor = new EfCoreInboxMessageProcessor<OutboxDbContext>(context, clock);
+        var admissionMoment = clock.GetUtcNow();
+
+        // The handler consumes time; admission-time stamping would freeze ProcessedAt at the
+        // start and silently shorten the retention-measured dedup window by the handler duration.
+        clock.Advance(TimeSpan.FromMinutes(3));
+        var completed = await processor.ProcessOnceAsync("orders-projection", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask);
+
+        Assert.True(completed);
+        var receipt = Assert.Single(await context.Set<InboxReceipt>().ToListAsync());
+        Assert.True(receipt.ProcessedAt >= admissionMoment.AddMinutes(3),
+            $"ProcessedAt {receipt.ProcessedAt:o} should reflect completion, not admission {admissionMoment:o}");
+    }
+
+    [Fact]
     public async Task InboxProcessorRollsBackReceiptWhenHandlerFails()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
