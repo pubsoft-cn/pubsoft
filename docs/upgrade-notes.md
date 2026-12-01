@@ -20,6 +20,10 @@ Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet
 
 ## unreleased correctness hardening waves
 
+- **Breaking: credential-bearing clients no longer follow redirects.** If a webhook or OAuth endpoint legitimately redirects, configure its final URL - the redirect is no longer followed automatically (this is what prevents credential replay to attacker-controlled origins).
+- **Breaking: Redis lock keys must not contain `{` or `}`.** Hosts passing brace-containing keys must rename them; such keys never had correct Cluster co-slot behavior.
+- **Behavioral: capacity bounds are now enforced.** Memory state store, scheduler overlap guards, circuit breaker host tracking and cache internals cap their growth - see the changelog for exact caps and degradation modes; workloads relying on unbounded growth will now fail or degrade explicitly.
+
 - **Breaking: Edge signed requests enforce single-use nonces.** Hmac/Md5 requests must carry a `nonce`; replays inside the signature window are rejected. Register `INonceStore` in the host (e.g. `MemoryNonceStore` for single-node, or a distributed implementation for multi-node gateways) - signature verification fails closed when no store is registered. Edge clients already send nonces when using recent SDK versions; verify older custom clients include the field.
 - **Breaking: member-scope writes fail closed when no member is bound.** Flows that previously relied on writing `MemberId = null` rows while member scoping was active must either bind the member context or explicitly operate outside member scope.
 - **Breaking: `EfCoreAuditSnapshotSink` constructor changed.** Direct construction is unusual (DI registration via `AddPubSoftEfCoreAuditPersistence` is unaffected); the behavioral change matters more - audit writes no longer commit foreign tracked changes, so flows that accidentally depended on that side effect must save their own unit of work.

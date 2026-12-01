@@ -116,6 +116,7 @@ public static class NotificationChannelExtensions
 
     private static void AddTeamsHttpClient(IServiceCollection services)
         => services.AddHttpClient(TeamsHttpClientName)
+            .DisableAutoRedirects()
             .AddPubSoftHttpResilience(opts =>
             {
                 opts.Timeout = TimeSpan.FromSeconds(10);
@@ -125,6 +126,7 @@ public static class NotificationChannelExtensions
 
     private static void AddDingTalkHttpClient(IServiceCollection services)
         => services.AddHttpClient(DingTalkHttpClientName)
+            .DisableAutoRedirects()
             .AddPubSoftHttpResilience(opts =>
             {
                 opts.Timeout = TimeSpan.FromSeconds(10);

@@ -82,7 +82,6 @@ PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.AuditRete
 PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.DeleteStartedBeforeAsync(System.TimeSpan retention, int batchSize = 500, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.DeleteStartedBeforeAsync(System.TimeSpan retention, long? tenantId, int batchSize = 500, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>
-PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.EfCoreAuditSnapshotSink(TDbContext! dbContext, PubSoft.Core.IIdGenerator! idGenerator) -> void
 PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.WriteAsync(PubSoft.Auditing.AuditRequestSnapshot! snapshot, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 PubSoft.EntityFrameworkCore.DbContextOptionsBuilderDiagnosticsExtensions
 PubSoft.EntityFrameworkCore.DbFirstConfigProvider<TEntity, TInfo>

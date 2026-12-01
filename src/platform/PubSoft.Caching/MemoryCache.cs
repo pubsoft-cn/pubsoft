@@ -7,6 +7,9 @@ namespace PubSoft.Caching;
 /// <summary>In-process <see cref="ICache"/> with size cap and expiry sweep.</summary>
 public sealed class MemoryCache : ICache, IDisposable
 {
+    private const int MaxCachedPatterns = 256;
+    private const int MaxInFlightFactories = 512;
+
     /// <summary>Per-entry cap -- 4M chars for strings / 4 MiB for binaries, so a single entry cannot exhaust memory.</summary>
     private const int MaxValueChars = 4_194_304;
     private const int MaxValueBytes = 4_194_304;
@@ -92,6 +95,16 @@ public sealed class MemoryCache : ICache, IDisposable
         if (cachedValue is not null) return cachedValue;
 
         cancellationToken.ThrowIfCancellationRequested();
+        // Bounded coordination: single-flight is an optimization, not a semantic - when too
+        // many factories are in flight (hung or simply hot), run without coordination rather
+        // than growing the table without limit.
+        if (_factoryTasks.Count >= MaxInFlightFactories)
+        {
+            var directValue = (T?)await factory().ConfigureAwait(false);
+            if (directValue is not null)
+                await SetAsync(key, directValue, expiry, cancellationToken).ConfigureAwait(false);
+            return directValue!;
+        }
         var factoryTask = _factoryTasks.GetOrAdd(key, _ => new Lazy<Task<object?>>(
             async () => await factory().ConfigureAwait(false),
             LazyThreadSafetyMode.ExecutionAndPublication));
@@ -178,22 +191,11 @@ public sealed class MemoryCache : ICache, IDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidatePattern(pattern);
-        var regex = _regexCache.GetOrAdd(pattern, static value =>
-        {
-            var builder = new StringBuilder("^");
-            foreach (var character in value)
-            {
-                builder.Append(character switch
-                {
-                    '*' => ".*",
-                    '?' => ".",
-                    _ => Regex.Escape(character.ToString()),
-                });
-            }
-            builder.Append('$');
-            var regexPattern = builder.ToString();
-            return new Regex(regexPattern, RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-        });
+        // Bounded: callers can enumerate unbounded distinct patterns - cache up to the cap
+        // and build uncached beyond it; correctness never depends on a cache hit.
+        var regex = _regexCache.TryGetValue(pattern, out var cachedRegex)
+            ? cachedRegex
+            : BuildAndCachePatternRegex(pattern);
         foreach (var key in _cache.Keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -304,6 +306,30 @@ public sealed class MemoryCache : ICache, IDisposable
     private void ThrowIfDisposed()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+    }
+
+    private Regex BuildAndCachePatternRegex(string pattern)
+    {
+        var regex = BuildPatternRegex(pattern);
+        if (_regexCache.Count < MaxCachedPatterns)
+            _regexCache.TryAdd(pattern, regex);
+        return regex;
+    }
+
+    private static Regex BuildPatternRegex(string value)
+    {
+        var builder = new StringBuilder("^");
+        foreach (var character in value)
+        {
+            builder.Append(character switch
+            {
+                '*' => ".*",
+                '?' => ".",
+                _ => Regex.Escape(character.ToString()),
+            });
+        }
+        builder.Append('$');
+        return new Regex(builder.ToString(), RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>Cache counters.</summary>

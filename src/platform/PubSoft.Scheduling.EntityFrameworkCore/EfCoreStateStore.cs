@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Domain;
 
@@ -96,9 +97,31 @@ public sealed class EfCoreStateStore<TDbContext> : IStateStore
 
         if (record.ExpiresAt is { } expiresAt && expiresAt <= _timeProvider.GetUtcNow())
         {
-            var expired = await entries.ToListAsync(cancellationToken).ConfigureAwait(false);
-            context.RemoveRange(expired);
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            // Atomic conditional delete at the database: removing re-read rows here would
+            // delete fresh values written concurrently after the expiry observation. Raw SQL
+            // because bulk-operation translation is provider-fragile for nullable temporal
+            // comparisons; the predicate is evaluated by the database in one statement, which
+            // is what makes the conditional delete atomic.
+            var now = _timeProvider.GetUtcNow();
+            var entityType = context.Model.FindEntityType(typeof(SchedulerStateRecord))
+                ?? throw new InvalidOperationException("SchedulerStateRecord is not mapped in this context.");
+            var table = entityType.GetTableName()
+                ?? throw new InvalidOperationException("SchedulerStateRecord has no table mapping.");
+            var schema = entityType.GetSchema();
+            var helper = context.GetService<Microsoft.EntityFrameworkCore.Storage.ISqlGenerationHelper>();
+            var target = schema is null ? helper.DelimitIdentifier(table)
+                : helper.DelimitIdentifier(schema) + "." + helper.DelimitIdentifier(table);
+            var storeObject = Microsoft.EntityFrameworkCore.Metadata.StoreObjectIdentifier.Table(table, schema);
+            string Column(string property)
+                => entityType.FindProperty(property)?.GetColumnName(storeObject)
+                    ?? throw new InvalidOperationException($"Column for {property} unresolved.");
+            var sql = $"DELETE FROM {target} WHERE {helper.DelimitIdentifier(Column(nameof(SchedulerStateRecord.TenantScope)))} = {{0}} " +
+                $"AND {helper.DelimitIdentifier(Column(nameof(SchedulerStateRecord.KeyHash)))} = {{1}} " +
+                $"AND {helper.DelimitIdentifier(Column(nameof(SchedulerStateRecord.Key)))} = {{2}} " +
+                $"AND {helper.DelimitIdentifier(Column(nameof(SchedulerStateRecord.ExpiresAt)))} IS NOT NULL " +
+                $"AND {helper.DelimitIdentifier(Column(nameof(SchedulerStateRecord.ExpiresAt)))} <= {{3}}";
+            await context.Database.ExecuteSqlRawAsync(sql, [identity.TenantScope, identity.KeyHash, identity.Key, now], cancellationToken)
+                .ConfigureAwait(false);
             return null;
         }
 

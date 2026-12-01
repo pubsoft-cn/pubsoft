@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using PubSoft.Resilience.Http;
 
 namespace PubSoft.OAuth;
 
@@ -20,6 +21,8 @@ public interface IWeChatAccessTokenProvider
 /// </summary>
 public sealed class WeChatAccessTokenProvider : IWeChatAccessTokenProvider
 {
+
+    private const int MaxCachedApps = 256;
 
     private static readonly ConcurrentDictionary<string, (string token, DateTime expiresAt)> _cache = new(StringComparer.Ordinal);
     private readonly TimeProvider _timeProvider = TimeProvider.System;
@@ -55,7 +58,8 @@ public sealed class WeChatAccessTokenProvider : IWeChatAccessTokenProvider
 
         var url = $"https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid={config.AppId}&secret={config.AppSecret}";
         var sw = Stopwatch.StartNew();
-        var text = await _httpClient.GetStringAsync(url, ct).ConfigureAwait(false);
+        using var httpResponse = await _httpClient.GetAsync(url, ct).ConfigureAwait(false);
+        var text = await httpResponse.Content.ReadAsStringBoundedAsync(64 * 1024, ct).ConfigureAwait(false);
         sw.Stop();
         _logger?.LogInformation("WeChat access_token appId={AppId} elapsed={Elapsed}ms", appId, sw.ElapsedMilliseconds);
 
@@ -68,10 +72,29 @@ public sealed class WeChatAccessTokenProvider : IWeChatAccessTokenProvider
                 response.TryGetProperty("errmsg", out var m) ? m.GetString() ?? "Failed to get access_token" : "Failed to get access_token");
 
         var token = response.TryGetProperty("access_token", out var t) ? t.GetString() ?? "" : "";
+        if (token.Length == 0)
+            return WeChatAccessTokenResult.Fail("Provider returned success without an access_token.");
         var expiresIn = response.TryGetProperty("expires_in", out var x) && x.ValueKind == System.Text.Json.JsonValueKind.Number
             ? x.GetInt32() : 7200;
 
-        _cache[appId] = (token, _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(expiresIn));
+        CacheToken(appId, token, _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(expiresIn), _timeProvider.GetUtcNow().UtcDateTime);
         return WeChatAccessTokenResult.Ok(token);
+    }
+
+    // Bounded: app ids are caller-controlled - cache up to the cap, evict expired entries under
+    // pressure, and skip caching entirely when still full; correctness never depends on caching.
+    private static void CacheToken(string appId, string token, DateTime expiresAt, DateTime utcNow)
+    {
+        if (_cache.Count >= MaxCachedApps)
+        {
+            var now = utcNow;
+            foreach (var pair in _cache)
+            {
+                if (pair.Value.expiresAt <= now)
+                    _cache.TryRemove(pair.Key, out _);
+            }
+        }
+        if (_cache.Count < MaxCachedApps)
+            _cache[appId] = (token, expiresAt);
     }
 }

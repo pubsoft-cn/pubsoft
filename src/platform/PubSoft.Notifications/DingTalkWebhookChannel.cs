@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PubSoft.Resilience.Http;
 
 namespace PubSoft.Notifications;
 
@@ -59,7 +60,7 @@ public sealed class DingTalkWebhookChannel : INotificationChannel
             var http = _httpClientFactory.CreateClient(NotificationChannelExtensions.DingTalkHttpClientName);
             var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
             var resp = await http.PostAsync(url, content, cancellationToken).ConfigureAwait(false);
-            var body = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await resp.Content.ReadAsStringBoundedAsync(65536, cancellationToken).ConfigureAwait(false);
             var node = JsonNode.Parse(body);
             var errcode = node?["errcode"]?.GetValue<int>();
 

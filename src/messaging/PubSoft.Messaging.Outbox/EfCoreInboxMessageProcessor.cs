@@ -70,6 +70,11 @@ public sealed class EfCoreInboxMessageProcessor<TDbContext> : IInboxMessageProce
         try
         {
             await handler(cancellationToken).ConfigureAwait(false);
+            // The receipt row doubles as the dedup admission token, so it is inserted before
+            // the handler runs - but ProcessedAt must mean completion: the retention cleanup
+            // measures the dedup window from it, and admission-time stamping silently shortens
+            // that window by the handler's duration. Stamp completion inside the same transaction.
+            _dbContext.Entry(receipt).Property(nameof(InboxReceipt.ProcessedAt)).CurrentValue = _timeProvider.GetUtcNow();
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return true;

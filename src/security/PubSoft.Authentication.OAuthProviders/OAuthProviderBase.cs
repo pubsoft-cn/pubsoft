@@ -88,6 +88,10 @@ public abstract class OAuthProviderBase : IOAuthProvider
     protected async Task<JsonElement> PostJsonAsync(string url, HttpContent body, CancellationToken ct)
     {
         using var response = await HttpClient.PostAsync(url, body, ct).ConfigureAwait(false);
+        // A non-success status is never a successful token/user-info exchange - parsing the
+        // error body as if it were a payload can manufacture empty-but-successful results.
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidDataException($"OAuth provider endpoint returned HTTP {(int)response.StatusCode} ({response.StatusCode}).");
         var text = await ReadBoundedStringAsync(response, ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();
@@ -97,6 +101,10 @@ public abstract class OAuthProviderBase : IOAuthProvider
     protected async Task<JsonElement> SendJsonAsync(HttpRequestMessage request, CancellationToken ct)
     {
         using var response = await HttpClient.SendAsync(request, ct).ConfigureAwait(false);
+        // A non-success status is never a successful token/user-info exchange - parsing the
+        // error body as if it were a payload can manufacture empty-but-successful results.
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidDataException($"OAuth provider endpoint returned HTTP {(int)response.StatusCode} ({response.StatusCode}).");
         var text = await ReadBoundedStringAsync(response, ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();

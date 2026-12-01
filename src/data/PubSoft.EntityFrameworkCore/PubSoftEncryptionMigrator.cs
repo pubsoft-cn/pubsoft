@@ -44,7 +44,16 @@ public sealed class PubSoftEncryptionMigrator(CredentialEncryptionService encryp
             var schema = entityType.GetSchema();
             if (table is null) continue;
             var pk = entityType.FindPrimaryKey()?.Properties;
-            if (pk is not { Count: 1 }) continue;
+            if (pk is not { Count: 1 })
+            {
+                // Never skip silently: encrypted annotations on entities this migrator cannot
+                // address must surface in the report, otherwise hosts can retire old keys while
+                // plaintext or legacy ciphertext rows remain.
+                var unsupported = entityType.GetProperties().Count(property =>
+                    property.FindAnnotation(EncryptionModelBuilderExtensions.EncryptionAadAnnotation)?.Value is string);
+                report.UnsupportedEncryptedColumns += unsupported;
+                continue;
+            }
 
             foreach (var property in entityType.GetProperties())
             {
@@ -108,9 +117,13 @@ public sealed class PubSoftEncryptionMigrator(CredentialEncryptionService encryp
                     if (skipped) { report.SkippedAmbiguous++; continue; }
                     if (replacement is null) continue;
                     await using var update = connection.CreateCommand();
+                    // Byte-exact compare for the CAS guard: collation equality (e.g. NOCASE)
+                    // would treat a concurrent case-variant write as unchanged and overwrite it
+                    // while counting a false success.
+                    var equality = ExactBytesEquality(sql.DelimitIdentifier(column), context.Database.ProviderName);
                     update.CommandText =
                         $"UPDATE {target} SET {sql.DelimitIdentifier(column)} = @v " +
-                        $"WHERE {sql.DelimitIdentifier(pkColumn)} = @k AND {sql.DelimitIdentifier(column)} = @o";
+                        $"WHERE {sql.DelimitIdentifier(pkColumn)} = @k AND {equality}";
                     var vp = update.CreateParameter(); vp.ParameterName = "v"; vp.Value = replacement;
                     var kp = update.CreateParameter(); kp.ParameterName = "k"; kp.Value = key;
                     var op = update.CreateParameter(); op.ParameterName = "o"; op.Value = value;
@@ -132,6 +145,20 @@ public sealed class PubSoftEncryptionMigrator(CredentialEncryptionService encryp
         }
     }
 
+    private static string ExactBytesEquality(string delimitedColumn, string? providerName)
+        => providerName switch
+        {
+            // SQLite: BLOB cast forces binary comparison regardless of column collation.
+            { } sqlite when sqlite.Contains("Sqlite", StringComparison.OrdinalIgnoreCase)
+                => $"CAST({delimitedColumn} AS BLOB) = CAST(@o AS BLOB)",
+            // MySQL/MariaDB: binary collation on the comparison.
+            { } mysql when mysql.Contains("MySql", StringComparison.OrdinalIgnoreCase)
+                             || mysql.Contains("Pomelo", StringComparison.OrdinalIgnoreCase)
+                => $"{delimitedColumn} COLLATE utf8mb4_bin = @o",
+            // Other providers keep collation equality - document the residual in the README.
+            _ => $"{delimitedColumn} = @o",
+        };
+
     private (string? Replacement, bool Skipped) RewriteValue(string value, byte[] aad, bool asPlaintext)
     {
         try
@@ -141,6 +168,19 @@ public sealed class PubSoftEncryptionMigrator(CredentialEncryptionService encryp
         }
         catch (PubSoftDecryptionException)
         {
+            // The same exception type covers "old value not decryptable" (data problem - skip)
+            // and "active key broken while producing rotation ciphertext" (infrastructure
+            // problem - must halt). Probe the active key to tell them apart.
+            try
+            {
+                encryption.Encrypt("pubsoft-migration-probe", aad);
+            }
+            catch (Exception probeFailure)
+            {
+                throw new InvalidOperationException(
+                    "Encryption migration halted: the active key ring failed to encrypt - fix the key configuration before retrying. The migration is idempotent and can be re-run safely.",
+                    probeFailure);
+            }
             return (null, false);
         }
         catch (Exception) when (asPlaintext)
@@ -169,4 +209,8 @@ public sealed class EncryptionMigrationReport
 
     /// <summary>Rows skipped because a concurrent writer changed the value between read and update.</summary>
     public int Conflicts { get; internal set; }
+
+    /// <summary>Encrypted columns on entities the migrator cannot address (composite or missing
+    /// primary keys). Non-zero means the migration is incomplete - investigate before retiring keys.</summary>
+    public int UnsupportedEncryptedColumns { get; internal set; }
 }

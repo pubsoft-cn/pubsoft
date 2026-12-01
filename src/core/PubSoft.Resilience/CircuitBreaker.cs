@@ -6,6 +6,8 @@ namespace PubSoft.Resilience;
 /// <summary>Per-host circuit breaker: opens after a failure streak, half-opens for a probe after the cool-down.</summary>
 public sealed class CircuitBreaker
 {
+    private const int MaxTrackedHosts = 1024;
+
 
     private readonly ConcurrentDictionary<string, CircuitState> _states = new(StringComparer.OrdinalIgnoreCase);
     private readonly ILogger<CircuitBreaker>? _logger;
@@ -26,7 +28,7 @@ public sealed class CircuitBreaker
     public bool TryAcquire(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
-        var state = _states.GetOrAdd(host, static _ => new CircuitState());
+        var state = ResolveState(host);
         lock (state.Sync)
         {
             if (state.Status == State.Closed) return true;
@@ -67,7 +69,7 @@ public sealed class CircuitBreaker
     public void RecordFailure(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
-        var state = _states.GetOrAdd(host, static _ => new CircuitState());
+        var state = ResolveState(host);
         lock (state.Sync)
         {
             var now = _timeProvider.GetUtcNow();
@@ -141,6 +143,19 @@ public sealed class CircuitBreaker
     private static long RollingBucketTicks(TimeSpan samplingDuration)
         => Math.Max(1, samplingDuration.Ticks / CircuitState.RollingBucketCount);
 
+
+    // Bounded: upstream callers can reach unbounded distinct hosts - track circuit state up to
+    // the cap and degrade to untracked (always-closed, memoryless) behavior beyond it. Hosts
+    // already tracked keep full protection; the cap only affects newly-seen hosts.
+    private CircuitState ResolveState(string host)
+    {
+        if (_states.TryGetValue(host, out var existing))
+            return existing;
+        if (_states.Count >= MaxTrackedHosts)
+            return new CircuitState();
+        return _states.GetOrAdd(host, static _ => new CircuitState());
+    }
+
     /// <summary>Circuit state.</summary>
     public enum State
     {
@@ -158,6 +173,7 @@ public sealed class CircuitBreaker
         public int Total { get; set; }
         public int Failures { get; set; }
     }
+
 
     private sealed class CircuitState
     {
@@ -195,4 +211,5 @@ public enum CircuitBreakerMode
     ConsecutiveFailures,
     /// <summary>Open when failures reach a ratio over a rolling time window and minimum throughput.</summary>
     RollingFailureRatio
+
 }

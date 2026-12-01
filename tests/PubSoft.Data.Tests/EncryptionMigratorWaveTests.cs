@@ -118,4 +118,51 @@ public sealed class EncryptionMigratorWaveTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx, batchSize: 0));
     }
+    [Fact]
+    public async Task BrokenActiveKeyHaltsMigrationLoudly()
+    {
+        // Active key ring returns a wrong-length key: decryption of legacy values may even
+        // succeed, but rotation ciphertext cannot be produced - the migration must stop with
+        // a clear error instead of silently skipping every row.
+        var brokenRing = new Ring("k1", new byte[16]);
+        var broken = new CredentialEncryptionService(new AesGcmEncryptor(brokenRing), "legacy");
+        var (ctx, anchor, _) = await Open();
+        // Valid legacy-CBC ciphertext: decryption succeeds, but producing the rotation
+        // ciphertext requires the broken active key - the failure must halt the migration.
+        await Seed(ctx, 1, LegacyCbc("legacy", "legacy"));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new PubSoftEncryptionMigrator(broken).MigrateAsync(ctx));
+        Assert.Contains("active key ring failed", ex.Message);
+    }
+
+    [Fact]
+    public async Task CompositeKeyEntityIsReportedNotSkipped()
+    {
+        var enc = Service();
+        var connStr = $"Data Source=migcmp{System.Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        var anchor = new SqliteConnection(connStr);
+        await anchor.OpenAsync();
+        var ctx = new CompositeCtx(new DbContextOptionsBuilder<CompositeCtx>().UseSqlite(connStr).Options, enc);
+        await ctx.Database.EnsureCreatedAsync();
+        var report = await new PubSoftEncryptionMigrator(enc).MigrateAsync(ctx);
+        Assert.True(report.UnsupportedEncryptedColumns > 0, "composite-key encrypted columns must surface in the report");
+    }
+
+    private sealed class CompositeSecret
+    {
+        public long TenantId { get; set; }
+        public long Id { get; set; }
+        public string? Value { get; set; }
+    }
+
+    private sealed class CompositeCtx(DbContextOptions<CompositeCtx> o, CredentialEncryptionService enc) : DbContext(o)
+    {
+        private readonly CredentialEncryptionService _enc = enc;
+        protected override void OnModelCreating(ModelBuilder b)
+        {
+            b.Entity<CompositeSecret>().HasKey(x => new { x.TenantId, x.Id });
+            b.Entity<CompositeSecret>().Property(x => x.Value).HasPubSoftEncryption(_enc, "secret:value");
+        }
+    }
+
 }

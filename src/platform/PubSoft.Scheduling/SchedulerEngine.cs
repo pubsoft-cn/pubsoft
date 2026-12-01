@@ -8,6 +8,8 @@ namespace PubSoft.Scheduling;
 /// <summary>Runs due jobs each tick: distributed lease, overlap guard, timeout, retry, result processing.</summary>
 public sealed class SchedulerEngine
 {
+    private const int MaxOverlapGuards = 1024;
+
     private readonly IExecutorRegistry _executors;
     private readonly IResultProcessorRegistry _processors;
     private readonly IStateStore _state;
@@ -82,7 +84,14 @@ public sealed class SchedulerEngine
         {
             if (job.PreventOverlap)
             {
-                overlapGuard = _jobLocks.GetOrAdd(job.Name, _ => new SemaphoreSlim(1, 1));
+                overlapGuard = ResolveOverlapGuard(job.Name);
+                if (overlapGuard is null)
+                {
+                    // Fail closed: never run unprotected - a skipped run is recoverable, an
+                    // overlapping run of a job that forbids it is not.
+                    _logger?.LogWarning("Job {Name} skipped: overlap-guard table at capacity - too many distinct dynamic job names", job.Name);
+                    return;
+                }
                 if (!overlapGuard.Wait(0))
                 {
                     _logger?.LogWarning("Job {Name} skipped: previous run still executing", job.Name);
@@ -223,11 +232,43 @@ public sealed class SchedulerEngine
             : new ExecutionSlot(latestMissed.Value, IsMisfireRecovery: true);
     }
 
+    // Bounded: dynamic job names (per-tenant/per-document) would otherwise accumulate lock
+    // entries forever. Idle guards (nobody holding them) are evicted under pressure - eviction
+    // is safe because a fresh semaphore provides identical exclusion once the old one is free.
+    private SemaphoreSlim? ResolveOverlapGuard(string jobName)
+    {
+        if (_jobLocks.TryGetValue(jobName, out var existing))
+            return existing;
+        if (_jobLocks.Count >= MaxOverlapGuards)
+        {
+            foreach (var pair in _jobLocks)
+            {
+                if (pair.Value.CurrentCount == 1)
+                    _jobLocks.TryRemove(pair);
+            }
+        }
+        if (_jobLocks.Count >= MaxOverlapGuards)
+            return null;
+        return _jobLocks.GetOrAdd(jobName, _ => new SemaphoreSlim(1, 1));
+    }
+
     private void RememberMisfireWatermark(string jobName, DateTimeOffset scheduledTime)
-        => _misfireWatermarks.AddOrUpdate(
+    {
+        // Bounded: dynamic job names must not grow this table without limit. A missing watermark
+        // only degrades misfire-recovery precision once - correctness of execution never depends on it.
+        if (!_misfireWatermarks.ContainsKey(jobName) && _misfireWatermarks.Count >= MaxOverlapGuards)
+        {
+            var oldest = _misfireWatermarks.OrderBy(pair => pair.Value).Take(64).Select(pair => pair.Key).ToArray();
+            foreach (var key in oldest)
+                _misfireWatermarks.TryRemove(key, out _);
+        }
+        if (!_misfireWatermarks.ContainsKey(jobName) && _misfireWatermarks.Count >= MaxOverlapGuards)
+            return;
+        _misfireWatermarks.AddOrUpdate(
             jobName,
             scheduledTime,
             (_, current) => current >= scheduledTime ? current : scheduledTime);
+    }
 
     private async Task<bool> TryUpdateStateAsync(
         ScheduledJob job,

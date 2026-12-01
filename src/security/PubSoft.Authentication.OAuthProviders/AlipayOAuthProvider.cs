@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using PubSoft.Resilience.Http;
 
 namespace PubSoft.OAuth;
 
@@ -300,7 +301,7 @@ public sealed partial class AlipayOAuthProvider : OAuthProviderBase
         var resp = await HttpClient.PostAsync(gatewayUrl, formData, ct).ConfigureAwait(false);
         if (resp.Content.Headers.ContentLength > 1_048_576)
             throw new InvalidDataException("Alipay response exceeded 1 MiB");
-        var respBytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        var respBytes = await resp.Content.ReadAsByteArrayBoundedAsync(1024 * 1024, ct).ConfigureAwait(false);
         if (respBytes.Length > 1_048_576)
             throw new InvalidDataException("Alipay response exceeded 1 MiB");
         sw.Stop();

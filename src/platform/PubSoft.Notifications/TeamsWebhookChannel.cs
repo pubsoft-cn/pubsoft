@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PubSoft.Resilience.Http;
 
 namespace PubSoft.Notifications;
 
@@ -56,7 +57,7 @@ public sealed class TeamsWebhookChannel : INotificationChannel
             var http = _httpClientFactory.CreateClient(NotificationChannelExtensions.TeamsHttpClientName);
             var content = new StringContent(card.ToJsonString(), Encoding.UTF8, "application/json");
             var resp = await http.PostAsync(_options.WebhookUrl, content, cancellationToken).ConfigureAwait(false);
-            var body = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await resp.Content.ReadAsStringBoundedAsync(65536, cancellationToken).ConfigureAwait(false);
 
             if (resp.IsSuccessStatusCode)
             {

@@ -80,6 +80,15 @@ public sealed class RedisDistributedLock : IDistributedLock
         if (waitTimeout == Timeout.InfiniteTimeSpan)
             waitTimeout = null;
 
+        // The {...} wrapper is the Cluster hash tag pinning lock and fence keys to one slot.
+        // Keys containing braces corrupt tag extraction (a leading '}' yields an empty tag and
+        // the fence suffix falls outside it, breaking the co-slot guarantee the fencing design
+        // relies on) - reject them loudly instead of silently weakening mutual exclusion.
+        if (key.Contains('{') || key.Contains('}'))
+            throw new ArgumentException("Lock keys must not contain '{' or '}' - they corrupt the Redis Cluster hash tag.", nameof(key));
+        if (_options.KeyPrefix.Contains('{') || _options.KeyPrefix.Contains('}'))
+            throw new InvalidOperationException("Lock key prefixes must not contain '{' or '}' - they corrupt the Redis Cluster hash tag.");
+
         var lockKey = (RedisKey)$"{_options.KeyPrefix}{{{key}}}";
         var fenceKey = (RedisKey)$"{_options.KeyPrefix}{{{key}}}:fence";
         var deadline = waitTimeout is { } wait

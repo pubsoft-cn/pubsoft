@@ -7,6 +7,8 @@ namespace PubSoft.Scheduling;
 /// <summary>In-process state store - last results + custom keys. Per-process; not shared across replicas.</summary>
 public sealed class MemoryStateStore : IStateStore
 {
+    private const int MaxEntries = 4096;
+
     private static readonly TimeSpan s_lastResultLifetime = TimeSpan.FromDays(7);
     private readonly ConcurrentDictionary<string, StoredValue> _values = new(StringComparer.Ordinal);
     private readonly TimeProvider _timeProvider = TimeProvider.System;
@@ -69,7 +71,9 @@ public sealed class MemoryStateStore : IStateStore
 
         if (entry.ExpiresAt is { } expiresAt && expiresAt <= _timeProvider.GetUtcNow())
         {
-            _values.TryRemove(key, out _);
+            // Conditional removal: only delete when the expired entry is still the one we
+            // observed - otherwise a concurrent fresh write would be removed here.
+            ((ICollection<KeyValuePair<string, StoredValue>>)_values).Remove(new(key, entry));
             _logger?.LogDebug("Expired scheduler state entry removed.");
             return Task.FromResult<T?>(null);
         }
@@ -82,6 +86,21 @@ public sealed class MemoryStateStore : IStateStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         DateTimeOffset? expiresAt = expiry is { } lifetime ? _timeProvider.GetUtcNow() + lifetime : null;
+        var keyExists = _values.TryGetValue(key, out _);
+        if (!keyExists && _values.Count >= MaxEntries)
+        {
+            // Bounded: job/custom keys are caller-influenced - evict expired entries under
+            // pressure and fail closed when still full rather than growing without limit.
+            var now = _timeProvider.GetUtcNow();
+            foreach (var pair in _values)
+            {
+                if (pair.Value.ExpiresAt is { } expiryAt && expiryAt <= now)
+                    ((ICollection<KeyValuePair<string, StoredValue>>)_values).Remove(pair);
+            }
+        }
+        if (!keyExists && _values.Count >= MaxEntries)
+            throw new InvalidOperationException(
+                $"MemoryStateStore capacity ({MaxEntries} entries) reached. The in-memory store is a development/test-grade primitive - use the EF Core state store for production workloads.");
         _values[key] = new StoredValue(value, expiresAt);
         return Task.CompletedTask;
     }

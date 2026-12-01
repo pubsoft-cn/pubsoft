@@ -6,11 +6,19 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 ## [未发布]
 
 ### 破坏性变更
+- **携带凭证的 HTTP 客户端不再跟随重定向。** OAuth providers、微信 token provider、Teams/钉钉 webhook 渠道已禁用自动重定向（`DisableAutoRedirects`）：重定向响应以可检查的 3xx 结果呈现，不再被静默重放——连同凭证——到重定向指向的任意源。合法使用重定向的端点现在必须配置最终 URL。
+- **Redis 锁键不得含花括号。** 含 `{`/`}` 的 key 或前缀会破坏 Cluster hash tag——该 tag 保证锁与围栏计数器同槽；现在响亮拒绝，不再静默弱化互斥。
+- **容量边界现在显式失败或降级。** `MemoryStateStore` 超过 4096 条目即抛出（生产请用 EF Core store）；调度器 overlap 守卫在超过 1024 个不同动态 job 名时 fail-closed 跳过执行；熔断器/regex 缓存/in-flight factory 缓存超 cap 后降级为无记忆或不协调行为，不再无界增长。确切语义见各包 README。
+- **OAuth provider 端点返回非成功 HTTP 状态现在响亮失败**，不再把错误响应当成可能为空的成功载荷解析。
 - **Edge 签名请求现在强制单次 nonce。** Hmac/Md5 请求必须携带 `nonce`；签名时间窗内重放同一 nonce 将被拒绝（`10401`）。宿主必须注册 `INonceStore`（如 `MemoryNonceStore` 或分布式实现）——未注册存储时签名验证 fail-closed。
 - **成员作用域写入在未绑定成员时 fail-closed。** 成员作用域激活但无当前成员时，持久化实体一律拒绝——即便其 `MemberId` 为 null；此前 `null == null` 判等会静默通过守卫并产生幽灵行。
 - **`EfCoreAuditSnapshotSink<TDbContext>` 构造函数变更**（已按 CP0002 显式抑制）。审计持久化改为经隔离上下文实例写入，不再使用请求作用域上下文：保存审计记录不再可能意外提交失败请求遗留的跟踪变更。
 
 ### 修复
+- **加密迁移诚实性三连修复。** 复合/无主键实体的加密列计入报告（`UnsupportedEncryptedColumns`）不再静默跳过；CAS 守卫按字节比较（排序规则等值不再能覆盖并发大小写变体写入还误报成功）；轮转密文生成时的活动密钥故障响亮中止迁移，不再被当成不可解密值吞没。
+- **调度器状态存储不再丢失并发写入。** 过期条目删除在两个实现中都改为条件/原子——内存存储按 pair 匹配移除、EF Core 存储用单条带谓词 `DELETE`——与过期观测并发写入的新值不再被误删。
+- **Inbox `ProcessedAt` 意为完成时刻。** 去重回执仍在 handler 运行前插入（准入令牌），但时间戳在同一事务内更新为完成时刻——保留窗口不再被 handler 时长静默缩短。
+- **有界响应读取落到实处。** `ReadAsStringBoundedAsync`/`ReadAsByteArrayBoundedAsync` 在读取过程中截流（声明长度预检+逐块累计）；已应用于 webhook 渠道、支付宝 token 响应、微信 token 端点——后者对空 token 也不再报告成功。
 - **权限授予读取使用单一一致快照**，并在内存中按序数复核 client code——数据库大小写不敏感排序规则不再能跨 client code 扩大授权。
 - **权限管理拒绝脏工作单元。** 授权管理器在共享上下文跟踪外部待提交变更时抛出异常，不再将其静默裹入权限事务。
 - **Outbox 租约归属在领取后复核。** 在原子租约更新与批次读取之间被其他 worker 重新认领的行将被排除，不再按他人租约处理。
