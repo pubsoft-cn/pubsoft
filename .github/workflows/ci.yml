@@ -19,6 +19,9 @@ jobs:
       # property → CompilerVisibleProperty — never committed to the repo.
       PUBSOFT_FORBIDDEN_PATTERNS: ${{ secrets.PUBSOFT_FORBIDDEN_PATTERNS || vars.PUBSOFT_FORBIDDEN_PATTERNS }}
       PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS: ${{ secrets.PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS || vars.PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS }}
+      # Internal baget mirror for package restore - absorbs nuget.org transient
+      # network failures. Optional; absent means direct nuget.org as before.
+      PUBSOFT_NUGET_URL: ${{ secrets.PUBSOFT_NUGET_URL || vars.PUBSOFT_NUGET_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -82,6 +85,23 @@ jobs:
           done
           docker logs pubsoft-test-mqtt 2>&1 | tail -20
           exit 1
+      - name: Configure NuGet mirror
+        # Written at runtime only - never committed, so local restores stay on the
+        # developer's own sources. nuget.org stays as a second source for packages
+        # the mirror does not carry.
+        if: env.PUBSOFT_NUGET_URL != ''
+        run: |
+          url="${PUBSOFT_NUGET_URL%/}"
+          case "$url" in */v3/index.json) ;; *) url="$url/v3/index.json";; esac
+          cat > NuGet.config <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <add key="baget-mirror" value="$url" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+          </configuration>
+          EOF
       - name: Restore
         run: dotnet restore PubSoft.sln
       - name: Format check

@@ -27,6 +27,26 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Configure NuGet mirror
+        # Route restore through the internal baget mirror when configured - absorbs
+        # nuget.org transient failures. Runtime-written only; nuget.org stays as
+        # fallback source for packages the mirror does not carry.
+        env:
+          PUBSOFT_NUGET_URL: ${{ secrets.PUBSOFT_NUGET_URL }}
+        run: |
+          if [ -z "$PUBSOFT_NUGET_URL" ]; then exit 0; fi
+          url="${PUBSOFT_NUGET_URL%/}"
+          case "$url" in */v3/index.json) ;; *) url="$url/v3/index.json";; esac
+          cat > NuGet.config <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <add key="baget-mirror" value="$url" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+          </configuration>
+          EOF
+
       - name: Pack
         run: dotnet pack PubSoft.sln -c Release -o feed
 
