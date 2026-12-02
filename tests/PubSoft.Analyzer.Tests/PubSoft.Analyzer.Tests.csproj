@@ -10,6 +10,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../tools/PubSoft.Analyzers/PubSoft.Analyzers.csproj" />
+    <ProjectReference Include="../../tools/PubSoft.ConsumerAnalyzers/PubSoft.ConsumerAnalyzers.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Core/PubSoft.Core.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="xunit.v3" />

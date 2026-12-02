@@ -3,6 +3,16 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [Unreleased]
+
+### Changed
+- **`AddPubSoftRequestSaveChanges` now mounts the middleware itself.** A single registration wires both service and pipeline through an `IStartupFilter`, so the feature can no longer be forgotten in `Configure` and silently no-op. `UsePubSoftRequestSaveChanges` remains for explicit ordering; mounting through both paths is safe - the middleware runs once per request.
+
+### Added
+- **`AddPubSoftAudit` auto-mounts the audit middleware** under the same single-call model, taking `AuditMiddlewareOptions` through the registration overload. `AuditMiddleware` also gained a double-mount guard so Add+Use write one row per request.
+- **Fail-loud pairing checks on `Use*`.** Mounting request save-changes or audit middleware without the registered services now logs a startup warning naming the missing types instead of silently degrading to a no-op - the audit-side check shipped in alpha.26 is now shared pipeline infrastructure (`PipelineRegistrationGuard`).
+- **Compile-time Add/Use pairing analysis.** `PubSoft.AspNetCore` ships `PubSoft.ConsumerAnalyzers` inside the nupkg: PUBSOFT039 warns when a `Use*`/pipeline extension marked `[PubSoft.Registration.RequiresServices]` is invoked without a matching registration anywhere in the compilation - either a `[RegistersServices]`-annotated `Add*` call or a direct `AddScoped`/`AddSingleton`/`AddTransient` (and `TryAdd*`) registration. Host wrappers can carry the same attributes to keep the pairing visible.
+
 ## [0.1.0-alpha.26] — 2026-12-01
 
 ### Breaking- **`IOutboundContractRegistry` gains a `Register` member** (suppressed as CP0006). Implementations of the interface must add the explicit-registration method; consumers that only resolve the built-in registry are unaffected. Manual registration is the AOT-safe alternative to assembly scanning.

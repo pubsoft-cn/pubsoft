@@ -13,6 +13,14 @@ public sealed class PubSoftRequestSaveChangesMiddleware(RequestDelegate next)
     /// <summary>Forwards then saves changes.</summary>
     public async Task InvokeAsync(HttpContext context)
     {
+        // Double-mount guard: the feature auto-mounts via IStartupFilter yet a host may also call
+        // UsePubSoftRequestSaveChanges for ordering - a second pass must not save twice.
+        if (!context.Items.TryAdd(typeof(PubSoftRequestSaveChangesMiddleware), null))
+        {
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
         var saveChanges = context.RequestServices.GetService<PubSoftRequestSaveChanges>();
         if (saveChanges is null)
         {

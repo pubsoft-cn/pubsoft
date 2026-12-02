@@ -43,12 +43,22 @@ The scoped save coordinator can run host-registered callbacks before a successfu
 
 ```csharp
 services.AddPubSoftRequestSaveChanges();
-app.UsePubSoftRequestSaveChanges();
 ```
+
+One call wires service and middleware: `Add*` registers an `IStartupFilter` that auto-mounts the middleware at the head of the pipeline, so the feature cannot be forgotten in `Configure`. Call `app.UsePubSoftRequestSaveChanges()` only when you need explicit ordering — mounting both is safe (the middleware runs once per request) and the explicit call warns at registration time when the service registration is missing.
 
 The middleware discovers every DI registration implementing `IPubSoftSaveParticipant` and saves each once before a successful response starts; `PubSoftDbContext` and `PubSoftUnitOfWork<T>` implement the contract, and `AddPubSoftSaveParticipant<T>`/`AddPubSoftRequestUnitOfWork<T>` register custom participants. Explicit callbacks registered through the scoped `PubSoftRequestSaveChanges` service still run. Saves run sequentially and at most once, only for responses below 400. Multiple saves are not an atomic transaction; a later failure can follow an earlier successful save.
 
-Audit finalization is also opt-in and requires the host's audit scope and sink registrations:
+Audit finalization is also opt-in and requires the host's audit scope and sink registrations. Auto-mount with `AddPubSoftAudit`, or call `UsePubSoftAudit` for explicit ordering:
+
+```csharp
+services.AddPubSoftAudit(options =>
+{
+    options.CaptureClientIp = false;
+    options.CaptureUserAgent = false;
+    options.CaptureActor = false;
+});
+```
 
 ```csharp
 app.UsePubSoftAudit(new AuditMiddlewareOptions
@@ -58,6 +68,8 @@ app.UsePubSoftAudit(new AuditMiddlewareOptions
     CaptureActor = false
 });
 ```
+
+Both paths run the same registration check at pipeline build time: mounting the middleware without `IAuditScope`/`IAuditSnapshotSink` logs a startup warning naming the missing services instead of silently auditing nothing.
 
 Every snapshot also carries the ambient W3C `Activity` trace id (falling back to the request correlation id) — it needs no opt-in, and it is the join key that correlates audit rows with distributed traces and CDC event streams.
 
@@ -246,6 +258,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 | Method |
 |---|---|
+| `AddPubSoftAudit` |
 | `AddPubSoftClientCredential` |
 | `AddPubSoftClientCredentialAuthorization` |
 | `AddPubSoftControllerActivationCheck` |

@@ -43,6 +43,9 @@ dotnet_diagnostic.PUBSOFT056.severity = warning   # mutate collection during its
 dotnet_diagnostic.PUBSOFT057.severity = warning   # dispose IHttpClientFactory-created client
 dotnet_diagnostic.PUBSOFT058.severity = warning   # GetExportedTypes/GetTypes unguarded
 
+# ── consumer-facing analyzer (ships inside PubSoft.AspNetCore.nupkg) ──
+dotnet_diagnostic.PUBSOFT039.severity = warning   # Use*/pipeline extension without a matching service registration
+
 # ── built-in code-style / quality rules (EnforceCodeStyleInBuild) ──
 dotnet_diagnostic.IDE0005.severity = warning      # unused usings
 dotnet_diagnostic.CA5350.severity = warning       # weak cryptographic algorithms

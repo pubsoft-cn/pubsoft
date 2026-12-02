@@ -131,6 +131,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Tracing", "src\core
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Monitoring.OpenTelemetry", "src\platform\PubSoft.Monitoring.OpenTelemetry\PubSoft.Monitoring.OpenTelemetry.csproj", "{7171F58F-2951-4AE2-ACE2-6D9938DD74D6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.ConsumerAnalyzers", "tools\PubSoft.ConsumerAnalyzers\PubSoft.ConsumerAnalyzers.csproj", "{F42C0263-6C80-44C3-AC96-74039231B4DA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -801,6 +803,18 @@ Global
 		{7171F58F-2951-4AE2-ACE2-6D9938DD74D6}.Release|x64.Build.0 = Release|Any CPU
 		{7171F58F-2951-4AE2-ACE2-6D9938DD74D6}.Release|x86.ActiveCfg = Release|Any CPU
 		{7171F58F-2951-4AE2-ACE2-6D9938DD74D6}.Release|x86.Build.0 = Release|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Debug|x64.Build.0 = Debug|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Debug|x86.Build.0 = Debug|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Release|x64.ActiveCfg = Release|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Release|x64.Build.0 = Release|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Release|x86.ActiveCfg = Release|Any CPU
+		{F42C0263-6C80-44C3-AC96-74039231B4DA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -867,5 +881,6 @@ Global
 		{953F5953-0EC5-448C-AE10-5BF36476A2C9} = {1AB6002E-85EB-C75A-9828-95B8B8565E80}
 		{4D2A7B3A-D048-4721-B6B5-5E560E792569} = {8D626EA8-CB54-BC41-363A-217881BEBA6E}
 		{7171F58F-2951-4AE2-ACE2-6D9938DD74D6} = {4DF80442-A1E5-CC28-AE7B-27B5F9BFE52B}
+		{F42C0263-6C80-44C3-AC96-74039231B4DA} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 	EndGlobalSection
 EndGlobal

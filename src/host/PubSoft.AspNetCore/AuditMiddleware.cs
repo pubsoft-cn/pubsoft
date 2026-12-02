@@ -25,6 +25,14 @@ public sealed class AuditMiddleware
     /// <summary>Runs the request then writes the audit snapshot (survives client disconnects).</summary>
     public async Task InvokeAsync(HttpContext context)
     {
+        // Double-mount guard: the feature auto-mounts via IStartupFilter yet a host may also call
+        // UsePubSoftAudit for ordering - a second pass must not write a duplicate audit row.
+        if (!context.Items.TryAdd(typeof(AuditMiddleware), null))
+        {
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
         var services = context.RequestServices;
         var scope = services.GetService<IAuditScope>();
         var sink = services.GetService<IAuditSnapshotSink>();

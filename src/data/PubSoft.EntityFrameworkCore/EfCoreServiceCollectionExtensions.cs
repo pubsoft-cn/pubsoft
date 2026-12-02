@@ -100,6 +100,7 @@ public static class EfCoreServiceCollectionExtensions
     }
 
     /// <summary>Registers the audit change-capture hook.</summary>
+    [PubSoft.Registration.RegistersServices(typeof(IAuditChangeCollector), typeof(IAuditScope), typeof(ISaveChangesHook))]
     public static IServiceCollection AddPubSoftAuditChangeCapture(
         this IServiceCollection services,
         Action<AuditChangeCollectorOptions>? configure = null,

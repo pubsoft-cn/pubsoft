@@ -1,0 +1,26 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+
+namespace PubSoft.AspNetCore;
+
+/// <summary>
+/// Auto-mounts <see cref="PubSoftRequestSaveChangesMiddleware"/> at the head of the pipeline
+/// when the host calls AddPubSoftRequestSaveChanges - the single registration call wires both
+/// service and middleware. Runs the same registration check as UsePubSoftRequestSaveChanges at
+/// pipeline build time.
+/// </summary>
+internal sealed class RequestSaveChangesStartupFilter : IStartupFilter
+{
+    /// <inheritdoc />
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+        => builder =>
+        {
+            PipelineRegistrationGuard.WarnIfMissing(
+                builder,
+                "PubSoft request save-changes middleware",
+                "PubSoft.AspNetCore.RequestSaveChanges",
+                typeof(PubSoftRequestSaveChanges));
+            builder.UseMiddleware<PubSoftRequestSaveChangesMiddleware>();
+            next(builder);
+        };
+}

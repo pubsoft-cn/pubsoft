@@ -7,7 +7,7 @@ namespace PubSoft.DependencyInjection;
 /// field-level failure message. <c>OptionsBuilder.Validate(Func, string)</c> only
 /// carries a static message, so validators with a detailed error channel
 /// (for example an <c>IsValid(out error)</c> member) lose the very text operators
-/// need; this type routes the detail into <see cref="ValidateOptionsResult.Fail"/>.
+/// need; this type routes the detail into <c>ValidateOptionsResult.Fail</c>.
 /// </summary>
 public sealed class DelegateValidateOptions<TOptions> : IValidateOptions<TOptions> where TOptions : class
 {

@@ -1,0 +1,184 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using PubSoft.AspNetCore;
+using PubSoft.Domain;
+using Xunit;
+
+namespace PubSoft.Core.Tests;
+
+/// <summary>
+/// Silent-degradation family: a feature must not no-op silently when the host forgets one
+/// half of the Add/Use pair. Add* now auto-mounts its middleware via IStartupFilter, and
+/// explicit Use* calls warn at registration when the services are missing.
+/// </summary>
+public sealed class PipelineAutoMountTests
+{
+    [Fact]
+    public async Task AddOnly_AutoMountsSaveChanges_SaveRunsOnRequest()
+    {
+        var participant = new CountingParticipant();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddPubSoftRequestSaveChanges();
+        builder.Services.AddSingleton<IPubSoftSaveParticipant>(participant);
+        // Deliberately no UsePubSoftRequestSaveChanges - the forgotten half.
+        await using var app = builder.Build();
+        app.MapGet("/", () => "ok");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var response = await app.GetTestClient().GetAsync("/", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, participant.Calls);
+    }
+
+    [Fact]
+    public async Task AddAndUse_DoubleMount_SaveStillRunsOnce()
+    {
+        var participant = new CountingParticipant();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddPubSoftRequestSaveChanges();
+        builder.Services.AddSingleton<IPubSoftSaveParticipant>(participant);
+        await using var app = builder.Build();
+        // Explicit mount on top of the auto-mount - ordering opt-in must not double-save.
+        app.UsePubSoftRequestSaveChanges();
+        app.MapGet("/", () => "ok");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var response = await app.GetTestClient().GetAsync("/", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, participant.Calls);
+    }
+
+    [Fact]
+    public void UseOnly_WarnsWhenSaveChangesServiceMissing()
+    {
+        // Same fail-loud shape as the audit check: middleware mounted without the service
+        // must say so at registration time instead of passing requests through silently.
+        var logger = new ListLoggerFactory();
+        var services = new ServiceCollection()
+            .AddSingleton<ILoggerFactory>(logger)
+            .BuildServiceProvider();
+        var app = new ApplicationBuilder(services);
+
+        app.UsePubSoftRequestSaveChanges();
+
+        Assert.Contains(logger.Warnings, w => w.Contains(nameof(PubSoftRequestSaveChanges)));
+    }
+
+    [Fact]
+    public async Task AddPubSoftAudit_AutoMounts_SinkReceivesRow()
+    {
+        var scope = new CountingAuditScope();
+        var sink = new CountingAuditSink();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddPubSoftAudit(o => o.CaptureActor = true);
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditScope>(_ => scope);
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditSnapshotSink>(_ => sink);
+        await using var app = builder.Build();
+        app.MapGet("/", () => "ok");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var response = await app.GetTestClient().GetAsync("/", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, sink.Writes);
+    }
+
+    [Fact]
+    public async Task AddPubSoftAudit_AndUse_WritesSingleRow()
+    {
+        var scope = new CountingAuditScope();
+        var sink = new CountingAuditSink();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddPubSoftAudit(o => o.CaptureActor = true);
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditScope>(_ => scope);
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditSnapshotSink>(_ => sink);
+        await using var app = builder.Build();
+        app.UsePubSoftAudit(new AuditMiddlewareOptions { CaptureActor = true });
+        app.MapGet("/", () => "ok");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var response = await app.GetTestClient().GetAsync("/", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, sink.Writes);
+    }
+
+    [Fact]
+    public void AddPubSoftAudit_Twice_RegistersSingleStartupFilter()
+    {
+        var services = new ServiceCollection();
+        services.AddPubSoftAudit();
+        services.AddPubSoftAudit();
+
+        Assert.Single(services, d => d.ServiceType == typeof(IStartupFilter));
+    }
+
+    private sealed class CountingParticipant : IPubSoftSaveParticipant
+    {
+        public int Calls;
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Calls);
+            return Task.FromResult(0);
+        }
+    }
+
+    private sealed class CountingAuditScope : PubSoft.Auditing.IAuditScope
+    {
+        public bool IsEnabled => true;
+        public bool IsFinalizing => false;
+        public void Initialize(PubSoft.Auditing.AuditRequestContext request) { }
+        public void SetBusiness(
+            string? category = null, string? action = null, string? targetType = null,
+            string? targetId = null, string? targetName = null, string? detail = null)
+        { }
+        public void MarkFailure(string? failureCode = null) { }
+        public PubSoft.Auditing.AuditRequestSnapshot? Finalize(bool success, int statusCode)
+            => new(
+                new PubSoft.Auditing.AuditRequestContext(DateTimeOffset.UtcNow, "GET", "/"),
+                new PubSoft.Auditing.AuditBusinessContext(),
+                success,
+                statusCode,
+                null,
+                TimeSpan.Zero,
+                []);
+    }
+
+    private sealed class CountingAuditSink : PubSoft.Auditing.IAuditSnapshotSink
+    {
+        public int Writes;
+        public ValueTask WriteAsync(PubSoft.Auditing.AuditRequestSnapshot snapshot, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Writes);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class ListLoggerFactory : ILoggerFactory
+    {
+        public List<string> Warnings { get; } = [];
+        public void AddProvider(ILoggerProvider provider) { }
+        public ILogger CreateLogger(string categoryName) => new ListLogger(Warnings);
+        public void Dispose() { }
+    }
+
+    private sealed class ListLogger(List<string> warnings) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+                warnings.Add(formatter(state, exception));
+        }
+    }
+}

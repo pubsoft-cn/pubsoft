@@ -17,6 +17,11 @@
     <ProjectReference Condition="'$(MSBuildProjectName)' != 'PubSoft.Analyzers'"
         Include="$(MSBuildThisFileDirectory)../tools/PubSoft.Analyzers/PubSoft.Analyzers.csproj"
         OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <!-- Consumer-facing analyzer dogfooded in-repo as well; it only fires on invocations of
+         methods carrying RequiresServicesAttribute, which src code defines but never calls. -->
+    <ProjectReference
+        Include="$(MSBuildThisFileDirectory)../tools/PubSoft.ConsumerAnalyzers/PubSoft.ConsumerAnalyzers.csproj"
+        OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <AdditionalFiles Condition="'$(MSBuildProjectName)' == 'PubSoft.Core'"
         Include="$(MSBuildThisFileDirectory)../docs/**/*.md;$(MSBuildThisFileDirectory)../README*.md;$(MSBuildThisFileDirectory)**/README*.md" />
     <CompilerVisibleProperty Include="PUBSOFT_FORBIDDEN_PATTERNS" />

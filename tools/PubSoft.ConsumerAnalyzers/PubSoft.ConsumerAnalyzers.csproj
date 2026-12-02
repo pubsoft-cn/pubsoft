@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PubSoftCoverageEmitSkip>true</PubSoftCoverageEmitSkip> <!-- build-time analyzer — no runtime surface to contract-test -->
+    <!-- Shipped inside PubSoft.AspNetCore.nupkg under analyzers/dotnet/cs so consumers get
+         compile-time Add/Use pairing checks without installing anything. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <Description>Consumer-facing Roslyn analyzers shipped with PubSoft packages.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pinned low on purpose: the host compiler supplies its own CodeAnalysis assemblies, so
+         an analyzer built against an older version loads on every newer SDK. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.8.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

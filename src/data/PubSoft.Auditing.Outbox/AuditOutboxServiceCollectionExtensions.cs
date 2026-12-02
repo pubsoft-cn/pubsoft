@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.EntityFrameworkCore;
+using PubSoft.Registration;
 
 namespace PubSoft.Auditing.Outbox;
 
@@ -9,6 +10,7 @@ namespace PubSoft.Auditing.Outbox;
 public static class AuditOutboxServiceCollectionExtensions
 {
     /// <summary>Routes audit snapshots through the outbox instead of direct EF writes.</summary>
+    [RegistersServices(typeof(IAuditSnapshotSink))]
     public static IServiceCollection AddPubSoftAuditOutbox<TDbContext>(this IServiceCollection services)
         where TDbContext : PubSoftDbContext
     {

@@ -1,1 +1,7 @@
 #nullable enable
+PubSoft.Registration.RegistersServicesAttribute
+PubSoft.Registration.RegistersServicesAttribute.RegistersServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Registration.RegistersServicesAttribute.ServiceTypes.get -> System.Type![]!
+PubSoft.Registration.RequiresServicesAttribute
+PubSoft.Registration.RequiresServicesAttribute.RequiresServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Registration.RequiresServicesAttribute.ServiceTypes.get -> System.Type![]!

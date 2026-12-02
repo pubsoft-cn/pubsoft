@@ -21,4 +21,11 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PubSoft.Host.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Ship the consumer analyzer inside the nupkg so hosts get compile-time Add/Use pairing
+         checks (PUBSOFT039) without installing anything. The project reference in
+         src/Directory.Build.props already guarantees the analyzer builds first. -->
+    <None Include="$(MSBuildThisFileDirectory)../../../tools/PubSoft.ConsumerAnalyzers/bin/$(Configuration)/netstandard2.0/PubSoft.ConsumerAnalyzers.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+  </ItemGroup>
 </Project>

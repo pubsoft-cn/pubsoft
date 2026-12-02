@@ -34,12 +34,22 @@ scoped 保存协调器可在成功响应开始前执行宿主注册的回调：
 
 ```csharp
 services.AddPubSoftRequestSaveChanges();
-app.UsePubSoftRequestSaveChanges();
 ```
+
+一次调用接好服务与中间件：`Add*` 注册 `IStartupFilter` 把中间件自动挂到管线头部——`Configure` 里忘掉也不会静默失效。仅当需要显式控制顺序时才调 `app.UsePubSoftRequestSaveChanges()`；两处都挂是安全的（每请求只执行一次），且显式调用在注册期发现服务缺失即告警。
 
 中间件发现每个实现 `IPubSoftSaveParticipant` 的 DI 注册并在成功响应前各保存一次；`PubSoftDbContext` 与 `PubSoftUnitOfWork<T>` 实现该契约，`AddPubSoftSaveParticipant<T>`/`AddPubSoftRequestUnitOfWork<T>` 注册自定义 participant。经 scoped `PubSoftRequestSaveChanges` 注册的显式回调仍会执行。保存顺序执行、至多一次、仅对 <400 响应；多次保存非原子事务——后面的失败可能发生在前面成功保存之后。
 
-审计 finalize 同为 opt-in，需要宿主的 audit scope 与 sink 注册：
+审计 finalize 同为 opt-in，需要宿主的 audit scope 与 sink 注册。可经 `AddPubSoftAudit` 自动挂载，或调 `UsePubSoftAudit` 显式控制顺序：
+
+```csharp
+services.AddPubSoftAudit(options =>
+{
+    options.CaptureClientIp = false;
+    options.CaptureUserAgent = false;
+    options.CaptureActor = false;
+});
+```
 
 ```csharp
 app.UsePubSoftAudit(new AuditMiddlewareOptions
@@ -49,6 +59,8 @@ app.UsePubSoftAudit(new AuditMiddlewareOptions
     CaptureActor = false
 });
 ```
+
+两条路径在管线构建期跑同一注册检查：中间件挂了而 `IAuditScope`/`IAuditSnapshotSink` 未注册时，启动期告警并点名缺失服务——不再静默一行审计都不写。
 
 IP/User-Agent/Actor 采集默认关闭——评审隐私、代理、身份与保留要求后再启用。actor 映射由宿主经 `IAuditActorAccessor` 提供；本适配器不解释 claims。审计 sink 失败记日志，不替换应用响应。每条 snapshot 同时携带 ambient W3C `Activity` 的 trace id（无 Activity 时回落请求关联 id）——无需 opt-in，它是审计行与分布式 trace、CDC 事件流 join 的关联键。
 

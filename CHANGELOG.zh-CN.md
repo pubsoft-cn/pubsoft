@@ -3,6 +3,16 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [未发布]
+
+### 变更
+- **`AddPubSoftRequestSaveChanges` 现在自行挂载中间件。** 单次注册经 `IStartupFilter` 同时接好服务与管线——`Configure` 里忘记 `Use*` 不再静默失效。`UsePubSoftRequestSaveChanges` 保留为显式排序路径；两条路径都挂是安全的——每请求只执行一次。
+
+### 新增
+- **`AddPubSoftAudit` 自动挂载审计中间件**（同一单行模型），`AuditMiddlewareOptions` 经注册重载传入。`AuditMiddleware` 同时加了双挂载防护——Add+Use 每请求只写一行。
+- **`Use*` 侧配对检查 fail-loud。** 挂载 request save-changes 或审计中间件而服务未注册时，启动期告警并点名缺失类型——不再静默退化为 no-op；alpha.26 的审计侧检查已沉淀为共享管线基础设施（`PipelineRegistrationGuard`）。
+- **编译期 Add/Use 配对分析。** `PubSoft.AspNetCore` nupkg 内置 `PubSoft.ConsumerAnalyzers`：当标有 `[PubSoft.Registration.RequiresServices]` 的 `Use*`/管线扩展被调用、而编译体内无任何匹配注册（标注 `[RegistersServices]` 的 `Add*` 调用或直接 `AddScoped`/`AddSingleton`/`AddTransient`/`TryAdd*` 注册）时，PUBSOFT039 报警告。宿主包装方法可标同样属性保持配对可见。
+
 ## [0.1.0-alpha.26] — 2026-12-01
 
 ### 破坏性变更- **`IOutboundContractRegistry` 新增 `Register` 成员**（CP0006 抑制）。接口实现方须补充显式注册方法；仅消费内置注册表的调用方不受影响。手动注册是程序集扫描之外的 AOT 安全路径。
