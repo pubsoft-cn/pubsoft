@@ -24,33 +24,41 @@ public sealed class NotificationsTests
     [Fact]
     public async Task ConcurrentDuplicateDeliveryReservesOnlyOneSend()
     {
-        var channel = new DelayedChannel("email");
+        var channel = new GatedChannel("email");
         var dispatcher = CreateDispatcher([channel]);
         var message = CreateMessage("alert-42");
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 16)
+        // Deterministic overlap: the gated send is provably in-flight when the 15 followers
+        // reserve - a fixed delay only assumes the race and flakes under loaded runners.
+        var first = dispatcher.DispatchAsync("EMAIL", message);
+        await channel.SendStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        var followers = await Task.WhenAll(Enumerable.Range(0, 15)
             .Select(_ => dispatcher.DispatchAsync("EMAIL", message)));
+        channel.Release.SetResult();
+        var firstResult = await first;
 
-        Assert.Single(results, result => result.Success && result.ProviderMessageId is null);
+        Assert.True(firstResult.Success && firstResult.ProviderMessageId is null);
         // Duplicates racing the in-flight send must be honestly distinguishable from
         // suppressions of already-delivered notifications.
-        Assert.Equal(15, results.Count(result => result.ProviderMessageId == "suppressed-inflight"));
+        Assert.Equal(15, followers.Count(result => result.ProviderMessageId == "suppressed-inflight"));
         Assert.Equal(1, channel.SendCount);
     }
 
     [Fact]
     public async Task DeduplicationUsesRegisteredChannelIdentityRegardlessOfRequestedCase()
     {
-        var channel = new DelayedChannel("email");
+        var channel = new GatedChannel("email");
         var dispatcher = CreateDispatcher([channel]);
         var message = CreateMessage("case-insensitive-channel");
 
-        var results = await Task.WhenAll(
-            dispatcher.DispatchAsync("email", message, cancellationToken: TestContext.Current.CancellationToken),
-            dispatcher.DispatchAsync("EMAIL", message, cancellationToken: TestContext.Current.CancellationToken));
+        var first = dispatcher.DispatchAsync("email", message, TestContext.Current.CancellationToken);
+        await channel.SendStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        var second = await dispatcher.DispatchAsync("EMAIL", message, TestContext.Current.CancellationToken);
+        channel.Release.SetResult();
+        var firstResult = await first;
 
-        Assert.Single(results, result => result.Success && result.ProviderMessageId is null);
-        Assert.Single(results, result => result.Success && result.ProviderMessageId == "suppressed-inflight");
+        Assert.True(firstResult.Success && firstResult.ProviderMessageId is null);
+        Assert.True(second.Success && second.ProviderMessageId == "suppressed-inflight");
         Assert.Equal(1, channel.SendCount);
     }
 
@@ -162,6 +170,22 @@ public sealed class NotificationsTests
             cancellationToken.ThrowIfCancellationRequested();
             Interlocked.Increment(ref SendCount);
             return Task.FromResult(Results is { Count: > 0 } ? Results.Dequeue() : Result);
+        }
+    }
+
+    private sealed class GatedChannel(string name) : FakeChannel(name)
+    {
+        public TaskCompletionSource SendStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async Task<NotificationResult> SendAsync(
+            NotificationMessage message,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref SendCount);
+            SendStarted.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken);
+            return Result;
         }
     }
 
