@@ -30,10 +30,10 @@ public sealed class NotificationsTests
 
         // Deterministic overlap: the gated send is provably in-flight when the 15 followers
         // reserve - a fixed delay only assumes the race and flakes under loaded runners.
-        var first = dispatcher.DispatchAsync("EMAIL", message);
+        var first = dispatcher.DispatchAsync("EMAIL", message, TestContext.Current.CancellationToken);
         await channel.SendStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         var followers = await Task.WhenAll(Enumerable.Range(0, 15)
-            .Select(_ => dispatcher.DispatchAsync("EMAIL", message)));
+            .Select(_ => dispatcher.DispatchAsync("EMAIL", message, TestContext.Current.CancellationToken)));
         channel.Release.SetResult();
         var firstResult = await first;
 
