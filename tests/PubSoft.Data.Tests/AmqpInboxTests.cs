@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Messaging.Amqp;
@@ -168,6 +169,7 @@ public sealed class AmqpInboxTests
         // handler dependency must not be captured from the root provider. Each delivery gets
         // its own scope; receipt and handler share it; the scope dies with the delivery.
         var channel = new FakeChannel();
+        var (connection, _) = CreateConnection(channel);
         var services = new ServiceCollection()
             .AddScoped<FakeInbox>()
             .AddScoped<IInboxMessageProcessor>(sp => sp.GetRequiredService<FakeInbox>())
@@ -188,7 +190,7 @@ public sealed class AmqpInboxTests
                 return Task.CompletedTask;
             },
             logger: null,
-            channelFactory: _ => Task.FromResult<IChannel>(channel));
+            connectionFactory: _ => Task.FromResult(connection));
 
         await subscriber.StartAsync(TestContext.Current.CancellationToken);
         await channel.WaitForConsumeAsync();
@@ -208,11 +210,160 @@ public sealed class AmqpInboxTests
         }
     }
 
+    [Fact]
+    public async Task InitialChannelCreationFailureDisposesConnectionBeforeRetry()
+    {
+        var first = CreateConnection();
+        first.State.FailCreateChannel = true;
+        var healthyChannel = new FakeChannel();
+        var second = CreateConnection(healthyChannel);
+        var connections = new Queue<IConnection>([first.Connection, second.Connection]);
+        using var subscriber = CreateOwnedSubscriber(
+            _ => Task.FromResult(connections.Dequeue()), new FakeInbox());
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await healthyChannel.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, first.State.DisposeCount);
+        Assert.Equal(1, second.State.CreateChannelCount);
+        Assert.Empty(connections);
+    }
+
+    [Fact]
+    public async Task InitialSubscribeFailureDisposesChannelAndConnectionBeforeRetry()
+    {
+        var failingChannel = new FakeChannel { FailTopology = true };
+        var first = CreateConnection(failingChannel);
+        var healthyChannel = new FakeChannel();
+        var second = CreateConnection(healthyChannel);
+        var connections = new Queue<IConnection>([first.Connection, second.Connection]);
+        using var subscriber = CreateOwnedSubscriber(
+            _ => Task.FromResult(connections.Dequeue()), new FakeInbox());
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await healthyChannel.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, failingChannel.DisposeCount);
+        Assert.Equal(1, first.State.DisposeCount);
+        Assert.True(healthyChannel.TopologyDeclared);
+        Assert.Empty(connections);
+    }
+
+    [Fact]
+    public async Task ConnectionLossLeavesConsumerForAutomaticRecoveryToReviveInPlace()
+    {
+        var channel = new FakeChannel();
+        var (connection, state) = CreateConnection(channel);
+        var inbox = new FakeInbox();
+        var factoryCalls = 0;
+        using var subscriber = CreateOwnedSubscriber(connection, inbox, () => { factoryCalls++; });
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await channel.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        channel.Open = false;
+        await state.RaiseConnectionShutdownAsync();
+        await Task.Delay(TimeSpan.FromMilliseconds(1300), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.Equal(1, channel.ConsumeCount);
+        Assert.Equal(0, channel.DisposeCount);
+
+        // The connection socket comes back before topology/channel recovery finishes. That
+        // window must not be misclassified as an independent channel death.
+        state.Open = true;
+        await Task.Delay(TimeSpan.FromMilliseconds(1300), TestContext.Current.CancellationToken);
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.Equal(1, channel.ConsumeCount);
+        Assert.Equal(0, channel.DisposeCount);
+
+        // Automatic recovery heals the same channel instance in place; the original consumer
+        // subscription therefore resumes without a resubscribe.
+        channel.Open = true;
+        await state.RaiseRecoverySucceededAsync();
+        await channel.DeliverAsync(11, "outbox.e", 101, "{}");
+        await channel.WaitForAckAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(101, Assert.Single(inbox.Calls).Id);
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.Equal(1, channel.ConsumeCount);
+        Assert.Equal(1, channel.DisposeCount);
+    }
+
+    [Fact]
+    public async Task IndependentChannelDeathRebuildsConsumerOnSameConnection()
+    {
+        var first = new FakeChannel();
+        var second = new FakeChannel();
+        var (connection, state) = CreateConnection(first, second);
+        var inbox = new FakeInbox();
+        var factoryCalls = 0;
+        using var subscriber = CreateOwnedSubscriber(connection, inbox, () => { factoryCalls++; });
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await first.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        first.Open = false; // channel died alone; the connection is still open
+        await second.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await first.WaitForDisposeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(2, state.CreateChannelCount);
+        Assert.Equal(1, first.DisposeCount);
+        Assert.True(second.TopologyDeclared);
+        Assert.Equal((ushort)16, second.LastPrefetchCount);
+
+        await second.DeliverAsync(12, "outbox.e", 202, "{}");
+        await second.WaitForAckAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(202, Assert.Single(inbox.Calls).Id);
+        Assert.Equal(12UL, second.Acks.Single());
+        Assert.Equal(1, first.DisposeCount);
+        Assert.Equal(1, second.DisposeCount);
+    }
+
+    [Fact]
+    public async Task DeadChannelDisposeFailureDoesNotDiscardReplacement()
+    {
+        var first = new FakeChannel { ThrowOnDispose = true };
+        var second = new FakeChannel();
+        var (connection, state) = CreateConnection(first, second);
+        var inbox = new FakeInbox();
+        using var subscriber = CreateOwnedSubscriber(connection, inbox);
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await first.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        first.Open = false;
+        await second.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await first.WaitForDisposeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        // The replacement is committed before the dead channel is disposed. A disposal
+        // failure is a resource-cleanup problem, not a reason to tear down the live consumer.
+        Assert.Equal(0, second.DisposeCount);
+        await second.DeliverAsync(13, "outbox.e", 303, "{}");
+        await second.WaitForAckAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(303, Assert.Single(inbox.Calls).Id);
+        Assert.Equal(2, state.CreateChannelCount);
+        Assert.Equal(1, first.DisposeCount);
+        Assert.Equal(1, second.DisposeCount);
+    }
+
     private static AmqpInboxSubscriber CreateSubscriber(
         FakeChannel channel,
         IInboxMessageProcessor inbox,
         Func<string, string, CancellationToken, Task> handler)
-        => new(
+    {
+        var (connection, _) = CreateConnection(channel);
+        return new AmqpInboxSubscriber(
             new AmqpInboxOptions
             {
                 ConsumerName = "order-svc",
@@ -221,7 +372,121 @@ public sealed class AmqpInboxTests
             inbox,
             handler,
             logger: null,
-            channelFactory: _ => Task.FromResult<IChannel>(channel));
+            connectionFactory: _ => Task.FromResult(connection));
+    }
+
+    private static AmqpInboxSubscriber CreateOwnedSubscriber(
+        IConnection connection,
+        IInboxMessageProcessor inbox,
+        Action? connectionFactoryCalled = null)
+        => CreateOwnedSubscriber(_ =>
+        {
+            connectionFactoryCalled?.Invoke();
+            return Task.FromResult(connection);
+        }, inbox);
+
+    private static AmqpInboxSubscriber CreateOwnedSubscriber(
+        Func<CancellationToken, Task<IConnection>> connectionFactory,
+        IInboxMessageProcessor inbox)
+        => new(
+            new AmqpInboxOptions
+            {
+                ConsumerName = "order-svc",
+                ReconnectDelay = TimeSpan.FromMilliseconds(10)
+            },
+            inbox,
+            (_, _, _) => Task.CompletedTask,
+            logger: null,
+            connectionFactory: connectionFactory);
+
+    private static (IConnection Connection, FakeConnectionProxy State) CreateConnection(params IChannel[] channels)
+    {
+        var connection = DispatchProxy.Create<IConnection, FakeConnectionProxy>();
+        var state = (FakeConnectionProxy)(object)connection;
+        foreach (var channel in channels)
+            state.Channels.Enqueue(channel);
+        return (connection, state);
+    }
+
+    private class FakeConnectionProxy : DispatchProxy
+    {
+        private AsyncEventHandler<ShutdownEventArgs>? _connectionShutdownHandlers;
+        private AsyncEventHandler<AsyncEventArgs>? _recoverySucceededHandlers;
+
+        public readonly Queue<IChannel> Channels = new();
+        public readonly List<IChannel> CreatedChannels = [];
+        public bool Open = true;
+        public bool FailCreateChannel;
+        public int DisposeCount;
+        public int CreateChannelCount;
+
+        public async Task RaiseConnectionShutdownAsync()
+        {
+            Open = false;
+            foreach (var channel in CreatedChannels.OfType<FakeChannel>())
+                channel.Open = false;
+
+            if (_connectionShutdownHandlers is null)
+                return;
+            var shutdown = new ShutdownEventArgs(
+                ShutdownInitiator.Library, 541, "connection lost",
+                new InvalidOperationException("connection lost"), CancellationToken.None);
+            foreach (var handler in _connectionShutdownHandlers.GetInvocationList())
+                await ((AsyncEventHandler<ShutdownEventArgs>)handler)(this, shutdown).ConfigureAwait(false);
+        }
+
+        public async Task RaiseRecoverySucceededAsync()
+        {
+            if (_recoverySucceededHandlers is null)
+                return;
+            foreach (var handler in _recoverySucceededHandlers.GetInvocationList())
+                await ((AsyncEventHandler<AsyncEventArgs>)handler)(this, AsyncEventArgs.Empty).ConfigureAwait(false);
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod?.Name == "get_IsOpen")
+                return Open;
+            if (targetMethod?.Name == nameof(IConnection.CreateChannelAsync))
+            {
+                CreateChannelCount++;
+                if (FailCreateChannel)
+                    return Task.FromException<IChannel>(new InvalidOperationException("channel creation failed"));
+                var channel = Channels.Dequeue();
+                CreatedChannels.Add(channel);
+                return Task.FromResult(channel);
+            }
+            if (targetMethod?.Name == "add_ConnectionShutdownAsync")
+            {
+                _connectionShutdownHandlers += (AsyncEventHandler<ShutdownEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name == "remove_ConnectionShutdownAsync")
+            {
+                _connectionShutdownHandlers -= (AsyncEventHandler<ShutdownEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name == "add_RecoverySucceededAsync")
+            {
+                _recoverySucceededHandlers += (AsyncEventHandler<AsyncEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name == "remove_RecoverySucceededAsync")
+            {
+                _recoverySucceededHandlers -= (AsyncEventHandler<AsyncEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name is "add_ConnectionRecoveryErrorAsync" or "remove_ConnectionRecoveryErrorAsync")
+                return null;
+            if (targetMethod?.Name is nameof(IDisposable.Dispose) or nameof(IAsyncDisposable.DisposeAsync))
+            {
+                DisposeCount++;
+                Open = false;
+                return targetMethod.Name == nameof(IAsyncDisposable.DisposeAsync) ? ValueTask.CompletedTask : null;
+            }
+            throw new NotImplementedException(targetMethod?.Name);
+        }
+    }
 
     private sealed class FakeInbox : IInboxMessageProcessor
     {
@@ -246,6 +511,7 @@ public sealed class AmqpInboxTests
         private readonly TaskCompletionSource _consumeStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _acked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _nacked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private IAsyncBasicConsumer? _consumer;
 
         public List<ulong> Acks { get; } = [];
@@ -253,10 +519,16 @@ public sealed class AmqpInboxTests
         public bool TopologyDeclared { get; private set; }
         public ushort LastPrefetchCount { get; private set; }
         public string? ConsumedQueue { get; private set; }
+        public int ConsumeCount { get; private set; }
+        public int DisposeCount { get; private set; }
+        public bool ThrowOnDispose { get; set; }
+        public bool FailTopology { get; set; }
+        public bool Open = true;
 
         public Task WaitForConsumeAsync() => _consumeStarted.Task;
         public Task WaitForAckAsync() => _acked.Task;
         public Task WaitForNackAsync() => _nacked.Task;
+        public Task WaitForDisposeAsync() => _disposed.Task;
 
         public Task DeliverAsync(ulong deliveryTag, string routingKey, long? outboxId, string payload)
         {
@@ -278,13 +550,25 @@ public sealed class AmqpInboxTests
         public int ChannelNumber => 1;
         public ShutdownEventArgs? CloseReason => null;
         public IAsyncBasicConsumer? DefaultConsumer { get; set; }
-        public bool IsClosed => false;
-        public bool IsOpen => true;
+        public bool IsClosed => !Open;
+        public bool IsOpen => Open;
         public string? CurrentQueue => null;
         public TimeSpan ContinuationTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
-        public void Dispose() { }
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public void Dispose()
+        {
+            DisposeCount++;
+            Open = false;
+            _disposed.TrySetResult();
+            if (ThrowOnDispose)
+                throw new InvalidOperationException("dispose failed");
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
 
         public event AsyncEventHandler<BasicAckEventArgs>? BasicAcksAsync { add { } remove { } }
         public event AsyncEventHandler<BasicNackEventArgs>? BasicNacksAsync { add { } remove { } }
@@ -296,7 +580,9 @@ public sealed class AmqpInboxTests
         public Task ExchangeDeclareAsync(string exchange, string type, bool durable, bool autoDelete,
             IDictionary<string, object?>? arguments = null, bool passive = false, bool noWait = false,
             CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
+            => FailTopology
+                ? Task.FromException(new InvalidOperationException("topology declare failed"))
+                : Task.CompletedTask;
 
         public Task<QueueDeclareOk> QueueDeclareAsync(string queue, bool durable, bool exclusive, bool autoDelete,
             IDictionary<string, object?>? arguments = null, bool passive = false, bool noWait = false,
@@ -324,6 +610,7 @@ public sealed class AmqpInboxTests
         {
             _consumer = consumer;
             ConsumedQueue = queue;
+            ConsumeCount++;
             _consumeStarted.TrySetResult();
             return Task.FromResult("test-consumer");
         }

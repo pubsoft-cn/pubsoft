@@ -30,7 +30,7 @@ public sealed class AmqpInboxSubscriber : BackgroundService
     private readonly Func<string, string, CancellationToken, Task>? _handler;
     private readonly IServiceScopeFactory? _scopeFactory;
     private readonly Func<string, string, IServiceProvider, CancellationToken, Task>? _scopedHandler;
-    private readonly Func<CancellationToken, Task<IChannel>>? _channelFactory;
+    private readonly Func<CancellationToken, Task<IConnection>>? _connectionFactory;
     private readonly ILogger<AmqpInboxSubscriber>? _logger;
 
     /// <param name="options">Inbox subscriber configuration (broker, queue, binding).</param>
@@ -61,7 +61,7 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         IServiceScopeFactory scopeFactory,
         Func<string, string, IServiceProvider, CancellationToken, Task> handler,
         ILogger<AmqpInboxSubscriber>? logger = null)
-        : this(options, scopeFactory, handler, logger, channelFactory: null)
+        : this(options, scopeFactory, handler, logger, connectionFactory: null)
     {
     }
 
@@ -70,13 +70,13 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         IServiceScopeFactory scopeFactory,
         Func<string, string, IServiceProvider, CancellationToken, Task> handler,
         ILogger<AmqpInboxSubscriber>? logger,
-        Func<CancellationToken, Task<IChannel>>? channelFactory)
+        Func<CancellationToken, Task<IConnection>>? connectionFactory)
     {
         _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _scopedHandler = handler ?? throw new ArgumentNullException(nameof(handler));
         _logger = logger;
-        _channelFactory = channelFactory;
+        _connectionFactory = connectionFactory;
     }
 
     internal AmqpInboxSubscriber(
@@ -84,13 +84,13 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         IInboxMessageProcessor inbox,
         Func<string, string, CancellationToken, Task> handler,
         ILogger<AmqpInboxSubscriber>? logger,
-        Func<CancellationToken, Task<IChannel>>? channelFactory)
+        Func<CancellationToken, Task<IConnection>>? connectionFactory)
     {
         _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
         _inbox = inbox ?? throw new ArgumentNullException(nameof(inbox));
         _handler = handler ?? throw new ArgumentNullException(nameof(handler));
         _logger = logger;
-        _channelFactory = channelFactory;
+        _connectionFactory = connectionFactory;
     }
 
     /// <summary>The dedup key: x-outbox-id header (longstr surfaces as byte[]).</summary>
@@ -122,11 +122,11 @@ public sealed class AmqpInboxSubscriber : BackgroundService
             {
                 break;
             }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested) // pubsoft:exempt PUBSOFT045 "broker lost — backoff then the loop reconnects"
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested) // pubsoft:exempt PUBSOFT045 "initial establishment failed — backoff then retry"
             {
                 var reconnectDelay = BoundedJitter.Apply(_options.ReconnectDelay, _options.ReconnectJitterRatio);
                 _logger?.LogWarning(exception,
-                    "AMQP inbox connection lost; reconnecting in {Delay}.", reconnectDelay);
+                    "AMQP inbox subscription establishment failed; retrying in {Delay}.", reconnectDelay);
                 await Task.Delay(reconnectDelay, stoppingToken).ConfigureAwait(false);
             }
         }
@@ -134,69 +134,179 @@ public sealed class AmqpInboxSubscriber : BackgroundService
 
     private async Task ConsumeLoopAsync(CancellationToken stoppingToken)
     {
-        IConnection? connection = null;
+        // Recovery ownership is delegated to the client: connection loss heals the same
+        // channel instance including queue/binding topology and this consumer subscription,
+        // so the loop below must not race it with handwritten reconnection. The outer retry
+        // in ExecuteAsync covers only initial establishment, which recovery cannot reach.
+        var connection = _connectionFactory is { } connectionFactory
+            ? await connectionFactory(stoppingToken).ConfigureAwait(false)
+            : await new ConnectionFactory
+            {
+                Uri = new Uri(_options.BrokerUri),
+                AutomaticRecoveryEnabled = true,
+                TopologyRecoveryEnabled = true,
+            }.CreateConnectionAsync(stoppingToken).ConfigureAwait(false);
+        var recoveryState = new ConnectionRecoveryState();
         IChannel channel;
-        if (_channelFactory is { } factory)
+        try
         {
-            channel = await factory(stoppingToken).ConfigureAwait(false);
-        }
-        else
-        {
-            connection = await new ConnectionFactory { Uri = new Uri(_options.BrokerUri) }
-                .CreateConnectionAsync(stoppingToken).ConfigureAwait(false);
+            connection.ConnectionShutdownAsync += (_, _) =>
+            {
+                recoveryState.InProgress = true;
+                return Task.CompletedTask;
+            };
+            connection.RecoverySucceededAsync += (_, _) =>
+            {
+                recoveryState.InProgress = false;
+                return Task.CompletedTask;
+            };
+            connection.ConnectionRecoveryErrorAsync += (_, _) =>
+            {
+                recoveryState.InProgress = true;
+                return Task.CompletedTask;
+            };
             channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken)
                 .ConfigureAwait(false);
         }
+        catch
+        {
+            await DisposeConnectionBestEffortAsync(connection).ConfigureAwait(false);
+            throw;
+        }
 
         await using (connection)
-        await using (channel)
         {
-            if (_options.DeclareTopology)
+            string consumerTag;
+            try
             {
-                await channel.ExchangeDeclareAsync(
-                        _options.Exchange, _options.ExchangeType, durable: true, autoDelete: false,
-                        arguments: null, passive: false, noWait: false, stoppingToken)
-                    .ConfigureAwait(false);
-                await channel.QueueDeclareAsync(
-                        _options.Queue, durable: true, exclusive: false, autoDelete: false,
-                        arguments: QueueArguments(), passive: false, noWait: false, stoppingToken)
-                    .ConfigureAwait(false);
-                await channel.QueueBindAsync(
-                        _options.Queue, _options.Exchange, _options.BindingKey,
-                        arguments: null, noWait: false, stoppingToken)
-                    .ConfigureAwait(false);
+                consumerTag = await SubscribeAsync(channel, stoppingToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                await DisposeChannelBestEffortAsync(channel).ConfigureAwait(false);
+                throw;
             }
 
-            await channel.BasicQosAsync(
-                    prefetchSize: 0, _options.PrefetchCount, global: false, stoppingToken)
-                .ConfigureAwait(false);
-
-            var consumer = new AsyncEventingBasicConsumer(channel);
-            consumer.ReceivedAsync += (_, args) => OnMessageAsync(channel, args, stoppingToken);
-            var consumerTag = await channel.BasicConsumeAsync(
-                    _options.Queue, autoAck: false, consumer, stoppingToken)
-                .ConfigureAwait(false);
-            _logger?.LogInformation("AMQP inbox consuming queue '{Queue}' as '{Tag}'.", _options.Queue, consumerTag);
-
-            // idle until the channel drops or the host stops; a closed channel forces reconnect
-            while (channel.IsOpen && !stoppingToken.IsCancellationRequested)
-                await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);
-            if (channel.IsOpen)
+            try
             {
-                try
+                while (!stoppingToken.IsCancellationRequested)
                 {
-                    await channel.BasicCancelAsync(consumerTag, noWait: false, stoppingToken).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);
+                    if (channel.IsOpen)
+                        continue;
+                    if (!connection.IsOpen)
+                        continue; // connection-level loss: automatic recovery is already healing it
+                    if (recoveryState.InProgress)
+                    {
+                        // The socket reopens before topology, channels, and consumers finish
+                        // recovering. IsOpen alone cannot distinguish that window from an
+                        // independent channel death; the connection recovery events can.
+                        continue;
+                    }
+
+                    // The one case automatic recovery never restores: a channel that died
+                    // independently while its connection stays open. Rebuild on the same
+                    // connection, commit the replacement, then dispose the dead instance.
+                    try
+                    {
+                        var replacement = await connection.CreateChannelAsync(cancellationToken: stoppingToken)
+                            .ConfigureAwait(false);
+                        string replacementTag;
+                        try
+                        {
+                            replacementTag = await SubscribeAsync(replacement, stoppingToken).ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            await DisposeChannelBestEffortAsync(replacement).ConfigureAwait(false);
+                            throw;
+                        }
+
+                        var dead = channel;
+                        channel = replacement;
+                        consumerTag = replacementTag;
+                        await DisposeChannelBestEffortAsync(dead).ConfigureAwait(false);
+                    }
+                    catch (Exception exception) when (!stoppingToken.IsCancellationRequested) // pubsoft:exempt PUBSOFT045 "rebuild failure — backoff then retry"
+                    {
+                        var reconnectDelay = BoundedJitter.Apply(_options.ReconnectDelay, _options.ReconnectJitterRatio);
+                        _logger?.LogWarning(exception, "AMQP inbox channel rebuild failed; retrying in {Delay}.", reconnectDelay);
+                        await Task.Delay(reconnectDelay, stoppingToken).ConfigureAwait(false);
+                    }
                 }
-                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+
+                if (channel.IsOpen)
                 {
-                    _logger?.LogDebug(exception, "AMQP inbox consumer cancel failed during shutdown.");
+                    try
+                    {
+                        await channel.BasicCancelAsync(consumerTag, noWait: false, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (Exception exception) // pubsoft:exempt PUBSOFT045 "shutdown cancel best-effort — disposal follows"
+                    {
+                        _logger?.LogDebug(exception, "AMQP inbox consumer cancel failed during shutdown.");
+                    }
                 }
             }
-            else
+            finally
             {
-                throw new System.IO.IOException("AMQP inbox channel closed by broker.");
+                await channel.DisposeAsync().ConfigureAwait(false);
             }
         }
+    }
+
+    private async Task DisposeChannelBestEffortAsync(IChannel channel)
+    {
+        try
+        {
+            await channel.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) // pubsoft:exempt PUBSOFT045 "cleanup failure must not mask the active subscription or original establishment error"
+        {
+            _logger?.LogWarning(exception, "Failed to dispose an AMQP inbox channel.");
+        }
+    }
+
+    private async Task DisposeConnectionBestEffortAsync(IConnection connection)
+    {
+        try
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) // pubsoft:exempt PUBSOFT045 "cleanup failure must not mask the original establishment error"
+        {
+            _logger?.LogWarning(exception, "Failed to dispose an AMQP inbox connection.");
+        }
+    }
+
+    private async Task<string> SubscribeAsync(IChannel channel, CancellationToken stoppingToken)
+    {
+        if (_options.DeclareTopology)
+        {
+            await channel.ExchangeDeclareAsync(
+                    _options.Exchange, _options.ExchangeType, durable: true, autoDelete: false,
+                    arguments: null, passive: false, noWait: false, stoppingToken)
+                .ConfigureAwait(false);
+            await channel.QueueDeclareAsync(
+                    _options.Queue, durable: true, exclusive: false, autoDelete: false,
+                    arguments: QueueArguments(), passive: false, noWait: false, stoppingToken)
+                .ConfigureAwait(false);
+            await channel.QueueBindAsync(
+                    _options.Queue, _options.Exchange, _options.BindingKey,
+                    arguments: null, noWait: false, stoppingToken)
+                .ConfigureAwait(false);
+        }
+
+        await channel.BasicQosAsync(
+                prefetchSize: 0, _options.PrefetchCount, global: false, stoppingToken)
+            .ConfigureAwait(false);
+
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += (_, args) => OnMessageAsync(channel, args, stoppingToken);
+        var consumerTag = await channel.BasicConsumeAsync(
+                _options.Queue, autoAck: false, consumer, stoppingToken)
+            .ConfigureAwait(false);
+        _logger?.LogInformation("AMQP inbox consuming queue '{Queue}' as '{Tag}'.", _options.Queue, consumerTag);
+        return consumerTag;
     }
 
     private async Task OnMessageAsync(IChannel channel, BasicDeliverEventArgs args, CancellationToken stoppingToken)
@@ -272,5 +382,10 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         if (_options.DeadLetterRoutingKey is { } dlrk)
             (arguments ??= [])["x-dead-letter-routing-key"] = dlrk;
         return arguments;
+    }
+
+    private sealed class ConnectionRecoveryState
+    {
+        public volatile bool InProgress;
     }
 }

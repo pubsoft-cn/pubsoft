@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Messaging.Amqp
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-02
+last-reviewed: 2026-12-03
 ---
 
 # PubSoft.Messaging.Amqp
@@ -70,8 +70,42 @@ reject rather than nack because `basic.nack` requeue stopped counting toward the
 limit in RabbitMQ 4.3 — reject is counted on every version. Deliveries without
 an `x-outbox-id` header are acked and dropped (not outbox traffic). `DeclareTopology = false` switches to
 externally-managed topology — the queue must then already exist and be bound.
-The reconnect loop re-subscribes after connection loss with `ReconnectDelay`
-backoff. The reconnect delay carries bounded symmetric jitter (`ReconnectJitterRatio`, default 0.2 = the 80%-120% band) so a replica fleet does not reconnect in lockstep after a broker restart; set the ratio to 0 for a deterministic cadence.
+Connection-level recovery is delegated to RabbitMQ.Client automatic recovery; the
+subscriber's handwritten backoff covers only initial establishment and an
+independently dead channel (see **Recovery semantics**). `ReconnectDelay` carries
+bounded symmetric jitter (`ReconnectJitterRatio`, default 0.2 = the 80%-120% band)
+so a replica fleet does not retry initial establishment or channel rebuild in
+lockstep; set the ratio to 0 for a deterministic cadence.
+
+## Recovery semantics
+
+Both the dispatcher and the subscriber pin RabbitMQ.Client `AutomaticRecoveryEnabled`
+and `TopologyRecoveryEnabled` on explicitly. Automatic recovery is load-bearing,
+not incidental.
+
+- **Publisher:** while the connection is down, publishes fail fast and the outbox
+  retries. Recovery heals the same channel instance, including its recorded exchange
+  declaration. Publisher confirms — not recovery mechanics — decide whether an
+  outbox row may be marked delivered.
+- **Subscriber:** connection-level loss is left to the client. Recovery reopens the
+  same logical channel, redeclares the recorded exchange/queue/binding topology,
+  reapplies QoS, and restores the consumer subscription; redeliveries resume
+  without the subscriber tearing down the connection or resubscribing. The socket
+  can report open before channel and consumer recovery finishes, so the subscriber
+  follows connection recovery events instead of misclassifying that window as an
+  independent channel death.
+- **Manual boundary:** automatic recovery cannot perform the initial connect or
+  subscribe, and it never restores a channel that dies independently while its
+  connection remains healthy. Those two cases use the handwritten `ReconnectDelay`
+  backoff. An independently dead channel is replaced on the same connection, with
+  topology/QoS/consumer setup applied according to `DeclareTopology`; replaced or
+  partially created resources are disposed.
+
+Unacknowledged deliveries are requeued and redelivered by the broker when a channel
+or connection drops, so duplicates are a normal recovery outcome and `InboxReceipt`
+dedup remains required. Recovery is transport healing, not a delivery guarantee:
+broker availability planning, dead-letter topology, and payload validation remain
+host responsibilities.
 
 ## Delivery guarantees and residuals
 
@@ -82,19 +116,12 @@ backoff. The reconnect delay carries bounded symmetric jitter (`ReconnectJitterR
 | Consumer dedup | `x-outbox-id` header — identical contract to the MQTT transport (`PubSoft.Messaging.Outbox.OutboxHeaders`) |
 
 Residual host responsibilities: vhost/credential custody, the event handler
-wired to `AmqpInboxSubscriber`, dead-letter topology for poison messages, and
-broker-side retention policies. Publisher recovery is delegated to
-RabbitMQ.Client automatic recovery (pinned on explicitly): while the connection
-is down, publishes fail fast and the outbox retries against the same channel
-instance once recovery heals it, recorded topology declarations included. The
-only manual rebuild is a channel that died independently on an open connection,
-which automatic recovery never restores; replaced or partially created resources
-are always disposed. Publisher confirms, not recovery mechanics, decide whether
-an outbox row may be marked delivered. The outbox publisher's `MaxPayloadBytes` does
-not limit inbound deliveries; configure broker-side message limits and validate
-event-specific payload size before processing untrusted producers. Topology declaration is opt-out — the
-subscriber declares exchange/queue/binding itself unless `DeclareTopology` is
-disabled.
+wired to `AmqpInboxSubscriber`, dead-letter topology for poison messages,
+broker-side retention policies, and broker/network availability planning. The
+outbox publisher's `MaxPayloadBytes` does not limit inbound deliveries; configure
+broker-side message limits and validate event-specific payload size before
+processing untrusted producers. Topology declaration is opt-out — the subscriber
+declares exchange/queue/binding itself unless `DeclareTopology` is disabled.
 
 ## API surface
 

@@ -26,6 +26,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ### 修复
 - **AMQP 连接恢复委托给客户端 automatic recovery。** `AmqpOutboxDispatcher` 不再用手写重连与 RabbitMQ 恢复循环竞争：连接断开期间 publish 快速失败，outbox 重试复用同一 channel 实例——恢复完成后实例自愈，已记录的 exchange 拓扑一并重建。唯一保留的手动重建是 channel 在连接健康时独立死亡（automatic recovery 永远不会恢复）；被替换与半成品资源一律显式释放，automatic/topology recovery 显式固定开启。
+- **AMQP 收件恢复委托给客户端自动恢复。** `AmqpInboxSubscriber` 不再在 channel 断开时整体拆除重建连接：连接级丢失由客户端原地自愈——含拓扑与消费者订阅，重投递在同一 channel 实例上恢复。手写退避循环现在只覆盖初次订阅建立，以及自动恢复永远不会修复的唯一情形——连接健康时独立死亡的 channel，其在同一连接上重建。连接恢复事件避免把 socket 已开放但 channel 仍在恢复的窗口误判为 channel 独立死亡；替换消费者先提交再释放旧 channel，清理失败不会拆除存活订阅。初次建立在退避重试前会回滚释放半成品 channel/connection 资源。
 - **空权限要求在构造期失败。** `RequirePermissionAttribute` 拒绝 `PermissionFlags.None` 与未定义 flag 位，不再构造出 vacuous pass 或永不可授权的要求。
 - **EF denylist 契约与幂等行为对齐。** 同一 token id 的重复吊销明确为 upsert，与 memory/Redis 实现一致——吊销已经成功后的重试不再失败。
 

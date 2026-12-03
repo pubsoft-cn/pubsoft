@@ -2,7 +2,7 @@
 purpose: PubSoft.Messaging.Amqp 包级宿主接入指南
 audience: 接入方宿主开发者
 owner: PubSoft maintainers
-last-reviewed: 2026-12-02
+last-reviewed: 2026-12-03
 ---
 
 # PubSoft.Messaging.Amqp
@@ -65,7 +65,35 @@ handler 或 processor 失败会 reject + `requeue: true`，broker 会重新投�
 起 `basic.nack` 重投不再计入 delivery-limit——reject 在所有版本都计数。缺少
 `x-outbox-id` header 的投递会被 ack 后丢弃（非 outbox 流量）。
 `DeclareTopology = false` 切换为外部托管拓扑——队列须已存在并完成绑定。
-断线后按 `ReconnectDelay` 退避重连并重新订阅。 重连延迟带有有界对称抖动（`ReconnectJitterRatio`，默认 0.2 即 80%-120% 区间），broker 重启后副本群不会同步重连；比率设 0 可恢复固定节拍。
+连接级恢复委托给 RabbitMQ.Client automatic recovery；订阅端手写退避只覆盖
+初次建立，以及 channel 在健康连接上独立死亡的情形（见 **恢复语义**）。
+`ReconnectDelay` 带有有界对称抖动（`ReconnectJitterRatio`，默认 0.2 即 80%-120%
+区间），副本群不会在初次建立或 channel 重建重试时同步冲击 broker；比率设 0
+可恢复固定节拍。
+
+## 恢复语义
+
+dispatcher 与 subscriber 都显式固定开启 RabbitMQ.Client 的
+`AutomaticRecoveryEnabled` 与 `TopologyRecoveryEnabled`。automatic recovery
+是语义底座，不是附带行为。
+
+- **发布端：** 连接断开期间 publish 快速失败，outbox 稍后重试。恢复完成后
+  同一个 channel 实例自愈，已记录的 exchange 声明一并恢复。outbox 行能否
+  标记 delivered 由 publisher confirms 决定，而不是由恢复机制决定。
+- **订阅端：** 连接级丢失完全交给客户端恢复。恢复会重开同一逻辑 channel、
+  重新声明已记录的 exchange/queue/binding 拓扑、重放 QoS 并恢复消费者订阅；
+  重投递在同一 channel 上继续，订阅端不拆除连接、不重新订阅。socket 可能
+  先于 channel/consumer 恢复完成而显示 open，因此订阅端跟踪连接恢复事件，
+  不会把这个窗口误判为 channel 独立死亡。
+- **手写边界：** automatic recovery 无法完成首次连接/订阅，也永远不会恢复
+  在连接保持健康时独立死亡的 channel。只有这两类情形使用手写 `ReconnectDelay`
+  退避。独立死亡的 channel 在同一连接上替换，并按 `DeclareTopology` 重新执行
+  拓扑/QoS/consumer 建立；被替换或半成品资源一律释放。
+
+channel 或连接断开时，未 ack 的投递会由 broker requeue 并重新投递——重复投递
+是恢复的正常结果，`InboxReceipt` 去重仍然必需。恢复只是传输层自愈，不构成
+投递保障：broker 可用性规划、死信拓扑与负载校验仍是宿主职责。
+
 ## 投递保障与边界
 
 | 保障 | 机制 |
@@ -75,15 +103,10 @@ handler 或 processor 失败会 reject + `requeue: true`，broker 会重新投�
 | 消费端去重 | `x-outbox-id` header——与 MQTT 传输同一契约（`PubSoft.Messaging.Outbox.OutboxHeaders`） |
 
 宿主保留职责：vhost 与凭据保管、接入 `AmqpInboxSubscriber` 的事件 handler、
-毒消息死信拓扑、broker 侧保留策略。发布端连接恢复委托给 RabbitMQ.Client automatic recovery（显式固定开启）：
-连接断开期间 publish 快速失败，outbox 重试时复用同一 channel 实例——恢复完成后
-该实例自愈，已记录的拓扑声明一并重建。唯一保留的手动重建是 channel 在连接
-仍然健康时独立死亡（automatic recovery 永远不会恢复这种情形）；被替换或半成品
-资源一律显式释放。outbox 行能否标记 delivered 由 publisher confirms 决定，
-而不是由恢复机制决定。拓扑声明为 opt-out——订阅端默认自行声明
-exchange/queue/binding，`DeclareTopology` 关闭时改由外部托管。Outbox 发布端的
-`MaxPayloadBytes` 不限制入站消息；应配置 broker 消息大小上限，并在处理不可信
-发布方的数据前校验事件负载大小。
+毒消息死信拓扑、broker 侧保留策略，以及 broker/网络可用性规划。拓扑声明为
+opt-out——订阅端默认自行声明 exchange/queue/binding，`DeclareTopology` 关闭时
+改由外部托管。Outbox 发布端的 `MaxPayloadBytes` 不限制入站消息；应配置 broker
+消息大小上限，并在处理不可信发布方的数据前校验事件负载大小。
 
 ## API surface
 

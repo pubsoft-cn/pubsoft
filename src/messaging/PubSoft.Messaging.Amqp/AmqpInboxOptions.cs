@@ -22,12 +22,12 @@ public sealed class AmqpInboxOptions
     public string ConsumerName { get; set; } = "default";
     /// <summary>Unacked deliveries the broker may push at once (prefetch).</summary>
     public ushort PrefetchCount { get; set; } = 16;
-    /// <summary>Reconnect delay after a broker disconnect or channel failure.</summary>
+    /// <summary>Backoff after an initial connection/subscription failure or an independent-channel rebuild failure.</summary>
     public TimeSpan ReconnectDelay { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Bounded symmetric jitter ratio applied to <see cref="ReconnectDelay"/> so replicas do not
-    /// reconnect in lockstep after a broker restart. 0 disables jitter; 0.2 samples the 80%-120% band.
+    /// retry initial establishment or channel rebuild in lockstep. 0 disables jitter; 0.2 samples the 80%-120% band.
     /// </summary>
     public double ReconnectJitterRatio { get; set; } = 0.2;
     /// <summary>Prefix stripped from the routing key to derive the event type; empty -> full key used.</summary>
