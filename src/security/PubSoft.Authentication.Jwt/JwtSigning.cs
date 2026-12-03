@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
 namespace PubSoft.Authentication.Jwt;
@@ -119,11 +118,22 @@ public static class JwtSigning
         return new SymmetricSigningKeyMaterial(keyId, keyBytes.ToArray());
     }
 
-    /// <summary>Imports an existing symmetric (HS256) key from text. Keys below 256 bits are rejected - Imports a base64 symmetric key.</summary>
+    /// <summary>Imports a Base64-encoded symmetric (HS256) key. The decoded key material must be 256-1024 bits (32-128 bytes) - measure full-entropy key bytes, never passphrase text. Per RFC 2104 section 3 keys below the hash output length are strongly discouraged; hosts migrating legacy text keys can re-encode them with <c>Convert.ToBase64String(Encoding.UTF8.GetBytes(text))</c>.</summary>
     public static SymmetricSigningKeyMaterial ImportSymmetricKey(string keyId, string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        return ImportSymmetricKey(keyId, Encoding.UTF8.GetBytes(key));
+        byte[] keyBytes;
+        try
+        {
+            keyBytes = Convert.FromBase64String(key);
+        }
+        catch (FormatException ex)
+        {
+            throw new ArgumentException(
+                "Symmetric signing keys must be Base64-encoded key material, not raw text - re-encode legacy text keys with Convert.ToBase64String(Encoding.UTF8.GetBytes(text)).",
+                nameof(key), ex);
+        }
+        return ImportSymmetricKey(keyId, keyBytes);
     }
 
     /// <summary>Issues an HS256 access token -- an explicit algorithm choice, never a fallback - Issues a symmetric-signed access token.</summary>

@@ -48,7 +48,7 @@ public static class DualJwtAuthenticationExtensions
                 sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<JwksOptions>>(),
                 sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<JwksKeyProvider>>(),
-                sp.GetRequiredService<System.Net.Http.IHttpClientFactory>().CreateClient(nameof(JwksKeyProvider))));
+                sp.GetRequiredService<System.Net.Http.IHttpClientFactory>()));
         }
 
         if (Encoding.UTF8.GetByteCount(jwtOptions.SecretKey) < 32)

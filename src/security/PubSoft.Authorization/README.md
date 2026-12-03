@@ -40,7 +40,7 @@ var matches = catalog.GetByApiPath("GET", "/api/users");
 
 The registry validates module keys, non-zero known flag bits, extension metadata, duplicate module/flag keys, path syntax, and duplicate paths, then snapshots definitions and route collections. API patterns use `METHOD /path`; frontend and API templates accept a whole path segment as `:name` or `{name}`. Lookup is segment-count exact, ignores HTTP method casing and trailing path slashes, and compares literal path segments ordinally. Query strings and fragments are not part of lookup paths.
 
-`PermissionModuleRegistry` aggregates module providers and resolves display names/descriptions. Metadata attributes such as `PermissionModuleAttribute`, `RequirePermissionAttribute`, `RequireCustomPermissionAttribute`, `RequireExtPermissionAttribute`, and `PermissionExemptAttribute` are framework-independent annotations; this package does not scan assemblies or enforce them.
+`PermissionModuleRegistry` aggregates module providers and resolves display names/descriptions. Metadata attributes such as `PermissionModuleAttribute`, `RequirePermissionAttribute`, `RequireCustomPermissionAttribute`, `RequireExtPermissionAttribute`, and `PermissionExemptAttribute` are framework-independent annotations; this package does not scan assemblies or enforce them. Requirement attributes reject empty flag sets at construction so a misconfigured endpoint cannot become a vacuous allow.
 
 ## Opt-In Minimal API Enforcement
 

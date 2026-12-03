@@ -5,6 +5,16 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ## [未发布]
 
+### 破坏性变更
+- **JWT 对称密钥现在契约化为 Base64 编码密钥材料。** `JwtSigning.ImportSymmetricKey(keyId, string)` 文档自述矛盾（既称 text 又称 base64）；实现按 UTF8 文本消费，256 位下限实际度量的是字符数而非密钥熵。字符串重载现在解码 Base64 并按解码后密钥字节校验（32-128——RFC 2104 §3 下限为哈希输出长度）。遗留文本密钥须重编码：`Convert.ToBase64String(Encoding.UTF8.GetBytes(text))`——注意这会改变有效密钥字节，已签发 token 将不再验通，升级时应轮换密钥。
+- **支付宝响应签名验签现在是强制的且 fail-closed。** 此前当响应缺少 `sign` 字段或渠道未配置 `PlatformPublicKeyPem` 时验签被跳过——剥离攻击或配置遗漏会静默产生未验签的支付链路。缺平台公钥（`NO_PLATFORM_KEY`）与缺签名（`SIGN_MISSING`）现在抛错。
+- **`JwksKeyProvider` 构造函数变更**（以 CP0002 抑制登记）。provider 现在接收 `IHttpClientFactory`，仅在缓存 miss 时创建命名 JWKS 客户端。此前 singleton 捕获单个 `HttpClient` 会把 factory handler 链钉死，使 DNS/连接轮换失效。经 `AddPubSoftDualJwtAuthentication` 的 DI 注册不受影响；直接构造须改传 factory。
+
+
+### 修复
+- **空权限要求在构造期失败。** `RequirePermissionAttribute` 拒绝 `PermissionFlags.None` 与未定义 flag 位，不再构造出 vacuous pass 或永不可授权的要求。
+- **EF denylist 契约与幂等行为对齐。** 同一 token id 的重复吊销明确为 upsert，与 memory/Redis 实现一致——吊销已经成功后的重试不再失败。
+
 ### 变更
 - **`AddPubSoftRequestSaveChanges` 现在自行挂载中间件。** 单次注册经 `IStartupFilter` 同时接好服务与管线——`Configure` 里忘记 `Use*` 不再静默失效。`UsePubSoftRequestSaveChanges` 保留为显式排序路径；两条路径都挂是安全的——每请求只执行一次。
 

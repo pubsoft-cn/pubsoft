@@ -57,7 +57,7 @@ app.UseAuthorization();
 - `JwksUri` 必须是绝对 https URI；loopback 主机允许用于开发，其他明文端点须 `AllowInsecureJwksUri = true`。`CacheMinutes` 必须为正。两者在注册期校验，非法即启动失败。
 - 已解析 key 的有效期跟随 JWKS 集合的 `CacheMinutes` TTL——缓存集合过期后，JWKS 中已消失的 `kid` 签发的 token 会被拒绝。空 JWKS 响应同样按 TTL 缓存——移除响应保持生效，且空集合不会逐 token 回源。
 - `AuthServer:` 的 `Audience` 可选——配置后 scheme 校验 `aud`；为空则跳过。issuer 为多个 API 签发 token 时应配置。
-- `JwksKeyProvider` 在创建 `JwtBearerOptions` 时经宿主容器解析——singleton、缓存与释放生命周期遵循常规 DI 规则。
+- `JwksKeyProvider` 在创建 `JwtBearerOptions` 时经宿主容器解析。它持有 `IHttpClientFactory` 而非被 singleton 固定的单个 `HttpClient`，仅在缓存 miss 时创建命名 `JwksKeyProvider` 客户端——DNS/handler 轮换遵循 factory 生命周期。
 
 ## 托管 JWKS 端点
 

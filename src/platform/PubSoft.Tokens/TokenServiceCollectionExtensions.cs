@@ -23,7 +23,11 @@ public static class TokenServiceCollectionExtensions
             .ValidateOnStart();
         services.AddOptions<TokenHandlerOptions>()
             .Configure(options => configureHandler?.Invoke(options));
-        services.AddHttpClient(HttpTokenProvider.HttpClientName);
+        services.AddHttpClient(HttpTokenProvider.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false
+            });
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.TryAddSingleton<ITokenProvider, HttpTokenProvider>();
         return services;

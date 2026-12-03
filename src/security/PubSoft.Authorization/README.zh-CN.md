@@ -39,7 +39,7 @@ var matches = catalog.GetByApiPath("GET", "/api/users");
 
 注册表校验模块键、非零已知 flag 位、extension 元数据、重复 module/flag 键、路径语法与重复路径，然后快照定义与路由集合。API 模式用 `METHOD /path`；前端与 API 模板接受整段 `:name` 或 `{name}`。查找按段数精确匹配，忽略 HTTP 方法大小写与尾斜杠，字面段按序数比较；query string 与 fragment 不参与查找。
 
-`PermissionModuleRegistry` 聚合模块 provider 并解析显示名/描述。`PermissionModuleAttribute`、`RequirePermissionAttribute`、`RequireCustomPermissionAttribute`、`RequireExtPermissionAttribute`、`PermissionExemptAttribute` 等元数据标注是框架无关的注解——本包不扫描程序集也不执行。
+`PermissionModuleRegistry` 聚合模块 provider 并解析显示名/描述。`PermissionModuleAttribute`、`RequirePermissionAttribute`、`RequireCustomPermissionAttribute`、`RequireExtPermissionAttribute`、`PermissionExemptAttribute` 等元数据标注是框架无关的注解——本包不扫描程序集也不执行。要求类 attribute 在构造期拒绝空 flag 集，避免端点配置错误退化为 vacuous allow。
 
 ## Opt-In Minimal API 强制
 

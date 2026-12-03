@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Cryptography
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Cryptography
@@ -15,7 +15,7 @@ Versioned AEAD encryption with key rotation support — depends only on Microsof
 
 ```csharp
 var ring = new ConfigEncryptionKeyRing(options);  // built-in config-driven keyring — or implement IEncryptionKeyRing over a KMS
-var encryptor = new AesGcmEncryptor(ring, timeProvider);
+var encryptor = new AesGcmEncryptor(ring);
 
 var context = Encoding.UTF8.GetBytes($"{tenantId}:credential:{id}");
 var ciphertext = encryptor.Encrypt(secret, context);   // pubsoft:v1:{keyId}:{nonce}:{data}:{tag}

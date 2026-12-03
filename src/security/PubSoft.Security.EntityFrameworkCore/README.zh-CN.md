@@ -14,7 +14,7 @@ last-reviewed: 2026-11-11
 - refresh consume 路径是单条原子条件 `UPDATE`（同一语句内 `NOT EXISTS` 查吊销表）——跨实例并发消费恰好只有一个胜者，与 `RedisRefreshTokenFamilyStore` 的 Lua 同语义。
 - 吊销族写入标记行；consume 更新在同一语句内复查——吊销永远赢竞态。
 - denylist 只存 token id（哈希）不存原 token；`IsDeniedAsync` 仅匹配未过期条目。
-- fail-closed 边界：token id/hash、subject、reason 在落库前做长度校验；唯一键冲突抛 `InvalidOperationException` 不静默覆盖。
+- fail-closed 边界：token id/hash、subject、reason 在落库前做长度校验；同一 token id 的重复吊销是幂等 upsert，与 memory/Redis store 同语义——吊销重试不会因为“吊销已成功”而失败。
 
 ## 接入
 

@@ -50,7 +50,7 @@ POST body 以 JSON 发送。`TokenPath`/`ExpiryPath` 为点分 JSON 路径；动
 
 需要调用方自身认证的 token 端点（client assertion、注册表特定头）由 `TokenCredential.ConfigureRequest` 覆盖——可选钩子，在 `Headers` 应用后、发送前执行。该钩子需编程设置（配置绑定无法生成委托）；`private_key_jwt` 形态认证在钩子内用 `PubSoft.Authentication.Jwt` 的 `ClientAssertion.Sign` 签发。
 
-宿主须先注册 `ICache` 再解析 token provider。`AddTokenHandler` 的依赖在首个请求才解析——handler 已登记 `StartupCheck`，宿主启用 `AddPubSoftStartupValidation`（`PubSoft.DependencyInjection`）后，`ITokenProvider` 缺失会在启动期即报而非首个请求。缓存键由 credential key 派生，与 URL 或 client 身份无关。每个应用/缓存命名空间用不同的 credential key；更换某 key 代表的身份时，版本化该 key 或移除旧缓存 token。内置刷新 single-flight 为进程内——多实例可能并发调 token 端点；共享缓存不引入分布式锁。
+宿主须先注册 `ICache` 再解析 token provider。`AddTokenHandler` 的依赖在首个请求才解析——handler 已登记 `StartupCheck`，宿主启用 `AddPubSoftStartupValidation`（`PubSoft.DependencyInjection`）后，`ITokenProvider` 缺失会在启动期即报而非首个请求。缓存键由 credential key 派生，与 URL 或 client 身份无关。每个应用/缓存命名空间用不同的 credential key；更换某 key 代表的身份时，版本化该 key 或移除旧缓存 token。每个 provider 进程内单独 single-flight；注册 `IDistributedLock` 后还会协调多实例刷新，见下文。token 客户端默认不跟随重定向，3xx 会 fail-closed 返回，而不会转发携带凭证的请求；宿主替换 primary handler 时必须保留此策略。
 
 已选凭证但取不到非空 token 时，`TokenDelegatingHandler` 抛 `HttpRequestException`、不发出受保护请求；完全未选凭证时原样放行——依赖认证才能工作的端点不要依赖该行为。
 
@@ -76,7 +76,7 @@ handler 使缓存 token 失效并至多重试一次。opt-in 时把请求体缓�
 
 ## 分布式刷新协调
 
-single-flight 刷新默认进程级。容器注册 `IDistributedLock` 后（Redis 缓存包注册 `RedisDistributedLock`），`HttpTokenProvider` 自动升级为跨实例 single-flight：胜出实例抓取，竞争者等待一个抓取周期后读取胜者的缓存写入——共享缓存部署的 token 端点流量不再按实例数放大。等满租约仍无新令牌的竞争者 fail-closed 返回 null，而非重复抓取。无分布式锁时行为不变——仅进程级 single-flight（即此前文档化的多实例噪音取舍）。
+single-flight 刷新默认进程级。容器注册 `IDistributedLock` 后（Redis 缓存包注册 `RedisDistributedLock`），`HttpTokenProvider` 会跨实例协调刷新：胜出实例持锁直到端点抓取与缓存写入完成，竞争者随后读取胜者写入的缓存。等满租约仍无新令牌的竞争者 fail-closed 返回 null，而非重复抓取。未注册分布式锁时，各进程独立刷新。
 
 ## Public API surface
 
@@ -91,7 +91,7 @@ dotnet test tests/PubSoft.Core.Tests/PubSoft.Core.Tests.csproj -c Release --filt
 bash scripts/verify-package-consumer.sh
 ```
 
-测试覆盖 token 缓存、动态过期、单进程并发刷新、端点超时/取消、缺 token fail-closed、端点异常日志脱敏与请求级 401 opt-in。不验证生产 secret manager、共享缓存隔离、分布式刷新协调或端点幂等。
+测试覆盖 token 缓存、动态过期、单进程并发刷新、进程内分布式锁协调多 provider、拒绝重定向、端点超时/取消、缺 token fail-closed、端点异常日志脱敏与请求级 401 opt-in。不验证生产 secret manager、共享缓存隔离、真实 Redis/多进程锁行为或端点幂等。
 
 ## 自签机器令牌
 

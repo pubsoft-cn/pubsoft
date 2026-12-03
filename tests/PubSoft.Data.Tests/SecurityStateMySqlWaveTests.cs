@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using MySql.Data.MySqlClient;
 using PubSoft.Core;
+using PubSoft.Core.Tests;
 using PubSoft.Security;
 using PubSoft.Security.EntityFrameworkCore;
 using Xunit;
@@ -30,27 +30,43 @@ public sealed class SecurityStateMySqlWaveTests
         }
     }
 
-    private static async Task<(ServiceProvider Provider, string Schema)> CreateProviderAsync()
+    private sealed class SecurityProviderFixture(
+        IsolatedMySqlDatabase database,
+        ServiceProvider provider) : IAsyncDisposable
     {
-        var configured = Environment.GetEnvironmentVariable("PUBSOFT_MYSQL")
-            ?? throw new InvalidOperationException("PUBSOFT_MYSQL is required.");
-        var schema = $"pubsoft_sec_{Guid.NewGuid():N}";
-        var admin = new MySqlConnectionStringBuilder(configured) { Database = string.Empty };
-        await using (var connection = new MySqlConnection(admin.ConnectionString))
-        {
-            await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = $"CREATE DATABASE `{schema}` CHARACTER SET utf8mb4";
-            await command.ExecuteNonQueryAsync();
-        }
+        public ServiceProvider Provider { get; } = provider;
 
-        var connectionString = new MySqlConnectionStringBuilder(configured) { Database = schema }.ConnectionString;
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await Provider.DisposeAsync();
+            }
+            finally
+            {
+                await database.DisposeAsync();
+            }
+        }
+    }
+
+    private static async Task<SecurityProviderFixture> CreateProviderAsync()
+    {
+        var database = await IsolatedMySqlDatabase.CreateAsync();
         var services = new ServiceCollection();
-        services.AddDbContext<SecurityDbContext>(builder => builder.UseMySQL(connectionString));
+        services.AddDbContext<SecurityDbContext>(builder => builder.UseMySQL(database.ConnectionString));
         var provider = services.BuildServiceProvider();
-        using (var scope = provider.CreateScope())
+        var fixture = new SecurityProviderFixture(database, provider);
+        try
+        {
+            using var scope = provider.CreateScope();
             await scope.ServiceProvider.GetRequiredService<SecurityDbContext>().Database.EnsureCreatedAsync();
-        return (provider, schema);
+            return fixture;
+        }
+        catch
+        {
+            await fixture.DisposeAsync();
+            throw;
+        }
     }
 
     private static EfCoreRefreshTokenFamilyStore<SecurityDbContext> FamilyStore(ServiceProvider provider)
@@ -62,7 +78,8 @@ public sealed class SecurityStateMySqlWaveTests
     [MySqlFact]
     public async Task RotateThenReuseRevokesFamily()
     {
-        await using var provider = (await CreateProviderAsync()).Provider;
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
         var service = new RefreshTokenFamilyService(FamilyStore(provider), new RefreshTokenFamilyOptions { TokenLifetime = TimeSpan.FromMinutes(10) });
 
         var issue = await service.IssueAsync("subject-mysql");
@@ -77,7 +94,8 @@ public sealed class SecurityStateMySqlWaveTests
     [MySqlFact]
     public async Task ConcurrentConsumesResolveToSingleWinner()
     {
-        await using var provider = (await CreateProviderAsync()).Provider;
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
         var store = FamilyStore(provider);
         var service = new RefreshTokenFamilyService(store);
         var issue = await service.IssueAsync("subject-race");
@@ -91,7 +109,8 @@ public sealed class SecurityStateMySqlWaveTests
     [MySqlFact]
     public async Task RevokeSubjectKillsAllFamilies()
     {
-        await using var provider = (await CreateProviderAsync()).Provider;
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
         var service = new RefreshTokenFamilyService(FamilyStore(provider));
         var a = await service.IssueAsync("subject-all");
         var b = await service.IssueAsync("subject-all");
@@ -106,7 +125,8 @@ public sealed class SecurityStateMySqlWaveTests
     [MySqlFact]
     public async Task DenylistPersistsAcrossStoreInstances()
     {
-        await using var provider = (await CreateProviderAsync()).Provider;
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
         var id = TokenDenyIds.ForToken("restart-sensitive-token");
         await Denylist(provider).DenyAsync(new TokenDenyEntry(id, "subject-1", DateTimeOffset.UtcNow + TimeSpan.FromMinutes(30), "logout"));
 
@@ -116,9 +136,24 @@ public sealed class SecurityStateMySqlWaveTests
     }
 
     [MySqlFact]
+    public async Task RepeatedDenySameTokenIdIsIdempotentUpsert()
+    {
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
+        var id = TokenDenyIds.ForToken("retry-denied-token");
+        var denylist = Denylist(provider);
+
+        await denylist.DenyAsync(new TokenDenyEntry(id, "subject-1", DateTimeOffset.UtcNow + TimeSpan.FromMinutes(30), "logout"));
+        await denylist.DenyAsync(new TokenDenyEntry(id, "subject-1", DateTimeOffset.UtcNow + TimeSpan.FromMinutes(30), "retry"));
+
+        Assert.True(await denylist.IsDeniedAsync(id));
+    }
+
+    [MySqlFact]
     public async Task DenylistEntryStopsMatchingAfterExpiry()
     {
-        await using var provider = (await CreateProviderAsync()).Provider;
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
         var id = TokenDenyIds.ForToken("expiring-token");
         var denylist = Denylist(provider);
         await denylist.DenyAsync(new TokenDenyEntry(id, null, DateTimeOffset.UtcNow + TimeSpan.FromSeconds(2), null));
@@ -130,7 +165,8 @@ public sealed class SecurityStateMySqlWaveTests
     [MySqlFact]
     public async Task PruneExpiredDeletesDeadRows()
     {
-        await using var provider = (await CreateProviderAsync()).Provider;
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
         var store = FamilyStore(provider);
         var denylist = Denylist(provider);
         var service = new RefreshTokenFamilyService(store, new RefreshTokenFamilyOptions { TokenLifetime = TimeSpan.FromMilliseconds(500) });

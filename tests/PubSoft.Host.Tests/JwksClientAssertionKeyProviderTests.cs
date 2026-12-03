@@ -195,12 +195,12 @@ public sealed class JwksClientAssertionKeyProviderTests
     }
 
     [Fact]
-    public async Task JwksDocumentExceedingKeyCapFailsClosedBeforeParsing()
+    public async Task JwksDocumentExceedingKeyCapFailsClosedBeforeRsaValidation()
     {
         // Audit finding: MaxCacheEntries bounds client-id entries, but a single JWKS
         // document could claim unlimited keys - each parsed with RSA validation CPU
-        // and all held under one cache entry. Documents over the cap are rejected as
-        // a miss before any key is parsed.
+        // and all held under one cache entry. Documents over the cap are rejected before
+        // importing or validating RSA material.
         using var signer = JwtSigning.CreateRsaKey("kid-1");
         var p = signer.Rsa.ExportParameters(false);
         var keys = string.Join(",", Enumerable.Range(0, 5).Select(i =>
@@ -222,6 +222,28 @@ public sealed class JwksClientAssertionKeyProviderTests
             }));
     }
 
+    [Fact]
+    public async Task JwksDocumentExceedingByteCapFailsClosedBeforeParsing()
+    {
+        using var signer = JwtSigning.CreateRsaKey("kid-1");
+        const int maxBytes = 1024;
+        var jwks = Jwks(signer);
+        Assert.True(jwks.Length < maxBytes);
+        var oversized = jwks + new string(' ', maxBytes - jwks.Length + 1);
+        var provider = new JwksClientAssertionKeyProvider(new JwksClientAssertionKeyOptions
+        {
+            FetchJwks = (_, _) => Task.FromResult<string?>(oversized),
+            MaxDocumentBytes = maxBytes,
+        });
+
+        Assert.Null(await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection()
+            .AddPubSoftJwksClientAssertionKeyProvider(o =>
+            {
+                o.FetchJwks = (_, _) => Task.FromResult<string?>(null);
+                o.MaxDocumentBytes = 0;
+            }));
+    }
     private static JwksClientAssertionKeyProvider Provider(Func<string, Task<string?>> fetch)
         => new(new JwksClientAssertionKeyOptions { FetchJwks = (clientId, _) => fetch(clientId) });
 

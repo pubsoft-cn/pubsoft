@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
 namespace PubSoft.Authentication.Jwt;
@@ -94,7 +95,7 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
             try
             {
                 var jwks = await _options.FetchJwks!(clientId, cancellationToken).ConfigureAwait(false);
-                keys = Parse(jwks, _options.MaxKeysPerDocument);
+                keys = Parse(jwks, _options.MaxKeysPerDocument, _options.MaxDocumentBytes);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -145,9 +146,14 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
         return oldest;
     }
 
-    private static IReadOnlyList<KeySnapshot>? Parse(string? jwksJson, int maxKeysPerDocument)
+    private static IReadOnlyList<KeySnapshot>? Parse(
+        string? jwksJson,
+        int maxKeysPerDocument,
+        int maxDocumentBytes)
     {
         if (string.IsNullOrWhiteSpace(jwksJson))
+            return null;
+        if (Encoding.UTF8.GetByteCount(jwksJson) > maxDocumentBytes)
             return null;
 
         JsonWebKeySet set;
@@ -160,9 +166,8 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
             return null;
         }
 
-        // Key-count cap applies before parsing a single JWK: an oversized document is
-        // anomalous enough to fail closed (legitimate client-assertion JWKS documents
-        // carry a handful of keys), and skipping it bounds both parse CPU and memory.
+        // The byte cap above bounds JSON parsing; this count cap avoids RSA validation
+        // work and cache occupancy for documents with too many JWKs.
         if (set.Keys.Count > maxKeysPerDocument)
             return null;
 

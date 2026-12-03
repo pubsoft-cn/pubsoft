@@ -14,7 +14,7 @@ Restart-durable `IRefreshTokenFamilyStore` and `ITokenDenylist` implementations 
 - The refresh consume path is one atomic conditional `UPDATE` (single statement with `NOT EXISTS` on the revocation table), so concurrent consumes across instances resolve to exactly one winner — the same guarantee `RedisRefreshTokenFamilyStore` gives via Lua.
 - Revoking a family writes a marker row; the consume update re-checks it in the same statement, so revocation wins the race.
 - The denylist stores token ids (hashes), not raw tokens; `IsDeniedAsync` only matches unexpired entries.
-- Fail-closed bounds: token ids/hashes, subjects, and reasons are length-checked before touching the database; duplicate inserts surface as `InvalidOperationException`, not silent overwrite.
+- Fail-closed bounds: token ids/hashes, subjects, and reasons are length-checked before touching the database; repeated denies for the same token id are an idempotent upsert, matching the memory and Redis stores; revocation retries never fail just because revocation already won.
 
 ## Setup
 

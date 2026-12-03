@@ -6,12 +6,12 @@ namespace PubSoft.Cryptography;
 /// <summary>
 /// AES-256-GCM encryptor for at-rest sensitive data (e.g. client JWT signing keys).
 /// <para>The master key is injected from environment variables / a secrets manager and never leaves the service process.</para>
-/// <para>Format: base64(iv) + ":" + base64(ciphertext+tag)</para>
+/// <para>Format: base64(iv || tag || ciphertext)</para>
 /// </summary>
 public static class AesEncryptor
 {
 
-    /// <summary>Encrypts plaintext, returns base64(iv):base64(ciphertext+tag).</summary>
+    /// <summary>Encrypts plaintext and returns base64(iv || tag || ciphertext).</summary>
     public static string Encrypt(string plaintext, string masterKey)
     {
         if (string.IsNullOrEmpty(plaintext)) return "";
@@ -36,7 +36,7 @@ public static class AesEncryptor
         return Convert.ToBase64String(combined);
     }
 
-    /// <summary>Decrypts base64(iv):base64(ciphertext+tag), returns plaintext.</summary>
+    /// <summary>Decrypts base64(iv || tag || ciphertext) and returns plaintext.</summary>
     public static string Decrypt(string encrypted, string masterKey)
     {
         if (string.IsNullOrEmpty(encrypted)) return "";

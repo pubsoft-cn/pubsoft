@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.#ctor(Microsoft.Extensions.Options.IOptions{PubSoft.Authentication.Jwt.AspNetCore.JwksOptions},Microsoft.Extensions.Caching.Memory.IMemoryCache,Microsoft.Extensions.Logging.ILogger{PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider},System.Net.Http.HttpClient)</Target>
+    <Left>lib/net10.0/PubSoft.Authentication.Jwt.AspNetCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.Authentication.Jwt.AspNetCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

@@ -175,6 +175,26 @@ public sealed class DualJwtWaveTests
     }
 
     [Fact]
+    public async Task KeyProviderCreatesNamedClientPerJwksFetch()
+    {
+        var handler = new SwapHandler(JwksJson("key1"));
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var factory = new TestHttpClientFactory(handler);
+        var provider = new JwksKeyProvider(
+            Options.Create(new JwksOptions { Issuer = Issuer, JwksUri = "https://id.test/jwks.json" }),
+            cache,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
+            factory);
+
+        Assert.NotNull(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        cache.Remove("jwks_keys");
+        Assert.NotNull(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+
+        Assert.Equal(2, factory.CreateCount);
+        Assert.All(factory.Names, name => Assert.Equal(nameof(JwksKeyProvider), name));
+    }
+
+    [Fact]
     public async Task EmptyJwksSetIsCachedForTheTtl()
     {
         var handler = new SwapHandler("{\"keys\":[]}");
@@ -212,7 +232,20 @@ public sealed class DualJwtWaveTests
             Options.Create(new JwksOptions { Issuer = Issuer, JwksUri = "https://id.test/jwks.json" }),
             cache,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
-            new HttpClient(handler));
+            new TestHttpClientFactory(handler));
+
+    private class TestHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public int CreateCount { get; private set; }
+        public List<string> Names { get; } = [];
+
+        public HttpClient CreateClient(string name)
+        {
+            CreateCount++;
+            Names.Add(name);
+            return new HttpClient(handler, disposeHandler: false);
+        }
+    }
 
     private static string JwksJson(params string[] keyIds)
     {

@@ -5,6 +5,16 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ## [Unreleased]
 
+### Breaking
+- **Symmetric JWT keys are Base64-encoded key material.** `JwtSigning.ImportSymmetricKey(keyId, string)` documented itself as both 'from text' and 'base64'; it consumed the string as raw UTF8 text, so the 256-bit floor measured characters rather than key entropy. The string overload now decodes Base64 and measures the decoded key bytes (32-128, per RFC 2104 section 3 the minimum is the hash output length). Hosts with legacy text keys must re-encode: `Convert.ToBase64String(Encoding.UTF8.GetBytes(text))` - note this changes the effective key bytes, so previously issued tokens will not validate; rotate keys when upgrading.
+- **Alipay response signature verification is mandatory and fails closed.** Verification used to be skipped whenever the response lacked a `sign` field or the channel had no `PlatformPublicKeyPem` configured - a stripping attack or configuration omission silently produced an unverified payment flow. Missing platform key (`NO_PLATFORM_KEY`) and missing signature (`SIGN_MISSING`) now throw.
+- **`JwksKeyProvider` constructor changed** (suppressed as CP0002). The provider now receives `IHttpClientFactory` and creates the named JWKS client only on cache misses. A singleton-captured `HttpClient` pinned the factory handler chain and defeated DNS/connection rotation. DI registration through `AddPubSoftDualJwtAuthentication` is unaffected; direct constructions must pass the factory.
+
+
+### Fixed
+- **Empty permission requirements fail at construction.** `RequirePermissionAttribute` rejects `PermissionFlags.None` and undefined flag bits instead of creating a requirement that either passes vacuously or can never be granted.
+- **EF denylist contract matches its idempotent behavior.** Repeated revocation of the same token id is documented as an upsert, consistent with the memory and Redis implementations; revocation retries do not fail after revocation has already won.
+
 ### Changed
 - **`AddPubSoftRequestSaveChanges` now mounts the middleware itself.** A single registration wires both service and pipeline through an `IStartupFilter`, so the feature can no longer be forgotten in `Configure` and silently no-op. `UsePubSoftRequestSaveChanges` remains for explicit ordering; mounting through both paths is safe - the middleware runs once per request.
 

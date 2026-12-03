@@ -46,4 +46,54 @@ public sealed class AlipayOAuthWaveTests
     public async Task ResolveConfigThrowsOnMissingConfig()
         => await Assert.ThrowsAsync<InvalidOperationException>(() =>
             P(null).ExchangeCodeAsync("no-cfg", "code", ct: TestContext.Current.CancellationToken));
+
+    private sealed class Http2(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+    }
+
+    private static (string privateKeyPem, string publicKeyBase64) GenerateRsa2Pair()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var pem = rsa.ExportPkcs8PrivateKeyPem();
+        return (pem, System.Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo()));
+    }
+
+    private static AlipayOAuthProvider P2(HttpMessageHandler http, string? platformKey)
+    {
+        var (privateKeyPem, generatedPublic) = GenerateRsa2Pair();
+        var extra = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string?>
+        { ["PrivateKeyPem"] = privateKeyPem, ["PlatformPublicKeyPem"] = platformKey });
+        return new AlipayOAuthProvider(
+            new Cfg(new OAuthChannelConfig { AppId = "a1", ExtraJson = extra }),
+            new HttpClient(http));
+    }
+
+    [Fact]
+    public async Task ExchangeFailsClosedWhenPlatformKeyMissing()
+    {
+        // Regression: verification used to be skipped silently when the platform key was
+        // absent - an unverified payment flow by configuration omission. Must fail closed.
+        var body = """{"alipay_system_oauth_token_response":{"code":"10000","msg":"Success","access_token":"at"},"sign":"x"}""";
+        var r = await P2(new Http2(body), platformKey: null)
+            .ExchangeCodeAsync("a1", "code", ct: TestContext.Current.CancellationToken);
+        Assert.False(r.Success);
+        Assert.Contains("platform public key", r.Message ?? "");
+    }
+
+    [Fact]
+    public async Task ExchangeFailsClosedWhenSignMissing()
+    {
+        // Regression: a response with the sign field stripped used to pass unverified.
+        // Signed responses are mandatory - absence is tampering evidence, not a skip case.
+        var (_, publicKey) = GenerateRsa2Pair();
+        var body = """{"alipay_system_oauth_token_response":{"code":"10000","msg":"Success","access_token":"at"}}""";
+        var r = await P2(new Http2(body), publicKey)
+            .ExchangeCodeAsync("a1", "code", ct: TestContext.Current.CancellationToken);
+        Assert.False(r.Success);
+        Assert.Contains("carries no signature", r.Message ?? "");
+    }
 }
+

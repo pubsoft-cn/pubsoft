@@ -14,7 +14,7 @@ public sealed class CidClientKeyWaveTests
 {
     private sealed class FakeClientKeys : IClientSigningKeyProvider
     {
-        private readonly SymmetricSigningKeyMaterial _key = JwtSigning.ImportSymmetricKey("k-c1", new string('c', 48));
+        private readonly SymmetricSigningKeyMaterial _key = JwtSigning.ImportSymmetricKey("k-c1", System.Convert.ToBase64String(System.Linq.Enumerable.Repeat((byte)'c', 32).ToArray()));
         public ValueTask<SymmetricSigningKeyMaterial?> GetSigningKeyAsync(string clientId, CancellationToken ct = default)
             => new(clientId == "client-1" ? _key : null);
     }
@@ -31,7 +31,7 @@ public sealed class CidClientKeyWaveTests
             {
                 ["Jwt:Issuer"] = "iss",
                 ["Jwt:Audience"] = "aud",
-                ["Jwt:SecretKey"] = new string('k', 48)
+                ["Jwt:SecretKey"] = System.Convert.ToBase64String(System.Linq.Enumerable.Repeat((byte)'k', 32).ToArray())
             }).Build());
         return services.BuildServiceProvider();
     }

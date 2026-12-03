@@ -13,16 +13,16 @@ public sealed class JwksKeyProvider
     private readonly JwksOptions _options;
     private readonly IMemoryCache _cache;
     private readonly ILogger<JwksKeyProvider> _logger;
-    private readonly HttpClient _httpClient;
+    private readonly IHttpClientFactory _httpClientFactory;
 
     /// <summary>Creates the provider.</summary>
     public JwksKeyProvider(IOptions<JwksOptions> options, IMemoryCache cache,
-        ILogger<JwksKeyProvider> logger, HttpClient httpClient)
+        ILogger<JwksKeyProvider> logger, IHttpClientFactory httpClientFactory)
     {
         _options = options.Value;
         _cache = cache;
         _logger = logger;
-        _httpClient = httpClient;
+        _httpClientFactory = httpClientFactory;
     }
 
     /// <summary>Finds a key by id inside the cached JWKS; null when absent.</summary>
@@ -45,7 +45,8 @@ public sealed class JwksKeyProvider
             return cached;
         try
         {
-            var set = await _httpClient.GetFromJsonAsync<JsonWebKeySet>(NormalizeUri(_options.JwksUri), ct).ConfigureAwait(false);
+            var httpClient = _httpClientFactory.CreateClient(nameof(JwksKeyProvider));
+            var set = await httpClient.GetFromJsonAsync<JsonWebKeySet>(NormalizeUri(_options.JwksUri), ct).ConfigureAwait(false);
             var keys = set?.GetSigningKeys()?.ToArray() ?? Array.Empty<SecurityKey>();
             // Empty sets are cached too - a key-removal response must hold for the
             // TTL, and caching avoids refetching once per token while JWKS is empty.

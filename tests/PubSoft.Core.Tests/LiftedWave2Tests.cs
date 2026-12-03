@@ -173,6 +173,11 @@ public sealed class LiftedWave2Tests
             { Content = new StringContent(json) });
     }
 
+    private sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
     [Fact]
     public async Task JwksKeyProviderResolvesKnownKidAndMissesUnknown()
     {
@@ -186,7 +191,7 @@ public sealed class LiftedWave2Tests
             Options.Create(new PubSoft.Authentication.Jwt.AspNetCore.JwksOptions { JwksUri = "https://id.test/jwks.json" }),
             new MemoryCache(new MemoryCacheOptions()),
             NullLogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider>.Instance,
-            new HttpClient(new StubHttp(json)));
+            new StubHttpClientFactory(new StubHttp(json)));
 
         Assert.NotNull(await provider.ResolveSigningKeyAsync("k1", TestContext.Current.CancellationToken));
         Assert.Null(await provider.ResolveSigningKeyAsync("missing", TestContext.Current.CancellationToken));

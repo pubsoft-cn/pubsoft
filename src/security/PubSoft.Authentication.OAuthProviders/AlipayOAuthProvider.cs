@@ -329,14 +329,22 @@ public sealed partial class AlipayOAuthProvider : OAuthProviderBase
             throw new AlipayOAuthException("UNKNOWN_RESPONSE", respText);
         }
 
-        // Response signature verification (guards against tampering).
+        // Response signature verification is mandatory, not best-effort: Alipay gateway
+        // responses are always signed, so a missing sign field is a tampered or malformed
+        // response, and a missing platform key means the channel cannot authenticate
+        // responses at all. Both fail closed - skipping verification silently would turn
+        // any stripping attack or configuration omission into an unverified payment flow.
+        var platformKey = platformPublicKeyPem ?? throw new AlipayOAuthException(
+            "NO_PLATFORM_KEY",
+            "Alipay channel has no platform public key (ExtraJson.PlatformPublicKeyPem) - response signature verification is mandatory");
         var sign = root.TryGetProperty("sign", out var signEl) ? signEl.GetString() : null;
-        if (!string.IsNullOrEmpty(sign) && !string.IsNullOrEmpty(platformPublicKeyPem))
-        {
-            var bizRespRaw = ExtractResponseRaw(respText, responseKey) ?? bizResp.GetRawText();
-            if (!VerifyWithRsa2(bizRespRaw, sign, platformPublicKeyPem, encoding))
-                throw new AlipayOAuthException("SIGN_VERIFY_FAILED", "Alipay response signature verification failed (possible tampering)");
-        }
+        if (string.IsNullOrEmpty(sign))
+            throw new AlipayOAuthException(
+                "SIGN_MISSING",
+                "Alipay response carries no signature - signed responses are mandatory");
+        var bizRespRaw = ExtractResponseRaw(respText, responseKey) ?? bizResp.GetRawText();
+        if (!VerifyWithRsa2(bizRespRaw, sign, platformKey, encoding))
+            throw new AlipayOAuthException("SIGN_VERIFY_FAILED", "Alipay response signature verification failed (possible tampering)");
 
         if (bizResp.TryGetProperty("code", out var codeEl) && !string.Equals(codeEl.GetString(), "10000", System.StringComparison.Ordinal))
         {

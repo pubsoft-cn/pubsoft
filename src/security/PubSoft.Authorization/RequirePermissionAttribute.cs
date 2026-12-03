@@ -11,9 +11,14 @@ public sealed class RequirePermissionAttribute(string moduleKey, PermissionFlags
         : moduleKey;
 
     /// <summary>The required flag bits.</summary>
-    public PermissionFlags Flags { get; } = flags;
+    public PermissionFlags Flags { get; } = ValidateFlags(flags);
     /// <summary>Client code the requirement applies to.</summary>
     public string ClientCode { get; } = ValidateClientCode(clientCode);
+
+    private static PermissionFlags ValidateFlags(PermissionFlags value)
+        => value != PermissionFlags.None && (value & ~PermissionFlags.All) == 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Required permission flags must contain only defined, non-zero bits.");
 
     private static string ValidateClientCode(string value)
     {

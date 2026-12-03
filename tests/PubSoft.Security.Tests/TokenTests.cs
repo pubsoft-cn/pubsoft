@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -551,6 +553,64 @@ public sealed class TokenTests
 
         Assert.All(tokens, token => Assert.Equal("tok", token));
         Assert.Equal(1, fetches);
+    }
+
+    [Fact]
+    public async Task ProviderDoesNotForwardCredentialRequestToRedirectTarget()
+    {
+        using var endpointListener = new TcpListener(IPAddress.Loopback, 0);
+        endpointListener.Start();
+        var endpointPort = ((IPEndPoint)endpointListener.LocalEndpoint).Port;
+
+        using var targetListener = new TcpListener(IPAddress.Loopback, 0);
+        targetListener.Start();
+        var targetPort = ((IPEndPoint)targetListener.LocalEndpoint).Port;
+
+        var endpointTask = Task.Run(async () =>
+        {
+            using var client = await endpointListener.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
+            var stream = client.GetStream();
+            var request = new byte[8192];
+            _ = await stream.ReadAtLeastAsync(request.AsMemory(), 1, throwOnEndOfStream: false, TestContext.Current.CancellationToken);
+            var response = Encoding.ASCII.GetBytes(
+                $"HTTP/1.1 307 Temporary Redirect\r\nLocation: http://127.0.0.1:{targetPort}/capture\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(response, TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken);
+
+        using var targetTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        targetTimeout.CancelAfter(TimeSpan.FromSeconds(1));
+        var targetRequestTask = Task.Run(async () =>
+        {
+            try
+            {
+                return await targetListener.AcceptTcpClientAsync(targetTimeout.Token);
+            }
+            catch (OperationCanceledException) when (targetTimeout.IsCancellationRequested)
+            {
+                return null;
+            }
+        }, TestContext.Current.CancellationToken);
+
+        var services = new ServiceCollection();
+        services.AddPubSoftMemoryCache();
+        services.AddPubSoftTokens(options => options.Credentials["primary"] = new TokenCredential
+        {
+            Url = $"http://127.0.0.1:{endpointPort}/token",
+            Method = "POST",
+            Body = "{\"client_secret\":\"must-not-forward\"}",
+            Headers = new Dictionary<string, string> { ["X-Client-Assertion"] = "must-not-forward" },
+            TokenPath = "token",
+            Timeout = TimeSpan.FromSeconds(2)
+        });
+        using var serviceProvider = services.BuildServiceProvider();
+        var tokenProvider = serviceProvider.GetRequiredService<ITokenProvider>();
+
+        var token = await tokenProvider.GetTokenAsync("primary", TestContext.Current.CancellationToken);
+        await endpointTask;
+        using var forwardedRequest = await targetRequestTask;
+
+        Assert.Null(token);
+        Assert.Null(forwardedRequest);
     }
 
     private sealed class AsyncSlowHandler(Action onFetch) : HttpMessageHandler

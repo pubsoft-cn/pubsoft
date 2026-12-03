@@ -63,10 +63,17 @@ public sealed class MachineTokenOptions
     {
         if (string.IsNullOrWhiteSpace(key))
             return false;
-        // Match JwtSigning.ImportSymmetricKey(keyId, string) semantics: both signer and
-        // verifier consume the string as UTF8 bytes, so validation must measure the same
-        // unit - a base64 decode check rejects keys the signer can actually use.
-        var length = System.Text.Encoding.UTF8.GetByteCount(key);
-        return length is >= 32 and <= 128;
+        // Match JwtSigning.ImportSymmetricKey(keyId, string) semantics: the string is
+        // Base64-encoded key material, so validation decodes and measures the key bytes
+        // HMAC actually consumes - 256 bits minimum per RFC 2104 section 3.
+        try
+        {
+            var length = System.Convert.FromBase64String(key).Length;
+            return length is >= 32 and <= 128;
+        }
+        catch (System.FormatException)
+        {
+            return false;
+        }
     }
 }

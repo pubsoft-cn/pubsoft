@@ -32,10 +32,15 @@ public sealed class JwksClientAssertionKeyOptions
 
     /// <summary>
     /// Maximum number of JWKs accepted from a single fetched JWKS document (default 64).
-    /// A document claiming more keys is rejected as a miss before any key is parsed:
-    /// an oversized document burns parse CPU and could crowd an entire cache entry.
+    /// A document claiming more keys is rejected before RSA key validation and import.
     /// </summary>
     public int MaxKeysPerDocument { get; set; } = 64;
+
+    /// <summary>
+    /// Maximum UTF-8 byte length accepted for one fetched JWKS document (default 256 KiB).
+    /// Oversized input is rejected before JSON parsing.
+    /// </summary>
+    public int MaxDocumentBytes { get; set; } = 256 * 1024;
 
     internal void Validate()
     {
@@ -48,5 +53,7 @@ public sealed class JwksClientAssertionKeyOptions
             throw new ArgumentOutOfRangeException(nameof(MaxCacheEntries), "MaxCacheEntries must be positive.");
         if (MaxKeysPerDocument <= 0)
             throw new ArgumentOutOfRangeException(nameof(MaxKeysPerDocument), "MaxKeysPerDocument must be positive.");
+        if (MaxDocumentBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(MaxDocumentBytes), "MaxDocumentBytes must be positive.");
     }
 }

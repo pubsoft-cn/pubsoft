@@ -2,7 +2,7 @@
 purpose: PubSoft.Cryptography 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Cryptography
@@ -15,7 +15,7 @@ last-reviewed: 2026-10-13
 
 ```csharp
 var ring = new MyKeyRing();                      // 宿主实现 IEncryptionKeyRing
-var encryptor = new AesGcmEncryptor(ring, timeProvider);
+var encryptor = new AesGcmEncryptor(ring);
 
 var context = Encoding.UTF8.GetBytes($"{tenantId}:credential:{id}");
 var ciphertext = encryptor.Encrypt(secret, context);   // pubsoft:v1:{keyId}:{nonce}:{data}:{tag}

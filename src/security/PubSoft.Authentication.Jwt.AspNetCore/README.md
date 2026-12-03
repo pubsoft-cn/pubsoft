@@ -57,7 +57,7 @@ Two key-source families, mutually exclusive per scheme: **asymmetric** (static J
 - `JwksUri` must be an absolute https URI; loopback hosts are permitted for development, other plaintext endpoints require `AllowInsecureJwksUri = true`. `CacheMinutes` must be positive. Both are validated at registration and fail startup.
 - Resolved keys live only for the JWKS set's `CacheMinutes` TTL — once the cached set expires and a `kid` is absent from JWKS, tokens signed by it are rejected. An empty JWKS response is cached for the TTL too, so removal responses hold and empty sets are not refetched per token.
 - `Audience` is optional on `AuthServer:` — when set, the scheme validates `aud`; when empty it is skipped. Configure it whenever the issuer mints tokens for more than one API.
-- `JwksKeyProvider` resolves through the host container when `JwtBearerOptions` are created — singleton, cache and disposal lifetimes follow normal DI rules.
+- `JwksKeyProvider` resolves through the host container when `JwtBearerOptions` are created. It keeps `IHttpClientFactory` rather than a singleton-captured `HttpClient` and creates the named `JwksKeyProvider` client only on cache misses, so DNS/handler rotation follows the factory lifetime.
 
 ## Hosted JWKS Endpoint
 

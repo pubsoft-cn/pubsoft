@@ -167,7 +167,7 @@ public sealed class SymmetricJwtSigningTests
     public void SymmetricValidationRejectsTokenSignedByDifferentKey()
     {
         using var signer = JwtSigning.CreateSymmetricKey("sym-a");
-        using var verifier = JwtSigning.ImportSymmetricKey("sym-a", new string('b', 40));
+        using var verifier = JwtSigning.ImportSymmetricKey("sym-a", System.Convert.ToBase64String(System.Linq.Enumerable.Repeat((byte)'b', 32).ToArray()));
         var token = JwtSigning.CreateAccessToken(signer, "issuer", "api", new Dictionary<string, string>(), TimeSpan.FromMinutes(5));
 
         Assert.ThrowsAny<SecurityTokenException>(() => JwtSigning.ValidateAccessToken(token, "issuer", "api", verifier));
@@ -177,7 +177,7 @@ public sealed class SymmetricJwtSigningTests
     public void SymmetricKeyCollectionResolvesByKeyId()
     {
         using var signing = JwtSigning.CreateSymmetricKey("sym-live");
-        using var other = JwtSigning.ImportSymmetricKey("sym-other", new string('c', 40));
+        using var other = JwtSigning.ImportSymmetricKey("sym-other", System.Convert.ToBase64String(System.Linq.Enumerable.Repeat((byte)'c', 32).ToArray()));
         using var verifier = JwtSigning.ImportSymmetricKey("sym-live", new byte[32]);
         // verifier must share the same bytes as signing — rebuild from the same material
         var token = JwtSigning.CreateAccessToken(signing, "issuer", "api", new Dictionary<string, string>(), TimeSpan.FromMinutes(5));

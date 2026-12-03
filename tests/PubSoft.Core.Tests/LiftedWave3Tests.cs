@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,13 +23,13 @@ public sealed class LiftedWave3Tests
         {
             Issuer = "i",
             Audience = "a",
-            SigningKey = "unit-test-signing-key-not-a-real-secret-1",
+            SigningKey = Base64Key("unit-test-signing-key-not-a-real-secret-1"),
             Credentials =
             {
                 ["default"] = new MachineTokenCredential(),
                 ["override"] = new MachineTokenCredential
                 {
-                    SigningKey = "unit-test-override-key-not-a-real-secret-1",
+                    SigningKey = Base64Key("unit-test-override-key-not-a-real-secret-1"),
                     Claims = { ["scope"] = "mallbook" },
                 },
             },
@@ -79,10 +80,13 @@ public sealed class LiftedWave3Tests
         var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Jwt:SecretKey"] = "k".PadRight(40, 'x'),
+                ["Jwt:SecretKey"] = Base64Key("k".PadRight(40, 'x')),
                 ["AuthServer:Issuer"] = "https://id.test",
             }).Build();
         services.AddPubSoftDualJwtAuthentication(config);
         Assert.Contains(services, d => d.ServiceType == typeof(PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider));
     }
+
+    private static string Base64Key(string value)
+        => Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
 }

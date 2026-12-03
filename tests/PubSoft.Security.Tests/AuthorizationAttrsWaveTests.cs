@@ -16,6 +16,14 @@ public sealed class AuthorizationAttrsWaveTests
         Assert.Equal(string.Empty, def.ClientCode);
     }
 
+    [Theory]
+    [InlineData(PermissionFlags.None)]
+    [InlineData((PermissionFlags)64)]
+    public void RequirePermissionAttributeRejectsEmptyOrUnknownBits(PermissionFlags flags)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RequirePermissionAttribute("kms", flags));
+    }
+
     [Fact]
     public void RequireCustomPermissionAttributeFields()
     {
