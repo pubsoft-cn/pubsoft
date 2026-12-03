@@ -82,13 +82,15 @@ dispatcher 与 subscriber 都显式固定开启 RabbitMQ.Client 的
   标记 delivered 由 publisher confirms 决定，而不是由恢复机制决定。
 - **订阅端：** 连接级丢失完全交给客户端恢复。恢复会重开同一逻辑 channel、
   重新声明已记录的 exchange/queue/binding 拓扑、重放 QoS 并恢复消费者订阅；
-  重投递在同一 channel 上继续，订阅端不拆除连接、不重新订阅。socket 可能
-  先于 channel/consumer 恢复完成而显示 open，因此订阅端跟踪连接恢复事件，
-  不会把这个窗口误判为 channel 独立死亡。
+  重投递在同一 channel 上继续，订阅端不拆除连接、不重新订阅。
 - **手写边界：** automatic recovery 无法完成首次连接/订阅，也永远不会恢复
-  在连接保持健康时独立死亡的 channel。只有这两类情形使用手写 `ReconnectDelay`
-  退避。独立死亡的 channel 在同一连接上替换，并按 `DeclareTopology` 重新执行
-  拓扑/QoS/consumer 建立；被替换或半成品资源一律释放。
+  在连接保持健康时独立死亡的 channel——以及 channel 健康时被 broker 取消的
+  消费者（队列被删除、管理端取消）。这些情形使用手写 `ReconnectDelay` 退避。
+  独立死亡的 channel 在同一连接上替换，并按 `DeclareTopology` 重新执行
+  拓扑/QoS/consumer 建立；被 broker 取消的消费者在原 channel 上原地重新订阅
+  （`DeclareTopology` 开启时会重建队列）；被替换或半成品资源一律释放。由于
+  socket 可能先于 channel/consumer 恢复完成而显示 open，收发两侧都跟踪连接
+  恢复事件，不会把这个窗口误判为 channel 独立死亡。
 
 channel 或连接断开时，未 ack 的投递会由 broker requeue 并重新投递——重复投递
 是恢复的正常结果，`InboxReceipt` 去重仍然必需。恢复只是传输层自愈，不构成

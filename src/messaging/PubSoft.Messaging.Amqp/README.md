@@ -90,16 +90,18 @@ not incidental.
 - **Subscriber:** connection-level loss is left to the client. Recovery reopens the
   same logical channel, redeclares the recorded exchange/queue/binding topology,
   reapplies QoS, and restores the consumer subscription; redeliveries resume
-  without the subscriber tearing down the connection or resubscribing. The socket
-  can report open before channel and consumer recovery finishes, so the subscriber
-  follows connection recovery events instead of misclassifying that window as an
-  independent channel death.
+  without the subscriber tearing down the connection or resubscribing.
 - **Manual boundary:** automatic recovery cannot perform the initial connect or
   subscribe, and it never restores a channel that dies independently while its
-  connection remains healthy. Those two cases use the handwritten `ReconnectDelay`
-  backoff. An independently dead channel is replaced on the same connection, with
-  topology/QoS/consumer setup applied according to `DeclareTopology`; replaced or
-  partially created resources are disposed.
+  connection remains healthy — nor a consumer the broker cancels on an otherwise
+  healthy channel (queue deleted, management cancel). Those cases use the handwritten
+  `ReconnectDelay` backoff. An independently dead channel is replaced on the same
+  connection, with topology/QoS/consumer setup applied according to `DeclareTopology`;
+  a broker-cancelled consumer is resubscribed in place (recreating the queue when
+  `DeclareTopology` is on); replaced or partially created resources are disposed.
+  Because the socket can report open before channel and consumer recovery finishes,
+  both sides follow connection recovery events instead of misclassifying that window
+  as independent channel death.
 
 Unacknowledged deliveries are requeued and redelivered by the broker when a channel
 or connection drops, so duplicates are a normal recovery outcome and `InboxReceipt`

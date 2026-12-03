@@ -36,6 +36,7 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
     private readonly ConcurrentDictionary<string, byte> _unroutable = new(StringComparer.Ordinal);
     private IConnection? _connection;
     private IChannel? _channel;
+    private ConnectionRecoveryState? _recoveryState;
     private int _disposed;
 
     /// <summary>Creates the dispatcher.</summary>
@@ -163,6 +164,13 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
                 // connection is never recovered -- that single case justifies a manual rebuild.
                 if (_connection is not { IsOpen: true })
                     return closed;
+                if (_recoveryState is { InProgress: true })
+                {
+                    // The socket reopens before topology and channels finish recovering, so
+                    // IsOpen alone cannot distinguish that window from an independent channel
+                    // death. The connection recovery events can -- fail fast and let recovery finish.
+                    return closed;
+                }
                 return await ReplaceChannelOnOpenConnectionAsync(closed, cancellationToken).ConfigureAwait(false);
             }
 
@@ -181,9 +189,11 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
         try
         {
             createdConnection = await CreateConnectionAsync(cancellationToken).ConfigureAwait(false);
+            var recoveryState = TrackRecoveryState(createdConnection);
             var channel = await BuildDeclaredChannelAsync(createdConnection, cancellationToken).ConfigureAwait(false);
             _channel = channel;
             _connection = createdConnection;
+            _recoveryState = recoveryState;
             createdConnection = null;
             if (previousConnection is not null)
                 await DisposeReplacedConnectionAsync(previousConnection).ConfigureAwait(false);
@@ -243,6 +253,27 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
             ? factory(cancellationToken)
             : _factory!.CreateConnectionAsync(cancellationToken);
 
+    private static ConnectionRecoveryState TrackRecoveryState(IConnection connection)
+    {
+        var state = new ConnectionRecoveryState();
+        connection.ConnectionShutdownAsync += (_, _) =>
+        {
+            state.InProgress = true;
+            return Task.CompletedTask;
+        };
+        connection.RecoverySucceededAsync += (_, _) =>
+        {
+            state.InProgress = false;
+            return Task.CompletedTask;
+        };
+        connection.ConnectionRecoveryErrorAsync += (_, _) =>
+        {
+            state.InProgress = true;
+            return Task.CompletedTask;
+        };
+        return state;
+    }
+
     private async Task DisposeReplacedChannelAsync(IChannel channel)
     {
         try
@@ -277,5 +308,10 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
             "AMQP broker returned message {MessageId}: {ReplyCode} {ReplyText} (exchange '{Exchange}', routing key '{RoutingKey}')",
             messageId, args.ReplyCode, args.ReplyText, args.Exchange, args.RoutingKey);
         return Task.CompletedTask;
+    }
+
+    private sealed class ConnectionRecoveryState
+    {
+        public volatile bool InProgress;
     }
 }

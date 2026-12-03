@@ -25,8 +25,8 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **`AddPubSoftRequestSaveChanges` 现在自行挂载中间件。** 单次注册经 `IStartupFilter` 同时接好服务与管线——`Configure` 里忘记 `Use*` 不再静默失效。`UsePubSoftRequestSaveChanges` 保留为显式排序路径；两条路径都挂是安全的——每请求只执行一次。
 
 ### 修复
-- **AMQP 连接恢复委托给客户端 automatic recovery。** `AmqpOutboxDispatcher` 不再用手写重连与 RabbitMQ 恢复循环竞争：连接断开期间 publish 快速失败，outbox 重试复用同一 channel 实例——恢复完成后实例自愈，已记录的 exchange 拓扑一并重建。唯一保留的手动重建是 channel 在连接健康时独立死亡（automatic recovery 永远不会恢复）；被替换与半成品资源一律显式释放，automatic/topology recovery 显式固定开启。
-- **AMQP 收件恢复委托给客户端自动恢复。** `AmqpInboxSubscriber` 不再在 channel 断开时整体拆除重建连接：连接级丢失由客户端原地自愈——含拓扑与消费者订阅，重投递在同一 channel 实例上恢复。手写退避循环现在只覆盖初次订阅建立，以及自动恢复永远不会修复的唯一情形——连接健康时独立死亡的 channel，其在同一连接上重建。连接恢复事件避免把 socket 已开放但 channel 仍在恢复的窗口误判为 channel 独立死亡；替换消费者先提交再释放旧 channel，清理失败不会拆除存活订阅。初次建立在退避重试前会回滚释放半成品 channel/connection 资源。
+- **AMQP 连接恢复委托给客户端 automatic recovery。** `AmqpOutboxDispatcher` 不再用手写重连与 RabbitMQ 恢复循环竞争：连接断开期间 publish 快速失败，outbox 重试复用同一 channel 实例——恢复完成后实例自愈，已记录的 exchange 拓扑一并重建。唯一保留的手动重建是 channel 在连接健康时独立死亡（automatic recovery 永远不会恢复）；连接恢复事件避免把 socket 已开放但 channel 仍在恢复的窗口误判为独立死亡，被替换与半成品资源一律显式释放，automatic/topology recovery 显式固定开启。
+- **AMQP 收件恢复委托给客户端自动恢复。** `AmqpInboxSubscriber` 不再在 channel 断开时整体拆除重建连接：连接级丢失由客户端原地自愈——含拓扑与消费者订阅，重投递在同一 channel 实例上恢复。手写退避循环现在只覆盖初次订阅建立，以及自动恢复永远不会修复的唯一情形——连接健康时独立死亡的 channel，其在同一连接上重建。连接恢复事件避免把 socket 已开放但 channel 仍在恢复的窗口误判为 channel 独立死亡；替换消费者先提交再释放旧 channel，清理失败不会拆除存活订阅。初次建立在退避重试前会回滚释放半成品 channel/connection 资源。channel 健康时被 broker 取消的消费者（队列被删除、管理端取消）现在原地重新订阅——`DeclareTopology` 开启时一并重建队列——不再静默空转；优雅停机路径也真正执行消费者取消步骤。
 - **空权限要求在构造期失败。** `RequirePermissionAttribute` 拒绝 `PermissionFlags.None` 与未定义 flag 位，不再构造出 vacuous pass 或永不可授权的要求。
 - **EF denylist 契约与幂等行为对齐。** 同一 token id 的重复吊销明确为 upsert，与 memory/Redis 实现一致——吊销已经成功后的重试不再失败。
 
@@ -37,7 +37,9 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ## [0.1.0-alpha.26] — 2026-12-01
 
-### 破坏性变更- **`IOutboundContractRegistry` 新增 `Register` 成员**（CP0006 抑制）。接口实现方须补充显式注册方法；仅消费内置注册表的调用方不受影响。手动注册是程序集扫描之外的 AOT 安全路径。
+### 破坏性变更
+
+- **`IOutboundContractRegistry` 新增 `Register` 成员**（CP0006 抑制）。接口实现方须补充显式注册方法；仅消费内置注册表的调用方不受影响。手动注册是程序集扫描之外的 AOT 安全路径。
 - **AMQP/MQTT inbox 订阅者：scoped 处理器的推荐构造方式变更。** 新增 `IServiceScopeFactory` 重载为每次投递创建 DI scope，receipt 与 handler 共享同一 scoped DbContext；把 scoped `IInboxMessageProcessor` 传给原重载会被单例订阅者捕获（`ValidateScopes` 下抛异常，否则把上下文钉满进程生命周期）。原重载保留给 singleton 安全的处理器。
 - **未配置凭证 key 的机器 token 默认拒绝签发。** `MachineTokenProvider` 不再为未知 key 签发空 claims 的有效 token——静默回退会制造宿主从未配置的凭证。依赖旧行为的宿主须通过 `MachineTokenOptions.AllowUnconfiguredCredentials` 显式 opt-in。
 - **钉钉投递要求 HTTP 成功与厂商 errcode 双重满足。** 非 2xx webhook 响应即便 body 解析为 `errcode: 0` 也判定失败——代理或上游故障不再能抑制未送达通知的重试。

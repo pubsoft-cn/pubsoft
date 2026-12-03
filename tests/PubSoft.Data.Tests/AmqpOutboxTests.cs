@@ -173,6 +173,36 @@ public sealed class AmqpOutboxTests
     }
 
     [Fact]
+    public async Task SocketOpenDuringRecoveryIsNotMisclassifiedAsIndependentChannelDeath()
+    {
+        var channel = new FakeChannel();
+        var (connection, state) = CreateConnection(channel);
+        await using var d = new AmqpOutboxDispatcher(
+            new AmqpOutboxOptions(), null, _ => Task.FromResult(connection));
+
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+        Assert.Equal(1, state.CreateChannelCount);
+
+        // connection drops: both instances close and the recovery event fires
+        await state.RaiseConnectionShutdownAsync();
+
+        // The socket reopens before topology/channel recovery finishes. The channel is still
+        // closed but this is the recovery window, not an independent channel death: the publish
+        // must fail fast against the same instances without any manual rebuild.
+        state.Open = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken));
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.Equal(0, channel.DisposeCount);
+
+        // recovery completes: the same channel instance heals in place and publishes flow again
+        channel.Open = true;
+        await state.RaiseRecoverySucceededAsync();
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.Equal(2, channel.PublishCount);
+    }
+
+    [Fact]
     public async Task ChannelCreationFailureDisposesNewConnection()
     {
         var connection = CreateConnection(new FakeChannel());
@@ -202,11 +232,38 @@ public sealed class AmqpOutboxTests
 
     private class FakeConnectionProxy : DispatchProxy
     {
+        private AsyncEventHandler<ShutdownEventArgs>? _connectionShutdownHandlers;
+        private AsyncEventHandler<AsyncEventArgs>? _recoverySucceededHandlers;
+
         public readonly Queue<IChannel> Channels = new();
+        public readonly List<IChannel> CreatedChannels = [];
         public bool Open = true;
         public bool FailCreateChannel;
         public int DisposeCount;
         public int CreateChannelCount;
+
+        public async Task RaiseConnectionShutdownAsync()
+        {
+            Open = false;
+            foreach (var channel in CreatedChannels.OfType<FakeChannel>())
+                channel.Open = false;
+
+            if (_connectionShutdownHandlers is null)
+                return;
+            var shutdown = new ShutdownEventArgs(
+                ShutdownInitiator.Library, 541, "connection lost",
+                new InvalidOperationException("connection lost"), CancellationToken.None);
+            foreach (var handler in _connectionShutdownHandlers.GetInvocationList())
+                await ((AsyncEventHandler<ShutdownEventArgs>)handler)(this, shutdown).ConfigureAwait(false);
+        }
+
+        public async Task RaiseRecoverySucceededAsync()
+        {
+            if (_recoverySucceededHandlers is null)
+                return;
+            foreach (var handler in _recoverySucceededHandlers.GetInvocationList())
+                await ((AsyncEventHandler<AsyncEventArgs>)handler)(this, AsyncEventArgs.Empty).ConfigureAwait(false);
+        }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
@@ -217,8 +274,32 @@ public sealed class AmqpOutboxTests
                 CreateChannelCount++;
                 if (FailCreateChannel)
                     return Task.FromException<IChannel>(new InvalidOperationException("channel creation failed"));
-                return Task.FromResult(Channels.Dequeue());
+                var channel = Channels.Dequeue();
+                CreatedChannels.Add(channel);
+                return Task.FromResult(channel);
             }
+            if (targetMethod?.Name == "add_ConnectionShutdownAsync")
+            {
+                _connectionShutdownHandlers += (AsyncEventHandler<ShutdownEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name == "remove_ConnectionShutdownAsync")
+            {
+                _connectionShutdownHandlers -= (AsyncEventHandler<ShutdownEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name == "add_RecoverySucceededAsync")
+            {
+                _recoverySucceededHandlers += (AsyncEventHandler<AsyncEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name == "remove_RecoverySucceededAsync")
+            {
+                _recoverySucceededHandlers -= (AsyncEventHandler<AsyncEventArgs>)args![0]!;
+                return null;
+            }
+            if (targetMethod?.Name is "add_ConnectionRecoveryErrorAsync" or "remove_ConnectionRecoveryErrorAsync")
+                return null;
             if (targetMethod?.Name is nameof(IDisposable.Dispose) or nameof(IAsyncDisposable.DisposeAsync))
             {
                 DisposeCount++;
@@ -232,6 +313,7 @@ public sealed class AmqpOutboxTests
     private sealed class FakeChannel : IChannel
     {
         public bool Published;
+        public int PublishCount;
         public bool ReturnPublishedMessages;
         public string? LastExchange;
         public string? LastRoutingKey;
@@ -290,6 +372,7 @@ public sealed class AmqpOutboxTests
             if (!Open)
                 throw new InvalidOperationException("channel is closed");
             Published = true;
+            PublishCount++;
             LastExchange = exchange;
             LastRoutingKey = routingKey;
             LastMandatory = mandatory;

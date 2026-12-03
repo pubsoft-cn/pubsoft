@@ -357,6 +357,37 @@ public sealed class AmqpInboxTests
         Assert.Equal(1, second.DisposeCount);
     }
 
+    [Fact]
+    public async Task BrokerCancelledConsumerResubscribesOnSameChannel()
+    {
+        var channel = new FakeChannel();
+        var (connection, state) = CreateConnection(channel);
+        var inbox = new FakeInbox();
+        var factoryCalls = 0;
+        using var subscriber = CreateOwnedSubscriber(connection, inbox, () => { factoryCalls++; });
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await channel.WaitForConsumeAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        // The broker cancels the consumer (queue deleted or management cancel) while the
+        // channel and connection stay healthy. Automatic recovery never restores that —
+        // the subscriber must resubscribe in place on the same channel.
+        await channel.CancelConsumerAsync();
+        for (var i = 0; i < 100 && channel.ConsumeCount < 2; i++)
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, channel.ConsumeCount);
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.Equal(0, channel.DisposeCount);
+
+        await channel.DeliverAsync(14, "outbox.e", 404, "{}");
+        await channel.WaitForAckAsync().WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(404, Assert.Single(inbox.Calls).Id);
+    }
+
     private static AmqpInboxSubscriber CreateSubscriber(
         FakeChannel channel,
         IInboxMessageProcessor inbox,
@@ -529,6 +560,11 @@ public sealed class AmqpInboxTests
         public Task WaitForAckAsync() => _acked.Task;
         public Task WaitForNackAsync() => _nacked.Task;
         public Task WaitForDisposeAsync() => _disposed.Task;
+
+        // Simulates a broker-initiated basic.cancel (queue deleted or management cancel)
+        // while the channel itself stays open.
+        public Task CancelConsumerAsync()
+            => _consumer!.HandleBasicCancelAsync("test-consumer", CancellationToken.None);
 
         public Task DeliverAsync(ulong deliveryTag, string routingKey, long? outboxId, string payload)
         {

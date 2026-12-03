@@ -176,10 +176,10 @@ public sealed class AmqpInboxSubscriber : BackgroundService
 
         await using (connection)
         {
-            string consumerTag;
+            (string ConsumerTag, SubscriptionState State) subscription;
             try
             {
-                consumerTag = await SubscribeAsync(channel, stoppingToken).ConfigureAwait(false);
+                subscription = await SubscribeAsync(channel, stoppingToken).ConfigureAwait(false);
             }
             catch
             {
@@ -191,9 +191,38 @@ public sealed class AmqpInboxSubscriber : BackgroundService
             {
                 while (!stoppingToken.IsCancellationRequested)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);
+                    try
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        break; // graceful shutdown — fall through to the consumer cancel below
+                    }
+
                     if (channel.IsOpen)
+                    {
+                        if (!subscription.State.ConsumerCancelled)
+                            continue;
+                        if (!connection.IsOpen || recoveryState.InProgress)
+                            continue; // recovery in flight — re-evaluate on the next tick
+
+                        // The broker cancelled the consumer (queue deleted or management cancel)
+                        // while the channel stayed healthy — recovery never restores that either.
+                        // Resubscribe in place; DeclareTopology recreates the queue when enabled.
+                        try
+                        {
+                            subscription = await SubscribeAsync(channel, stoppingToken).ConfigureAwait(false);
+                        }
+                        catch (Exception exception) when (!stoppingToken.IsCancellationRequested) // pubsoft:exempt PUBSOFT045 "resubscribe failure — backoff then retry"
+                        {
+                            var resubscribeDelay = BoundedJitter.Apply(_options.ReconnectDelay, _options.ReconnectJitterRatio);
+                            _logger?.LogWarning(exception,
+                                "AMQP inbox consumer was cancelled by the broker; resubscribe failed, retrying in {Delay}.", resubscribeDelay);
+                            await Task.Delay(resubscribeDelay, stoppingToken).ConfigureAwait(false);
+                        }
                         continue;
+                    }
                     if (!connection.IsOpen)
                         continue; // connection-level loss: automatic recovery is already healing it
                     if (recoveryState.InProgress)
@@ -211,10 +240,10 @@ public sealed class AmqpInboxSubscriber : BackgroundService
                     {
                         var replacement = await connection.CreateChannelAsync(cancellationToken: stoppingToken)
                             .ConfigureAwait(false);
-                        string replacementTag;
+                        (string ConsumerTag, SubscriptionState State) replacementSubscription;
                         try
                         {
-                            replacementTag = await SubscribeAsync(replacement, stoppingToken).ConfigureAwait(false);
+                            replacementSubscription = await SubscribeAsync(replacement, stoppingToken).ConfigureAwait(false);
                         }
                         catch
                         {
@@ -224,7 +253,7 @@ public sealed class AmqpInboxSubscriber : BackgroundService
 
                         var dead = channel;
                         channel = replacement;
-                        consumerTag = replacementTag;
+                        subscription = replacementSubscription;
                         await DisposeChannelBestEffortAsync(dead).ConfigureAwait(false);
                     }
                     catch (Exception exception) when (!stoppingToken.IsCancellationRequested) // pubsoft:exempt PUBSOFT045 "rebuild failure — backoff then retry"
@@ -239,7 +268,7 @@ public sealed class AmqpInboxSubscriber : BackgroundService
                 {
                     try
                     {
-                        await channel.BasicCancelAsync(consumerTag, noWait: false, CancellationToken.None).ConfigureAwait(false);
+                        await channel.BasicCancelAsync(subscription.ConsumerTag, noWait: false, CancellationToken.None).ConfigureAwait(false);
                     }
                     catch (Exception exception) // pubsoft:exempt PUBSOFT045 "shutdown cancel best-effort — disposal follows"
                     {
@@ -278,7 +307,7 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         }
     }
 
-    private async Task<string> SubscribeAsync(IChannel channel, CancellationToken stoppingToken)
+    private async Task<(string ConsumerTag, SubscriptionState State)> SubscribeAsync(IChannel channel, CancellationToken stoppingToken)
     {
         if (_options.DeclareTopology)
         {
@@ -302,11 +331,28 @@ public sealed class AmqpInboxSubscriber : BackgroundService
 
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += (_, args) => OnMessageAsync(channel, args, stoppingToken);
+        var subscription = new SubscriptionState();
+        consumer.RegisteredAsync += (_, _) =>
+        {
+            // Recovery re-registration clears any stale cancellation flag so the loop never
+            // resubscribes on top of a consumer the client already healed in place.
+            subscription.ConsumerCancelled = false;
+            return Task.CompletedTask;
+        };
+        consumer.UnregisteredAsync += (_, _) =>
+        {
+            // The broker cancelled the consumer (queue deleted or management cancel) while the
+            // channel stayed open. Automatic recovery never restores that — the polling loop
+            // resubscribes in place. Channel/connection loss unregisters too, but the loop only
+            // acts when everything else is healthy, so recovery is never raced.
+            subscription.ConsumerCancelled = true;
+            return Task.CompletedTask;
+        };
         var consumerTag = await channel.BasicConsumeAsync(
                 _options.Queue, autoAck: false, consumer, stoppingToken)
             .ConfigureAwait(false);
         _logger?.LogInformation("AMQP inbox consuming queue '{Queue}' as '{Tag}'.", _options.Queue, consumerTag);
-        return consumerTag;
+        return (consumerTag, subscription);
     }
 
     private async Task OnMessageAsync(IChannel channel, BasicDeliverEventArgs args, CancellationToken stoppingToken)
@@ -387,5 +433,10 @@ public sealed class AmqpInboxSubscriber : BackgroundService
     private sealed class ConnectionRecoveryState
     {
         public volatile bool InProgress;
+    }
+
+    private sealed class SubscriptionState
+    {
+        public volatile bool ConsumerCancelled;
     }
 }
