@@ -1,5 +1,6 @@
 using System.Text;
 using MQTTnet;
+using MQTTnet.Formatter;
 using MQTTnet.Packets;
 using MQTTnet.Protocol;
 using PubSoft.Messaging.Outbox;
@@ -74,6 +75,7 @@ public sealed class MqttOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
             if (_connected && _client.IsConnected) return;
             var uri = new Uri(_options.BrokerUri);
             var builder = new MqttClientOptionsBuilder()
+                .WithProtocolVersion(MqttProtocolVersion.V500)
                 .WithClientId(_options.ClientId)
                 .WithTcpServer(uri.Host, uri.Port)
                 .WithCleanSession(!_options.PersistentSession);

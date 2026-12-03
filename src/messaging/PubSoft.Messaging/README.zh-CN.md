@@ -43,6 +43,8 @@ await dispatcher.DispatchAsync(envelope, cancellationToken);
 
 `MessageDispatcher` 在自身生命周期内持有 handler 实例——注册线程安全且依赖生命周期匹配的实例，或由 transport 侧 scoped dispatch 层在合适 scope 内构造 dispatcher/handler。本包不提供 DI 注册或 handler 发现。
 
+handler 按顺序执行，但 dispatcher 不提供事务。后续 handler 失败时，前序 handler 可能已产生副作用；transport 重投会再次调用它们。存在重复投递或部分失败可能时，各 handler 应具备幂等性。
+
 ## 发布者契约
 
 `IMessagePublisher.PublishAsync(topic, envelope, cancellationToken)` 是唯一的 transport 契约——其实现定义 topic 校验、持久化、重试、顺序与投递语义；除非该 transport 明确保证，否则调用方不得假设成功返回即已被消费。可能重复投递时使用不透明 ID 与应用级幂等。

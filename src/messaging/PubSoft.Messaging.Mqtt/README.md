@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Messaging.Mqtt
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-11-04
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Messaging.Mqtt
@@ -34,6 +34,12 @@ still works on v3.1.1.
 | Offline message queue | Without a persistent-session-capable broker, messages published while the subscriber is down are lost — `IOutboxStore` retains them until `MarkDelivered`, so the publisher may redeliver per outbox retry policy |
 | Payload size > 64KB | `MqttOutboxOptions.MaxPayloadBytes` client-side pre-check rejects with a claim-check hint before the broker is involved |
 
+`QualityOfService = 0` is an explicit lossy mode: there is no PUBACK, so the
+outbox may mark a message delivered without broker acceptance confirmation.
+Keep QoS at 1 or 2 when the outbox delivery guarantee is required. The publisher
+payload limit does not constrain inbound subscriber messages; configure a broker
+maximum and validate payload size before invoking handlers.
+
 ## Configuration
 
 ```csharp
@@ -62,15 +68,19 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
         HandleEventAsync(scoped, eventType, payloadJson, ct)));
 ```
 
-Delivery semantics: QoS1 at-least-once + `InboxReceipt` exactly-once-effective.
-No offset/replay — for durable event log with replay use a dedicated broker
-(Kafka / NATS JetStream).
+Delivery semantics: QoS1 at-least-once. `InboxReceipt` prevents reprocessing
+after the receipt and handler's transactional state commit together; external
+side effects still need their own idempotency or outbox. No offset/replay — for
+durable event log with replay use a dedicated broker (Kafka / NATS JetStream).
 
 A successful `DispatchAsync` means the *broker* accepted the message (PUBACK); it
 does not guarantee a subscriber that was offline can ever receive it. Offline
 catch-up needs BOTH a persistent-session-capable broker AND the subscriber's
 `PersistentSession = true` with `SessionExpirySeconds` — the wiring responsibility
 is the host's, not this package's.
+Use a unique `ClientId` for every concurrently active publisher/subscriber; for
+persistent subscriber sessions, keep that ID stable across restarts of the same
+logical consumer.
 
 ### Acknowledgement and failure semantics
 

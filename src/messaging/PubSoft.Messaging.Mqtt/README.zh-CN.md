@@ -2,7 +2,7 @@
 purpose: PubSoft.Messaging.Mqtt 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-11-04
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Messaging.Mqtt
@@ -33,6 +33,10 @@ v3.1.1 会静默丢弃。在仅 v3 的 broker 上，`MqttInboxSubscriber` 会丢
 | 离线消息队列 | broker 不支持持久会话时，订阅端离线期间的消息会丢——但 `IOutboxStore` 在 `MarkDelivered` 前保留消息，发送端可按 outbox 重试策略补投 |
 | Payload > 64KB | `MqttOutboxOptions.MaxPayloadBytes` 客户端预检在接触 broker 前拒发，并提示走 claim-check |
 
+`QualityOfService = 0` 是显式的有损模式：没有 PUBACK，outbox 可能在未确认 broker
+接收时就标记消息已投递。需要 outbox 投递保障时应保持 QoS 1 或 2。发布端 payload
+上限不约束订阅端入站消息；应配置 broker 大小限制，并在调用 handler 前校验负载。
+
 ## 配置
 
 ```csharp
@@ -61,12 +65,15 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
         HandleEventAsync(scoped, eventType, payloadJson, ct)));
 ```
 
-投递语义：QoS1 at-least-once + `InboxReceipt` 等效 exactly-once。
+投递语义：QoS1 at-least-once。只有 receipt 与 handler 的事务状态共同提交时，
+`InboxReceipt` 才能阻止已提交消息被重复处理；外部副作用仍需自身幂等或 outbox。
 无 offset/回放语义——需要持久事件日志与回放请用专职 MQ（Kafka / NATS JetStream）。
 
 `DispatchAsync` 成功仅表示 *broker* 已受理（PUBACK），不保证当时离线的订阅者
 日后可补收。离线补收需同时满足：broker 支持持久会话 + 订阅端 `PersistentSession
 = true` 并配 `SessionExpirySeconds`——这组编排责任在宿主侧，不在本包。
+每个同时运行的 publisher/subscriber 都应使用唯一 `ClientId`；持久订阅会话则应在
+同一逻辑消费者重启时保持 ID 稳定。
 
 ### 确认与失败语义
 

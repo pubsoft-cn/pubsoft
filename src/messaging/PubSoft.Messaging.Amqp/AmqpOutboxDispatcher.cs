@@ -20,12 +20,16 @@ namespace PubSoft.Messaging.Amqp;
 /// before the confirm, so a returned message id recorded before confirm completion fails the
 /// dispatch for retry. A return that races past that window is logged -- the outbox row was
 /// already confirmed; topology (queue bindings) is a host responsibility.
+/// Connection recovery is delegated to the RabbitMQ client's automatic recovery: while the
+/// connection is down, publishes fail fast and the outbox retries against the same channel
+/// instance once recovery heals it. The only manual rebuild is a channel that died
+/// independently on an open connection, which automatic recovery never restores.
 /// </remarks>
 public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
 {
     private readonly AmqpOutboxOptions _options;
     private readonly ConnectionFactory? _factory;
-    private readonly Func<CancellationToken, Task<IChannel>>? _channelFactory;
+    private readonly Func<CancellationToken, Task<IConnection>>? _connectionFactory;
     private readonly ILogger<AmqpOutboxDispatcher>? _logger;
     private readonly SemaphoreSlim _connectGate = new(1, 1);
     private readonly SemaphoreSlim _sendGate = new(1, 1);
@@ -43,14 +47,23 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
     internal AmqpOutboxDispatcher(
         AmqpOutboxOptions options,
         ILogger<AmqpOutboxDispatcher>? logger,
-        Func<CancellationToken, Task<IChannel>>? channelFactory)
+        Func<CancellationToken, Task<IConnection>>? connectionFactory)
     {
         _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
         _logger = logger;
-        _channelFactory = channelFactory;
-        if (channelFactory is null)
+        _connectionFactory = connectionFactory;
+        if (connectionFactory is null)
         {
-            _factory = new ConnectionFactory { Uri = new Uri(_options.BrokerUri) };
+            // Automatic recovery is load-bearing, not incidental: connection healing (including
+            // redeclaring the exchange recorded by the publisher channel) is delegated to the
+            // client. Pin the defaults explicitly so a client-side default change cannot
+            // silently disable the recovery this dispatcher relies on.
+            _factory = new ConnectionFactory
+            {
+                Uri = new Uri(_options.BrokerUri),
+                AutomaticRecoveryEnabled = true,
+                TopologyRecoveryEnabled = true,
+            };
         }
     }
 
@@ -141,31 +154,117 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
             if (_channel is { IsOpen: true } current)
                 return current;
 
-            if (_channelFactory is { } factory)
+            if (_channel is { } closed)
             {
-                _channel = await factory(cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                _connection = await _factory!.CreateConnectionAsync(cancellationToken).ConfigureAwait(false);
-                _channel = await _connection.CreateChannelAsync(
-                        new CreateChannelOptions(
-                            publisherConfirmationsEnabled: true,
-                            publisherConfirmationTrackingEnabled: true),
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                // While the connection is down the client's automatic recovery is already
+                // healing this very channel instance; recreating anything here would race the
+                // recovery loop. Return the closed channel so the publish fails fast and the
+                // outbox retries after recovery. Only a channel that died alone on an open
+                // connection is never recovered -- that single case justifies a manual rebuild.
+                if (_connection is not { IsOpen: true })
+                    return closed;
+                return await ReplaceChannelOnOpenConnectionAsync(closed, cancellationToken).ConfigureAwait(false);
             }
 
-            _channel.BasicReturnAsync += OnBasicReturnAsync;
-            await _channel.ExchangeDeclareAsync(
-                    _options.Exchange, _options.ExchangeType, durable: true, autoDelete: false,
-                    arguments: null, passive: false, noWait: false, cancellationToken)
-                .ConfigureAwait(false);
-            return _channel;
+            return await CreateInitialChannelAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _connectGate.Release();
+        }
+    }
+
+    private async Task<IChannel> CreateInitialChannelAsync(CancellationToken cancellationToken)
+    {
+        var previousConnection = _connection;
+        IConnection? createdConnection = null;
+        try
+        {
+            createdConnection = await CreateConnectionAsync(cancellationToken).ConfigureAwait(false);
+            var channel = await BuildDeclaredChannelAsync(createdConnection, cancellationToken).ConfigureAwait(false);
+            _channel = channel;
+            _connection = createdConnection;
+            createdConnection = null;
+            if (previousConnection is not null)
+                await DisposeReplacedConnectionAsync(previousConnection).ConfigureAwait(false);
+            return channel;
+        }
+        catch
+        {
+            if (createdConnection is not null)
+                await DisposeReplacedConnectionAsync(createdConnection).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<IChannel> ReplaceChannelOnOpenConnectionAsync(IChannel closed, CancellationToken cancellationToken)
+    {
+        var replacement = await BuildDeclaredChannelAsync(_connection!, cancellationToken).ConfigureAwait(false);
+        _channel = replacement;
+        await DisposeReplacedChannelAsync(closed).ConfigureAwait(false);
+        return replacement;
+    }
+
+    private async Task<IChannel> BuildDeclaredChannelAsync(IConnection connection, CancellationToken cancellationToken)
+    {
+        var channel = await connection.CreateChannelAsync(
+                new CreateChannelOptions(
+                    publisherConfirmationsEnabled: true,
+                    publisherConfirmationTrackingEnabled: true),
+                cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The AMQP connection returned a null channel.");
+        try
+        {
+            channel.BasicReturnAsync += OnBasicReturnAsync;
+            try
+            {
+                await channel.ExchangeDeclareAsync(
+                        _options.Exchange, _options.ExchangeType, durable: true, autoDelete: false,
+                        arguments: null, passive: false, noWait: false, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch
+            {
+                channel.BasicReturnAsync -= OnBasicReturnAsync;
+                throw;
+            }
+            return channel;
+        }
+        catch
+        {
+            await DisposeReplacedChannelAsync(channel).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private Task<IConnection> CreateConnectionAsync(CancellationToken cancellationToken)
+        => _connectionFactory is { } factory
+            ? factory(cancellationToken)
+            : _factory!.CreateConnectionAsync(cancellationToken);
+
+    private async Task DisposeReplacedChannelAsync(IChannel channel)
+    {
+        try
+        {
+            channel.BasicReturnAsync -= OnBasicReturnAsync;
+            await channel.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) // pubsoft:exempt PUBSOFT045 "cleanup of a replaced broker resource must not mask the publish outcome"
+        {
+            _logger?.LogWarning(exception, "Failed to dispose a replaced AMQP channel");
+        }
+    }
+
+    private async Task DisposeReplacedConnectionAsync(IConnection connection)
+    {
+        try
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) // pubsoft:exempt PUBSOFT045 "cleanup of a replaced broker resource must not mask the publish outcome"
+        {
+            _logger?.LogWarning(exception, "Failed to dispose a replaced AMQP connection");
         }
     }
 

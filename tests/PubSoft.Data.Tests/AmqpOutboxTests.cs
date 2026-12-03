@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Messaging.Amqp;
 using PubSoft.Messaging.Outbox;
@@ -60,8 +61,7 @@ public sealed class AmqpOutboxTests
     public async Task DispatchPublishesRoutingKeyHeadersAndPersistentFlag()
     {
         var channel = new FakeChannel();
-        await using var d = new AmqpOutboxDispatcher(
-            new AmqpOutboxOptions { RoutingKeyPrefix = "ext." }, null, _ => Task.FromResult<IChannel>(channel));
+        await using var d = DispatcherFor(channel, new AmqpOutboxOptions { RoutingKeyPrefix = "ext." });
         var msg = Msg("order.created", """{"id":7}""");
         typeof(OutboxMessage).GetProperty("AggregateKey")!.SetValue(msg, "order-7");
         typeof(OutboxMessage).GetProperty("CorrelationId")!.SetValue(msg, "trace-1");
@@ -86,8 +86,7 @@ public sealed class AmqpOutboxTests
     public async Task UnroutableReturnFailsDispatchForRetry()
     {
         var channel = new FakeChannel { ReturnPublishedMessages = true };
-        await using var d = new AmqpOutboxDispatcher(
-            new AmqpOutboxOptions(), null, _ => Task.FromResult<IChannel>(channel));
+        await using var d = DispatcherFor(channel);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken));
         Assert.Contains("unroutable", ex.Message);
@@ -97,10 +96,137 @@ public sealed class AmqpOutboxTests
     public async Task OversizePayloadRejectedBeforePublish()
     {
         var channel = new FakeChannel();
-        await using var d = new AmqpOutboxDispatcher(
-            new AmqpOutboxOptions { MaxPayloadBytes = 8 }, null, _ => Task.FromResult<IChannel>(channel));
+        await using var d = DispatcherFor(channel, new AmqpOutboxOptions { MaxPayloadBytes = 8 });
         await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", new string('x', 64)), TestContext.Current.CancellationToken));
         Assert.False(channel.Published);
+    }
+
+    [Fact]
+    public async Task ClosedChannelReplacementDisposesPreviousChannel()
+    {
+        var first = new FakeChannel();
+        var second = new FakeChannel();
+        var (connection, state) = CreateConnection(first, second);
+        await using var d = new AmqpOutboxDispatcher(
+            new AmqpOutboxOptions(), null, _ => Task.FromResult(connection));
+
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+        first.Open = false; // channel died alone; the connection is still open
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, first.DisposeCount);
+        Assert.True(second.Published);
+        Assert.Equal(2, state.CreateChannelCount);
+    }
+
+    [Fact]
+    public async Task ExchangeDeclareFailureDisposesRolledBackChannel()
+    {
+        var failing = new FakeChannel { FailExchangeDeclare = true };
+        var healthy = new FakeChannel();
+        var first = CreateConnection(failing);
+        var second = CreateConnection(healthy);
+        var connections = new Queue<IConnection>([first.Connection, second.Connection]);
+        await using var d = new AmqpOutboxDispatcher(
+            new AmqpOutboxOptions(), null, _ => Task.FromResult(connections.Dequeue()));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, failing.DisposeCount);
+        Assert.Equal(1, first.State.DisposeCount);
+
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+        Assert.True(healthy.Published);
+    }
+
+    [Fact]
+    public async Task ClosedConnectionIsLeftToAutomaticRecovery()
+    {
+        var channel = new FakeChannel();
+        var (connection, state) = CreateConnection(channel);
+        var factoryCalls = 0;
+        await using var d = new AmqpOutboxDispatcher(
+            new AmqpOutboxOptions(), null, _ =>
+            {
+                factoryCalls++;
+                return Task.FromResult(connection);
+            });
+
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+        channel.Open = false;
+        state.Open = false;
+
+        // connection down: nothing is rebuilt -- automatic recovery owns healing,
+        // the publish simply fails fast so the outbox retries later
+        await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken));
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.Equal(0, channel.DisposeCount);
+
+        // recovery heals the same connection/channel instances in place
+        state.Open = true;
+        channel.Open = true;
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(1, state.CreateChannelCount);
+        Assert.True(channel.Published);
+    }
+
+    [Fact]
+    public async Task ChannelCreationFailureDisposesNewConnection()
+    {
+        var connection = CreateConnection(new FakeChannel());
+        connection.State.FailCreateChannel = true;
+        await using var d = new AmqpOutboxDispatcher(
+            new AmqpOutboxOptions(), null, _ => Task.FromResult(connection.Connection));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, connection.State.DisposeCount);
+    }
+
+    private static AmqpOutboxDispatcher DispatcherFor(FakeChannel channel, AmqpOutboxOptions? options = null)
+    {
+        var (connection, _) = CreateConnection(channel);
+        return new AmqpOutboxDispatcher(options ?? new AmqpOutboxOptions(), null, _ => Task.FromResult(connection));
+    }
+
+    private static (IConnection Connection, FakeConnectionProxy State) CreateConnection(params IChannel[] channels)
+    {
+        var connection = DispatchProxy.Create<IConnection, FakeConnectionProxy>();
+        var state = (FakeConnectionProxy)(object)connection;
+        foreach (var channel in channels)
+            state.Channels.Enqueue(channel);
+        return (connection, state);
+    }
+
+    private class FakeConnectionProxy : DispatchProxy
+    {
+        public readonly Queue<IChannel> Channels = new();
+        public bool Open = true;
+        public bool FailCreateChannel;
+        public int DisposeCount;
+        public int CreateChannelCount;
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod?.Name == "get_IsOpen")
+                return Open;
+            if (targetMethod?.Name == nameof(IConnection.CreateChannelAsync))
+            {
+                CreateChannelCount++;
+                if (FailCreateChannel)
+                    return Task.FromException<IChannel>(new InvalidOperationException("channel creation failed"));
+                return Task.FromResult(Channels.Dequeue());
+            }
+            if (targetMethod?.Name is nameof(IDisposable.Dispose) or nameof(IAsyncDisposable.DisposeAsync))
+            {
+                DisposeCount++;
+                Open = false;
+                return targetMethod.Name == nameof(IAsyncDisposable.DisposeAsync) ? ValueTask.CompletedTask : null;
+            }
+            throw new NotImplementedException(targetMethod?.Name);
+        }
     }
 
     private sealed class FakeChannel : IChannel
@@ -116,17 +242,24 @@ public sealed class AmqpOutboxTests
         public ReadOnlyMemory<byte> LastBody;
         public bool ExchangeDeclared;
         public bool ExchangeDeclareDurable;
+        public bool FailExchangeDeclare;
+        public int DisposeCount;
+        public bool Open = true;
         private AsyncEventHandler<BasicReturnEventArgs>? _returnHandler;
 
         public int ChannelNumber => 1;
         public ShutdownEventArgs? CloseReason => null;
         public IAsyncBasicConsumer? DefaultConsumer { get; set; }
-        public bool IsClosed => false;
-        public bool IsOpen => true;
+        public bool IsClosed => !Open;
+        public bool IsOpen => Open;
         public string? CurrentQueue => null;
         public TimeSpan ContinuationTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
-        public void Dispose() { }
+        public void Dispose()
+        {
+            DisposeCount++;
+            Open = false;
+        }
 
         public event AsyncEventHandler<BasicAckEventArgs>? BasicAcksAsync { add { } remove { } }
         public event AsyncEventHandler<BasicNackEventArgs>? BasicNacksAsync { add { } remove { } }
@@ -143,6 +276,8 @@ public sealed class AmqpOutboxTests
             IDictionary<string, object?>? arguments = null, bool passive = false, bool noWait = false,
             CancellationToken cancellationToken = default)
         {
+            if (FailExchangeDeclare)
+                return Task.FromException(new InvalidOperationException("exchange declare failed"));
             ExchangeDeclared = true;
             ExchangeDeclareDurable = durable;
             return Task.CompletedTask;
@@ -152,6 +287,8 @@ public sealed class AmqpOutboxTests
             TProperties basicProperties, ReadOnlyMemory<byte> body, CancellationToken cancellationToken = default)
             where TProperties : IReadOnlyBasicProperties, IAmqpHeader
         {
+            if (!Open)
+                throw new InvalidOperationException("channel is closed");
             Published = true;
             LastExchange = exchange;
             LastRoutingKey = routingKey;
@@ -194,7 +331,11 @@ public sealed class AmqpOutboxTests
             where TProperties : IReadOnlyBasicProperties, IAmqpHeader
             => throw new NotImplementedException();
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
 
         public ValueTask<ulong> GetNextPublishSequenceNumberAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public ValueTask BasicAckAsync(ulong deliveryTag, bool multiple, CancellationToken cancellationToken = default) => throw new NotImplementedException();

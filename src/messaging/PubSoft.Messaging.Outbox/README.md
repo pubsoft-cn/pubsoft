@@ -130,7 +130,7 @@ var deleted = await new InboxRetentionCleanup<AppDbContext>(dbContext, timeProvi
 await cleanup.DeleteProcessedBeforeAsync(retention, tenantKey: tenant.TenantKey);
 ```
 
-Define the retention window from the maximum replay/redelivery window and privacy obligations before enabling cleanup; invocation cadence (cron, host job) is the host's responsibility. The audit-log counterpart `AuditRetentionCleanup` in `PubSoft.EntityFrameworkCore` additionally supports archive-before-delete via an export callback.
+Define the retention window from the maximum replay/redelivery window and privacy obligations before enabling cleanup; invocation cadence (cron, host job) is the host's responsibility. Run cleanup with a maintenance DbContext that has no pending changes: it rejects a dirty context rather than letting its batched `SaveChanges` commit unrelated work. The audit-log counterpart `AuditRetentionCleanup` in `PubSoft.EntityFrameworkCore` additionally supports archive-before-delete via an export callback.
 
 ## Worker Status and Health Wiring
 

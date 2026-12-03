@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Auditing
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Auditing
@@ -13,7 +13,7 @@ Framework-independent audit primitives — no ASP.NET Core or EF Core dependency
 
 ## Request-scope auditing
 
-`AuditScope` tracks one operation's audit context: business semantics via `SetBusiness` (category/action/target/detail), failure marking (`MarkFailed`), and a bounded entity-change collector (`AuditCollector` — default captures change field names only, values require explicit opt-in and sensitive fields are masked). `Finalize` produces an immutable `AuditRequestSnapshot` handed to the host's `IAuditSnapshotSink`. `AuditRequestContext.TraceId` carries the caller-supplied W3C trace id through to the sink — middleware fills it from the ambient `Activity`.
+`AuditScope` tracks one operation's audit context: business semantics via `SetBusiness` (category/action/target/detail), failure marking (`MarkFailure`), and a bounded `AuditChangeCollector` — default captures change field names only, values require explicit opt-in and sensitive fields are masked. `Finalize` produces an `AuditRequestSnapshot` handed to the host's `IAuditSnapshotSink`. `AuditRequestContext.TraceId` carries the caller-supplied W3C trace id through to the sink — middleware fills it from the ambient `Activity`.
 
 ## Manual business auditing
 
@@ -21,8 +21,8 @@ Framework-independent audit primitives — no ASP.NET Core or EF Core dependency
 
 ```csharp
 await writer.WriteAsync(new AuditLogEntry(
-    new AuditBusinessContext("Auth", "PasswordReset", "User", "42", detail: "via admin"),
-    new AuditActorContext("7", "admin", IsAdministrator: true),
+    new AuditBusinessContext("demo-app", "updated", "item", "itemId", detail: "manual entry"),
+    new AuditActorContext("subject-7", "demo-user"),
     Success: true,
     Metrics: new Dictionary<string, string> { ["retries"] = "0" }));
 ```

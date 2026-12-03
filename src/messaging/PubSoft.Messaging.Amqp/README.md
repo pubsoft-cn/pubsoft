@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Messaging.Amqp
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-11-18
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Messaging.Amqp
@@ -24,9 +24,10 @@ Tested against RabbitMQ 4.x. The dispatcher relies on:
 | `mandatory` flag + basic.return | unroutable routing keys fail the dispatch instead of silently dropping the event |
 | AMQP headers | `x-outbox-id` / `x-outbox-aggkey` / `x-outbox-correlation-id` — consumer-side `InboxReceipt` dedup key and trace correlation |
 
-Delivery semantics: publisher-confirm at-least-once + `InboxReceipt`
-exactly-once-effective on the consumer side. Message header values surface as
-`byte[]` (AMQP `longstr`) to consumers — decode as UTF-8.
+Delivery semantics: publisher-confirm at-least-once. `InboxReceipt` prevents
+reprocessing after the receipt and handler's transactional state commit together;
+external side effects still need their own idempotency or outbox. Message header
+values surface as `byte[]` (AMQP `longstr`) to consumers — decode as UTF-8.
 
 ## Configuration
 
@@ -82,7 +83,16 @@ backoff. The reconnect delay carries bounded symmetric jitter (`ReconnectJitterR
 
 Residual host responsibilities: vhost/credential custody, the event handler
 wired to `AmqpInboxSubscriber`, dead-letter topology for poison messages, and
-broker-side retention policies. Topology declaration is opt-out — the
+broker-side retention policies. Publisher recovery is delegated to
+RabbitMQ.Client automatic recovery (pinned on explicitly): while the connection
+is down, publishes fail fast and the outbox retries against the same channel
+instance once recovery heals it, recorded topology declarations included. The
+only manual rebuild is a channel that died independently on an open connection,
+which automatic recovery never restores; replaced or partially created resources
+are always disposed. Publisher confirms, not recovery mechanics, decide whether
+an outbox row may be marked delivered. The outbox publisher's `MaxPayloadBytes` does
+not limit inbound deliveries; configure broker-side message limits and validate
+event-specific payload size before processing untrusted producers. Topology declaration is opt-out — the
 subscriber declares exchange/queue/binding itself unless `DeclareTopology` is
 disabled.
 

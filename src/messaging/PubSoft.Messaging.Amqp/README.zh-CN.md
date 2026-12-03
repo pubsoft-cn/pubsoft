@@ -2,7 +2,7 @@
 purpose: PubSoft.Messaging.Amqp 包级宿主接入指南
 audience: 接入方宿主开发者
 owner: PubSoft maintainers
-last-reviewed: 2026-11-18
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Messaging.Amqp
@@ -23,9 +23,9 @@ publisher confirm 确认接收后，outbox 行才标记为已投递；
 | `mandatory` 标志 + basic.return | 不可路由的 routing key 使投递失败，而不是静默丢消息 |
 | AMQP headers | `x-outbox-id` / `x-outbox-aggkey` / `x-outbox-correlation-id`——消费端 `InboxReceipt` 去重键与链路关联 |
 
-投递语义：publisher-confirm at-least-once + 消费端 `InboxReceipt` 等效
-exactly-once。消息 header 值在客户端呈现为 `byte[]`（AMQP `longstr`）——
-按 UTF-8 解码。
+投递语义：publisher-confirm at-least-once。只有 receipt 与 handler 的事务状态
+共同提交时，`InboxReceipt` 才能阻止已提交消息被重复处理；外部副作用仍需自身
+幂等或 outbox。消息 header 值在客户端呈现为 `byte[]`（AMQP `longstr`）——按 UTF-8 解码。
 
 ## 配置
 
@@ -75,8 +75,15 @@ handler 或 processor 失败会 reject + `requeue: true`，broker 会重新投�
 | 消费端去重 | `x-outbox-id` header——与 MQTT 传输同一契约（`PubSoft.Messaging.Outbox.OutboxHeaders`） |
 
 宿主保留职责：vhost 与凭据保管、接入 `AmqpInboxSubscriber` 的事件 handler、
-毒消息死信拓扑、broker 侧保留策略。拓扑声明为 opt-out——订阅端默认自行声明
-exchange/queue/binding，`DeclareTopology` 关闭时改由外部托管。
+毒消息死信拓扑、broker 侧保留策略。发布端连接恢复委托给 RabbitMQ.Client automatic recovery（显式固定开启）：
+连接断开期间 publish 快速失败，outbox 重试时复用同一 channel 实例——恢复完成后
+该实例自愈，已记录的拓扑声明一并重建。唯一保留的手动重建是 channel 在连接
+仍然健康时独立死亡（automatic recovery 永远不会恢复这种情形）；被替换或半成品
+资源一律显式释放。outbox 行能否标记 delivered 由 publisher confirms 决定，
+而不是由恢复机制决定。拓扑声明为 opt-out——订阅端默认自行声明
+exchange/queue/binding，`DeclareTopology` 关闭时改由外部托管。Outbox 发布端的
+`MaxPayloadBytes` 不限制入站消息；应配置 broker 消息大小上限，并在处理不可信
+发布方的数据前校验事件负载大小。
 
 ## API surface
 

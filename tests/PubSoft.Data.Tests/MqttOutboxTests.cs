@@ -42,8 +42,10 @@ public sealed class MqttOutboxTests
     public void CtorValidatesOptions()
     {
         Assert.Throws<ArgumentException>(() => new MqttOutboxDispatcher(new MqttOutboxOptions { BrokerUri = "" }));
+        Assert.Throws<ArgumentException>(() => new MqttOutboxDispatcher(new MqttOutboxOptions { BrokerUri = "https://broker:8883" }));
         Assert.Throws<ArgumentException>(() => new MqttOutboxDispatcher(new MqttOutboxOptions { ClientId = "" }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MqttOutboxDispatcher(new MqttOutboxOptions { QualityOfService = 3 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MqttOutboxDispatcher(new MqttOutboxOptions { PublishTimeout = TimeSpan.Zero }));
     }
 
     [Fact]
@@ -144,6 +146,13 @@ public sealed class MqttInboxTests
             new MqttInboxOptions { ConsumerName = "tests", ReconnectJitterRatio = double.NaN }, null!, (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MqttInboxSubscriber(
             new MqttInboxOptions { ConsumerName = "tests", ReconnectJitterRatio = 1.5 }, null!, (_, _, _) => Task.CompletedTask));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MqttInboxSubscriber(
+            new MqttInboxOptions { ConsumerName = "tests", ReconnectDelay = TimeSpan.FromMilliseconds(-2) },
+            null!, (_, _, _) => Task.CompletedTask));
+        Assert.Throws<ArgumentException>(() => new MqttInboxSubscriber(
+            new MqttInboxOptions { BrokerUri = "https://broker:8883" },
+            new FakeInboxMessageProcessor((_, _, _, _) => Task.FromResult(true)),
+            (_, _, _) => Task.CompletedTask));
     }
 
     [Fact]

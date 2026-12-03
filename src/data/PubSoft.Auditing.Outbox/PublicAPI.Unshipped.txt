@@ -1,1 +1,3 @@
 #nullable enable
+PubSoft.Auditing.Outbox.OutboxAuditSnapshotSink<TDbContext>.OutboxAuditSnapshotSink(Microsoft.EntityFrameworkCore.DbContextOptions<TDbContext!>! options, System.IServiceProvider! serviceProvider) -> void
+*REMOVED*PubSoft.Auditing.Outbox.OutboxAuditSnapshotSink<TDbContext>.OutboxAuditSnapshotSink(TDbContext! dbContext, PubSoft.Messaging.Outbox.IOutboxPublisher! outboxPublisher) -> void

@@ -12,6 +12,7 @@ namespace PubSoft.Messaging.Outbox;
 /// Deletes run in bounded batches through EF tracking. <see cref="InboxReceipt"/> carries no query
 /// filters -- scope is encoded in <see cref="InboxReceipt.TenantKey"/> -- so cleanup spans all rows
 /// unless a tenant-key restriction is passed. Invoke from a host-scoped maintenance context.
+/// The context must have no pending changes because each batch is saved through that context.
 /// Very large tables may prefer host-managed bulk SQL instead.
 /// </remarks>
 /// <summary>Retention sweeper deleting processed inbox receipts older than the cutoff.</summary>
@@ -47,6 +48,8 @@ public sealed class InboxRetentionCleanup<TDbContext>
             throw new ArgumentOutOfRangeException(nameof(retention));
         if (batchSize is < 1 or > 10_000)
             throw new ArgumentOutOfRangeException(nameof(batchSize));
+        if (_dbContext.ChangeTracker.HasChanges())
+            throw new InvalidOperationException("Inbox retention cleanup requires a DbContext with no pending changes.");
 
         var cutoff = _timeProvider.GetUtcNow() - retention;
         var set = _dbContext.Set<InboxReceipt>();

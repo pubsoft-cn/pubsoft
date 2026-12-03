@@ -8,14 +8,20 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 ### 破坏性变更
 - **JWT 对称密钥现在契约化为 Base64 编码密钥材料。** `JwtSigning.ImportSymmetricKey(keyId, string)` 文档自述矛盾（既称 text 又称 base64）；实现按 UTF8 文本消费，256 位下限实际度量的是字符数而非密钥熵。字符串重载现在解码 Base64 并按解码后密钥字节校验（32-128——RFC 2104 §3 下限为哈希输出长度）。遗留文本密钥须重编码：`Convert.ToBase64String(Encoding.UTF8.GetBytes(text))`——注意这会改变有效密钥字节，已签发 token 将不再验通，升级时应轮换密钥。
 - **支付宝响应签名验签现在是强制的且 fail-closed。** 此前当响应缺少 `sign` 字段或渠道未配置 `PlatformPublicKeyPem` 时验签被跳过——剥离攻击或配置遗漏会静默产生未验签的支付链路。缺平台公钥（`NO_PLATFORM_KEY`）与缺签名（`SIGN_MISSING`）现在抛错。
+- **`OutboxAuditSnapshotSink<TDbContext>` 构造函数变更**（以 CP0002 抑制登记）。审计 outbox sink 现在通过相同 options 构建的隔离 context 实例写入，与 EF sink 对齐：保存审计 outbox 行不再可能连同提交失败请求遗留的外部跟踪变更。sink 改由 `DbContextOptions<TDbContext>` + `IServiceProvider` 构造；经 `AddPubSoftAuditOutbox` 的 DI 注册不受影响。
+- **MQTT 订阅/发布现在固定协议版本 5.0。** `WithSessionExpiryInterval` 是 v5 独有特性——不固定版本时 persistent-session 选项静默无效。仅限 MQTT 3.1.1 的 broker 将拒绝连接；集成矩阵内所有受支持 broker 均已支持 v5。
+- **MQTT options 在构造期校验。** 非法 `BrokerUri` scheme（必须 `mqtt`/`mqtts`）与负重连延迟现在立即抛错，不再表现为晦涩的连接循环行为。
 - **`JwksKeyProvider` 构造函数变更**（以 CP0002 抑制登记）。provider 现在接收 `IHttpClientFactory`，仅在缓存 miss 时创建命名 JWKS 客户端。此前 singleton 捕获单个 `HttpClient` 会把 factory handler 链钉死，使 DNS/连接轮换失效。经 `AddPubSoftDualJwtAuthentication` 的 DI 注册不受影响；直接构造须改传 factory。
 
 
 ### 变更
+- **Outbox 租户作用域轮询失败现在被记录。** 单个租户 dispatch 内的异常不再逃避迭代失败记账；每次迭代的首个失败上报 status tracker。
+- **retention 清理拒绝脏 context。** `InboxRetentionCleanup` 在传入 context 存在待保存变更时抛错——批量删除绝不同步提交无关请求状态。
 - **RateLimiter 现在是真正的滑动窗口限流器。** 此前实现按标识符固定窗口重置，与契约宣称的滑动窗口矛盾。现在使用标准加权近似 `previous_window * (1 - elapsed/window) + current_window`，且只有当前请求仍放得下加权配额才放行——无需保存逐请求时间戳即可阻止窗口边界双倍突发。拒绝响应的 `ResetTime` 报告按衰减精确解算的最早可准入时刻（帧内计数单独撑爆配额时跨 rollover 求解）——429 `Retry-After` 因此精确，不再是保守的帧边界。
 
 
 ### 修复
+- **AMQP 连接恢复委托给客户端 automatic recovery。** `AmqpOutboxDispatcher` 不再用手写重连与 RabbitMQ 恢复循环竞争：连接断开期间 publish 快速失败，outbox 重试复用同一 channel 实例——恢复完成后实例自愈，已记录的 exchange 拓扑一并重建。唯一保留的手动重建是 channel 在连接健康时独立死亡（automatic recovery 永远不会恢复）；被替换与半成品资源一律显式释放，automatic/topology recovery 显式固定开启。
 - **空权限要求在构造期失败。** `RequirePermissionAttribute` 拒绝 `PermissionFlags.None` 与未定义 flag 位，不再构造出 vacuous pass 或永不可授权的要求。
 - **EF denylist 契约与幂等行为对齐。** 同一 token id 的重复吊销明确为 upsert，与 memory/Redis 实现一致——吊销已经成功后的重试不再失败。
 

@@ -44,6 +44,8 @@ Message keys are ordinal and case-sensitive. Multiple handlers for one key run s
 
 `MessageDispatcher` keeps handler instances for its lifetime. Register thread-safe instances whose dependencies match that lifetime, or build a transport-specific scoped dispatch layer that creates the dispatcher/handlers in the appropriate scope. This package does not provide dependency-injection registration or handler discovery.
 
+Handlers run sequentially, but the dispatcher does not wrap them in a transaction. If a later handler fails, earlier handlers may already have produced side effects; a transport retry can invoke them again. Handlers should be idempotent when duplicate delivery or partial failure is possible.
+
 ## Publisher Contract
 
 `IMessagePublisher.PublishAsync(topic, envelope, cancellationToken)` is the only transport-facing contract. Its implementation defines topic validation, persistence, retries, ordering, and delivery behavior; callers should not assume that a successful return means a consumer has processed the message unless that transport explicitly guarantees it. Use opaque IDs and application-level idempotency where duplicate delivery is possible.

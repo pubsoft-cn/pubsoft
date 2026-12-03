@@ -113,6 +113,37 @@ public sealed class InboxRetentionCleanupTests
         Assert.Empty(await context.Set<InboxReceipt>().ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task CleanupRejectsPendingChangesInsteadOfSavingThem()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var options = new DbContextOptionsBuilder<ReceiptDbContext>().UseSqlite(connection).Options;
+        var epoch = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var time = new TestTimeProvider(epoch + TimeSpan.FromDays(2));
+
+        await using var context = new ReceiptDbContext(options, new FixedTenantContext(null));
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        var processor = new EfCoreInboxMessageProcessor<ReceiptDbContext>(context, time);
+        Assert.True(await processor.ProcessOnceAsync("consumer", TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken));
+
+        var pendingReceipt = (InboxReceipt)typeof(InboxReceipt)
+            .GetConstructor(
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+                null,
+                new[] { typeof(long?), typeof(string), typeof(long), typeof(DateTimeOffset) },
+                null)!
+            .Invoke(new object?[] { null, "pending", TestIds.Next(), epoch });
+        context.Set<InboxReceipt>().Add(pendingReceipt);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new InboxRetentionCleanup<ReceiptDbContext>(context, time)
+                .DeleteProcessedBeforeAsync(TimeSpan.FromDays(1), cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(EntityState.Added, context.Entry(pendingReceipt).State);
+        Assert.Single(await context.Set<InboxReceipt>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+    }
+
     private sealed class ReceiptDbContext(DbContextOptions<ReceiptDbContext> options, ITenantContext tenantContext)
         : PubSoftDbContext(options, tenantContext)
     {

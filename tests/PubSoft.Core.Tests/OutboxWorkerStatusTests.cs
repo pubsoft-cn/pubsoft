@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -191,6 +192,42 @@ public sealed class OutboxWorkerStatusTests
         }
     }
 
+    [Fact]
+    public async Task WorkerReportsTenantScopePollFailures()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ITenantContext>(new NullTenantContext());
+        services.AddScoped<IOutboxStore, ThrowingOutboxStore>();
+        services.AddScoped<IOutboxDispatcher, ThrowingOutboxDispatcher>();
+        services.AddSingleton<IOutboxScopeProvider, SingleScopeOutboxScopeProvider>();
+        services.AddPubSoftOutbox<OutboxDbContext>(options => options.PollInterval = TimeSpan.FromMilliseconds(20));
+        services.AddPubSoftOutboxWorker();
+        await using var provider = services.BuildServiceProvider();
+        var worker = Assert.Single(provider.GetServices<IHostedService>().OfType<OutboxBackgroundService>());
+        await worker.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            var tracker = provider.GetRequiredService<OutboxWorkerStatusTracker>();
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            OutboxWorkerStatus snapshot;
+            do
+            {
+                snapshot = tracker.Snapshot();
+                if (snapshot.ConsecutivePollFailures >= 2)
+                    break;
+                await Task.Delay(15, TestContext.Current.CancellationToken);
+            }
+            while (DateTime.UtcNow < deadline);
+            Assert.True(snapshot.ConsecutivePollFailures >= 2, $"expected consecutive failures, got {snapshot.ConsecutivePollFailures}");
+            Assert.Equal("InvalidOperationException", snapshot.LastErrorType);
+            Assert.NotNull(snapshot.LastPollCompletedUtc);
+        }
+        finally
+        {
+            await worker.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
     private sealed class ThrowingOutboxStore : IOutboxStore
     {
         public Task<IReadOnlyList<OutboxMessage>> ClaimBatchAsync(CancellationToken cancellationToken = default)
@@ -199,6 +236,17 @@ public sealed class OutboxWorkerStatusTests
             => Task.FromResult(false);
         public Task<bool> MarkFailedAsync(long messageId, Guid leaseToken, string errorCode, CancellationToken cancellationToken = default)
             => Task.FromResult(false);
+    }
+
+    private sealed class SingleScopeOutboxScopeProvider(IServiceScopeFactory scopeFactory) : IOutboxScopeProvider
+    {
+        public async IAsyncEnumerable<AsyncServiceScope> CreateScopesAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.CompletedTask;
+            yield return scopeFactory.CreateAsyncScope();
+        }
     }
 
     private sealed record OrderPlaced(int OrderId);

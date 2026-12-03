@@ -129,7 +129,7 @@ var deleted = await new InboxRetentionCleanup<AppDbContext>(dbContext, timeProvi
 await cleanup.DeleteProcessedBeforeAsync(retention, tenantKey: tenant.TenantKey);
 ```
 
-启用清理前按最大重放/重投递窗口与隐私义务定保留期；调用节奏（cron、宿主 job）归宿主。审计侧对应原语是 `PubSoft.EntityFrameworkCore` 的 `AuditRetentionCleanup`（另支持 export-before-delete 归档）。
+启用清理前按最大重放/重投递窗口与隐私义务定保留期；调用节奏（cron、宿主 job）归宿主。清理应使用没有待保存变更的维护 DbContext：若上下文有待提交变更，操作会拒绝执行，避免分批 `SaveChanges` 顺带提交无关工作。审计侧对应原语是 `PubSoft.EntityFrameworkCore` 的 `AuditRetentionCleanup`（另支持 export-before-delete 归档）。
 
 ## Worker 状态与健康接线
 

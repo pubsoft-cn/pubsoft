@@ -25,10 +25,15 @@ public sealed class MqttOutboxOptions
     internal MqttOutboxOptions CloneAndValidate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(BrokerUri);
+        var uri = new Uri(BrokerUri, UriKind.Absolute);
+        if (uri.Scheme is not ("mqtt" or "mqtts"))
+            throw new ArgumentException("BrokerUri scheme must be mqtt:// or mqtts://.", nameof(BrokerUri));
         ArgumentException.ThrowIfNullOrWhiteSpace(ClientId);
         ArgumentException.ThrowIfNullOrWhiteSpace(TopicPrefix);
         if (QualityOfService is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(QualityOfService));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxPayloadBytes);
+        if (PublishTimeout <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(PublishTimeout), "Publish timeout must be positive.");
         return (MqttOutboxOptions)MemberwiseClone();
     }
 }

@@ -45,10 +45,15 @@ public sealed class MqttInboxOptions
     internal MqttInboxOptions CloneAndValidate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(BrokerUri);
+        var uri = new Uri(BrokerUri, UriKind.Absolute);
+        if (uri.Scheme is not ("mqtt" or "mqtts"))
+            throw new ArgumentException("BrokerUri scheme must be mqtt:// or mqtts://.", nameof(BrokerUri));
         ArgumentException.ThrowIfNullOrWhiteSpace(ClientId);
         ArgumentException.ThrowIfNullOrWhiteSpace(TopicFilter);
         ArgumentException.ThrowIfNullOrWhiteSpace(ConsumerName);
         if (QualityOfService is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(QualityOfService));
+        if (ReconnectDelay < TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(ReconnectDelay), "Reconnect delay must not be negative.");
         if (!double.IsFinite(ReconnectJitterRatio) || ReconnectJitterRatio is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(ReconnectJitterRatio), "Reconnect jitter ratio must be a finite value between 0 and 1.");
         return (MqttInboxOptions)MemberwiseClone();

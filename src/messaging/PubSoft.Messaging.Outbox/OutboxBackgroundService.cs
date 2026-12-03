@@ -19,7 +19,7 @@ public sealed class OutboxBackgroundService(
         {
             var delivered = 0;
             statusTracker?.RecordPollStarted();
-            var iterationFailed = false;
+            Exception? iterationFailure = null;
             try
             {
                 if (outboxScopeProvider is null)
@@ -47,7 +47,7 @@ public sealed class OutboxBackgroundService(
                         }
                         catch (Exception exception)
                         {
-                            iterationFailed = true;
+                            iterationFailure ??= exception;
                             logger?.LogWarning(
                                 "Outbox tenant scope iteration failed ({ExceptionType}).",
                                 exception.GetType().Name);
@@ -61,13 +61,14 @@ public sealed class OutboxBackgroundService(
             }
             catch (Exception exception)
             {
-                iterationFailed = true;
+                iterationFailure ??= exception;
                 logger?.LogWarning("Outbox worker iteration failed ({ExceptionType}).", exception.GetType().Name);
-                statusTracker?.RecordPollFailure(exception.GetType().Name);
             }
 
-            if (!iterationFailed)
+            if (iterationFailure is null)
                 statusTracker?.RecordPollSucceeded();
+            else
+                statusTracker?.RecordPollFailure(iterationFailure.GetType().Name);
 
             if (delivered == 0)
             {
