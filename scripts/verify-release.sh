@@ -31,6 +31,7 @@ echo "== [2/6] tests with coverage =="
 export PUBSOFT_REDIS="${PUBSOFT_REDIS:-localhost:7000}"
 export PUBSOFT_MYSQL="${PUBSOFT_MYSQL:-Server=localhost;Port=3307;Database=pubsoft_test;User=root;Password=pubsoft-it}"
 export PUBSOFT_AMQP="${PUBSOFT_AMQP:-amqp://guest:guest@localhost:5673}"
+export PUBSOFT_MQTT="${PUBSOFT_MQTT:-mqtt://localhost:1883}"
 rm -rf coverage-results
 dotnet test PubSoft.sln --no-restore --configuration Release \
   --coverage --coverage-output-format cobertura --results-directory coverage-results
