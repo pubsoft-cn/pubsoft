@@ -44,10 +44,14 @@ public sealed class RemoteEdgeSignKeyProviderTests
         WaitLoaded(provider);
         Assert.Equal("key-1", provider.GetSecretKey("app-1"));
 
-        // Wait for a timer-driven refresh returning null - the pool must survive it.
-        for (var i = 0; i < 50 && Volatile.Read(ref calls) < 2; i++)
+        // Wait for a timer-driven refresh returning null - the pool must survive it. Poll the
+        // processed failure rather than the fetch count: the count increments when the fetch
+        // starts, racing the continuation that records the failure, and a loaded CI runner can
+        // starve the 50ms timer well past a 1s budget.
+        for (var i = 0; i < 250 && provider.LastFetchError is null; i++)
             Thread.Sleep(20);
         Assert.True(calls >= 2);
+        Assert.Equal("fetch returned no entries", provider.LastFetchError);
         Assert.Equal("key-1", provider.GetSecretKey("app-1"));
     }
 
@@ -148,7 +152,9 @@ public sealed class RemoteEdgeSignKeyProviderTests
                 calls == 1 ? [new("app-1", "key-1")] : null);
         }, refreshInterval: TimeSpan.FromMilliseconds(50));
         WaitLoaded(provider);
-        for (var i = 0; i < 50 && Volatile.Read(ref calls) < 2; i++)
+        // Poll the status itself: the fetch count increments before the continuation records
+        // the failure, so waiting on it lets the assertion slip through unprocessed.
+        for (var i = 0; i < 250 && provider.Source != EdgeSignKeyPoolSource.Degraded; i++)
             Thread.Sleep(20);
 
         Assert.Equal(EdgeSignKeyPoolSource.Degraded, provider.Source);
