@@ -3,7 +3,7 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
-## [Unreleased]
+## [0.1.0-alpha.27] — 2026-12-03
 
 ### Breaking
 - **Symmetric JWT keys are Base64-encoded key material.** `JwtSigning.ImportSymmetricKey(keyId, string)` documented itself as both 'from text' and 'base64'; it consumed the string as raw UTF8 text, so the 256-bit floor measured characters rather than key entropy. The string overload now decodes Base64 and measures the decoded key bytes (32-128, per RFC 2104 section 3 the minimum is the hash output length). Hosts with legacy text keys must re-encode: `Convert.ToBase64String(Encoding.UTF8.GetBytes(text))` - note this changes the effective key bytes, so previously issued tokens will not validate; rotate keys when upgrading.
@@ -22,15 +22,12 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **Retention cleanup refuses dirty contexts.** `InboxRetentionCleanup` throws when the supplied context tracks pending changes - batch deletes must never commit unrelated request state.
 - **Cache/monitoring correctness wave.** `MemoryCache` single-flight registration and capacity checks are now atomic under the lock; health checks returning undefined enum statuses report `Unhealthy`; OpenTelemetry registration snapshots options so post-registration mutation cannot corrupt the pipeline.
 - **RateLimiter is a real sliding-window limiter.** The implementation previously reset a fixed per-identifier window while the contract said sliding. It now uses the standard weighted approximation `previous_window * (1 - elapsed/window) + current_window` and admits a request only when that request still fits the weighted quota, preventing boundary double-bursts without storing per-request timestamps. Rejection `ResetTime` reports the exact decay-based earliest admission - solved across frame rollover when the in-frame count alone overfills the quota - so 429 `Retry-After` is precise rather than the conservative frame end.
-
+- **`AddPubSoftRequestSaveChanges` now mounts the middleware itself.** A single registration wires both service and pipeline through an `IStartupFilter`, so the feature can no longer be forgotten in `Configure` and silently no-op. `UsePubSoftRequestSaveChanges` remains for explicit ordering; mounting through both paths is safe - the middleware runs once per request.
 
 ### Fixed
 - **AMQP connection recovery is delegated to the client's automatic recovery.** `AmqpOutboxDispatcher` no longer races the RabbitMQ recovery loop with handwritten reconnection: while the connection is down, publishes fail fast and the outbox retries against the same channel instance once recovery heals it, recorded exchange topology included. The only remaining manual rebuild is a channel that died independently on an open connection, which automatic recovery never restores; replaced and partially created resources are always disposed, and automatic/topology recovery is pinned on explicitly.
 - **Empty permission requirements fail at construction.** `RequirePermissionAttribute` rejects `PermissionFlags.None` and undefined flag bits instead of creating a requirement that either passes vacuously or can never be granted.
 - **EF denylist contract matches its idempotent behavior.** Repeated revocation of the same token id is documented as an upsert, consistent with the memory and Redis implementations; revocation retries do not fail after revocation has already won.
-
-### Changed
-- **`AddPubSoftRequestSaveChanges` now mounts the middleware itself.** A single registration wires both service and pipeline through an `IStartupFilter`, so the feature can no longer be forgotten in `Configure` and silently no-op. `UsePubSoftRequestSaveChanges` remains for explicit ordering; mounting through both paths is safe - the middleware runs once per request.
 
 ### Added
 - **`AddPubSoftAudit` auto-mounts the audit middleware** under the same single-call model, taking `AuditMiddlewareOptions` through the registration overload. `AuditMiddleware` also gained a double-mount guard so Add+Use write one row per request.

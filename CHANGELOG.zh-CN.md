@@ -3,7 +3,7 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
-## [未发布]
+## [0.1.0-alpha.27] — 2026-12-03
 
 ### 破坏性变更
 - **JWT 对称密钥现在契约化为 Base64 编码密钥材料。** `JwtSigning.ImportSymmetricKey(keyId, string)` 文档自述矛盾（既称 text 又称 base64）；实现按 UTF8 文本消费，256 位下限实际度量的是字符数而非密钥熵。字符串重载现在解码 Base64 并按解码后密钥字节校验（32-128——RFC 2104 §3 下限为哈希输出长度）。遗留文本密钥须重编码：`Convert.ToBase64String(Encoding.UTF8.GetBytes(text))`——注意这会改变有效密钥字节，已签发 token 将不再验通，升级时应轮换密钥。
@@ -22,15 +22,12 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **retention 清理拒绝脏 context。** `InboxRetentionCleanup` 在传入 context 存在待保存变更时抛错——批量删除绝不同步提交无关请求状态。
 - **缓存/监控正确性波次。** `MemoryCache` single-flight 注册与容量检查现在在锁内原子完成；返回未定义枚举状态的健康检查报告 `Unhealthy`；OpenTelemetry 注册快照 options，注册后的变更无法污染管线。
 - **RateLimiter 现在是真正的滑动窗口限流器。** 此前实现按标识符固定窗口重置，与契约宣称的滑动窗口矛盾。现在使用标准加权近似 `previous_window * (1 - elapsed/window) + current_window`，且只有当前请求仍放得下加权配额才放行——无需保存逐请求时间戳即可阻止窗口边界双倍突发。拒绝响应的 `ResetTime` 报告按衰减精确解算的最早可准入时刻（帧内计数单独撑爆配额时跨 rollover 求解）——429 `Retry-After` 因此精确，不再是保守的帧边界。
-
+- **`AddPubSoftRequestSaveChanges` 现在自行挂载中间件。** 单次注册经 `IStartupFilter` 同时接好服务与管线——`Configure` 里忘记 `Use*` 不再静默失效。`UsePubSoftRequestSaveChanges` 保留为显式排序路径；两条路径都挂是安全的——每请求只执行一次。
 
 ### 修复
 - **AMQP 连接恢复委托给客户端 automatic recovery。** `AmqpOutboxDispatcher` 不再用手写重连与 RabbitMQ 恢复循环竞争：连接断开期间 publish 快速失败，outbox 重试复用同一 channel 实例——恢复完成后实例自愈，已记录的 exchange 拓扑一并重建。唯一保留的手动重建是 channel 在连接健康时独立死亡（automatic recovery 永远不会恢复）；被替换与半成品资源一律显式释放，automatic/topology recovery 显式固定开启。
 - **空权限要求在构造期失败。** `RequirePermissionAttribute` 拒绝 `PermissionFlags.None` 与未定义 flag 位，不再构造出 vacuous pass 或永不可授权的要求。
 - **EF denylist 契约与幂等行为对齐。** 同一 token id 的重复吊销明确为 upsert，与 memory/Redis 实现一致——吊销已经成功后的重试不再失败。
-
-### 变更
-- **`AddPubSoftRequestSaveChanges` 现在自行挂载中间件。** 单次注册经 `IStartupFilter` 同时接好服务与管线——`Configure` 里忘记 `Use*` 不再静默失效。`UsePubSoftRequestSaveChanges` 保留为显式排序路径；两条路径都挂是安全的——每请求只执行一次。
 
 ### 新增
 - **`AddPubSoftAudit` 自动挂载审计中间件**（同一单行模型），`AuditMiddlewareOptions` 经注册重载传入。`AuditMiddleware` 同时加了双挂载防护——Add+Use 每请求只写一行。
