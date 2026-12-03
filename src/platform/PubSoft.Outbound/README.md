@@ -30,7 +30,7 @@ public sealed class ReadRecordRequest : IApiRequest<ReadRecordResponse>, IContra
 }
 ```
 
-Register the request assembly with `AddOutboundContracts(options => options.Assemblies.Add(...))`, register one or more `IOutboundProvider` implementations, then resolve `IOutboundEngine`. Provider selection requires exactly one matching provider; no match and ambiguous matches fail before execution. The engine invokes `IContractNormalizer`, validates required fields and then invokes `IContractValidator` when implemented, and passes the explicit profile ID, tenant ID, operation ID, and cancellation token to the provider.
+Register the request assembly with `AddOutboundContracts(options => options.Assemblies.Add(...))`, register one or more `IOutboundProvider` implementations, then resolve `IOutboundEngine`. Provider selection requires exactly one matching provider; no match and ambiguous matches fail before execution. The engine invokes `IContractNormalizer`, validates required fields and then invokes `IContractValidator` when implemented, and passes the explicit profile ID, tenant ID, operation ID, and cancellation token to the provider. A registered `RequiredValidator` delegate is authoritative; attribute-based reflection validation runs only when that delegate is absent.
 
 `IOutboundSdk` requires an explicit tenant ID; the SDK does not infer tenant scope or authorize a tenant/profile choice. The host remains responsible for authentication, tenant/profile authorization, credentials and secret storage, HTTP transport, retry/idempotency policy, logging/redaction, rate limits, and provider lifecycle.
 

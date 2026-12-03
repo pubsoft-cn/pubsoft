@@ -102,4 +102,33 @@ public sealed class OutboundEngineWaveTests
         Assert.Equal(9, ok.Code);
         Assert.Equal(1, p.Calls);
     }
+
+    [Fact]
+    public async Task ExecuteAsyncDoesNotRunReflectionFallbackAfterSuccessfulRequiredDelegate()
+    {
+        var registry = new OutboundContractRegistry();
+        registry.Register(new ApiContractMetadata
+        {
+            OperationId = "op.required-delegate",
+            RoutePrefix = "op",
+            RouteAction = "required-delegate",
+            RequestType = typeof(DelegateValidatedReq),
+            ResponseType = typeof(Resp),
+            RequiredValidator = _ => null
+        });
+        var provider = new Provider("a", "op.required-delegate", new Resp());
+        var engine = new OutboundEngine([provider], registry);
+
+        await engine.ExecuteAsync<DelegateValidatedReq, Resp>(
+            new DelegateValidatedReq(), "profile", 1L, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, provider.Calls);
+    }
+
+    [ApiOperation("op.required-delegate")]
+    public sealed class DelegateValidatedReq : IApiRequest<Resp>
+    {
+        [ApiField("value", IsRequired = true)]
+        public string? Value { get; set; }
+    }
 }

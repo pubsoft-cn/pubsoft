@@ -10,6 +10,7 @@ public sealed class CircuitBreaker
 
 
     private readonly ConcurrentDictionary<string, CircuitState> _states = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _statesGate = new();
     private readonly ILogger<CircuitBreaker>? _logger;
     private readonly TimeProvider _timeProvider = TimeProvider.System;
 
@@ -24,30 +25,51 @@ public sealed class CircuitBreaker
     /// <summary>Trip thresholds and cool-down.</summary>
     public CircuitBreakerOptions Options { get; set; } = new();
 
-    /// <summary>Whether a call to <paramref name="host"/> may proceed - false while open (except one half-open probe).</summary>
+    /// <summary>
+    /// Whether a call to <paramref name="host"/> may proceed - false while open, when no half-open probe is
+    /// available, or when the host cannot be tracked because the state limit is full.
+    /// For concurrent asynchronous calls, prefer <see cref="TryAcquireLease"/> so completions are associated
+    /// with the specific acquisition.
+    /// </summary>
     public bool TryAcquire(string host)
+        => TryAcquireLease(host) is not null;
+
+    /// <summary>
+    /// Acquires an ownership-aware permit for a call, or returns null while the circuit is open, another
+    /// half-open probe is in flight, or the host cannot be tracked because the state limit is full.
+    /// </summary>
+    public CircuitBreakerLease? TryAcquireLease(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
         var state = ResolveState(host);
+        if (state is null)
+            return null;
         lock (state.Sync)
         {
-            if (state.Status == State.Closed) return true;
+            if (state.Status == State.Closed)
+                return new CircuitBreakerLease(this, host, state, state.Generation, isHalfOpenProbe: false);
             if (state.Status == State.Open)
             {
-                if (_timeProvider.GetUtcNow() < state.OpenUntil) return false;
+                if (_timeProvider.GetUtcNow() < state.OpenUntil)
+                    return null;
                 state.Status = State.HalfOpen;
                 state.HalfOpenProbeInFlight = true;
+                state.Generation++;
                 _logger?.LogInformation("Circuit breaker for {Host} transitioned to HalfOpen", host);
-                return true;
+                return new CircuitBreakerLease(this, host, state, state.Generation, isHalfOpenProbe: true);
             }
 
-            if (state.HalfOpenProbeInFlight) return false;
+            if (state.HalfOpenProbeInFlight)
+                return null;
             state.HalfOpenProbeInFlight = true;
-            return true;
+            return new CircuitBreakerLease(this, host, state, state.Generation, isHalfOpenProbe: true);
         }
     }
 
-    /// <summary>Marks a call as successful, resetting the streak and closing a half-open circuit.</summary>
+    /// <summary>
+    /// Records a host-level success for compatibility with manually managed calls.
+    /// For concurrent asynchronous calls, use the lease overload to prevent stale completions from changing state.
+    /// </summary>
     public void RecordSuccess(string host)
     {
         if (!_states.TryGetValue(host, out var state)) return;
@@ -56,51 +78,118 @@ public sealed class CircuitBreaker
             var now = _timeProvider.GetUtcNow();
             RecordRollingSample(state, now, failure: false);
             state.FailureCount = 0;
+            var wasHalfOpen = state.Status == State.HalfOpen;
             state.HalfOpenProbeInFlight = false;
-            if (state.Status == State.HalfOpen)
+            if (wasHalfOpen)
             {
                 state.Status = State.Closed;
+                state.Generation++;
                 _logger?.LogInformation("Circuit breaker for {Host} transitioned to Closed", host);
             }
         }
     }
 
-    /// <summary>Marks a call as failed; opens the circuit at the configured threshold.</summary>
+    /// <summary>Marks an acquired call as successful, unless its permit became stale after a state transition.</summary>
+    public void RecordSuccess(CircuitBreakerLease lease)
+    {
+        var (state, generation) = CompleteLease(lease);
+        lock (state.Sync)
+        {
+            if (state.Generation != generation)
+                return;
+            if (lease.IsHalfOpenProbe)
+            {
+                if (state.Status != State.HalfOpen || !state.HalfOpenProbeInFlight)
+                    return;
+
+                RecordRollingSample(state, _timeProvider.GetUtcNow(), failure: false);
+                state.FailureCount = 0;
+                state.HalfOpenProbeInFlight = false;
+                state.Status = State.Closed;
+                state.Generation++;
+                _logger?.LogInformation("Circuit breaker for {Host} transitioned to Closed", lease.Host);
+                return;
+            }
+
+            if (state.Status != State.Closed)
+                return;
+            RecordRollingSample(state, _timeProvider.GetUtcNow(), failure: false);
+            state.FailureCount = 0;
+        }
+    }
+
+    /// <summary>
+    /// Records a host-level failure for compatibility with manually managed calls.
+    /// For concurrent asynchronous calls, use the lease overload to associate the outcome with its acquisition.
+    /// </summary>
     public void RecordFailure(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
         var state = ResolveState(host);
+        if (state is null)
+            return;
         lock (state.Sync)
         {
-            var now = _timeProvider.GetUtcNow();
-            RecordRollingSample(state, now, failure: true);
-            state.FailureCount++;
-            state.HalfOpenProbeInFlight = false;
-            if (state.Status == State.HalfOpen || ShouldOpen(state, now))
-            {
-                state.Status = State.Open;
-                state.OpenUntil = now.Add(Options.OpenTimeout);
-                _logger?.LogWarning("Circuit breaker for {Host} opened after {Count} failures until {Until}",
-                    host, state.FailureCount, state.OpenUntil);
-            }
+            RecordFailureLocked(host, state);
         }
     }
 
-    /// <summary>Drops all state for <paramref name="host"/> (e.g. after a config reload).</summary>
+    /// <summary>Marks an acquired call as failed, unless its permit became stale after a state transition.</summary>
+    public void RecordFailure(CircuitBreakerLease lease)
+    {
+        var (state, generation) = CompleteLease(lease);
+        lock (state.Sync)
+        {
+            if (state.Generation != generation)
+                return;
+            if ((lease.IsHalfOpenProbe && state.Status != State.HalfOpen)
+                || (!lease.IsHalfOpenProbe && state.Status != State.Closed))
+                return;
+            RecordFailureLocked(lease.Host, state);
+        }
+    }
+
+    /// <summary>
+    /// Releases an in-flight half-open probe for <paramref name="host"/> without changing circuit health.
+    /// For concurrent asynchronous calls, use the lease overload to release only the probe owned by that call.
+    /// </summary>
     public void Abandon(string host)
     {
         if (!_states.TryGetValue(host, out var state)) return;
         lock (state.Sync)
         {
-            if (state.Status == State.HalfOpen)
+            if (state.Status == State.HalfOpen && state.HalfOpenProbeInFlight)
+            {
                 state.HalfOpenProbeInFlight = false;
+                state.Generation++;
+            }
         }
     }
 
-    /// <summary>Current circuit state for a host.</summary>
+    /// <summary>Releases an acquired permit without changing circuit health.</summary>
+    public void Abandon(CircuitBreakerLease lease)
+    {
+        var (state, generation) = CompleteLease(lease);
+        if (!lease.IsHalfOpenProbe)
+            return;
+        lock (state.Sync)
+        {
+            if (state.Generation == generation && state.Status == State.HalfOpen)
+            {
+                state.HalfOpenProbeInFlight = false;
+                state.Generation++;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Current circuit state for a host; returns <see cref="State.Unavailable"/> when a new host cannot be tracked
+    /// because the state limit is full.
+    /// </summary>
     public State GetState(string host)
     {
-        if (!_states.TryGetValue(host, out var state)) return State.Closed;
+        if (!_states.TryGetValue(host, out var state))
+            return _states.Count >= MaxTrackedHosts ? State.Unavailable : State.Closed;
         lock (state.Sync) return state.Status;
     }
     private bool ShouldOpen(CircuitState state, DateTimeOffset now)
@@ -140,20 +229,51 @@ public sealed class CircuitBreaker
             state.RollingBuckets[slot].Failures++;
     }
 
+    private void RecordFailureLocked(string host, CircuitState state)
+    {
+        var now = _timeProvider.GetUtcNow();
+        RecordRollingSample(state, now, failure: true);
+        state.FailureCount++;
+        state.HalfOpenProbeInFlight = false;
+        if (state.Status == State.HalfOpen || ShouldOpen(state, now))
+        {
+            state.Status = State.Open;
+            state.OpenUntil = now.Add(Options.OpenTimeout);
+            state.Generation++;
+            _logger?.LogWarning("Circuit breaker for {Host} opened after {Count} failures until {Until}",
+                host, state.FailureCount, state.OpenUntil);
+        }
+    }
+
+    private (CircuitState State, long Generation) CompleteLease(CircuitBreakerLease lease)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        lease.Complete(this);
+        if (lease.State is not CircuitState state)
+            throw new InvalidOperationException("The circuit breaker lease state is invalid.");
+        return (state, lease.Generation);
+    }
+
     private static long RollingBucketTicks(TimeSpan samplingDuration)
         => Math.Max(1, samplingDuration.Ticks / CircuitState.RollingBucketCount);
 
 
     // Bounded: upstream callers can reach unbounded distinct hosts - track circuit state up to
-    // the cap and degrade to untracked (always-closed, memoryless) behavior beyond it. Hosts
-    // already tracked keep full protection; the cap only affects newly-seen hosts.
-    private CircuitState ResolveState(string host)
+    // the cap. Hosts already tracked keep full protection; new hosts fail closed at capacity.
+    private CircuitState? ResolveState(string host)
     {
         if (_states.TryGetValue(host, out var existing))
             return existing;
-        if (_states.Count >= MaxTrackedHosts)
-            return new CircuitState();
-        return _states.GetOrAdd(host, static _ => new CircuitState());
+        lock (_statesGate)
+        {
+            if (_states.TryGetValue(host, out existing))
+                return existing;
+            if (_states.Count >= MaxTrackedHosts)
+                return null;
+            var created = new CircuitState();
+            _states.TryAdd(host, created);
+            return created;
+        }
     }
 
     /// <summary>Circuit state.</summary>
@@ -164,7 +284,9 @@ public sealed class CircuitBreaker
         /// <summary>Calls are rejected fast.</summary>
         Open,
         /// <summary>One probe call is allowed.</summary>
-        HalfOpen
+        HalfOpen,
+        /// <summary>A new host cannot be tracked because the state limit is full.</summary>
+        Unavailable
     }
 
     private struct RollingBucket
@@ -183,7 +305,42 @@ public sealed class CircuitBreaker
         public int FailureCount { get; set; }
         public DateTimeOffset OpenUntil { get; set; }
         public bool HalfOpenProbeInFlight { get; set; }
+        public long Generation { get; set; }
         public RollingBucket[] RollingBuckets { get; } = new RollingBucket[RollingBucketCount];
+    }
+}
+
+/// <summary>Opaque ownership token for one circuit-breaker acquisition.</summary>
+public sealed class CircuitBreakerLease
+{
+    private int _completed;
+
+    internal CircuitBreakerLease(
+        CircuitBreaker owner,
+        string host,
+        object state,
+        long generation,
+        bool isHalfOpenProbe)
+    {
+        Owner = owner;
+        Host = host;
+        State = state;
+        Generation = generation;
+        IsHalfOpenProbe = isHalfOpenProbe;
+    }
+
+    internal CircuitBreaker Owner { get; }
+    internal string Host { get; }
+    internal object State { get; }
+    internal long Generation { get; }
+    internal bool IsHalfOpenProbe { get; }
+
+    internal void Complete(CircuitBreaker owner)
+    {
+        if (!ReferenceEquals(Owner, owner))
+            throw new ArgumentException("The lease belongs to a different circuit breaker.", nameof(owner));
+        if (Interlocked.Exchange(ref _completed, 1) != 0)
+            throw new InvalidOperationException("The circuit-breaker lease has already been completed.");
     }
 }
 

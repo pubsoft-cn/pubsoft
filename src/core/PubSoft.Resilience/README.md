@@ -49,6 +49,8 @@ var breaker = new CircuitBreaker
 - The default mode trips after a consecutive failure streak. `CircuitBreakerMode.RollingFailureRatio` is an explicit opt-in for noisy traffic: it trips only when at least `MinimumThroughput` outcomes inside `SamplingDuration` reach `FailureRatio`, reducing false positives from a small burst of 429/5xx responses mixed into otherwise healthy traffic
 - An open breaker rejects immediately — no request is attempted
 - A half-open probe is released on caller cancellation so a canceled request cannot strand the breaker
+- Concurrent asynchronous calls should use `TryAcquireLease` and the lease-based outcome methods; host-only methods remain for compatibility and cannot associate a late completion with its original acquisition
+- The breaker tracks a bounded host set. New hosts are rejected when capacity is full (`State.Unavailable`); tracked state is not automatically evicted
 - State is in-process, keyed per breaker instance — not a distributed coordination mechanism
 
 ## Semantics and Boundaries

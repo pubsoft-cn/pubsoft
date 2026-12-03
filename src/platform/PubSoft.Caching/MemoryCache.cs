@@ -18,6 +18,7 @@ public sealed class MemoryCache : ICache, IDisposable
     private readonly Timer _cleanupTimer;
     private readonly int _maxSize;
     private readonly object _lock = new();
+    private readonly object _regexCacheLock = new();
     private readonly TimeProvider _timeProvider = TimeProvider.System;
     private readonly ConcurrentDictionary<string, Regex> _regexCache = new(StringComparer.Ordinal);
     // Per-key mutation generations coordinate in-flight factory writebacks: explicit host
@@ -108,29 +109,31 @@ public sealed class MemoryCache : ICache, IDisposable
         if (cachedValue is not null) return cachedValue;
 
         cancellationToken.ThrowIfCancellationRequested();
-        // Bounded coordination: single-flight is an optimization, not a semantic - when too
-        // many factories are in flight (hung or simply hot), run without coordination rather
-        // than growing the table without limit. Cancellation on both paths detaches the caller
-        // only - the factory itself is never cancelled (it may still write back for the cache
-        // and for other joiners), so a hung factory blocks nobody's cancellation.
-        if (_factoryRegistrations.Count >= MaxInFlightFactories)
+        // Single-flight is bounded and remains an optimization, not a semantic. Under
+        // saturation, run this factory without registering it rather than growing the table.
+        FactoryRegistration? registration = null;
+        bool runWithoutCoordination;
+        long directSnapshot = 0;
+        lock (_lock)
         {
-            var directSnapshot = SnapshotGeneration(key);
+            ThrowIfDisposed();
+            runWithoutCoordination = _factoryRegistrations.Count >= MaxInFlightFactories;
+            if (runWithoutCoordination)
+                directSnapshot = _generations.GetOrAdd(key, 0L);
+            else
+                registration = _factoryRegistrations.GetOrAdd(key, _ => new FactoryRegistration(
+                    async () => await factory().ConfigureAwait(false),
+                    this,
+                    key));
+        }
+        if (runWithoutCoordination)
+        {
             var directValue = (T?)await factory().WaitAsync(cancellationToken).ConfigureAwait(false);
             if (directValue is not null)
                 WriteBackIfUntouched(key, directValue, expiry, directSnapshot);
             return directValue!;
         }
-        FactoryRegistration registration;
-        lock (_lock)
-        {
-            ThrowIfDisposed();
-            registration = _factoryRegistrations.GetOrAdd(key, _ => new FactoryRegistration(
-                async () => await factory().ConfigureAwait(false),
-                this,
-                key));
-        }
-        var factoryTask = registration.InFlight;
+        var factoryTask = registration!.InFlight;
         // Registration lives as long as the factory task, not the caller: a cancelled waiter
         // must not deregister a still-running factory (new callers would then spawn a second
         // factory for the same key), and a completed/faulted factory must always release the
@@ -269,7 +272,8 @@ public sealed class MemoryCache : ICache, IDisposable
             _disposed = true;
             _cleanupTimer.Dispose();
             _cache.Clear();
-            _regexCache.Clear();
+            lock (_regexCacheLock)
+                _regexCache.Clear();
         }
     }
 
@@ -296,32 +300,26 @@ public sealed class MemoryCache : ICache, IDisposable
     private void EvictLRUEntries()
     {
         var evictCount = Math.Max(1, _maxSize / 10);
-        var comparer = Comparer<CacheEntry>.Create((left, right) =>
+        var comparer = Comparer<EvictionCandidate>.Create((left, right) =>
         {
             var comparison = left.LastAccessTime.CompareTo(right.LastAccessTime);
             return comparison != 0 ? comparison : StringComparer.Ordinal.Compare(left.Key, right.Key);
         });
-        var heap = new SortedSet<CacheEntry>(comparer);
+        var heap = new SortedSet<EvictionCandidate>(comparer);
         foreach (var pair in _cache)
         {
-            var entry = pair.Value;
-            entry.Key = pair.Key;
+            var candidate = new EvictionCandidate(pair.Key, pair.Value, pair.Value.LastAccessTime);
             if (heap.Count < evictCount)
-                heap.Add(entry);
-            else if (comparer.Compare(entry, heap.Max!) < 0)
+                heap.Add(candidate);
+            else if (comparer.Compare(candidate, heap.Max!) < 0)
             {
                 heap.Remove(heap.Max!);
-                heap.Add(entry);
+                heap.Add(candidate);
             }
         }
-        foreach (var entry in heap)
-            _cache.TryRemove(entry.Key, out _);
-    }
-
-    private long SnapshotGeneration(string key)
-    {
-        lock (_lock)
-            return _generations.GetOrAdd(key, 0L);
+        foreach (var candidate in heap)
+            ((ICollection<KeyValuePair<string, CacheEntry>>)_cache)
+                .Remove(new KeyValuePair<string, CacheEntry>(candidate.Key, candidate.Entry));
     }
 
     // Writes the factory result only when no explicit mutation committed for the key since the
@@ -367,6 +365,8 @@ public sealed class MemoryCache : ICache, IDisposable
     {
         if (string.IsNullOrWhiteSpace(pattern))
             throw new ArgumentException("Pattern must not be empty.", nameof(pattern));
+        if (pattern.Length > 512)
+            throw new ArgumentException("Pattern must not exceed 512 characters.", nameof(pattern));
     }
 
     private static void ValidateExpiry(TimeSpan? expiry)
@@ -382,9 +382,17 @@ public sealed class MemoryCache : ICache, IDisposable
 
     private Regex BuildAndCachePatternRegex(string pattern)
     {
+        if (_regexCache.TryGetValue(pattern, out var cachedRegex))
+            return cachedRegex;
+
         var regex = BuildPatternRegex(pattern);
-        if (_regexCache.Count < MaxCachedPatterns)
-            _regexCache.TryAdd(pattern, regex);
+        lock (_regexCacheLock)
+        {
+            if (_regexCache.TryGetValue(pattern, out cachedRegex))
+                return cachedRegex;
+            if (_regexCache.Count < MaxCachedPatterns)
+                _regexCache.TryAdd(pattern, regex);
+        }
         return regex;
     }
 
@@ -436,13 +444,20 @@ public sealed class MemoryCache : ICache, IDisposable
         public long GenerationSnapshot { get; private set; } = -1;
     }
 
+    private sealed record EvictionCandidate(string Key, CacheEntry Entry, DateTime LastAccessTime);
+
     private sealed class CacheEntry(object value, DateTime createdTime, DateTime? expiryTime, DateTime lastAccessTime)
     {
+        private long _lastAccessUtcTicks = lastAccessTime.Ticks;
+
         public object Value { get; } = value;
         public DateTime CreatedTime { get; } = createdTime;
         public DateTime? ExpiryTime { get; } = expiryTime;
-        public DateTime LastAccessTime { get; set; } = lastAccessTime;
-        public string Key { get; set; } = "";
+        public DateTime LastAccessTime
+        {
+            get => new(Interlocked.Read(ref _lastAccessUtcTicks), DateTimeKind.Utc);
+            set => Interlocked.Exchange(ref _lastAccessUtcTicks, value.Ticks);
+        }
         public bool IsExpired(DateTime now) => ExpiryTime.HasValue && now >= ExpiryTime.Value;
     }
 }

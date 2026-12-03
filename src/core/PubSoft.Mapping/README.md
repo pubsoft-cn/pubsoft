@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Mapping
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Mapping
@@ -44,11 +44,13 @@ Register a converter for a source/destination type pair before the first map of 
 ObjectMapper.Convert<Money, string>(money => money.ToString());
 ```
 
-Converters are process-wide static registrations. A converter is consulted for a property when the source and destination types differ and the mapper cannot use a built-in conversion. Built-in conversions include assignable types, nullable wrapping/unwrapping (a null nullable value maps to the destination default), numeric/enum conversions supported by expression conversion, `int` to `bool`, and invariant-culture `long` to `string`. Unsupported conversions fail when the mapping is compiled; add a converter or explicit source expression.
+Converters are process-wide static registrations. A converter is consulted for a property when the source and destination types differ and the mapper cannot use a built-in conversion. Built-in conversions include assignable types, nullable wrapping/unwrapping (a null nullable value maps to the destination default), numeric/enum conversions supported by expression conversion, `int` to `bool` (`0` maps to `true`; other values map to `false`), and invariant-culture `long` to `string`. Numeric/enum conversion does not promise checked range validation; use a converter or explicit source expression when overflow or domain validation must fail closed. Unsupported conversions fail when the mapping is compiled.
 
 ## Operational Notes
 
-Mapping delegates and converters are cached statically by type pair. Avoid request-specific configuration and do not capture scoped services in converters. The mapper creates a new destination instance and maps public writable properties; it is not a deep-copy framework and does not recursively map nested objects unless an explicit expression or converter does so.
+Mapping delegates and converters are cached statically by type pair. Avoid request-specific configuration and do not capture scoped services or tenant/request state in converters, mapping expressions, or constants; cached delegates can retain captured objects for the process lifetime and reuse them across calls. The mapper creates a new destination instance and maps public writable properties; it is not a deep-copy framework and does not recursively map nested objects unless an explicit expression or converter does so.
+
+The implicit `Map`, `MapList`, and `Register` APIs are annotated `RequiresDynamicCode`. Even though a registered converter is checked first at runtime, calling the annotated `Map` API still produces an AOT analyzer warning. For a warning-free Native AOT path, use the overload that takes an explicit mapper delegate (and the corresponding `MapList` overload).
 
 ## Public API surface
 

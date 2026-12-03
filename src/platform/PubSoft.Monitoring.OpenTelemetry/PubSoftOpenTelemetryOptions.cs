@@ -54,8 +54,13 @@ public sealed class PubSoftOpenTelemetryOptions
         return true;
     }
 
-    private static bool NamesValid(List<string> names, string property, out string error)
+    private static bool NamesValid(List<string>? names, string property, out string error)
     {
+        if (names is null)
+        {
+            error = $"{property} must not be null.";
+            return false;
+        }
         if (names.Count > 64 || names.Any(string.IsNullOrWhiteSpace)
             || names.Any(HasControlCharacters)
             || new HashSet<string>(names, StringComparer.Ordinal).Count != names.Count)

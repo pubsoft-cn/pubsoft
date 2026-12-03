@@ -11,6 +11,7 @@ public sealed class MemoryStateStore : IStateStore
 
     private static readonly TimeSpan s_lastResultLifetime = TimeSpan.FromDays(7);
     private readonly ConcurrentDictionary<string, StoredValue> _values = new(StringComparer.Ordinal);
+    private readonly object _writesGate = new();
     private readonly TimeProvider _timeProvider = TimeProvider.System;
     private readonly ILogger<MemoryStateStore>? _logger;
 
@@ -85,25 +86,33 @@ public sealed class MemoryStateStore : IStateStore
         where T : class
     {
         cancellationToken.ThrowIfCancellationRequested();
-        DateTimeOffset? expiresAt = expiry is { } lifetime ? _timeProvider.GetUtcNow() + lifetime : null;
-        var keyExists = _values.TryGetValue(key, out _);
-        if (!keyExists && _values.Count >= MaxEntries)
+        lock (_writesGate)
         {
-            // Bounded: job/custom keys are caller-influenced - evict expired entries under
-            // pressure and fail closed when still full rather than growing without limit.
-            var now = _timeProvider.GetUtcNow();
-            foreach (var pair in _values)
+            cancellationToken.ThrowIfCancellationRequested();
+            DateTimeOffset? expiresAt = expiry is { } lifetime ? _timeProvider.GetUtcNow() + lifetime : null;
+            var keyExists = _values.TryGetValue(key, out _);
+            if (!keyExists && _values.Count >= MaxEntries)
             {
-                if (pair.Value.ExpiresAt is { } expiryAt && expiryAt <= now)
-                    ((ICollection<KeyValuePair<string, StoredValue>>)_values).Remove(pair);
+                // Bounded: job/custom keys are caller-influenced - evict expired entries under
+                // pressure and fail closed when still full rather than growing without limit.
+                var now = _timeProvider.GetUtcNow();
+                foreach (var pair in _values)
+                {
+                    if (pair.Value.ExpiresAt is { } expiryAt && expiryAt <= now)
+                        ((ICollection<KeyValuePair<string, StoredValue>>)_values).Remove(pair);
+                }
             }
+            if (!keyExists && _values.Count >= MaxEntries)
+                throw new InvalidOperationException(
+                    $"MemoryStateStore capacity ({MaxEntries} entries) reached. The in-memory store is a development/test-grade primitive - use the EF Core state store for production workloads.");
+            _values[key] = new StoredValue(value, expiresAt);
         }
-        if (!keyExists && _values.Count >= MaxEntries)
-            throw new InvalidOperationException(
-                $"MemoryStateStore capacity ({MaxEntries} entries) reached. The in-memory store is a development/test-grade primitive - use the EF Core state store for production workloads.");
-        _values[key] = new StoredValue(value, expiresAt);
         return Task.CompletedTask;
     }
 
-    private sealed record StoredValue(object Value, DateTimeOffset? ExpiresAt);
+    private sealed class StoredValue(object value, DateTimeOffset? expiresAt)
+    {
+        public object Value { get; } = value;
+        public DateTimeOffset? ExpiresAt { get; } = expiresAt;
+    }
 }

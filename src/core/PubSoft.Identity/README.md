@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Identity
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Identity
@@ -33,11 +33,11 @@ The profile is credential-free: it has no password, token, or secret fields. It 
 
 `IdentityUser` derives from `FullAuditedAggregateRoot`, uses an application-assigned positive ID, and carries the optional `TenantId`, profile fields, `NormalizedUserName`, optional `PasswordHash`, and `SecurityStamp`. Usernames are trimmed and normalized with `ToUpperInvariant`; this gives stores a stable comparison key but does not enforce uniqueness. The optional `PubSoft.EntityFrameworkCore.ConfigurePubSoftIdentityUsers()` mapping provides a unique `(TenantId, NormalizedUserName)` index and uses the base context tenant and soft-delete filters. The index enforces tenant-user uniqueness for non-null tenant IDs. Host-level (`TenantId = null`) uniqueness must be handled explicitly because relational providers differ in how unique indexes treat null values.
 
-`SetPasswordHash` accepts an opaque encoded hash, not a plaintext password; create or verify hashes with `PubSoft.Security.PasswordHasher`. Setting or removing the hash rotates `SecurityStamp`. This is only a model update: a host must persist it and validate the stamp in its token/session policy for it to invalidate existing sessions. The model deliberately has no login-failure counter, lockout duration, external OAuth token storage, or login transaction behavior.
+`SetPasswordHash` accepts an opaque encoded hash, not a plaintext password; create or verify hashes with `PubSoft.Security.PasswordHasher`. Setting or removing the hash rotates `SecurityStamp`. This is only a model update: a host must persist it and validate the stamp in its token/session policy for it to invalidate existing sessions. The model exposes `AccessFailedCount`, `LockoutEnd`, and methods to record/reset failures or set a lockout, but it does not choose a threshold or duration, enforce lockout during authentication, or provide concurrency-safe failure counting; hosts must supply those policies and persistence guarantees.
 
-The EF mapping is opt-in`IdentityUserLogin` stores external-login bindings (provider + provider key → user), matching the standard identity pattern; `PubSoft.EntityFrameworkCore.ConfigurePubSoftIdentityUserLogins()` maps it with a unique `(TenantId, LoginProvider, ProviderKey)` index plus a `UserId` lookup index and an `ExtJson` column for provider extras.
+`IdentityUserLogin` models external-login bindings (provider + provider key → user). Its optional `PubSoft.EntityFrameworkCore.ConfigurePubSoftIdentityUserLogins()` mapping adds a unique `(TenantId, LoginProvider, ProviderKey)` index, a `UserId` lookup index, and an `ExtJson` column for provider extras. The mapping does not add a foreign key or enforce that the bound user belongs to the same tenant; hosts must ensure that relationship in the binding and authentication workflow. The package does not implement provider authentication, binding lifecycle, or OAuth token storage.
 
-The EF mapping is opt-in and does not create or migrate tables by itself; add `IdentityUser` to the host DbContext and apply `ConfigurePubSoftIdentityUsers()` before generating/applying a provider-specific migration. The mapping stores the opaque password hash but does not implement password verification, lockout, security-stamp token validation, external login bindings, OAuth token storage, or login transactions. Hosts must choose unique-index behavior for host-level users and test that policy on their database provider.
+The EF mappings are opt-in and do not create or migrate tables by themselves; add these entities to the host DbContext and apply the relevant configuration methods before generating/applying a provider-specific migration. The mapping stores the opaque password hash but does not implement password verification, lockout enforcement, security-stamp token validation, OAuth token storage, or login transactions. Hosts must choose unique-index behavior for host-level users and test that policy on their database provider.
 
 ## Public API surface
 

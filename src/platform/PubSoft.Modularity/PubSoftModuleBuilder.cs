@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace PubSoft.Modularity;
 
@@ -19,20 +18,21 @@ public sealed class PubSoftModuleBuilder
         => Add<T>(optional: false);
 
     /// <summary>
-    /// Adds a module by type. During <c>ConfigureServices</c> the module is activated without a
-    /// container (parameterless ctor); later phases activate it with <see cref="ActivatorUtilities"/>
-    /// so constructor dependencies resolve. Types needing non-DI activation should use the
-    /// factory overload.
+    /// Adds a module by type. It is activated with a public parameterless constructor during
+    /// <c>ConfigureServices</c>, before the host provider exists. Resolve runtime dependencies
+    /// from <see cref="ModuleContext.ServiceProvider"/> in later lifecycle hooks.
     /// </summary>
     public PubSoftModuleBuilder Add<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>(
         bool optional)
         where T : IPubSoftModule
         => Add(ModuleDescriptor.FromType(typeof(T), optional: optional),
-            provider => (IPubSoftModule)(provider is { } sp
-                ? ActivatorUtilities.CreateInstance(sp, typeof(T))
-                : Activator.CreateInstance(typeof(T))!));
+            _ => CreateWithoutProvider<T>());
 
-    /// <summary>Adds a module with an explicit factory -- the AOT-explicit path.</summary>
+    /// <summary>
+    /// Adds a module with an explicit factory -- the AOT-explicit path. The factory runs during
+    /// service registration, before the host provider exists; resolve runtime dependencies from
+    /// <see cref="ModuleContext.ServiceProvider"/> during later lifecycle hooks.
+    /// </summary>
     public PubSoftModuleBuilder Add(ModuleDescriptor descriptor, Func<IServiceProvider?, IPubSoftModule> factory)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
@@ -46,4 +46,19 @@ public sealed class PubSoftModuleBuilder
         => _factories.TryGetValue(moduleType, out var factory)
             ? factory(Runtime?.ServiceProvider)
             : throw new InvalidOperationException($"No factory registered for module '{moduleType.Name}'.");
+
+    private static IPubSoftModule CreateWithoutProvider<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>()
+        where T : IPubSoftModule
+    {
+        try
+        {
+            return (IPubSoftModule)Activator.CreateInstance(typeof(T))!;
+        }
+        catch (MissingMethodException exception)
+        {
+            throw new InvalidOperationException(
+                $"Module '{typeof(T).Name}' needs a public parameterless constructor because ConfigureServices runs before the host service provider is built. Resolve runtime dependencies from ModuleContext.ServiceProvider in lifecycle hooks.",
+                exception);
+        }
+    }
 }

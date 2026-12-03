@@ -31,7 +31,7 @@ public sealed class StartupDiagnosticsCollector
     public string ToJson()
     {
         var entries = Collect();
-        var overall = entries.Any(e => e.Status == StartupDiagnosticsStatus.Error) ? "error"
+        var overall = entries.Any(e => e.Status == StartupDiagnosticsStatus.Error || !Enum.IsDefined(e.Status)) ? "error"
             : entries.Any(e => e.Status == StartupDiagnosticsStatus.Warning) ? "warning" : "ok";
         // Utf8JsonWriter: correct escaping, zero reflection - AOT-safe.
         using var stream = new MemoryStream();
@@ -48,7 +48,8 @@ public sealed class StartupDiagnosticsCollector
                 {
                     StartupDiagnosticsStatus.Warning => "warning",
                     StartupDiagnosticsStatus.Error => "error",
-                    _ => "ok"
+                    StartupDiagnosticsStatus.Ok => "ok",
+                    _ => "error"
                 });
                 writer.WriteString("detail", e.Detail);
                 writer.WriteEndObject();

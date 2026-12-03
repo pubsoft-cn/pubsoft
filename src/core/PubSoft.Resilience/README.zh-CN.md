@@ -49,6 +49,8 @@ var breaker = new CircuitBreaker
 - 默认模式按连续失败 streak 熔断。`CircuitBreakerMode.RollingFailureRatio` 是面向噪声流量的显式 opt-in：只有 `SamplingDuration` 内样本数至少达到 `MinimumThroughput` 且失败占比达到 `FailureRatio` 才熔断，可降低少量 429/5xx 混入整体健康流量时的误杀
 - 打开的 breaker 立即拒绝——不发起请求
 - 调用方取消释放半开探针，取消的请求不会把 breaker 卡死
+- 并发异步调用应使用 `TryAcquireLease` 和基于 lease 的结果方法；仅按 host 操作的方法为兼容旧 API 保留，无法将迟到完成关联到原始准入
+- breaker 只跟踪有限 host 集合；达到容量上限后拒绝新 host（`State.Unavailable`），不会自动逐出已有状态
 - 状态在进程内、按 breaker 实例分键——非分布式协调机制
 
 ## 语义与边界

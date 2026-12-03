@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using PubSoft.Resilience.Http;
 
 namespace PubSoft.Notifications;
 
@@ -55,18 +54,17 @@ public sealed class TeamsWebhookChannel : INotificationChannel
         try
         {
             var http = _httpClientFactory.CreateClient(NotificationChannelExtensions.TeamsHttpClientName);
-            var content = new StringContent(card.ToJsonString(), Encoding.UTF8, "application/json");
-            var resp = await http.PostAsync(_options.WebhookUrl, content, cancellationToken).ConfigureAwait(false);
-            var body = await resp.Content.ReadAsStringBoundedAsync(65536, cancellationToken).ConfigureAwait(false);
+            using var content = new StringContent(card.ToJsonString(), Encoding.UTF8, "application/json");
+            using var resp = await http.PostAsync(_options.WebhookUrl, content, cancellationToken).ConfigureAwait(false);
 
             if (resp.IsSuccessStatusCode)
             {
-                _logger?.LogDebug("Teams sent: {Title}", message.Title);
+                _logger?.LogDebug("Teams notification sent.");
                 return NotificationResult.Ok();
             }
 
-            _logger?.LogError("Teams failed: {Status} {Body}", resp.StatusCode, body);
-            return NotificationResult.Fail($"HTTP {(int)resp.StatusCode}: {body}");
+            _logger?.LogError("Teams webhook returned HTTP {StatusCode}.", (int)resp.StatusCode);
+            return NotificationResult.Fail($"HTTP {(int)resp.StatusCode}");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -74,8 +72,8 @@ public sealed class TeamsWebhookChannel : INotificationChannel
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Teams exception");
-            return NotificationResult.Fail(ex.Message);
+            _logger?.LogError("Teams webhook failed with {ExceptionType}.", ex.GetType().Name);
+            return NotificationResult.Fail("Teams webhook request failed.");
         }
     }
 }

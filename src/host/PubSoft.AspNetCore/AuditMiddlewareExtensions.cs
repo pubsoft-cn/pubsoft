@@ -12,12 +12,20 @@ namespace PubSoft.AspNetCore;
 public static class AuditMiddlewareExtensions
 {
     /// <summary>
+    /// <see cref="IApplicationBuilder.Properties"/> key an explicit <see cref="UsePubSoftAudit"/>
+    /// mount sets at pipeline build time. The auto-mounted instance checks it per request and
+    /// yields, so the explicit mount's options and ordering always take precedence.
+    /// </summary>
+    internal const string ExplicitMountPropertyKey = "PubSoft.Audit.ExplicitMount";
+
+    /// <summary>
     /// Auto-mounts the audit middleware through an <see cref="IStartupFilter"/> - a single
     /// registration call wires both services and pipeline, so the middleware cannot be
     /// forgotten in <c>Configure</c>. The filter runs the same registration check as
-    /// <see cref="UsePubSoftAudit"/> at pipeline build time. For explicit ordering control call
-    /// <see cref="UsePubSoftAudit"/> instead; mounting both is safe - the middleware runs once
-    /// per request.
+    /// <see cref="UsePubSoftAudit"/> at pipeline build time. For explicit ordering or options
+    /// control call <see cref="UsePubSoftAudit"/> in <c>Configure</c>: the explicit mount takes
+    /// precedence and the auto-mounted instance yields, so the middleware still runs once per
+    /// request - with the explicit configuration.
     /// </summary>
     public static IServiceCollection AddPubSoftAudit(
         this IServiceCollection services,
@@ -35,7 +43,9 @@ public static class AuditMiddlewareExtensions
     /// Adds the audit middleware. Capture flags (<c>CaptureClientIp</c>, <c>CaptureUserAgent</c>,
     /// <c>CaptureActor</c>) default off for privacy; registering with all of them off logs a
     /// startup warning - audit rows then lack the forensic fields. Not needed when
-    /// <see cref="AddPubSoftAudit"/> was called - that auto-mounts the middleware.
+    /// <see cref="AddPubSoftAudit"/> was called - that auto-mounts the middleware. When both are
+    /// used, this explicit mount wins: its options and pipeline position apply, and the
+    /// auto-mounted instance passes requests through.
     /// </summary>
     [RequiresServices(typeof(PubSoft.Auditing.IAuditScope), typeof(PubSoft.Auditing.IAuditSnapshotSink))]
     public static IApplicationBuilder UsePubSoftAudit(
@@ -44,6 +54,7 @@ public static class AuditMiddlewareExtensions
     {
         var effective = options ?? new AuditMiddlewareOptions();
         CheckAndWarn(app, effective);
+        app.Properties[ExplicitMountPropertyKey] = true;
         return options is null
             ? app.UseMiddleware<AuditMiddleware>()
             : app.UseMiddleware<AuditMiddleware>(options);

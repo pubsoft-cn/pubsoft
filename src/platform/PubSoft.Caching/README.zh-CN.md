@@ -23,7 +23,7 @@ services.AddPubSoftMemoryCache(
     maxSize: 10_000);
 ```
 
-`maxSize` 为条目数上限；满时按 LRU 驱逐。过期条目立即不可见并由周期清理移除。`GetOrSetAsync` 仅在本缓存实例内合并同 key 的并发 factory 调用——不是跨进程锁，进程退出时值消失。
+`maxSize` 为条目数上限；满时按 LRU 驱逐。过期条目立即不可见并由周期清理移除。`GetOrSetAsync` 在有界协调表有容量时，仅在本缓存实例内合并同 key 的并发 factory 调用；达到上限后会不合并地执行，而不是无限增长协调表。它不是跨进程锁，进程退出时值消失。
 
 ## Redis 缓存
 
@@ -50,7 +50,7 @@ Redis `GetOrSetAsync` 先读缓存，miss 时执行 factory 再写入——并�
 
 使用带命名空间、有界的 key 与正 TTL；缺 TTL 即不过期。`GetManyAsync` 返回每个 key 的值或 null；`SetManyAsync`/`RemoveManyAsync` 批量处理但非事务——取消或 provider 失败可能留下部分结果。值为类实例，Redis 侧 JSON 序列化；serializer 可经 `RedisCacheOptions.SerializerOptions` 配置。
 
-`RemoveByPatternAsync` 使用 glob 风格 `*`/`?` 匹配。Redis 侧扫描已连接的 primary 端点并分批删除——宽 pattern 开销大，日常失效优先用显式 key 列表或窄前缀。memory provider 对本地 key 使用等价的转义 glob 语义。
+`RemoveByPatternAsync` 使用 glob 风格 `*`/`?` 匹配，pattern 最长 512 字符。Redis 侧扫描已连接的 primary 端点并分批删除——宽 pattern 开销大，日常失效优先用显式 key 列表或窄前缀。memory provider 对本地 key 使用等价的转义 glob 语义。
 
 ## 分布式锁
 

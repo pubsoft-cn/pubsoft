@@ -73,6 +73,8 @@ public sealed class ParallelHealthCheckAggregator
         try
         {
             var result = await checkTask.WaitAsync(timeoutToken).ConfigureAwait(false);
+            if (!Enum.IsDefined(result.Status))
+                result = AppHealthCheckResult.Unhealthy("Health check returned an invalid status.");
             return (check.Name, result);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeoutToken.IsCancellationRequested)

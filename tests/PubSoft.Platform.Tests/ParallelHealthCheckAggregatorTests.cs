@@ -55,6 +55,19 @@ public sealed class ParallelHealthCheckAggregatorTests
     }
 
     [Fact]
+    public async Task InvalidStatusFailsClosedAsUnhealthy()
+    {
+        var aggregator = new ParallelHealthCheckAggregator([
+            new ImmediateHealthCheck("invalid", new AppHealthCheckResult((AppHealthStatus)byte.MaxValue))
+        ]);
+
+        var result = Assert.Single(await aggregator.CheckAllAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(AppHealthStatus.Unhealthy, result.Result.Status);
+        Assert.Equal("Health check returned an invalid status.", result.Result.Description);
+    }
+
+    [Fact]
     public async Task CallerCancellationPropagatesInsteadOfBecomingTimeoutResult()
     {
         var aggregator = new ParallelHealthCheckAggregator(
@@ -136,10 +149,12 @@ public sealed class ParallelHealthCheckAggregatorTests
         }
     }
 
-    private sealed class ImmediateHealthCheck(string name) : IAppHealthCheck
+    private sealed class ImmediateHealthCheck(
+        string name,
+        AppHealthCheckResult? result = null) : IAppHealthCheck
     {
         public string Name { get; } = name;
         public ValueTask<AppHealthCheckResult> CheckAsync(CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(AppHealthCheckResult.Healthy());
+            => ValueTask.FromResult(result ?? AppHealthCheckResult.Healthy());
     }
 }

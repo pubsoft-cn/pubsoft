@@ -31,7 +31,7 @@ public sealed class ReadRecordRequest : IApiRequest<ReadRecordResponse>, IContra
 
 ## 引擎与分发
 
-`AddOutboundContracts(options => options.Assemblies.Add(...))` 注册 request 所在程序集，注册一个或多个 `IOutboundProvider`，然后解析 `IOutboundEngine`。provider 选择要求恰好一个匹配——无匹配与歧义匹配都在执行前失败。引擎先执行 `IContractNormalizer`、校验必填字段，再对实现了 `IContractValidator` 的类型执行校验，并把显式 profile ID、tenant ID、operation ID 与取消 token 传给 provider。
+`AddOutboundContracts(options => options.Assemblies.Add(...))` 注册 request 所在程序集，注册一个或多个 `IOutboundProvider`，然后解析 `IOutboundEngine`。provider 选择要求恰好一个匹配——无匹配与歧义匹配都在执行前失败。引擎先执行 `IContractNormalizer`、校验必填字段，再对实现了 `IContractValidator` 的类型执行校验，并把显式 profile ID、tenant ID、operation ID 与取消 token 传给 provider。若注册元数据提供 `RequiredValidator` 委托，它是唯一的必填校验路径；仅在委托缺省时才回退到 attribute 反射校验。
 
 `IOutboundSdk` 要求显式 tenant ID——SDK 不推断租户 scope、不授权 tenant/profile 选择。宿主仍负责认证、tenant/profile 授权、凭证与密钥存储、HTTP transport、重试/幂等策略、日志/脱敏、限流与 provider 生命周期。
 

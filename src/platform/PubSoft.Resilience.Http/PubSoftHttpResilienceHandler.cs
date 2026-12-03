@@ -49,8 +49,14 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
         ArgumentNullException.ThrowIfNull(request);
 
         var circuitKey = request.RequestUri?.IdnHost ?? "unknown";
-        if (_circuitBreaker is not null && !_circuitBreaker.TryAcquire(circuitKey))
-            throw new HttpRequestException("The HTTP circuit is open.");
+        var circuitLease = _circuitBreaker?.TryAcquireLease(circuitKey);
+        if (_circuitBreaker is not null && circuitLease is null)
+        {
+            var message = _circuitBreaker.GetState(circuitKey) == CircuitBreaker.State.Unavailable
+                ? "The HTTP circuit cannot track this host because its state capacity is full."
+                : "The HTTP circuit is open.";
+            throw new HttpRequestException(message);
+        }
 
         var completed = false;
         var startedAt = _timeProvider.GetUtcNow();
@@ -78,7 +84,7 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                 }
                 catch (OperationCanceledException exception) when (totalTimeout.IsCancellationRequested)
                 {
-                    RecordFailure(circuitKey);
+                    RecordFailure(circuitLease);
                     completed = true;
                     throw new TaskCanceledException("The HTTP request exceeded its total timeout.", exception);
                 }
@@ -86,11 +92,11 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                 {
                     if (CanRetry(request) && _options.Retry?.ShouldRetry(exception, attempt, null) == true)
                     {
-                        await DelayBeforeRetryAsync(circuitKey, attempt, totalTimeout.Token, cancellationToken).ConfigureAwait(false);
+                        await DelayBeforeRetryAsync(circuitLease, attempt, totalTimeout.Token, cancellationToken).ConfigureAwait(false);
                         continue;
                     }
 
-                    RecordFailure(circuitKey);
+                    RecordFailure(circuitLease);
                     completed = true;
                     throw new TaskCanceledException("The HTTP request exceeded its per-attempt timeout.", exception);
                 }
@@ -99,24 +105,24 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                     if (CanRetry(request) && _options.Retry?.ShouldRetry(exception, attempt, null) == true)
                     {
                         _logger?.LogDebug("HTTP resilience retry {Attempt} for {Host} after a connection failure.", attempt, circuitKey);
-                        await DelayBeforeRetryAsync(circuitKey, attempt, totalTimeout.Token, cancellationToken).ConfigureAwait(false);
+                        await DelayBeforeRetryAsync(circuitLease, attempt, totalTimeout.Token, cancellationToken).ConfigureAwait(false);
                         continue;
                     }
 
-                    RecordFailure(circuitKey);
+                    RecordFailure(circuitLease);
                     completed = true;
                     throw;
                 }
                 catch
                 {
-                    RecordFailure(circuitKey);
+                    RecordFailure(circuitLease);
                     completed = true;
                     throw;
                 }
 
                 if (response.IsSuccessStatusCode)
                 {
-                    _circuitBreaker?.RecordSuccess(circuitKey);
+                    RecordSuccess(circuitLease);
                     completed = true;
                     return response;
                 }
@@ -126,9 +132,9 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                 {
                     var status = (int)response.StatusCode;
                     if (status >= 500 || status == 408 || status == 429)
-                        RecordFailure(circuitKey);
+                        RecordFailure(circuitLease);
                     else
-                        _circuitBreaker?.RecordSuccess(circuitKey);
+                        RecordSuccess(circuitLease);
                     completed = true;
                     return response;
                 }
@@ -138,7 +144,7 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                 var remainingTotalTimeout = _options.Timeout - (now - startedAt);
                 if (retryAfter >= remainingTotalTimeout)
                 {
-                    RecordFailure(circuitKey);
+                    RecordFailure(circuitLease);
                     completed = true;
                     return response;
                 }
@@ -146,18 +152,18 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                 response.Dispose();
                 _logger?.LogDebug("HTTP resilience retry {Attempt} for {Host} after status {StatusCode}.",
                     attempt, circuitKey, (int)response.StatusCode);
-                await DelayBeforeRetryAsync(circuitKey, attempt, totalTimeout.Token, cancellationToken, retryAfter).ConfigureAwait(false);
+                await DelayBeforeRetryAsync(circuitLease, attempt, totalTimeout.Token, cancellationToken, retryAfter).ConfigureAwait(false);
             }
         }
         finally
         {
             if (!completed)
-                _circuitBreaker?.Abandon(circuitKey);
+                Abandon(circuitLease);
         }
     }
 
     private async Task DelayBeforeRetryAsync(
-        string circuitKey,
+        CircuitBreakerLease? circuitLease,
         int attempt,
         CancellationToken timeoutToken,
         CancellationToken callerToken,
@@ -177,12 +183,28 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
         }
         catch (OperationCanceledException exception)
         {
-            RecordFailure(circuitKey);
+            RecordFailure(circuitLease);
             throw new TaskCanceledException("The HTTP request exceeded its total timeout.", exception);
         }
     }
 
-    private void RecordFailure(string circuitKey) => _circuitBreaker?.RecordFailure(circuitKey);
+    private void RecordSuccess(CircuitBreakerLease? lease)
+    {
+        if (lease is not null)
+            _circuitBreaker!.RecordSuccess(lease);
+    }
+
+    private void RecordFailure(CircuitBreakerLease? lease)
+    {
+        if (lease is not null)
+            _circuitBreaker!.RecordFailure(lease);
+    }
+
+    private void Abandon(CircuitBreakerLease? lease)
+    {
+        if (lease is not null)
+            _circuitBreaker!.Abandon(lease);
+    }
 
     private static bool CanRetry(HttpRequestMessage request)
         => !HttpResilienceRequestExtensions.IsNonRetryable(request)

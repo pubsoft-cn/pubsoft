@@ -15,8 +15,12 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 
 ### 变更
+- **显式中间件挂载现在优先于自动挂载。** 此前自动挂载实例（以 `Add*` 时 options 前置到管线头部）先执行，显式 `UsePubSoftAudit`/`UsePubSoftRequestSaveChanges` 挂载被当作重复跳过——宿主的显式配置形同虚设。现在自动挂载实例检测到显式挂载即放行请求，文档宣称的"显式 Use 控制顺序与配置"真正成立。
+- **熔断器完成通知现在是所有权感知的。** `TryAcquireLease` 返回携带状态代的租约；来自过期租约的完成（获取后状态已迁移）被忽略，不再腐蚀新探针的记账。状态容量耗尽现在 fail-closed（`State.Unavailable`），不再静默放弃跟踪。`TryAcquire`/`RecordSuccess`/`RecordFailure` 保留为兼容包装。
+- **Redis 加固波次。** 低于 1ms 的锁租期被拒绝（亚毫秒 `PX` 舍入成不过期键）；锁 options 在构造期快照；`SetMany` 与单键写入执行相同的序列化尺寸上限；Redis 健康检查响应取消。
 - **Outbox 租户作用域轮询失败现在被记录。** 单个租户 dispatch 内的异常不再逃避迭代失败记账；每次迭代的首个失败上报 status tracker。
 - **retention 清理拒绝脏 context。** `InboxRetentionCleanup` 在传入 context 存在待保存变更时抛错——批量删除绝不同步提交无关请求状态。
+- **缓存/监控正确性波次。** `MemoryCache` single-flight 注册与容量检查现在在锁内原子完成；返回未定义枚举状态的健康检查报告 `Unhealthy`；OpenTelemetry 注册快照 options，注册后的变更无法污染管线。
 - **RateLimiter 现在是真正的滑动窗口限流器。** 此前实现按标识符固定窗口重置，与契约宣称的滑动窗口矛盾。现在使用标准加权近似 `previous_window * (1 - elapsed/window) + current_window`，且只有当前请求仍放得下加权配额才放行——无需保存逐请求时间戳即可阻止窗口边界双倍突发。拒绝响应的 `ResetTime` 报告按衰减精确解算的最早可准入时刻（帧内计数单独撑爆配额时跨 rollover 求解）——429 `Retry-After` 因此精确，不再是保守的帧边界。
 
 

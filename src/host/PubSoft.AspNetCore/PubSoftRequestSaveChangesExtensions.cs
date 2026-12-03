@@ -12,6 +12,14 @@ namespace PubSoft.AspNetCore;
 public static class PubSoftRequestSaveChangesExtensions
 {
     /// <summary>
+    /// <see cref="IApplicationBuilder.Properties"/> key an explicit
+    /// <see cref="UsePubSoftRequestSaveChanges"/> mount sets at pipeline build time. The
+    /// auto-mounted instance checks it per request and yields, so the explicit mount's ordering
+    /// always takes precedence.
+    /// </summary>
+    internal const string ExplicitMountPropertyKey = "PubSoft.RequestSaveChanges.ExplicitMount";
+
+    /// <summary>
     /// Registers the SaveChanges boundary and auto-mounts the middleware through an
     /// <see cref="IStartupFilter"/> - a single call wires both, so the middleware cannot be
     /// forgotten in <c>Configure</c>. For explicit ordering control call
@@ -31,6 +39,8 @@ public static class PubSoftRequestSaveChangesExtensions
     /// <summary>
     /// Adds the per-request SaveChanges middleware. Not needed when
     /// <see cref="AddPubSoftRequestSaveChanges"/> was called - that already auto-mounts it.
+    /// When both are used, this explicit mount wins: its pipeline position applies, and the
+    /// auto-mounted instance passes requests through.
     /// </summary>
     [RequiresServices(typeof(PubSoftRequestSaveChanges))]
     public static IApplicationBuilder UsePubSoftRequestSaveChanges(this IApplicationBuilder app)
@@ -41,6 +51,7 @@ public static class PubSoftRequestSaveChangesExtensions
             "PubSoft request save-changes middleware",
             "PubSoft.AspNetCore.RequestSaveChanges",
             typeof(PubSoftRequestSaveChanges));
+        app.Properties[ExplicitMountPropertyKey] = true;
         return app.UseMiddleware<PubSoftRequestSaveChangesMiddleware>();
     }
 }

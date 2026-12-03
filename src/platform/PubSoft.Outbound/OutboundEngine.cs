@@ -38,7 +38,9 @@ public sealed class OutboundEngine(
         if (request is IContractNormalizer normalizable)
             normalizable.Normalize();
 
-        var requiredError = metadata.RequiredValidator?.Invoke(request) ?? RequiredFieldValidator.Validate(request);
+        var requiredError = metadata.RequiredValidator is { } requiredValidator
+            ? requiredValidator(request)
+            : RequiredFieldValidator.Validate(request);
         if (requiredError is not null)
             throw new InvalidOperationException(requiredError);
 

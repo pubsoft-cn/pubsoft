@@ -30,7 +30,8 @@ public static class StartupDiagnosticsRouteBuilderExtensions
                 {
                     PubSoft.Monitoring.StartupDiagnosticsStatus.Warning => "Warning",
                     PubSoft.Monitoring.StartupDiagnosticsStatus.Error => "Error",
-                    _ => "Ok"
+                    PubSoft.Monitoring.StartupDiagnosticsStatus.Ok => "Ok",
+                    _ => "Error"
                 },
                 detail = e.Detail
             }), new JsonSerializerOptions { WriteIndented = false }));

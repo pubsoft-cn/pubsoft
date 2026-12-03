@@ -25,15 +25,28 @@ public static class OpenTelemetryServiceCollectionExtensions
         if (!options.IsValid(out var error))
             throw new ArgumentException(error, nameof(configure));
 
+        var registrationOptions = Snapshot(options);
         services.AddPubSoftMonitoringMetrics();
         services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(
-                serviceName: options.ServiceName!,
-                serviceVersion: options.ServiceVersion))
-            .WithMetrics(metrics => ConfigureMetrics(metrics, options))
-            .WithTracing(tracing => ConfigureTracing(tracing, options));
+                serviceName: registrationOptions.ServiceName!,
+                serviceVersion: registrationOptions.ServiceVersion))
+            .WithMetrics(metrics => ConfigureMetrics(metrics, registrationOptions))
+            .WithTracing(tracing => ConfigureTracing(tracing, registrationOptions));
         return services;
     }
+
+    private static PubSoftOpenTelemetryOptions Snapshot(PubSoftOpenTelemetryOptions options)
+        => new()
+        {
+            ServiceName = options.ServiceName,
+            ServiceVersion = options.ServiceVersion,
+            OtlpEndpoint = options.OtlpEndpoint,
+            IncludeAspNetCoreTraceInstrumentation = options.IncludeAspNetCoreTraceInstrumentation,
+            IncludeHttpClientTraceInstrumentation = options.IncludeHttpClientTraceInstrumentation,
+            AdditionalMeters = [.. options.AdditionalMeters],
+            AdditionalActivitySources = [.. options.AdditionalActivitySources]
+        };
 
     private static void ConfigureMetrics(MeterProviderBuilder metrics, PubSoftOpenTelemetryOptions options)
     {

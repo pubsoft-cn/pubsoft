@@ -37,8 +37,14 @@ public sealed class ResilientExecutor : IJobExecutor
 
         cancellationToken.ThrowIfCancellationRequested();
         var circuitKey = HttpExecutionSupport.GetCircuitKey(uri);
-        if (!_circuitBreaker.TryAcquire(circuitKey))
-            return new JobResult { Success = false, ErrorMessage = "circuit open" };
+        var circuitLease = _circuitBreaker.TryAcquireLease(circuitKey);
+        if (circuitLease is null)
+        {
+            var errorMessage = _circuitBreaker.GetState(circuitKey) == CircuitBreaker.State.Unavailable
+                ? "circuit host capacity reached"
+                : "circuit open";
+            return new JobResult { Success = false, ErrorMessage = errorMessage };
+        }
 
         var stopwatch = Stopwatch.StartNew();
         var retries = config.Retry;
@@ -53,7 +59,7 @@ public sealed class ResilientExecutor : IJobExecutor
                 var attempt = await _http.SendAsync(config, uri, method, cancellationToken).ConfigureAwait(false);
                 if (attempt.Success)
                 {
-                    _circuitBreaker.RecordSuccess(circuitKey);
+                    _circuitBreaker.RecordSuccess(circuitLease);
                     finalized = true;
                     return ToJobResult(attempt, stopwatch.Elapsed);
                 }
@@ -62,7 +68,7 @@ public sealed class ResilientExecutor : IJobExecutor
                     || !config.AllowUnsafeRetries && !IsSafeToRetry(method, config.Body)
                     || !retries.ShouldRetry(attempt.Exception, attemptNumber, attempt.StatusCode == 0 ? null : attempt.StatusCode))
                 {
-                    _circuitBreaker.RecordFailure(circuitKey);
+                    _circuitBreaker.RecordFailure(circuitLease);
                     finalized = true;
                     return ToJobResult(attempt, stopwatch.Elapsed);
                 }
@@ -75,7 +81,7 @@ public sealed class ResilientExecutor : IJobExecutor
         finally
         {
             if (!finalized)
-                _circuitBreaker.Abandon(circuitKey);
+                _circuitBreaker.Abandon(circuitLease);
         }
     }
 

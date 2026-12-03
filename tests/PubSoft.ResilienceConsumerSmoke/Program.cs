@@ -13,13 +13,15 @@ var breaker = new CircuitBreaker
 };
 breaker.RecordFailure("api.example.test");
 breaker.RecordFailure("api.example.test");
-if (breaker.GetState("api.example.test") != CircuitBreaker.State.Open
-    || !breaker.TryAcquire("api.example.test")
+var stateBeforeProbe = breaker.GetState("api.example.test");
+var probe = breaker.TryAcquireLease("api.example.test");
+if (stateBeforeProbe != CircuitBreaker.State.Open
+    || probe is null
     || breaker.GetState("api.example.test") != CircuitBreaker.State.HalfOpen
     || breaker.TryAcquire("api.example.test"))
     throw new InvalidOperationException("Resilience circuit breaker transition smoke check failed.");
 
-breaker.RecordSuccess("api.example.test");
+breaker.RecordSuccess(probe);
 if (breaker.GetState("api.example.test") != CircuitBreaker.State.Closed)
     throw new InvalidOperationException("Resilience circuit breaker recovery smoke check failed.");
 

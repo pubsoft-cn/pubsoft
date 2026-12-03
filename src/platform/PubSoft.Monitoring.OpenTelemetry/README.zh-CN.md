@@ -14,6 +14,7 @@ last-reviewed: 2026-11-29
 ## 范围与保障
 
 - `ServiceName` 必填并在注册时立即校验；非法 endpoint、重复名称与超界 source 列表会在 provider 创建前失败。
+- 选项在注册阶段完成校验并复制快照；之后修改配置对象或 source 列表不会影响 provider 配置。
 - 始终包含 `PubSoft.Monitoring` meter。额外 meter/activity source 必须显式声明、去重，且受包级上限约束。
 - ASP.NET Core 与出站 HTTP trace instrumentation 均为 opt-in，默认关闭以避免意外基数与遥测量。
 - OTLP 导出通过绝对 `http`/`https` `OtlpEndpoint` 显式开启；为 null 时不运行 exporter。

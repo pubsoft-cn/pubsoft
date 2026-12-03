@@ -168,6 +168,26 @@ public sealed class ModularityWaveTests
     }
 
     [Fact]
+    public void AddTypeModuleWithoutPublicParameterlessConstructorFailsWithLifecycleGuidance()
+    {
+        var services = new ServiceCollection();
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            services.AddPubSoftModules(modules => modules.Add<ConstructorInjectedModule>()));
+
+        Assert.Contains("public parameterless constructor", exception.Message);
+        Assert.Contains("ModuleContext.ServiceProvider", exception.Message);
+    }
+
+    private sealed class ConstructorInjectedModule : IPubSoftModule
+    {
+        public ConstructorInjectedModule(IConfiguration configuration)
+            => ArgumentNullException.ThrowIfNull(configuration);
+
+        public void ConfigureServices(ModuleContext ctx) { }
+    }
+
+    [Fact]
     public async Task WebGlueFillsAppBuilderAndEnvironment()
     {
         var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();

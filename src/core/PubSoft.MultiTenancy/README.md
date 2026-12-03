@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.MultiTenancy
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.MultiTenancy
@@ -32,7 +32,7 @@ The optional `PubSoft.EntityFrameworkCore` tenant mapping is separate from this 
 
 ## Management Contracts
 
-`TenantDto`, `CreateTenantInput`, `UpdateTenantInput`, and `ITenantAppService` define data shapes and asynchronous operations only. The package does not implement persistence, tenant listing visibility, deletion behavior, or authorization. A host must enforce who may create, update, list, or delete tenants and define any tenant lifecycle rules.
+`TenantDto`, `CreateTenantInput`, `UpdateTenantInput`, and `ITenantAppService` define data shapes and asynchronous operations only. The service methods currently expose neither cancellation tokens nor paging; host implementations should keep catalog reads bounded, and callers cannot propagate cancellation through this contract. The package does not implement persistence, tenant listing visibility, deletion behavior, or authorization. A host must enforce who may create, update, list, or delete tenants and define any tenant lifecycle rules.
 
 This model is not a trusted tenant-selection mechanism. Do not treat a request header, route value, or user-supplied tenant ID as authorization to switch scope. Resolving the active tenant and authorizing tenant changes belong to an explicitly configured host identity/authorization boundary.
 

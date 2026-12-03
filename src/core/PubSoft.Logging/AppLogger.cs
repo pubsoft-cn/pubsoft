@@ -85,7 +85,7 @@ public sealed class AppLogger : AsyncBackbone<LogEntry>
         return best?.MinLevel ?? MinLevel;
     }
 
-    /// <summary>Enqueues an entry; returns false when below <see cref="MinLevel"/> or draining.</summary>
+    /// <summary>Enqueues an entry; returns true when filtered below its effective minimum level and false when an enabled entry cannot be accepted.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Log(
         AppLogLevel level,

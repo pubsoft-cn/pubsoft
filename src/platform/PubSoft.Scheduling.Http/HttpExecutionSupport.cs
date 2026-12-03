@@ -114,18 +114,29 @@ internal sealed class HttpExecutionSupport
             if (!IsValidTarget(next))
                 return HttpAttemptResult.Failure(0, stopwatch.Elapsed, "redirect target blocked");
 
-            if (!string.Equals(target.IdnHost, next.IdnHost, StringComparison.OrdinalIgnoreCase)
+            var originChanged = !string.Equals(target.IdnHost, next.IdnHost, StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(target.Scheme, next.Scheme, StringComparison.OrdinalIgnoreCase)
-                || target.Port != next.Port)
-                dropRequestHeaders = true;
+                || target.Port != next.Port;
 
             // RFC 7231: 303 downgrades to GET; 301/302 do the same for POST (HttpClient parity).
+            var nextMethod = sendMethod;
+            var nextSendBody = sendBody;
             if ((int)result.StatusCode == 303 && sendMethod != HttpMethod.Head
                 || (int)result.StatusCode is 301 or 302 && sendMethod == HttpMethod.Post)
             {
-                sendMethod = HttpMethod.Get;
-                sendBody = false;
+                nextMethod = HttpMethod.Get;
+                nextSendBody = false;
             }
+
+            if (originChanged)
+            {
+                dropRequestHeaders = true;
+                if (nextSendBody && !string.IsNullOrEmpty(config.Body))
+                    return HttpAttemptResult.Failure(0, stopwatch.Elapsed, "cross-origin redirect with request body blocked");
+            }
+
+            sendMethod = nextMethod;
+            sendBody = nextSendBody;
             target = next;
         }
     }

@@ -46,6 +46,15 @@ public sealed class CachingTests
     }
 
     [Fact]
+    public async Task RemoveByPattern_RejectsOversizedPatterns()
+    {
+        using var cache = new MemoryCache(TimeSpan.FromMinutes(1));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            cache.RemoveByPatternAsync(new string('*', 513), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Cache_EnforcesConfiguredCapacity()
     {
         using var cache = new MemoryCache(TimeSpan.FromMinutes(1), maxSize: 3);

@@ -36,11 +36,11 @@ scoped 保存协调器可在成功响应开始前执行宿主注册的回调：
 services.AddPubSoftRequestSaveChanges();
 ```
 
-一次调用接好服务与中间件：`Add*` 注册 `IStartupFilter` 把中间件自动挂到管线头部——`Configure` 里忘掉也不会静默失效。仅当需要显式控制顺序时才调 `app.UsePubSoftRequestSaveChanges()`；两处都挂是安全的（每请求只执行一次），且显式调用在注册期发现服务缺失即告警。
+一次调用接好服务与中间件：`Add*` 注册 `IStartupFilter` 把中间件自动挂到管线头部——`Configure` 里忘掉也不会静默失效。需要显式控制顺序时调 `app.UsePubSoftRequestSaveChanges()`——显式挂载优先生效，自动挂载实例直接放行请求，中间件仍然每请求恰好执行一次、在你选定的位置。显式调用在注册期发现服务缺失即告警。
 
 中间件发现每个实现 `IPubSoftSaveParticipant` 的 DI 注册并在成功响应前各保存一次；`PubSoftDbContext` 与 `PubSoftUnitOfWork<T>` 实现该契约，`AddPubSoftSaveParticipant<T>`/`AddPubSoftRequestUnitOfWork<T>` 注册自定义 participant。经 scoped `PubSoftRequestSaveChanges` 注册的显式回调仍会执行。保存顺序执行、至多一次、仅对 <400 响应；多次保存非原子事务——后面的失败可能发生在前面成功保存之后。
 
-审计 finalize 同为 opt-in，需要宿主的 audit scope 与 sink 注册。可经 `AddPubSoftAudit` 自动挂载，或调 `UsePubSoftAudit` 显式控制顺序：
+审计 finalize 同为 opt-in，需要宿主的 audit scope 与 sink 注册。可经 `AddPubSoftAudit` 自动挂载，或调 `UsePubSoftAudit` 显式控制顺序与选项——显式挂载优先于自动挂载实例（后者转为放行请求），因此传给 `UsePubSoftAudit` 的捕获标志才是真正生效的配置：
 
 ```csharp
 services.AddPubSoftAudit(options =>

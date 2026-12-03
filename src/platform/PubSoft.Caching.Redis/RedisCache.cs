@@ -52,11 +52,8 @@ public sealed class RedisCache : ICache
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidateKey(key);
-        ValidateValue(value);
         ValidateExpiry(expiry);
-        var json = JsonSerializer.Serialize(value, _serializerOptions);
-        if (Encoding.UTF8.GetByteCount(json) > _maxValueBytes)
-            throw new ArgumentOutOfRangeException(nameof(value), $"Serialized cache value exceeds {_maxValueBytes} bytes.");
+        var json = SerializeValue(value, nameof(value));
         await Database.StringSetAsync(PhysicalKey(key), json, ToExpiration(expiry))
             .WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -139,8 +136,7 @@ public sealed class RedisCache : ICache
         var serializedItems = items.Select(item =>
         {
             ValidateKey(item.Key);
-            ValidateValue(item.Value);
-            return (Key: PhysicalKey(item.Key), Json: JsonSerializer.Serialize(item.Value, _serializerOptions));
+            return (Key: PhysicalKey(item.Key), Json: SerializeValue(item.Value, nameof(items)));
         }).ToArray();
         if (serializedItems.Length == 0) return;
 
@@ -250,9 +246,13 @@ public sealed class RedisCache : ICache
             throw new ArgumentException("Prefixed cache key must not exceed 512 characters.", nameof(key));
     }
 
-    private static void ValidateValue<T>(T value) where T : class
+    private string SerializeValue<T>(T value, string parameterName) where T : class
     {
         if (value is null) throw new ArgumentNullException(nameof(value));
+        var json = JsonSerializer.Serialize(value, _serializerOptions);
+        if (Encoding.UTF8.GetByteCount(json) > _maxValueBytes)
+            throw new ArgumentOutOfRangeException(parameterName, $"Serialized cache value exceeds {_maxValueBytes} bytes.");
+        return json;
     }
 
     private static void ValidateExpiry(TimeSpan? expiry)

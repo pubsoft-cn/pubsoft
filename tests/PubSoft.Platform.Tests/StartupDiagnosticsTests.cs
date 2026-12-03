@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using PubSoft.Monitoring;
 using Xunit;
 
@@ -36,6 +37,28 @@ public sealed class StartupDiagnosticsTests
     }
 
     [Fact]
+    public void JsonReportTreatsUnknownStatusAsError()
+    {
+        var collector = new StartupDiagnosticsCollector([new InvalidStatusProvider()]);
+
+        using var document = System.Text.Json.JsonDocument.Parse(collector.ToJson());
+
+        Assert.Equal("error", document.RootElement.GetProperty("overall").GetString());
+        Assert.Equal("error", document.RootElement.GetProperty("entries")[0].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task HostedServiceLogsUnknownStatusAsError()
+    {
+        var logger = new CapturingLogger<StartupDiagnosticsHostedService>();
+        var service = new StartupDiagnosticsHostedService([new InvalidStatusProvider()], logger);
+
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(LogLevel.Error, logger.Levels);
+    }
+
+    [Fact]
     public void JsonReportEscapesControlCharacters()
     {
         var p = new NastyProvider();
@@ -69,5 +92,22 @@ public sealed class StartupDiagnosticsTests
     private sealed class ThrowingProvider : IStartupDiagnostics
     {
         public IEnumerable<StartupDiagnosticsEntry> Collect() => throw new InvalidOperationException("boom");
+    }
+
+    private sealed class InvalidStatusProvider : IStartupDiagnostics
+    {
+        public IEnumerable<StartupDiagnosticsEntry> Collect()
+            => [new StartupDiagnosticsEntry("invalid", (StartupDiagnosticsStatus)byte.MaxValue, "must not pass as healthy")];
+    }
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => Levels.Add(logLevel);
     }
 }

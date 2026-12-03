@@ -57,13 +57,13 @@ var result = await dispatcher.DispatchAsync("email", message, cancellationToken)
 if (!result.Success) { /* 应用宿主运维策略；本包不重试 */ }
 ```
 
-`NotificationResult.Success` 表示通道上报的结果；有 provider 消息 ID 时经 `ProviderMessageId` 暴露。未知通道返回失败结果；通道异常记日志并转为通用失败结果；调用方取消正常传播。provider 异常消息与日志中不得放密钥或敏感接收者数据。
+`NotificationResult.Success` 仅在投递已确认时为 true；有 provider 消息 ID 时经 `ProviderMessageId` 暴露。未知通道返回失败结果；通道异常日志只记录异常类型并转为通用失败结果；调用方取消正常传播。内置 webhook 失败仅返回 HTTP/provider 错误码或通用错误文本，日志不记录原始响应体与异常消息。宿主仍应避免记录含敏感信息的 `NotificationResult.Message` 或 webhook URL。
 
 `DispatchToAllAsync` 顺序调用全部已注册通道并返回逐通道结果；`NotificationDispatchReport.Succeeded` 仅在全部成功时为 true。取消可能发生在部分通道已发送之后——非原子操作，不得当作全有或全无投递。
 
 ## 去重
 
-去重仅在消息带 `CorrelationId` 且 `DeduplicationWindow` > 0 时生效。键为注册通道名 + correlation ID；通道查找大小写不敏感——请求大小写不产生第二个去重身份。首次发送进行中时并发重复被抑制；发送成功后窗口自完成时刻起算。失败/异常/取消会释放占用，宿主可重试。被抑制的发送返回成功且 `ProviderMessageId = "suppressed"`。
+去重仅在消息带 `CorrelationId` 且 `DeduplicationWindow` > 0 时生效。键为注册通道名 + correlation ID；通道查找大小写不敏感——请求大小写不产生第二个去重身份。若先前发送已成功，重复会以 `Success=true` 和 `ProviderMessageId = "suppressed"` 返回。若首次发送仍在进行，重复以 `Success=false` 和 `ProviderMessageId = "suppressed-inflight"` 返回，因为投递尚未确认；可重试生产方应保留该意图。发送成功后窗口自完成时刻起算；失败/异常/取消会释放占用，宿主可重试。
 
 默认窗口 5 分钟、容量上限 10,000。过期项在后续符合条件的分发中回收；容量满时新的带 correlation 分发 fail closed（不改为无去重发送）。状态属单进程单例 dispatcher——不跨实例共享、不跨重启持久。持久或分布式保证请用 provider/应用幂等。
 

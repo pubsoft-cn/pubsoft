@@ -34,19 +34,24 @@ redis 分支的 multiplexer 由 DI 持有：连接延迟到首次解析、随容
 
 `GetOrSetAsync` miss 时执行 factory 再写入——并发调用方与多进程都可能执行；防重复只能靠应用幂等或分布式锁。`RemoveByPatternAsync` 扫描已连接 primary 端点分批删除——日常失效优先显式 key 列表。批量 API 非事务。
 
+`MaxValueBytes` 同时约束 `SetAsync` 与 `SetManyAsync` 的 UTF-8 JSON 字节数；超限会在发出 Redis 写命令前失败。
+
 ## 分布式锁
 
 ```csharp
 services.AddPubSoftRedisDistributedLock(multiplexer, options => options.KeyPrefix = "myapp:locks:");
+```
 
 `AddPubSoftRedisCheck()` 为 `IHealthChecksBuilder` 加 `redis` 健康检查（PING + 延迟）——EF 健康检查的 Redis 对应件，用于 `/health` 端点。
 
+```csharp
 await using var lease = await distributedLock.AcquireAsync("order:42", TimeSpan.FromSeconds(30));
 if (lease is null) return;                          // 竞争失败
 var fencing = ((IFencedLockHandle)lease).FencingToken; // 传给受保护资源
 ```
 
 - acquire + fencing `INCR` 单条 Lua 原子执行；hash tag 保证 Cluster 同槽
+- lease 时长须在 1 毫秒至 7 天之间；创建锁时会快照 options
 - 释放为 owner-token 比较删除——过期持有者删不掉已重取的锁
 - `ExtendAsync` 显式调用，**无自动续期**。lease 时长须覆盖受保护操作
 - lease 是时长界而非正确性保证——下游资源须校验单调递增的 fencing token

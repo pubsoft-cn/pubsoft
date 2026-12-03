@@ -14,6 +14,7 @@ Opinionated OpenTelemetry adoption glue for PubSoft monitoring signals. The pack
 ## Scope and Guarantees
 
 - `ServiceName` is required and validated eagerly; invalid endpoints, duplicate names, and unbounded source lists fail registration before a provider is created.
+- Options are validated and snapshotted during registration; later mutations to the configuration object or source lists do not alter provider setup.
 - `PubSoft.Monitoring`'s meter is always included. Additional meters/activity sources are explicit, deduplicated, and capped at 64 each.
 - ASP.NET Core and outbound HTTP trace instrumentation are opt-in; they are off by default to avoid surprise cardinality and telemetry volume.
 - OTLP export is opt-in through an absolute `http`/`https` `OtlpEndpoint`. No exporter runs when it is null.

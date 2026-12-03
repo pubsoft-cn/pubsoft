@@ -101,6 +101,92 @@ public sealed class ResilienceTests
     }
 
     [Fact]
+    public void CircuitBreaker_LateClosedSuccessDoesNotCompleteHalfOpenProbe()
+    {
+        var time = new MutableTimeProvider();
+        var breaker = new CircuitBreaker(timeProvider: time)
+        {
+            Options = new CircuitBreakerOptions
+            {
+                FailureThreshold = 1,
+                OpenTimeout = TimeSpan.FromSeconds(1),
+            },
+        };
+        var staleCall = breaker.TryAcquireLease("service")!;
+        var openingFailure = breaker.TryAcquireLease("service")!;
+
+        breaker.RecordFailure(openingFailure);
+        time.Advance(TimeSpan.FromSeconds(1));
+        var probe = breaker.TryAcquireLease("service");
+
+        Assert.NotNull(probe);
+        breaker.RecordSuccess(staleCall);
+
+        Assert.Equal(CircuitBreaker.State.HalfOpen, breaker.GetState("service"));
+        Assert.Null(breaker.TryAcquireLease("service"));
+
+        breaker.RecordSuccess(probe!);
+        Assert.Equal(CircuitBreaker.State.Closed, breaker.GetState("service"));
+    }
+
+    [Fact]
+    public void CircuitBreaker_LateAbandonDoesNotReleaseHalfOpenProbe()
+    {
+        var time = new MutableTimeProvider();
+        var breaker = new CircuitBreaker(timeProvider: time)
+        {
+            Options = new CircuitBreakerOptions
+            {
+                FailureThreshold = 1,
+                OpenTimeout = TimeSpan.FromSeconds(1),
+            },
+        };
+        var staleCall = breaker.TryAcquireLease("service")!;
+        var openingFailure = breaker.TryAcquireLease("service")!;
+
+        breaker.RecordFailure(openingFailure);
+        time.Advance(TimeSpan.FromSeconds(1));
+        var probe = breaker.TryAcquireLease("service");
+
+        Assert.NotNull(probe);
+        breaker.Abandon(staleCall);
+
+        Assert.Equal(CircuitBreaker.State.HalfOpen, breaker.GetState("service"));
+        Assert.Null(breaker.TryAcquireLease("service"));
+
+        breaker.Abandon(probe!);
+        Assert.NotNull(breaker.TryAcquireLease("service"));
+    }
+
+    [Fact]
+    public void CircuitBreaker_TrackedHostLimitIsStrictUnderConcurrentFirstUse()
+    {
+        const int hostCount = 2000;
+        var breaker = new CircuitBreaker
+        {
+            Options = new CircuitBreakerOptions
+            {
+                FailureThreshold = 1,
+                OpenTimeout = TimeSpan.FromMinutes(1),
+            },
+        };
+        var acquiredHosts = 0;
+
+        Parallel.For(0, hostCount, index =>
+        {
+            var lease = breaker.TryAcquireLease($"host-{index}");
+            if (lease is null)
+                return;
+            Interlocked.Increment(ref acquiredHosts);
+            breaker.RecordFailure(lease);
+        });
+
+        Assert.Equal(1024, acquiredHosts);
+        Assert.Equal(CircuitBreaker.State.Unavailable, breaker.GetState("overflow-host"));
+        Assert.Null(breaker.TryAcquireLease("overflow-host"));
+    }
+
+    [Fact]
     public void CircuitBreaker_RollingRatioRequiresMinimumThroughput()
     {
         var time = new MutableTimeProvider();

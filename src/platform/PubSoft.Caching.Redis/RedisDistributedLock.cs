@@ -74,7 +74,13 @@ public sealed class RedisDistributedLock : IDistributedLock
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        _options = options is null ? new RedisDistributedLockOptions() : options;
+        var sourceOptions = options ?? new RedisDistributedLockOptions();
+        _options = new RedisDistributedLockOptions
+        {
+            Database = sourceOptions.Database,
+            KeyPrefix = sourceOptions.KeyPrefix,
+            FenceRetention = sourceOptions.FenceRetention
+        };
         _options.Validate();
         _connection = connection;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -93,8 +99,7 @@ public sealed class RedisDistributedLock : IDistributedLock
         ArgumentException.ThrowIfNullOrEmpty(key);
         if (key.Length >= 256)
             throw new ArgumentOutOfRangeException(nameof(key), "Lock keys must stay bounded in size.");
-        if (expiry <= TimeSpan.Zero || expiry > TimeSpan.FromDays(7))
-            throw new ArgumentOutOfRangeException(nameof(expiry));
+        var expiryMilliseconds = ValidateExpiry(expiry, nameof(expiry));
         if (waitTimeout is { } timeout && timeout < TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan)
             throw new ArgumentOutOfRangeException(nameof(waitTimeout));
         if (waitTimeout == Timeout.InfiniteTimeSpan)
@@ -124,7 +129,7 @@ public sealed class RedisDistributedLock : IDistributedLock
             var evalTask = Database.ScriptEvaluateAsync(
                     AcquireScript,
                     [lockKey, fenceKey],
-                    [ownerToken, (long)expiry.TotalMilliseconds, fenceTtlMilliseconds]);
+                    [ownerToken, expiryMilliseconds, fenceTtlMilliseconds]);
             RedisResult result;
             try
             {
@@ -183,13 +188,12 @@ public sealed class RedisDistributedLock : IDistributedLock
         TimeSpan expiry,
         CancellationToken cancellationToken)
     {
-        if (expiry <= TimeSpan.Zero || expiry > TimeSpan.FromDays(7))
-            throw new ArgumentOutOfRangeException(nameof(expiry));
+        var expiryMilliseconds = ValidateExpiry(expiry, nameof(expiry));
 
         var extended = await Database.ScriptEvaluateAsync(
                 ExtendScript,
                 [lockKey, fenceKey],
-                [ownerToken, (long)expiry.TotalMilliseconds, FenceTtlMilliseconds(expiry)])
+                [ownerToken, expiryMilliseconds, FenceTtlMilliseconds(expiry)])
             .WaitAsync(cancellationToken)
             .ConfigureAwait(false);
         return (long)extended! == 1;
@@ -199,6 +203,13 @@ public sealed class RedisDistributedLock : IDistributedLock
         => _options.FenceRetention == Timeout.InfiniteTimeSpan
             ? -1L
             : (long)Math.Ceiling((lease + _options.FenceRetention).TotalMilliseconds);
+
+    private static long ValidateExpiry(TimeSpan expiry, string parameterName)
+    {
+        if (expiry < TimeSpan.FromMilliseconds(1) || expiry > TimeSpan.FromDays(7))
+            throw new ArgumentOutOfRangeException(parameterName, "Lease expiry must be between 1 millisecond and 7 days.");
+        return (long)expiry.TotalMilliseconds;
+    }
 
     private sealed class LockHandle(
         RedisDistributedLock owner, string key, RedisKey lockKey, RedisKey fenceKey, string ownerToken, long fencingToken)

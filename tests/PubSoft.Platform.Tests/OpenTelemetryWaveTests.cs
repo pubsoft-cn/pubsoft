@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using PubSoft.Monitoring;
 using PubSoft.Monitoring.OpenTelemetry;
 using Xunit;
@@ -39,6 +40,37 @@ public sealed class OpenTelemetryWaveTests
 
         using var provider = services.BuildServiceProvider();
         Assert.NotNull(provider.GetService<MonitoringMetrics>());
+    }
+
+    [Fact]
+    public void RegistrationRejectsNullSourceLists()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new ServiceCollection().AddPubSoftOpenTelemetry(options =>
+            {
+                options.ServiceName = "demo-app";
+                options.AdditionalMeters = null!;
+            }));
+    }
+
+    [Fact]
+    public async Task RegistrationSnapshotsMutableOptionsBeforeHostStarts()
+    {
+        PubSoftOpenTelemetryOptions? configuredOptions = null;
+        using var host = new HostBuilder()
+            .ConfigureServices(services => services.AddPubSoftOpenTelemetry(options =>
+            {
+                options.ServiceName = "demo-app";
+                configuredOptions = options;
+            }))
+            .Build();
+
+        configuredOptions!.ServiceName = null;
+        configuredOptions.AdditionalMeters = null!;
+        configuredOptions.AdditionalActivitySources = null!;
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -1,1 +1,7 @@
 #nullable enable
+PubSoft.Resilience.CircuitBreaker.Abandon(PubSoft.Resilience.CircuitBreakerLease! lease) -> void
+PubSoft.Resilience.CircuitBreaker.RecordFailure(PubSoft.Resilience.CircuitBreakerLease! lease) -> void
+PubSoft.Resilience.CircuitBreaker.RecordSuccess(PubSoft.Resilience.CircuitBreakerLease! lease) -> void
+PubSoft.Resilience.CircuitBreaker.State.Unavailable = 3 -> PubSoft.Resilience.CircuitBreaker.State
+PubSoft.Resilience.CircuitBreaker.TryAcquireLease(string! host) -> PubSoft.Resilience.CircuitBreakerLease?
+PubSoft.Resilience.CircuitBreakerLease

@@ -69,6 +69,8 @@ public sealed class NotificationsWaveTests
     private sealed class StubFactory(string body, HttpStatusCode status = HttpStatusCode.OK) : IHttpClientFactory
     {
         public HttpRequestMessage? LastRequest;
+        public Uri? LastUri;
+        public string? LastContent;
         public HttpClient CreateClient(string name)
         {
             var handler = new Capture(this);
@@ -76,11 +78,13 @@ public sealed class NotificationsWaveTests
         }
         private sealed class Capture(StubFactory outer) : HttpMessageHandler
         {
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
             {
                 outer.LastRequest = r;
-                return Task.FromResult(new HttpResponseMessage(outer.Status)
-                { Content = new StringContent(outer.Body, Encoding.UTF8, "application/json") });
+                outer.LastUri = r.RequestUri;
+                outer.LastContent = r.Content is null ? null : await r.Content.ReadAsStringAsync(ct);
+                return new HttpResponseMessage(outer.Status)
+                { Content = new StringContent(outer.Body, Encoding.UTF8, "application/json") };
             }
         }
         public string Body { get; } = body;
@@ -92,11 +96,14 @@ public sealed class NotificationsWaveTests
     {
         var factory = new StubFactory("{\"errcode\":0,\"errmsg\":\"ok\"}");
         var channel = new DingTalkWebhookChannel(factory,
-            Options.Create(new DingTalkWebhookOptions { WebhookUrl = "https://oapi.dingtalk.com/robot/send?access_token=x", Secret = "sec" }),
+            Options.Create(new DingTalkWebhookOptions { WebhookUrl = "https://oapi.dingtalk.com/robot/send?access_token=x#ignored", Secret = "sec" }),
             NullLogger<DingTalkWebhookChannel>.Instance);
         var r = await channel.SendAsync(Msg(), TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.NotNull(factory.LastRequest);
+        Assert.Contains("access_token=x", factory.LastUri!.Query);
+        Assert.Contains("timestamp=", factory.LastUri.Query);
+        Assert.Contains("sign=", factory.LastUri.Query);
     }
 
     [Fact]
@@ -108,6 +115,8 @@ public sealed class NotificationsWaveTests
             NullLogger<DingTalkWebhookChannel>.Instance);
         var r = await channel.SendAsync(Msg(), TestContext.Current.CancellationToken);
         Assert.False(r.Success);
+        Assert.DoesNotContain("sign error", r.Message);
+        Assert.Contains("310000", r.Message);
     }
 
     [Fact]
@@ -119,8 +128,7 @@ public sealed class NotificationsWaveTests
             NullLogger<DingTalkWebhookChannel>.Instance);
         var r = await channel.SendAsync(Msg(), TestContext.Current.CancellationToken);
         Assert.True(r.Success);
-        var body = await factory.LastRequest!.Content!.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        using var doc = System.Text.Json.JsonDocument.Parse(body);
+        using var doc = System.Text.Json.JsonDocument.Parse(factory.LastContent!);
         var content = doc.RootElement.GetProperty("text").GetProperty("content").GetString();
         Assert.StartsWith("alert ", content);
     }
@@ -137,6 +145,17 @@ public sealed class NotificationsWaveTests
 
 public sealed class TeamsWaveTests
 {
+    private sealed class ExceptionFactory(string message) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(new ThrowingHandler(message));
+
+        private sealed class ThrowingHandler(string message) : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+                => throw new HttpRequestException(message);
+        }
+    }
+
     private sealed class StubFactory2(string body, System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) : IHttpClientFactory
     {
         public string? LastBody;
@@ -179,6 +198,33 @@ public sealed class TeamsWaveTests
         Assert.True(r.Success);
         Assert.Contains("MessageCard", factory.LastBody);
         Assert.Contains("FF0000", factory.LastBody); // critical → red theme
+    }
+
+    [Fact]
+    public async Task TeamsChannelDoesNotReturnProviderErrorBody()
+    {
+        var factory = new StubFactory2("sensitive provider detail", System.Net.HttpStatusCode.BadGateway);
+        var channel = new PubSoft.Notifications.TeamsWebhookChannel(factory,
+            Microsoft.Extensions.Options.Options.Create(new PubSoft.Notifications.TeamsWebhookOptions
+            { WebhookUrl = "https://t.test/webhook" }));
+        var result = await channel.SendAsync(NMsg(PubSoft.Notifications.NotificationSeverity.Info), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Contains("502", result.Message);
+        Assert.DoesNotContain("sensitive provider detail", result.Message);
+    }
+
+    [Fact]
+    public async Task TeamsChannelDoesNotReturnExceptionMessage()
+    {
+        var channel = new PubSoft.Notifications.TeamsWebhookChannel(new ExceptionFactory("webhook secret"),
+            Microsoft.Extensions.Options.Options.Create(new PubSoft.Notifications.TeamsWebhookOptions
+            { WebhookUrl = "https://t.test/webhook" }));
+        var result = await channel.SendAsync(NMsg(PubSoft.Notifications.NotificationSeverity.Info), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("Teams webhook request failed.", result.Message);
+        Assert.DoesNotContain("webhook secret", result.Message);
     }
 
     [Theory]

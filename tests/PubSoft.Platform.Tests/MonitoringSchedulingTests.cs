@@ -729,6 +729,36 @@ public sealed class MonitoringSchedulingTests
     }
 
     [Fact]
+    public async Task PendingAlertTreatsInFlightDeduplicationAsUnknownDelivery()
+    {
+        var channel = new GatedFailingChannel("email");
+        var dispatcher = new NotificationDispatcher([channel]);
+        var options = Options.Create(new AlertProcessorOptions
+        {
+            FailureThreshold = 1,
+            PendingAlerts = new PendingAlertOptions { Enabled = true }
+        });
+        var firstProcessor = new AlertRuleProcessor(new MemoryStateStore(), dispatcher, new TestProbe(), options);
+        var secondProcessor = new AlertRuleProcessor(new MemoryStateStore(), dispatcher, new TestProbe(), options);
+        var job = CreateJob(new AlertRule
+        {
+            Name = "every",
+            Condition = AlertConditionType.EveryFailure,
+            Channels = ["email"]
+        });
+
+        var firstSend = firstProcessor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
+        await channel.FirstSendStarted.WaitAsync(TestContext.Current.CancellationToken);
+        await secondProcessor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
+
+        channel.ReleaseFirstSend();
+        await firstSend;
+        await secondProcessor.ProcessAsync(job, SuccessfulResult(2), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, channel.SendCount);
+    }
+
+    [Fact]
     public async Task UndeliveredAlertIsNotRetriedWhenPendingDisabled()
     {
         var channel = new TestChannel("dingtalk") { Result = NotificationResult.Fail("down") };
@@ -881,6 +911,27 @@ public sealed class MonitoringSchedulingTests
     }
 
     [Fact]
+    public async Task NonObjectRuleConfigurationFailsClosedWithoutThrowing()
+    {
+        var logger = new ListLogger<AlertRuleProcessor>();
+        var processor = new AlertRuleProcessor(
+            new MemoryStateStore(),
+            new NotificationDispatcher([]),
+            new TestProbe(),
+            Options.Create(new AlertProcessorOptions { FailureThreshold = 1 }),
+            logger: logger);
+        var job = new ScheduledJob
+        {
+            Name = "test-job",
+            ResultProcessorConfig = JsonDocument.Parse("[]").RootElement.Clone()
+        };
+
+        await processor.ProcessAsync(job, FailedResult(1), TestContext.Current.CancellationToken);
+
+        Assert.Contains(logger.Messages, message => message.Contains("not valid JSON", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task ProcessorPropagatesCallerCancellation()
     {
         var probe = new TestProbe { Health = ProbeHealth.Healthy };
@@ -1021,6 +1072,31 @@ public sealed class MonitoringSchedulingTests
                 Messages.Add(message);
             }
             return Task.FromResult(Result);
+        }
+    }
+
+    private sealed class GatedFailingChannel(string name) : INotificationChannel
+    {
+        private readonly TaskCompletionSource _firstSendStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _releaseFirstSend = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _sendCount;
+
+        public string Name { get; } = name;
+        public Task FirstSendStarted => _firstSendStarted.Task;
+        public int SendCount => Volatile.Read(ref _sendCount);
+
+        public void ReleaseFirstSend() => _releaseFirstSend.TrySetResult();
+
+        public async Task<NotificationResult> SendAsync(
+            NotificationMessage message,
+            CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _sendCount) != 1)
+                return NotificationResult.Ok();
+
+            _firstSendStarted.TrySetResult();
+            await _releaseFirstSend.Task.WaitAsync(cancellationToken);
+            return NotificationResult.Fail("first send failed");
         }
     }
 

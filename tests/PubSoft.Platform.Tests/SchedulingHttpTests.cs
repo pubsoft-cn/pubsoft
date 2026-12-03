@@ -322,8 +322,8 @@ public sealed class SchedulingHttpTests
 
     // ── manual redirect following ──
 
-    private static HttpResponseMessage RedirectTo(string location)
-        => new(HttpStatusCode.Found) { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } };
+    private static HttpResponseMessage RedirectTo(string location, HttpStatusCode status = HttpStatusCode.Found)
+        => new(status) { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } };
 
     [Fact]
     public async Task RedirectToNonAllowlistedHostIsBlocked()
@@ -382,6 +382,55 @@ public sealed class SchedulingHttpTests
         Assert.Equal(2, handler.RequestCount);
         Assert.Equal("Bearer secret-token", handler.TokenHeaders.ElementAt(0));
         Assert.Null(handler.TokenHeaders.ElementAt(1)); // credential not leaked cross-host
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TemporaryRedirect)]
+    [InlineData(HttpStatusCode.PermanentRedirect)]
+    public async Task CrossHostRedirectWithBodyIsBlocked(HttpStatusCode redirectStatus)
+    {
+        var handler = new RecordingHandler(request => RedirectTo("https://b.example.com/land", redirectStatus));
+        var executor = CreateProbe(handler, options: new HttpExecutorOptions
+        {
+            AllowedHosts = { ".example.com" },
+            FollowRedirects = true,
+        });
+
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig
+        {
+            Method = "POST",
+            Url = "https://a.example.com/start",
+            Body = "sensitive-body",
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("cross-origin redirect with request body blocked", result.ErrorMessage);
+        Assert.Single(handler.Bodies);
+        Assert.Equal("sensitive-body", handler.Bodies.Single());
+    }
+
+    [Fact]
+    public async Task CrossHostPost302DowngradeDoesNotForwardBody()
+    {
+        var handler = new RecordingHandler(request => request.RequestUri!.Host == "a.example.com"
+            ? RedirectTo("https://b.example.com/land")
+            : new HttpResponseMessage(HttpStatusCode.OK));
+        var executor = CreateProbe(handler, options: new HttpExecutorOptions
+        {
+            AllowedHosts = { ".example.com" },
+            FollowRedirects = true,
+        });
+
+        var result = await executor.ExecuteAsync(CreateJob(new HttpExecutorConfig
+        {
+            Method = "POST",
+            Url = "https://a.example.com/start",
+            Body = "sensitive-body",
+        }), new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "POST", "GET" }, handler.Methods);
+        Assert.Equal(new string?[] { "sensitive-body", null }, handler.Bodies);
     }
 
     [Fact]

@@ -22,8 +22,12 @@ public sealed class StartupDiagnosticsHostedService(
                 case StartupDiagnosticsStatus.Warning:
                     logger.LogWarning("[startup:{Area}] {Detail}", entry.Area, entry.Detail);
                     break;
-                default:
+                case StartupDiagnosticsStatus.Ok:
                     logger.LogInformation("[startup:{Area}] {Detail}", entry.Area, entry.Detail);
+                    break;
+                default:
+                    logger.LogError("[startup:{Area}] Diagnostics provider returned invalid status {Status}.",
+                        entry.Area, entry.Status);
                     break;
             }
         }

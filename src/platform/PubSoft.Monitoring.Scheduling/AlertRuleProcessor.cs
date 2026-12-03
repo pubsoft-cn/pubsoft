@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -27,7 +26,8 @@ public sealed class AlertRuleProcessor : IResultProcessor
     private readonly TimeProvider _timeProvider = TimeProvider.System;
     private readonly ILogger<AlertRuleProcessor>? _logger;
     /// <summary>Per-job mutex table keyed by jobKey -- strict cap, never evicted (see <see cref="GetJobLock"/>).</summary>
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _jobLocks = new(StringComparer.Ordinal);
+    private readonly object _jobLocksGate = new();
+    private readonly Dictionary<string, SemaphoreSlim> _jobLocks = new(StringComparer.Ordinal);
     /// <summary>Serializes outage-window bookkeeping across jobs: the outage-start key is global state, so concurrent jobs must not race its read-modify-write (which would multiply the immediate alert and shift the window start).</summary>
     private readonly SemaphoreSlim _envLock = new(1, 1);
     /// <summary>
@@ -154,7 +154,7 @@ public sealed class AlertRuleProcessor : IResultProcessor
                 {
                     var dispatchResult = await _dispatcher.DispatchAsync(channel, message, cancellationToken)
                         .ConfigureAwait(false);
-                    if (dispatchResult.Success)
+                    if (IsDeliveryConfirmed(dispatchResult))
                         delivered = true;
                     else if (_options.PendingAlerts.Enabled)
                         (failedChannels ??= []).Add(channel);
@@ -284,6 +284,7 @@ public sealed class AlertRuleProcessor : IResultProcessor
     private static void LogUnparseableRules(JsonElement element, ILogger? logger, string jobFragment)
     {
         if (logger is null
+            || element.ValueKind != JsonValueKind.Object
             || !element.TryGetProperty("Rules", out var rules)
             || rules.ValueKind != JsonValueKind.Array)
             return;
@@ -434,11 +435,13 @@ public sealed class AlertRuleProcessor : IResultProcessor
         foreach (var channel in _options.Environment.Channels)
         {
             var result = await _dispatcher.DispatchAsync(channel, message, cancellationToken).ConfigureAwait(false);
-            if (result.Success)
+            if (IsDeliveryConfirmed(result))
                 continue;
             _logger?.LogWarning(
-                "Environment alert delivery to channel {Channel} failed (correlation {CorrelationId}): {Reason}",
-                channel, message.CorrelationId, result.Message);
+                "Environment alert delivery to channel {Channel} failed or remains in flight (correlation {CorrelationId}): {Reason}",
+                channel,
+                message.CorrelationId,
+                result.Message ?? "another dispatch is still in flight; delivery outcome is unknown");
             if (!immediate && _options.PendingAlerts.Enabled)
                 (failedChannels ??= []).Add(channel);
         }
@@ -448,6 +451,10 @@ public sealed class AlertRuleProcessor : IResultProcessor
 
     private static string GetStableKey(string value)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static bool IsDeliveryConfirmed(NotificationResult result)
+        => result.Success
+            && !string.Equals(result.ProviderMessageId, "suppressed-inflight", StringComparison.Ordinal);
 
     /// <summary>
     /// Flushes the shared environment-alert backlog at most once per <see cref="PendingAlertOptions.RetryInterval"/>.
@@ -504,7 +511,7 @@ public sealed class AlertRuleProcessor : IResultProcessor
                 continue;
             }
             var result = await _dispatcher.DispatchAsync(entry.Channel, entry.ToMessage(), cancellationToken).ConfigureAwait(false);
-            if (result.Success)
+            if (IsDeliveryConfirmed(result))
                 _logger?.LogInformation(
                     "Resent previously undelivered alert to channel {Channel} (correlation {CorrelationId}).",
                     entry.Channel, entry.CorrelationId);
@@ -566,12 +573,17 @@ public sealed class AlertRuleProcessor : IResultProcessor
     /// </summary>
     private SemaphoreSlim GetJobLock(string jobKey)
     {
-        if (_jobLocks.TryGetValue(jobKey, out var existing))
-            return existing;
-        if (_jobLocks.Count >= MaxJobLocks)
-            throw new InvalidOperationException(
-                $"Alert processor job-lock table is full ({MaxJobLocks} entries); job names must be a bounded fixed set — dynamic job names are not supported.");
-        return _jobLocks.GetOrAdd(jobKey, static _ => new SemaphoreSlim(1, 1));
+        lock (_jobLocksGate)
+        {
+            if (_jobLocks.TryGetValue(jobKey, out var existing))
+                return existing;
+            if (_jobLocks.Count >= MaxJobLocks)
+                throw new InvalidOperationException(
+                    $"Alert processor job-lock table is full ({MaxJobLocks} entries); job names must be a bounded fixed set — dynamic job names are not supported.");
+            var jobLock = new SemaphoreSlim(1, 1);
+            _jobLocks.Add(jobKey, jobLock);
+            return jobLock;
+        }
     }
 
     private sealed record StateValue<T>(T Value) where T : struct;

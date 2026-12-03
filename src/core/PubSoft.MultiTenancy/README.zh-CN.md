@@ -2,7 +2,7 @@
 purpose: PubSoft.MultiTenancy 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.MultiTenancy
@@ -31,7 +31,7 @@ var tenant = new Tenant(
 
 ## 管理契约
 
-`TenantDto`/`CreateTenantInput`/`UpdateTenantInput`/`ITenantAppService` 只定义数据形状与异步操作。本包不实现持久化、租户列表可见性、删除行为或授权——谁可创建/更新/列出/删除租户及租户生命周期规则归宿主强制。
+`TenantDto`/`CreateTenantInput`/`UpdateTenantInput`/`ITenantAppService` 只定义数据形状与异步操作；服务方法目前没有 cancellation token 或分页契约，宿主实现应保证目录读取有界，调用方也无法经此契约传播取消。本包不实现持久化、租户列表可见性、删除行为或授权——谁可创建/更新/列出/删除租户及租户生命周期规则归宿主强制。
 
 本模型不是可信租户选择机制。请求头、路由值或用户提交的租户 ID 都不构成切换 scope 的授权——解析当前租户与授权租户切换属于显式配置的宿主身份/授权边界。
 

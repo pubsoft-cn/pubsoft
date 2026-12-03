@@ -1,4 +1,6 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PubSoft.Caching.Redis;
 using PubSoft.Monitoring;
 using StackExchange.Redis;
@@ -31,5 +33,42 @@ public sealed class RedisDiagnosticsWaveTests
         var entries = new RedisConnectionStartupDiagnostics(sp).Collect().ToList();
         Assert.NotEmpty(entries);
         Assert.DoesNotContain(entries, e => e.Status == StartupDiagnosticsStatus.Error);
+    }
+
+    [Fact]
+    public async Task RedisHealthCheckHonorsCancellationWhilePingIsPending()
+    {
+        var ping = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var database = DispatchProxy.Create<IDatabase, UnusedDatabaseProxy>();
+        ((UnusedDatabaseProxy)database).PingTask = ping.Task;
+        var multiplexer = DispatchProxy.Create<IConnectionMultiplexer, UnusedMultiplexerProxy>();
+        ((UnusedMultiplexerProxy)multiplexer).Database = database;
+        using var cancellation = new CancellationTokenSource();
+
+        var check = new RedisHealthCheck(multiplexer);
+        var pending = check.CheckHealthAsync(new HealthCheckContext(), cancellation.Token);
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+    }
+
+    private class UnusedDatabaseProxy : DispatchProxy
+    {
+        public Task<TimeSpan> PingTask { get; set; } = Task.FromResult(TimeSpan.Zero);
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            => targetMethod?.Name == nameof(IDatabase.PingAsync)
+                ? PingTask
+                : throw new InvalidOperationException("Unexpected Redis database operation.");
+    }
+
+    private class UnusedMultiplexerProxy : DispatchProxy
+    {
+        public IDatabase Database { get; set; } = null!;
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            => targetMethod?.Name == nameof(IConnectionMultiplexer.GetDatabase)
+                ? Database
+                : throw new InvalidOperationException("Unexpected Redis multiplexer operation.");
     }
 }

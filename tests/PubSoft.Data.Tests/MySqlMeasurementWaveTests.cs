@@ -11,8 +11,8 @@ namespace PubSoft.Core.Tests;
 /// <summary>
 /// Measurement tests against a real MySQL 8.4 instance — they exist to put numbers
 /// on audit findings (per-record update throughput, keyword query cost) rather than
-/// to assert a hard SLO. Numbers go to stderr; assertions are sanity-level only so
-/// CI hardware variance cannot flake the suite.
+/// to assert a hard SLO. Results are appended to the internal repro file; assertions
+/// are sanity-level only so CI hardware variance cannot flake the suite.
 /// </summary>
 public sealed class MySqlMeasurementWaveTests
 {

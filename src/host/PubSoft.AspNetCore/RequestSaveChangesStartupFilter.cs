@@ -7,7 +7,9 @@ namespace PubSoft.AspNetCore;
 /// Auto-mounts <see cref="PubSoftRequestSaveChangesMiddleware"/> at the head of the pipeline
 /// when the host calls AddPubSoftRequestSaveChanges - the single registration call wires both
 /// service and middleware. Runs the same registration check as UsePubSoftRequestSaveChanges at
-/// pipeline build time.
+/// pipeline build time. The mounted instance is a yielding wrapper: when the host also mounts
+/// the middleware explicitly through UsePubSoftRequestSaveChanges, the explicit instance's
+/// ordering wins and the auto-mounted instance passes requests through untouched.
 /// </summary>
 internal sealed class RequestSaveChangesStartupFilter : IStartupFilter
 {
@@ -20,7 +22,7 @@ internal sealed class RequestSaveChangesStartupFilter : IStartupFilter
                 "PubSoft request save-changes middleware",
                 "PubSoft.AspNetCore.RequestSaveChanges",
                 typeof(PubSoftRequestSaveChanges));
-            builder.UseMiddleware<PubSoftRequestSaveChangesMiddleware>();
+            builder.UseMiddleware<AutoMountedRequestSaveChangesMiddleware>(builder);
             next(builder);
         };
 }

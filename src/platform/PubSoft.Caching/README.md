@@ -24,7 +24,7 @@ services.AddPubSoftMemoryCache(
     maxSize: 10_000);
 ```
 
-`maxSize` is an entry-count limit; inserts at capacity evict least-recently-used entries. Expired entries are invisible immediately and removed by periodic cleanup. `GetOrSetAsync` coalesces concurrent factory calls for the same key within this cache instance only. It is not a cross-process lock, and values disappear when the process exits.
+`maxSize` is an entry-count limit; inserts at capacity evict least-recently-used entries. Expired entries are invisible immediately and removed by periodic cleanup. `GetOrSetAsync` coalesces concurrent factory calls for the same key within this cache instance while the bounded coordination table has capacity; under saturation it runs without coalescing rather than growing the table. It is not a cross-process lock, and values disappear when the process exits.
 
 ## Redis Cache
 
@@ -51,7 +51,7 @@ Redis `GetOrSetAsync` performs a cache read, invokes the factory on a miss, then
 
 Use namespaced, bounded keys and positive TTLs. A missing TTL means no expiration. `GetManyAsync` returns each requested key with either its value or null; `SetManyAsync` and `RemoveManyAsync` process bounded batches but are not a transaction, so cancellation or a provider failure can leave partial results. Values are class instances and are serialized/deserialized as JSON by Redis; serializer options can be configured with `RedisCacheOptions.SerializerOptions`.
 
-`RemoveByPatternAsync` uses glob-style `*` and `?` matching. In Redis it scans connected primary endpoints and deletes matches in batches; broad patterns can be expensive, so prefer explicit key lists or narrowly scoped prefixes for routine invalidation. The memory provider uses equivalent escaped glob semantics over its local keys.
+`RemoveByPatternAsync` uses glob-style `*` and `?` matching and accepts patterns up to 512 characters. In Redis it scans connected primary endpoints and deletes matches in batches; broad patterns can be expensive, so prefer explicit key lists or narrowly scoped prefixes for routine invalidation. The memory provider uses equivalent escaped glob semantics over its local keys.
 
 ## Distributed Locks
 

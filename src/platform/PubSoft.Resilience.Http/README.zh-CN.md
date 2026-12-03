@@ -64,7 +64,7 @@ services.AddHttpClient("catalog", client =>
 
 ## 熔断器
 
-配置后按请求 host 分键。成功响应关闭/重置该 host 失败计数；失败响应、transport/超时耗尽与总超时失败计入阈值。HTTP 5xx、408、429 计为失败；其他 4xx 视为远端仍在正常响应，不计为故障。默认连续计数模式刻意保持简单。会产生噪声型 429 突发的高流量客户端（例如调用方错误死循环）应显式启用 `CircuitBreakerMode.RollingFailureRatio` 并调优 `FailureRatio`、`MinimumThroughput`、`SamplingDuration`；这样既降低 host 级误杀，也不掩盖持续过半的失败。打开的 breaker 以 `HttpRequestException` 拒绝请求。调用方取消会释放半开探针，取消的请求不会把 breaker 卡在半开态。breaker 状态在进程内、绑定 handler 的 `CircuitBreaker` 实例——非分布式协调机制。
+配置后按请求 host 分键。成功响应关闭/重置该 host 失败计数；失败响应、transport/超时耗尽与总超时失败计入阈值。HTTP 5xx、408、429 计为失败；其他 4xx 视为远端仍在正常响应，不计为故障。默认连续计数模式刻意保持简单。会产生噪声型 429 突发的高流量客户端（例如调用方错误死循环）应显式启用 `CircuitBreakerMode.RollingFailureRatio` 并调优 `FailureRatio`、`MinimumThroughput`、`SamplingDuration`；这样既降低 host 级误杀，也不掩盖持续过半的失败。打开的 breaker 以 `HttpRequestException` 拒绝请求。breaker 只跟踪有限 host 集合；达到容量上限后拒绝新 host。每请求 lease 确保迟到响应或取消不能完成/释放更新后的半开探针。调用方取消只释放自身的半开探针，不会把 breaker 卡住。breaker 状态在进程内、绑定 handler 的 `CircuitBreaker` 实例——非分布式协调机制。
 
 ## Public API surface
 

@@ -6,7 +6,7 @@ public sealed class MonitoringOptions
     /// <summary>Typed HTTP client name used by probes.</summary>
     public const string HttpClientName = "PubSoft.Monitoring.Probe";
 
-    /// <summary>Absolute HTTP(S) endpoints checked sequentially. Empty means no external dependency is configured.</summary>
+    /// <summary>Absolute HTTP(S) endpoints checked concurrently; at most 64 targets. Empty means no external dependency is configured.</summary>
     public List<string> ProbeTargets { get; set; } = [];
 
     /// <summary>Minimum fraction of successful targets required for a healthy result.</summary>
@@ -20,6 +20,11 @@ public sealed class MonitoringOptions
         if (ProbeTargets is null)
         {
             error = "ProbeTargets cannot be null.";
+            return false;
+        }
+        if (ProbeTargets.Count > 64)
+        {
+            error = "ProbeTargets cannot contain more than 64 targets.";
             return false;
         }
 

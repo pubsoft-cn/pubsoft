@@ -40,7 +40,8 @@ services.AddPubSoftHttpExecutors();
   需要严格出口隔离时配置。
 - `HttpExecutorOptions.FollowRedirects`（默认 **false**）——开启后由执行器手工
   跟随跳转（上限 8 跳）：每跳重新走 scheme/白名单/私网校验，跨主机时剥除
-  `TokenRef` 凭据头；301/302/303 时 `POST` 降级为 `GET`（与 HttpClient 一致）。
+  `TokenRef` 与配置请求头。跨 origin 的跳转若会重发非空请求 body 则 fail-closed；
+  301/302 的 `POST` 与 303 的方法降级为 `GET` 后可继续，但不带 body。
 - `HttpExecutorOptions.UseSystemProxy`（默认 **false**）——环境/系统代理会绕过
   连接时检查，默认直连；options 校验**拒绝** `UseSystemProxy` 与
   `BlockPrivateNetworks` 同开的组合。
@@ -56,5 +57,5 @@ job 注册、bitmask 排程、引擎上限与 state store 在 [PubSoft.Schedulin
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
 - `PubSoft.Scheduling.Http`: `HttpExecutorOptions` `HttpProbeExecutor` `HttpResilientExecutor` `ScheduledHttpRequest` `ScheduledHttpResult` `SchedulingHttpServiceCollectionExtensions`
-重定向逐跳手工跟随并重复目标校验。当跳转改变 origin（scheme/host/port）时，任务配置请求头与 token 头不再转发——凭证绝不跨源发送。
+重定向逐跳手工跟随并重复目标校验。当跳转改变 origin（scheme/host/port）时，任务配置请求头与 token 头不再转发——凭证绝不跨源发送。若跨源跳转会重发非空 request body，则直接失败，不向新 origin 发送。
 

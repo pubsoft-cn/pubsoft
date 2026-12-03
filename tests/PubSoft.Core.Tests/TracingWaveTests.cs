@@ -27,6 +27,7 @@ public sealed class TracingWaveTests
         {
             ServiceName = "svc-x",
             ServiceVersion = "1.2.3",
+            ShouldListenTo = source => source.Name == "test-src",
             Output = output.WriteAsync
         });
 
@@ -64,6 +65,7 @@ public sealed class TracingWaveTests
         await using var exporter = new PubSoftSpanExporter(new PubSoftTracingOptions
         {
             ServiceName = "svc-doc",
+            ShouldListenTo = source => source.Name == "test-src-doc",
             DocOutput = (batch, _) =>
             {
                 docs.AddRange(batch.ToArray());
@@ -109,6 +111,7 @@ public sealed class TracingWaveTests
         var exporter = new PubSoftSpanExporter(new PubSoftTracingOptions
         {
             ServiceName = "svc-x",
+            ShouldListenTo = source => source.Name == "test-src-err",
             Output = output.WriteAsync
         });
 
@@ -163,6 +166,7 @@ public sealed class TracingWaveTests
         services.AddPubSoftTracing(o =>
         {
             o.ServiceName = "svc-di";
+            o.ShouldListenTo = source => source.Name == "test-src-di";
             o.Output = output.WriteAsync;
         });
         await using var provider = services.BuildServiceProvider();

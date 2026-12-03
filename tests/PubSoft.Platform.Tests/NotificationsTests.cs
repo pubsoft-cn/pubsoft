@@ -40,7 +40,7 @@ public sealed class NotificationsTests
         Assert.True(firstResult.Success && firstResult.ProviderMessageId is null);
         // Duplicates racing the in-flight send must be honestly distinguishable from
         // suppressions of already-delivered notifications.
-        Assert.Equal(15, followers.Count(result => result.ProviderMessageId == "suppressed-inflight"));
+        Assert.Equal(15, followers.Count(result => !result.Success && result.ProviderMessageId == "suppressed-inflight"));
         Assert.Equal(1, channel.SendCount);
     }
 
@@ -58,7 +58,8 @@ public sealed class NotificationsTests
         var firstResult = await first;
 
         Assert.True(firstResult.Success && firstResult.ProviderMessageId is null);
-        Assert.True(second.Success && second.ProviderMessageId == "suppressed-inflight");
+        Assert.False(second.Success);
+        Assert.Equal("suppressed-inflight", second.ProviderMessageId);
         Assert.Equal(1, channel.SendCount);
     }
 
@@ -113,7 +114,9 @@ public sealed class NotificationsTests
 
         Assert.True((await dispatcher.DispatchAsync("push", message, TestContext.Current.CancellationToken)).Success);
         clock.Advance(TimeSpan.FromSeconds(59));
-        Assert.Equal("suppressed", (await dispatcher.DispatchAsync("push", message, TestContext.Current.CancellationToken)).ProviderMessageId);
+        var suppressed = await dispatcher.DispatchAsync("push", message, TestContext.Current.CancellationToken);
+        Assert.True(suppressed.Success);
+        Assert.Equal("suppressed", suppressed.ProviderMessageId);
         clock.Advance(TimeSpan.FromSeconds(2));
         Assert.True((await dispatcher.DispatchAsync("push", message, TestContext.Current.CancellationToken)).Success);
         Assert.Equal(2, channel.SendCount);

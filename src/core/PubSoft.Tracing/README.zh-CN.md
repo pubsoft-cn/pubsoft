@@ -2,7 +2,7 @@
 purpose: Activity span 导出器——写 spans-{service}-*.jsonl，供 trace/CDC 关联
 audience: 集成宿主开发者、运维、评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-11-20
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Tracing
@@ -54,6 +54,7 @@ drain 并释放。
 
 - 本包只产 span doc——不含采样 UI、上游 trace 存储、除 UTC 日滚动外的保留/轮转。
   文件生命周期归宿主。
+- 内置文件输出会 drain 已排队 span，但不提供确定性关闭文件流的接口；宿主若需在关闭时关闭或替换文件 sink，应使用自定义 `Output`。
 - `Activity.Current` 是规范 trace 上下文；宿主若在请求中重新注入不同 traceparent，
   span 父子关系跟随 activity，不跟随 header。
 - Baggage 与任意 tag 值受调用方影响；开启 `IncludeBaggage` 前先审查上游可能传入的内容。

@@ -43,8 +43,9 @@ internal or cloud-metadata endpoints:
 - `HttpExecutorOptions.FollowRedirects` (default **false**) — when enabled,
   redirects are followed manually (max 8): every hop is re-validated against the
   same scheme/allowlist/private-address rules, and the `TokenRef` credential
-  header is stripped when a hop crosses to a different host. `POST` downgrades
-  to `GET` on 301/302/303 (HttpClient parity).
+  header and configured headers are stripped when a hop changes origin. A redirect
+  that would resend a non-empty request body across origins is rejected; 301/302
+  `POST` and 303 method downgrades to `GET` may proceed without the body.
 - `HttpExecutorOptions.UseSystemProxy` (default **false**) — env/system proxies
   would bypass the connect-time check, so direct egress is the default; options
   validation **rejects** `UseSystemProxy` + `BlockPrivateNetworks` together.
@@ -61,7 +62,7 @@ Job registration, bitmask schedules, engine limits, and state stores live in [Pu
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
 - `PubSoft.Scheduling.Http`: `HttpExecutorOptions` `HttpProbeExecutor` `HttpResilientExecutor` `ScheduledHttpRequest` `ScheduledHttpResult` `HttpExecutorServiceCollectionExtensions`
-Redirects are followed manually with per-hop target re-validation. When a redirect changes origin (scheme, host, or port), job-configured headers and the token header are no longer forwarded — credentials never cross origins.
+Redirects are followed manually with per-hop target re-validation. When a redirect changes origin (scheme, host, or port), job-configured headers and the token header are no longer forwarded — credentials never cross origins. Redirects that would resend a non-empty request body to a different origin fail closed.
 
 <!-- pubsoft:api-surface:start -->
 

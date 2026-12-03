@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Logging
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Logging
@@ -34,11 +34,11 @@ var logger = new AppLogger(
 services.AddPubSoftLogging(logger);
 ```
 
-`AppLogger` is asynchronous-disposable. Register it with the host DI container and allow host shutdown to dispose the provider; disposal drains accepted entries for up to 30 seconds by default.
+`AppLogger` is asynchronous-disposable. The DI helper registers it as an externally supplied singleton instance, so standard container disposal of `AppLoggerProvider` does not drain or dispose the logger. The host must explicitly await `AppLogger.DisposeAsync()` before disposing the provider. Its default drain waits 30 seconds before cancelling the consumer, but a sink that ignores cancellation can keep disposal pending beyond that timeout.
 
 ## Queue and Sink Semantics
 
-`AppLogger.Log` and its `Trace`/`Debug`/`Info`/`Warn`/`Error`/`Fatal` helpers enqueue without waiting. They return `false` if an enabled entry cannot be accepted, such as when the bounded queue is full or draining; entries below `MinLevel` are filtered and return `true`. If callers need an explicit backpressure path, `AsyncBackbone<LogEntry>.PublishAsync` waits for queue capacity, but most application code should avoid blocking request paths on a slow sink.
+`AppLogger.Log` and its `Trace`/`Debug`/`Info`/`Warn`/`Error`/`Fatal` helpers enqueue without waiting. They return `false` if an enabled entry cannot be accepted, such as when the bounded queue is full or draining; entries below the effective minimum level are filtered and return `true`. If callers need an explicit backpressure path, `AsyncBackbone<LogEntry>.PublishAsync` waits for queue capacity, but most application code should avoid blocking request paths on a slow sink.
 
 Sinks receive batches sequentially. A sink failure does not prevent later sinks from receiving the batch; the default processing-error hook does not rethrow. `PendingCount` is an instantaneous queue count, not a delivery acknowledgment. `DrainAsync(timeout)` stops new writes and waits for accepted work. If the timeout expires, it cancels the consumer, so entries still being processed may not reach every sink. Treat console/file/collector delivery as best-effort unless the sink supplies stronger guarantees.
 

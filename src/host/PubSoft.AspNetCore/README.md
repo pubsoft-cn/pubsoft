@@ -45,11 +45,11 @@ The scoped save coordinator can run host-registered callbacks before a successfu
 services.AddPubSoftRequestSaveChanges();
 ```
 
-One call wires service and middleware: `Add*` registers an `IStartupFilter` that auto-mounts the middleware at the head of the pipeline, so the feature cannot be forgotten in `Configure`. Call `app.UsePubSoftRequestSaveChanges()` only when you need explicit ordering — mounting both is safe (the middleware runs once per request) and the explicit call warns at registration time when the service registration is missing.
+One call wires service and middleware: `Add*` registers an `IStartupFilter` that auto-mounts the middleware at the head of the pipeline, so the feature cannot be forgotten in `Configure`. Call `app.UsePubSoftRequestSaveChanges()` when you need explicit ordering — the explicit mount then takes precedence and the auto-mounted instance passes requests through, so the middleware still runs exactly once per request, at the position you chose. The explicit call warns at registration time when the service registration is missing.
 
 The middleware discovers every DI registration implementing `IPubSoftSaveParticipant` and saves each once before a successful response starts; `PubSoftDbContext` and `PubSoftUnitOfWork<T>` implement the contract, and `AddPubSoftSaveParticipant<T>`/`AddPubSoftRequestUnitOfWork<T>` register custom participants. Explicit callbacks registered through the scoped `PubSoftRequestSaveChanges` service still run. Saves run sequentially and at most once, only for responses below 400. Multiple saves are not an atomic transaction; a later failure can follow an earlier successful save.
 
-Audit finalization is also opt-in and requires the host's audit scope and sink registrations. Auto-mount with `AddPubSoftAudit`, or call `UsePubSoftAudit` for explicit ordering:
+Audit finalization is also opt-in and requires the host's audit scope and sink registrations. Auto-mount with `AddPubSoftAudit`, or call `UsePubSoftAudit` for explicit ordering and options — an explicit mount wins over the auto-mounted instance (which then passes requests through), so the capture flags you pass to `UsePubSoftAudit` are the ones that apply:
 
 ```csharp
 services.AddPubSoftAudit(options =>

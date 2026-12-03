@@ -35,19 +35,24 @@ In the redis lane the multiplexer is DI-owned: connecting is deferred to first r
 
 `GetOrSetAsync` on a miss runs the factory then writes — concurrent callers and processes can all run it; duplicate work is prevented only by application idempotency or a distributed lock. `RemoveByPatternAsync` scans connected primary endpoints in batches — prefer explicit key lists for routine invalidation. Batch APIs are not transactional.
 
+`MaxValueBytes` is enforced on the UTF-8 JSON representation by both `SetAsync` and `SetManyAsync`; oversized values fail before Redis writes are issued.
+
 ## Distributed lock
 
 ```csharp
 services.AddPubSoftRedisDistributedLock(multiplexer, options => options.KeyPrefix = "myapp:locks:");
+```
 
 `AddPubSoftRedisCheck()` adds a `redis` health check (PING + latency) via `IHealthChecksBuilder` — the Redis counterpart of the EF health check, for `/health` endpoints.
 
+```csharp
 await using var lease = await distributedLock.AcquireAsync("order:42", TimeSpan.FromSeconds(30));
 if (lease is null) return;                          // contended
 var fencing = ((IFencedLockHandle)lease).FencingToken; // pass to the protected resource
 ```
 
 - Acquire + fencing `INCR` in a single Lua step; hash tags keep both keys in one Cluster slot
+- Lease expiry must be between 1 millisecond and 7 days; lock options are snapshotted when the lock is constructed
 - Release is owner-token compare-and-delete — a stale holder cannot delete a re-acquired lock
 - `ExtendAsync` is explicit; **no automatic renewal**. Pick a lease that covers the operation
 - The lease is a duration bound, not a correctness guarantee — downstream resources must validate the monotonically increasing fencing token

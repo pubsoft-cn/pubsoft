@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using PubSoft.Caching.Redis;
 using PubSoft.Security.Redis;
@@ -8,6 +9,21 @@ namespace PubSoft.Core.Tests;
 
 public sealed class RedisCacheTests
 {
+    [Fact]
+    public async Task SingleAndBatchWritesEnforceSerializedValueSizeLimitBeforeRedisAccess()
+    {
+        var connection = DispatchProxy.Create<IConnectionMultiplexer, UnusedRedisProxy>();
+        var cache = new RedisCache(connection, new RedisCacheOptions { MaxValueBytes = 1024 });
+        var oversized = new CachedProfile(new string('x', 1024), 1);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            cache.SetAsync("single", oversized, cancellationToken: TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            cache.SetManyAsync(
+                new Dictionary<string, CachedProfile> { ["batch"] = oversized },
+                cancellationToken: TestContext.Current.CancellationToken));
+    }
+
     [RedisFact]
     public async Task RedisNonceStoreAllowsExactlyOneCrossConnectionReservationAndExpires()
     {
@@ -122,6 +138,12 @@ public sealed class RedisCacheTests
     }
 
     private sealed record CachedProfile(string Name, int Age);
+
+    private class UnusedRedisProxy : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            => throw new InvalidOperationException("Redis should not be reached for an invalid cache value.");
+    }
 
     private sealed class RedisFixture : IAsyncDisposable
     {

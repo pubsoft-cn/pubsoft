@@ -2,7 +2,7 @@
 purpose: Activity span exporter writing spans-{service}-*.jsonl for trace/CDC correlation
 audience: integrating host developers, operators, reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-11-20
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Tracing
@@ -54,6 +54,9 @@ eagerly) and the container drains and disposes it at shutdown.
 
 - This package emits span docs only — no tail sampling UI, no upstream trace store,
   no retention/rotation beyond UTC-day file rollover. File lifecycle is the host's.
+- The built-in file output drains queued spans but does not expose deterministic
+  stream disposal; use a custom `Output` when the host must close or replace the
+  file sink during shutdown.
 - `Activity.Current` is the canonical trace context; if the host re-injects a different
   traceparent mid-request, span parentage follows the activity, not headers.
 - Baggage and arbitrary tag values are caller-influenced; enable `IncludeBaggage`

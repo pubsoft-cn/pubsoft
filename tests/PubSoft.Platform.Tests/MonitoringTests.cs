@@ -141,6 +141,22 @@ public sealed class MonitoringTests
         Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<MonitoringOptions>>().Value);
     }
 
+    [Fact]
+    public void HttpProbeRejectsMoreThan64Targets()
+    {
+        var options = new MonitoringOptions
+        {
+            ProbeTargets = Enumerable.Range(0, 65)
+                .Select(index => $"https://probe.test/{index}")
+                .ToList()
+        };
+
+        var exception = Assert.Throws<OptionsValidationException>(() =>
+            CreateCheck(options, new ThrowingHttpClientFactory()));
+
+        Assert.Contains("64 targets", exception.Message);
+    }
+
     private static HttpProbeHealthCheck CreateCheck(MonitoringOptions options, IHttpClientFactory factory)
         => new(factory, Options.Create(options), NullLogger<HttpProbeHealthCheck>.Instance);
 

@@ -2,7 +2,7 @@
 purpose: PubSoft.Mapping 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Mapping
@@ -43,11 +43,13 @@ selector 必须直接指向公共可写目标属性，无效 selector 在注册�
 ObjectMapper.Convert<Money, string>(money => money.ToString());
 ```
 
-转换器为进程级静态注册。源/目标类型不同且无内置转换时按属性查询转换器。内置转换：可赋值类型、nullable 包/解包（null nullable 映射为目标默认值）、表达式支持数值/枚举转换、`int`→`bool`、invariant `long`→`string`。不支持的转换在编译映射时失败——补转换器或显式源表达式。
+转换器为进程级静态注册。源/目标类型不同且无内置转换时按属性查询转换器。内置转换：可赋值类型、nullable 包/解包（null nullable 映射为目标默认值）、表达式支持数值/枚举转换、`int`→`bool`（`0` 映射为 `true`，其他值为 `false`）、invariant `long`→`string`。数值/枚举转换不承诺 checked 范围校验；若溢出或域校验必须 fail-closed，请使用转换器或显式源表达式。不支持的转换在编译映射时失败。
 
 ## 运维注意
 
-映射委托与转换器按类型对静态缓存。避免请求级配置，不要在转换器中捕获 scoped 服务。映射器新建目标实例并映射公共可写属性——不是深拷贝框架，不递归映射嵌套对象（除非显式表达式/转换器如此做）。
+映射委托与转换器按类型对静态缓存。避免请求级配置，不要在转换器、映射表达式或常量中捕获 scoped 服务、租户或请求状态；缓存委托可能在进程期间持有捕获对象并跨调用复用。映射器新建目标实例并映射公共可写属性——不是深拷贝框架，不递归映射嵌套对象（除非显式表达式/转换器如此做）。
+
+隐式 `Map`、`MapList` 和 `Register` API 均标记 `RequiresDynamicCode`。即使运行时会优先选择已注册 converter，调用带标记的 `Map` 仍会触发 AOT analyzer warning。若需无 warning 的 Native AOT 路径，请使用接收显式 mapper delegate 的 overload，以及对应的 `MapList` overload。
 
 ## Public API surface
 

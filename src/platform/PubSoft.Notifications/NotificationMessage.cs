@@ -76,9 +76,9 @@ public sealed class NotificationMessage
 }
 
 /// <summary>Channel send outcome.</summary>
-/// <param name="Success">Whether the send succeeded.</param>
+/// <param name="Success">Whether delivery is confirmed.</param>
 /// <param name="Message">Failure detail.</param>
-/// <param name="ProviderMessageId">Provider-assigned message id.</param>
+/// <param name="ProviderMessageId">Provider-assigned message id or a dispatcher suppression marker.</param>
 public sealed record NotificationResult(bool Success, string? Message = null, string? ProviderMessageId = null)
 {
     /// <summary>Creates a success result.</summary>

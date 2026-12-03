@@ -10,8 +10,9 @@ public sealed class RedisHealthCheck(IConnectionMultiplexer multiplexer) : IHeal
     /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var db = multiplexer.GetDatabase();
-        var latency = await db.PingAsync().ConfigureAwait(false);
+        var latency = await db.PingAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         return HealthCheckResult.Healthy($"Redis OK ({latency.TotalMilliseconds:F1} ms)");
     }
 }

@@ -49,6 +49,20 @@ public sealed class ApplicationHealthChecksTests
     }
 
     [Fact]
+    public async Task InvalidStatusFailsClosedAsUnhealthy()
+    {
+        var aggregator = new HealthCheckAggregator([
+            new TestHealthCheck("invalid", new AppHealthCheckResult((AppHealthStatus)byte.MaxValue, "private detail"))
+        ]);
+
+        var result = Assert.Single(await aggregator.CheckAllAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(AppHealthStatus.Unhealthy, result.Result.Status);
+        Assert.Equal("Health check returned an invalid status.", result.Result.Description);
+        Assert.Equal(AppHealthStatus.Unhealthy, await aggregator.GetOverallStatusAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task CallerCancellationPropagates()
     {
         var aggregator = new HealthCheckAggregator([new CancellingHealthCheck()]);

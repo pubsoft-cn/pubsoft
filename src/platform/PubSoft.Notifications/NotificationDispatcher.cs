@@ -74,7 +74,12 @@ public sealed class NotificationDispatcher
                 // of delivery.
                 _logger?.LogDebug("Notification suppressed for channel {Channel} and correlation {CorrelationId}.",
                     normalizedName, correlationId);
-                return NotificationResult.Ok(inFlight ? "suppressed-inflight" : "suppressed");
+                return inFlight
+                    ? new NotificationResult(
+                        false,
+                        "Delivery outcome is unknown while another dispatch is still in flight.",
+                        "suppressed-inflight")
+                    : NotificationResult.Ok("suppressed");
             }
         }
 
@@ -94,7 +99,10 @@ public sealed class NotificationDispatcher
         {
             if (key is { } failedKey)
                 ReleaseReservation(failedKey);
-            _logger?.LogError(exception, "Notification channel {Channel} failed.", normalizedName);
+            _logger?.LogError(
+                "Notification channel {Channel} failed with {ExceptionType}.",
+                normalizedName,
+                exception.GetType().Name);
             return NotificationResult.Fail("Notification channel failed.");
         }
 

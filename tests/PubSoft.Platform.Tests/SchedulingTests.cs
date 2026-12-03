@@ -294,12 +294,65 @@ public sealed class SchedulingTests
     }
 
     [Fact]
+    public async Task MemoryStateStoreExpiredReadDoesNotRemoveConcurrentRefresh()
+    {
+        var start = DateTimeOffset.Parse("2026-09-30T00:00:00Z");
+        var refreshTime = start.AddMinutes(1);
+        var clock = new EqualExpiryBlockingTimeProvider(start, refreshTime.AddMinutes(1), refreshTime);
+        var state = new MemoryStateStore(clock);
+        var value = new EqualBox(5);
+        await state.SetCustomStateAsync("key", value, TimeSpan.FromMinutes(2), TestContext.Current.CancellationToken);
+
+        var expiredRead = Task.Run(() => state.GetCustomStateAsync<EqualBox>("key", TestContext.Current.CancellationToken));
+        try
+        {
+            await clock.ExpiredReadStarted.WaitAsync(TestContext.Current.CancellationToken);
+            await state.SetCustomStateAsync("key", value, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            clock.ResumeExpiredRead();
+        }
+
+        Assert.Null(await expiredRead);
+        Assert.Same(value, await state.GetCustomStateAsync<EqualBox>("key", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task MemoryStateStoreRejectsBlankReadKeys()
     {
         var state = new MemoryStateStore();
 
         await Assert.ThrowsAsync<ArgumentException>(() => state.GetLastResultAsync(" ", TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<ArgumentException>(() => state.GetCustomStateAsync<Box>("\t", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void MemoryStateStoreConcurrentUniqueWritesRespectCapacity()
+    {
+        const int capacity = 4096;
+        const int writeCount = 8192;
+        var state = new MemoryStateStore();
+        var accepted = 0;
+        var rejected = 0;
+
+        Parallel.For(0, writeCount, index =>
+        {
+            try
+            {
+                state.SetCustomStateAsync($"key-{index}", new Box { Value = index }, expiry: null,
+                    TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+                Interlocked.Increment(ref accepted);
+            }
+            catch (InvalidOperationException exception)
+                when (exception.Message.StartsWith("MemoryStateStore capacity", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref rejected);
+            }
+        });
+
+        Assert.Equal(capacity, accepted);
+        Assert.Equal(writeCount - capacity, rejected);
     }
 
     [Fact]
@@ -515,5 +568,37 @@ public sealed class SchedulingTests
         private DateTimeOffset _now = initialTime;
         public override DateTimeOffset GetUtcNow() => _now;
         public void Advance(TimeSpan amount) => _now += amount;
+    }
+
+    private sealed record EqualBox(int Value);
+
+    private sealed class EqualExpiryBlockingTimeProvider(
+        DateTimeOffset initialTime,
+        DateTimeOffset expiredReadTime,
+        DateTimeOffset refreshTime) : TimeProvider
+    {
+        private readonly TaskCompletionSource<bool> _expiredReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _resumeExpiredRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _readCount;
+
+        public Task ExpiredReadStarted => _expiredReadStarted.Task;
+        public override DateTimeOffset GetUtcNow()
+        {
+            return Interlocked.Increment(ref _readCount) switch
+            {
+                1 => initialTime,
+                2 => WaitForRefreshThenReturnExpiredTime(),
+                _ => refreshTime,
+            };
+        }
+
+        private DateTimeOffset WaitForRefreshThenReturnExpiredTime()
+        {
+            _expiredReadStarted.TrySetResult(true);
+            _resumeExpiredRead.Task.GetAwaiter().GetResult();
+            return expiredReadTime;
+        }
+
+        public void ResumeExpiredRead() => _resumeExpiredRead.TrySetResult(true);
     }
 }

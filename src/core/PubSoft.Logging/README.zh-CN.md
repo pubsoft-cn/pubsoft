@@ -2,7 +2,7 @@
 purpose: PubSoft.Logging 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-02
 ---
 
 # PubSoft.Logging
@@ -33,11 +33,11 @@ var logger = new AppLogger(
 services.AddPubSoftLogging(logger);
 ```
 
-`AppLogger` 为异步可释放。注册进宿主 DI 容器并让宿主关闭流程释放 provider；默认 dispose 时最多 30 秒内排空已接受条目。
+`AppLogger` 为异步可释放。DI 扩展以外部实例方式注册它，标准容器释放 `AppLoggerProvider` 不会排空或释放 logger；宿主须在释放 provider 前显式 await `AppLogger.DisposeAsync()`。默认排空等待 30 秒后会取消 consumer，但忽略取消的 sink 仍可能使 dispose 超过该时限。
 
 ## 队列与 Sink 语义
 
-`AppLogger.Log` 及 `Trace`/`Debug`/`Info`/`Warn`/`Error`/`Fatal` 助手入队不等待。启用级别的条目无法入队时（队列满或排空中）返回 `false`；低于 `MinLevel` 的被过滤并返回 `true`。需要显式背压路径可用 `AsyncBackbone<LogEntry>.PublishAsync` 等待队列空位，但多数应用代码不应因慢 sink 阻塞请求路径。
+`AppLogger.Log` 及 `Trace`/`Debug`/`Info`/`Warn`/`Error`/`Fatal` 助手入队不等待。启用级别的条目无法入队时（队列满或排空中）返回 `false`；低于有效级别的条目被过滤并返回 `true`。需要显式背压路径可用 `AsyncBackbone<LogEntry>.PublishAsync` 等待队列空位，但多数应用代码不应因慢 sink 阻塞请求路径。
 
 sink 按批顺序接收。某 sink 失败不阻止后续 sink 收到该批；默认处理错误钩子不重新抛出。`PendingCount` 是瞬时队列计数，非投递确认。`DrainAsync(timeout)` 停止新写入并等待已接受工作；超时则取消 consumer，处理中的条目可能未到达全部 sink。除非 sink 提供更强保证，console/文件/采集器投递均按 best-effort 对待。
 

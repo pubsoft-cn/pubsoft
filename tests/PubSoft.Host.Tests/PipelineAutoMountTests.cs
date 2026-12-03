@@ -113,6 +113,61 @@ public sealed class PipelineAutoMountTests
     }
 
     [Fact]
+    public async Task AddPubSoftAudit_AndUse_ExplicitOptionsWin()
+    {
+        // Regression: the auto-mounted instance used to run first at the pipeline head with the
+        // Add-time options, so the explicit mount was skipped as a duplicate and its capture
+        // flags never applied. The explicit mount must win instead.
+        var scope = new CountingAuditScope();
+        var sink = new CountingAuditSink();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddPubSoftAudit(); // auto-mount with all capture flags off
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditScope>(_ => scope);
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditSnapshotSink>(_ => sink);
+        await using var app = builder.Build();
+        app.UsePubSoftAudit(new AuditMiddlewareOptions { CaptureUserAgent = true });
+        app.MapGet("/", () => "ok");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var client = app.GetTestClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("explicit-probe");
+        var response = await client.GetAsync("/", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, sink.Writes);
+        Assert.Equal("explicit-probe", scope.LastRequest?.UserAgent);
+    }
+
+    [Fact]
+    public async Task AddAndUse_ShortCircuitAboveExplicitMount_SaveDoesNotRun()
+    {
+        // The explicit mount position must govern: a middleware registered above it that
+        // short-circuits the request keeps the save-changes boundary out of scope. Pre-fix the
+        // auto-mounted head instance would still have saved.
+        var participant = new CountingParticipant();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddPubSoftRequestSaveChanges();
+        builder.Services.AddSingleton<IPubSoftSaveParticipant>(participant);
+        await using var app = builder.Build();
+        app.Use((context, next) =>
+            context.Request.Path == "/short"
+                ? Task.CompletedTask
+                : next(context));
+        app.UsePubSoftRequestSaveChanges();
+        app.MapGet("/", () => "ok");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var shortResponse = await app.GetTestClient().GetAsync("/short", TestContext.Current.CancellationToken);
+        Assert.Equal(0, participant.Calls);
+
+        var response = await app.GetTestClient().GetAsync("/", TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, participant.Calls);
+    }
+
+    [Fact]
     public void AddPubSoftAudit_Twice_RegistersSingleStartupFilter()
     {
         var services = new ServiceCollection();
@@ -136,7 +191,8 @@ public sealed class PipelineAutoMountTests
     {
         public bool IsEnabled => true;
         public bool IsFinalizing => false;
-        public void Initialize(PubSoft.Auditing.AuditRequestContext request) { }
+        public PubSoft.Auditing.AuditRequestContext? LastRequest;
+        public void Initialize(PubSoft.Auditing.AuditRequestContext request) => LastRequest = request;
         public void SetBusiness(
             string? category = null, string? action = null, string? targetType = null,
             string? targetId = null, string? targetName = null, string? detail = null)

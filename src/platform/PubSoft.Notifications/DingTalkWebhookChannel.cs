@@ -47,20 +47,24 @@ public sealed class DingTalkWebhookChannel : INotificationChannel
             ["text"] = new JsonObject { ["content"] = text },
         };
 
-        var url = _options.WebhookUrl;
-        if (!string.IsNullOrEmpty(_options.Secret))
-        {
-            var timestamp = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
-            var sign = ComputeSign(timestamp, _options.Secret);
-            url += $"&timestamp={timestamp}&sign={Uri.EscapeDataString(sign)}";
-        }
-
         try
         {
+            var uri = new Uri(_options.WebhookUrl, UriKind.Absolute);
+            if (!string.IsNullOrEmpty(_options.Secret))
+            {
+                var timestamp = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+                var sign = ComputeSign(timestamp, _options.Secret);
+                var builder = new UriBuilder(uri);
+                var query = builder.Query.TrimStart('?');
+                builder.Query = string.IsNullOrEmpty(query)
+                    ? $"timestamp={timestamp}&sign={Uri.EscapeDataString(sign)}"
+                    : $"{query}&timestamp={timestamp}&sign={Uri.EscapeDataString(sign)}";
+                uri = builder.Uri;
+            }
+
             var http = _httpClientFactory.CreateClient(NotificationChannelExtensions.DingTalkHttpClientName);
-            var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
-            var resp = await http.PostAsync(url, content, cancellationToken).ConfigureAwait(false);
-            var body = await resp.Content.ReadAsStringBoundedAsync(65536, cancellationToken).ConfigureAwait(false);
+            using var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
+            using var resp = await http.PostAsync(uri, content, cancellationToken).ConfigureAwait(false);
             // Success requires BOTH a successful HTTP status and the vendor success code - a
             // proxy or upstream failure can return an error status with an errcode-shaped body,
             // and reporting success there suppresses retries of a notification never delivered.
@@ -69,18 +73,21 @@ public sealed class DingTalkWebhookChannel : INotificationChannel
                 _logger?.LogWarning("DingTalk webhook returned HTTP {StatusCode}", (int)resp.StatusCode);
                 return NotificationResult.Fail($"http-{(int)resp.StatusCode}");
             }
+
+            var body = await resp.Content.ReadAsStringBoundedAsync(65536, cancellationToken).ConfigureAwait(false);
             var node = JsonNode.Parse(body);
             var errcode = node?["errcode"]?.GetValue<int>();
 
             if (errcode == 0)
             {
-                _logger?.LogDebug("DingTalk sent: {Title}", message.Title);
+                _logger?.LogDebug("DingTalk notification sent.");
                 return NotificationResult.Ok();
             }
 
-            var errmsg = node?["errmsg"]?.GetValue<string>() ?? body;
-            _logger?.LogError("DingTalk failed: {ErrCode} {ErrMsg}", errcode, errmsg);
-            return NotificationResult.Fail(errmsg);
+            _logger?.LogError("DingTalk returned provider error code {ErrorCode}.", errcode);
+            return NotificationResult.Fail(errcode is null
+                ? "DingTalk returned an invalid response."
+                : $"DingTalk provider error code {errcode}.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -88,8 +95,8 @@ public sealed class DingTalkWebhookChannel : INotificationChannel
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "DingTalk exception");
-            return NotificationResult.Fail(ex.Message);
+            _logger?.LogError("DingTalk webhook failed with {ExceptionType}.", ex.GetType().Name);
+            return NotificationResult.Fail("DingTalk webhook request failed.");
         }
     }
 

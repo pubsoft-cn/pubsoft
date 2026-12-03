@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Caching;
@@ -80,6 +81,21 @@ await provider.GetRequiredService<IDomainEventDispatcher>()
 if (SmokeStructEventHandler.Hits != 1 || SmokeStructEventHandler.LastTag != 42)
     return Fail("value-type domain event dispatch");
 
+var outboundRegistry = new PubSoft.Outbound.OutboundContractRegistry();
+outboundRegistry.Register(new PubSoft.Contracts.ApiContractMetadata
+{
+    OperationId = "aot.required",
+    RequestType = typeof(AotOutboundRequest),
+    ResponseType = typeof(AotOutboundResponse),
+    RequiredValidator = _ => null
+});
+var outboundProvider = new AotOutboundProvider();
+var outboundResponse = await ExecuteAotOutboundAsync(
+    new PubSoft.Outbound.OutboundEngine([outboundProvider], outboundRegistry),
+    new AotOutboundRequest());
+if (outboundResponse is null || outboundProvider.Calls != 1)
+    return Fail("outbound delegate required validation");
+
 var signingKey = JwtSigning.CreateSymmetricKey("aot-smoke-key");
 var accessToken = JwtSigning.CreateAccessToken(
     signingKey,
@@ -127,6 +143,16 @@ static int Fail(string stage)
     return 1;
 }
 
+[DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(AotOutboundRequest))]
+[UnconditionalSuppressMessage(
+    "Trimming",
+    "IL2026",
+    Justification = "The registered contract supplies a required-field delegate, so the reflection fallback is not executed.")]
+static Task<AotOutboundResponse> ExecuteAotOutboundAsync(
+    PubSoft.Outbound.OutboundEngine engine,
+    AotOutboundRequest request)
+    => engine.ExecuteAsync<AotOutboundRequest, AotOutboundResponse>(request, "aot-profile", 7L);
+
 public sealed class SourceDto
 {
     public string Name { get; set; } = "";
@@ -137,6 +163,30 @@ public sealed class DestDto
 {
     public string Name { get; set; } = "";
     public int Count { get; set; }
+}
+
+public sealed class AotOutboundRequest : PubSoft.Contracts.IApiRequest<AotOutboundResponse>
+{
+    [PubSoft.Contracts.ApiField("required", IsRequired = true)]
+    public string? Value { get; set; }
+}
+
+public sealed class AotOutboundResponse;
+
+public sealed class AotOutboundProvider : PubSoft.Contracts.IOutboundProvider
+{
+    public string ProviderName => "aot-outbound";
+    public int Calls { get; private set; }
+    public bool CanExecute(string operationId) => operationId == "aot.required";
+    public Task<object> ExecuteAsync(
+        string operationId,
+        object request,
+        PubSoft.Contracts.OutboundProviderContext context,
+        CancellationToken cancellationToken = default)
+    {
+        Calls++;
+        return Task.FromResult<object>(new AotOutboundResponse());
+    }
 }
 
 public sealed record Ping(string Text);

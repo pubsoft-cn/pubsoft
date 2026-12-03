@@ -1,3 +1,4 @@
+using System.Reflection;
 using PubSoft.Caching;
 using PubSoft.Caching.Redis;
 using StackExchange.Redis;
@@ -7,6 +8,22 @@ namespace PubSoft.Core.Tests;
 
 public sealed class RedisDistributedLockTests
 {
+    [Fact]
+    public async Task LockSnapshotsOptionsAndRejectsSubMillisecondLeaseWithoutRedisAccess()
+    {
+        var connection = DispatchProxy.Create<IConnectionMultiplexer, UnusedRedisProxy>();
+        var options = new RedisDistributedLockOptions { KeyPrefix = "safe:" };
+        var distributedLock = new RedisDistributedLock(connection, options);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            distributedLock.AcquireAsync("item", TimeSpan.FromTicks(1), cancellationToken: TestContext.Current.CancellationToken));
+
+        options.KeyPrefix = "invalid{";
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            distributedLock.AcquireAsync("item", TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal("Redis should not be reached in this test.", exception.Message);
+    }
+
     private sealed class LockFixture : IAsyncDisposable
     {
         private LockFixture(IConnectionMultiplexer connection, string prefix, string configuration)
@@ -255,5 +272,11 @@ public sealed class RedisDistributedLockTests
         await using var handle = Assert.IsAssignableFrom<IFencedLockHandle>(
             await lck.AcquireAsync("polluted", TimeSpan.FromMinutes(1)));
         Assert.Equal(6, handle.FencingToken);
+    }
+
+    private class UnusedRedisProxy : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            => throw new InvalidOperationException("Redis should not be reached in this test.");
     }
 }

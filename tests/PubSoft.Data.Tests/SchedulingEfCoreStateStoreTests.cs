@@ -147,6 +147,49 @@ public sealed class SchedulingEfCoreStateStoreTests
     }
 
     [Fact]
+    public async Task ExpiredReadDoesNotDeleteConcurrentEfStateRefresh()
+    {
+        const string connectionString = "Data Source=SchedulerStateExpiredRace;Mode=Memory;Cache=Shared";
+        await using var connection = new SqliteConnection(connectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var clock = new MutableTimeProvider(DateTimeOffset.Parse("2026-10-02T00:00:00Z"));
+        var deleteInterceptor = new BlockingExpiredStateDeleteInterceptor();
+        var services = new ServiceCollection();
+        services.AddDbContext<TestStateDbContext>(options =>
+            options.UseSqlite(connectionString).AddInterceptors(deleteInterceptor));
+        services.AddSingleton<ITenantContext>(new TestTenantContext(1));
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddPubSoftEfCoreSchedulerStateStore<TestStateDbContext>();
+        await using var provider = services.BuildServiceProvider();
+        await using (var setupScope = provider.CreateAsyncScope())
+        {
+            var context = setupScope.ServiceProvider.GetRequiredService<TestStateDbContext>();
+            await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        }
+
+        var store = provider.GetRequiredService<IStateStore>();
+        await store.SetCustomStateAsync("expiry-race", new StateValue(1), TimeSpan.FromMinutes(5),
+            TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(5));
+
+        var expiredRead = store.GetCustomStateAsync<StateValue>("expiry-race", TestContext.Current.CancellationToken);
+        try
+        {
+            await deleteInterceptor.DeleteStarted.WaitAsync(TestContext.Current.CancellationToken);
+            await store.SetCustomStateAsync("expiry-race", new StateValue(2), TimeSpan.FromMinutes(5),
+                TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            deleteInterceptor.ResumeDelete();
+        }
+
+        Assert.Null(await expiredRead);
+        Assert.Equal(2, (await store.GetCustomStateAsync<StateValue>("expiry-race",
+            TestContext.Current.CancellationToken))?.Value);
+    }
+
+    [Fact]
     public void RegistrationReplacesTheDefaultMemoryStateStore()
     {
         var services = new ServiceCollection();
@@ -218,5 +261,30 @@ public sealed class SchedulingEfCoreStateStoreTests
 
             return result;
         }
+    }
+
+    private sealed class BlockingExpiredStateDeleteInterceptor : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource<bool> _deleteStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _resumeDelete = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task DeleteStarted => _deleteStarted.Task;
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.StartsWith("DELETE FROM", StringComparison.OrdinalIgnoreCase))
+            {
+                _deleteStarted.TrySetResult(true);
+                await _resumeDelete.Task.WaitAsync(cancellationToken);
+            }
+
+            return result;
+        }
+
+        public void ResumeDelete() => _resumeDelete.TrySetResult(true);
     }
 }

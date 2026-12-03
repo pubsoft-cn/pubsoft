@@ -31,7 +31,7 @@ orchestrator.OnShutdownAll(ctx);          // reverse order
 - `TryReinitModule(name, ctx, out error)` restarts a degraded optional module in place (shutdown residuals → configure → initialize) and cascades revival to dependents; critical modules must be recycled by process. Note that re-running `ConfigureServices` writes into the same `IServiceCollection` captured at startup — once `BuildServiceProvider` has run those registrations are inert, so in practice reinit replays `OnInitialization` (plus releasing shutdown residuals). It is a lifecycle retry, not a service re-registration.
 - `ModuleContext` carries `IServiceCollection`, an optional `IServiceProvider` (set it before the initialization/shutdown phases), an optional `IConfiguration` (`context.GetConfiguration()` resolves it or the provider's `IConfiguration`), an optional `ILogger`, and an optional `ShutdownToken` for hosts that want to signal graceful-stop deadlines during shutdown.
 - `OnInitialization` and `OnShutdown` have default empty implementations — a module that only contributes `ConfigureServices` does not need stubs. `OnInitializationAsync`/`OnShutdownAsync` (`ValueTask`) bridge to the sync hooks by default; prefer them over `async void` overrides, whose post-await exceptions escape the orchestrator's optional-module degradation filter. Orchestrator async entry points (`OnInitializationAllAsync`, `OnShutdownAllAsync`, `TryReinitModuleAsync`) await them; the sync `*All` wrappers block on the async path.
-- Under `PublishAot`, pass an explicit factory (as above) or resolve modules from your container — `Activator.CreateInstance(Type)` is reflection-based and produces RUC warnings.
+- Under `PublishAot`, pass an explicit factory (as above); it runs during service registration, before the host provider exists. Resolve runtime dependencies from `ModuleContext.ServiceProvider` during initialization rather than in the module constructor.
 
 No assembly scanning and no DI container of its own — modules are enumerated explicitly through the descriptor array, matching the library's explicit opt-in principle.
 
@@ -47,7 +47,7 @@ await app.UsePubSoftModulesAsync();          // module init sees ctx.GetAppBuild
 // generic host: await host.StartPubSoftModulesAsync();
 ```
 
-`Add<T>` activates modules parameterless during `ConfigureServices` and via `ActivatorUtilities` once the provider exists (public ctors are trim-annotated, so no RUC warnings); `Add(descriptor, factory)` is the fully explicit path. Web modules read the pipeline through `WebModuleContext`/`ctx.GetAppBuilder()`; `ctx.GetEnv()` resolves `IHostEnvironment` from the provider.
+`Add<T>` requires a public parameterless constructor because `ConfigureServices` runs before the host provider is built; it reuses that module instance for later phases. Modules should resolve runtime dependencies from `ModuleContext.ServiceProvider` during initialization. `Add(descriptor, factory)` is the AOT-explicit path, but its factory also runs during registration and must not depend on a built provider. Web modules read the pipeline through `WebModuleContext`/`ctx.GetAppBuilder()`; `ctx.GetEnv()` resolves `IHostEnvironment` from the provider.
 
 ## API surface
 

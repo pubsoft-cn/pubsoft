@@ -90,7 +90,7 @@ options.Jobs.Add(new ScheduledJob
 
 `JobMisfirePolicy.FireOnce` 是按 job 显式开启的恢复策略。当前 tick 非精确匹配时，引擎找该 tick 之前最近一次计划发生点；若它仍在 `SchedulerOptions.MisfireWindow`（默认 5 分钟，上限 7 天）内，且已存 last result 的 `ScheduledTime` 更旧，则只补跑这一次，并置 `JobExecutionContext.IsMisfireRecovery = true`；更早的错过发生点压缩进这一次，不逐个回放。启用分布式锁时，租约内会复查水位线。恢复要求存在一次引擎写入的历史结果——从未执行过的 job 无可信水位线；内存状态也无法跨进程重启恢复。状态写失败可能导致下一次评估重复副作用，因此 misfire job 仍必须幂等。引擎另按 job 名持有进程内 misfire 水位，快路径可跳过状态存储读取：同一进程生命周期内，job 名共享其水位生命周期。若宿主显式回退持久化状态或刻意将同名任务重建为新生命周期，内存水位可领先于存储并抑制存储本可触发的补跑——进程内复用同名 job 应视为同一逻辑任务，重置状态时须重启进程。
 
-默认 `MemoryStateStore` 进程内且易失——last result 保留 7 天，custom state 支持可选过期。适合开发或可接受重启丢状态的单进程部署。持久化用 `PubSoft.Scheduling.EntityFrameworkCore` 并按生产 provider 验证。持久化本身仍不提供原子读改写，也不能让外部副作用 exactly-once；它只让 lease/misfire 水位线跨重启存活。
+默认 `MemoryStateStore` 进程内且易失——last result 保留 7 天，custom state 支持可选过期。容量有界；读取或写入压力时回收过期项，回收后仍满则拒绝新增 key。没有后台过期扫描，未再访问的过期项可能保留至容量压力或实例释放。适合开发或可接受重启丢状态的单进程部署。持久化用 `PubSoft.Scheduling.EntityFrameworkCore` 并按生产 provider 验证。持久化本身仍不提供原子读改写，也不能让外部副作用 exactly-once；它只让 lease/misfire 水位线跨重启存活。
 
 ## 护栏 Worker（Fenced Worker）
 

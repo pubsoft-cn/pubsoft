@@ -14,6 +14,17 @@ else
   echo "  (skipped — PUBSOFT_FORBIDDEN_PATTERNS not set locally; CI runs it)"
 fi
 
+echo "== [1.5] secret scan (gitleaks, mirrors CI step) =="
+# Same pinned image and arguments as .github/workflows/ci.yml - a leak found in
+# CI but not locally is the exact invisible-gate failure this script exists to prevent.
+if command -v docker >/dev/null 2>&1; then
+  docker run --rm -v "$PWD:/repo" \
+    zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+    git --no-banner --redact /repo
+else
+  echo "  (skipped - docker unavailable locally; CI runs it)"
+fi
+
 echo "== [2] format check =="
 dotnet format PubSoft.sln --verify-no-changes --no-restore
 

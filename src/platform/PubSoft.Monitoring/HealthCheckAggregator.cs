@@ -25,7 +25,10 @@ public sealed class HealthCheckAggregator
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                results.Add((check.Name, await check.CheckAsync(cancellationToken).ConfigureAwait(false)));
+                var result = await check.CheckAsync(cancellationToken).ConfigureAwait(false);
+                if (!Enum.IsDefined(result.Status))
+                    result = AppHealthCheckResult.Unhealthy("Health check returned an invalid status.");
+                results.Add((check.Name, result));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
