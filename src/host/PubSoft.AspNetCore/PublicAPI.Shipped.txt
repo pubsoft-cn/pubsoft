@@ -403,6 +403,7 @@ const PubSoft.AspNetCore.StartupDiagnosticsRouteBuilderExtensions.DefaultPath = 
 override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Equals(object? obj) -> bool
 override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.GetHashCode() -> int
 override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ToString() -> string!
+static PubSoft.AspNetCore.AuditMiddlewareExtensions.AddPubSoftAudit(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.AuditMiddlewareOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.AspNetCore.AuditMiddlewareExtensions.UsePubSoftAudit(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, PubSoft.AspNetCore.AuditMiddlewareOptions? options = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static PubSoft.AspNetCore.Auditing.AuditActorServiceCollectionExtensions.AddCurrentSubjectAuditActor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.AspNetCore.Authentication.ClientAssertionServiceCollectionExtensions.AddPubSoftJwtClientAssertionVerifier(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.Authentication.ClientAssertionOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

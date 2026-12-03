@@ -1,17 +1,23 @@
 #nullable enable
 PubSoft.Resilience.CircuitBreaker
+PubSoft.Resilience.CircuitBreaker.Abandon(PubSoft.Resilience.CircuitBreakerLease! lease) -> void
 PubSoft.Resilience.CircuitBreaker.Abandon(string! host) -> void
 PubSoft.Resilience.CircuitBreaker.CircuitBreaker(Microsoft.Extensions.Logging.ILogger<PubSoft.Resilience.CircuitBreaker!>? logger = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Resilience.CircuitBreaker.GetState(string! host) -> PubSoft.Resilience.CircuitBreaker.State
 PubSoft.Resilience.CircuitBreaker.Options.get -> PubSoft.Resilience.CircuitBreakerOptions!
 PubSoft.Resilience.CircuitBreaker.Options.set -> void
+PubSoft.Resilience.CircuitBreaker.RecordFailure(PubSoft.Resilience.CircuitBreakerLease! lease) -> void
 PubSoft.Resilience.CircuitBreaker.RecordFailure(string! host) -> void
+PubSoft.Resilience.CircuitBreaker.RecordSuccess(PubSoft.Resilience.CircuitBreakerLease! lease) -> void
 PubSoft.Resilience.CircuitBreaker.RecordSuccess(string! host) -> void
 PubSoft.Resilience.CircuitBreaker.State
 PubSoft.Resilience.CircuitBreaker.State.Closed = 0 -> PubSoft.Resilience.CircuitBreaker.State
 PubSoft.Resilience.CircuitBreaker.State.HalfOpen = 2 -> PubSoft.Resilience.CircuitBreaker.State
 PubSoft.Resilience.CircuitBreaker.State.Open = 1 -> PubSoft.Resilience.CircuitBreaker.State
+PubSoft.Resilience.CircuitBreaker.State.Unavailable = 3 -> PubSoft.Resilience.CircuitBreaker.State
 PubSoft.Resilience.CircuitBreaker.TryAcquire(string! host) -> bool
+PubSoft.Resilience.CircuitBreaker.TryAcquireLease(string! host) -> PubSoft.Resilience.CircuitBreakerLease?
+PubSoft.Resilience.CircuitBreakerLease
 PubSoft.Resilience.CircuitBreakerMode
 PubSoft.Resilience.CircuitBreakerMode.ConsecutiveFailures = 0 -> PubSoft.Resilience.CircuitBreakerMode
 PubSoft.Resilience.CircuitBreakerMode.RollingFailureRatio = 1 -> PubSoft.Resilience.CircuitBreakerMode

@@ -29,6 +29,8 @@ PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.FetchJwks.set -> void
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.JwksClientAssertionKeyOptions() -> void
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxCacheEntries.get -> int
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxCacheEntries.set -> void
+PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxDocumentBytes.get -> int
+PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxDocumentBytes.set -> void
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxKeysPerDocument.get -> int
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MaxKeysPerDocument.set -> void
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions.MissCacheDuration.get -> System.TimeSpan

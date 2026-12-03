@@ -113,6 +113,12 @@ PubSoft.Core.Specification<T>.Skip.get -> int
 PubSoft.Core.Specification<T>.Specification() -> void
 PubSoft.Core.Specification<T>.Specification(System.Linq.Expressions.Expression<System.Func<T!, bool>!>! criteria) -> void
 PubSoft.Core.Specification<T>.Take.get -> int
+PubSoft.Registration.RegistersServicesAttribute
+PubSoft.Registration.RegistersServicesAttribute.RegistersServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Registration.RegistersServicesAttribute.ServiceTypes.get -> System.Type![]!
+PubSoft.Registration.RequiresServicesAttribute
+PubSoft.Registration.RequiresServicesAttribute.RequiresServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Registration.RequiresServicesAttribute.ServiceTypes.get -> System.Type![]!
 const PubSoft.Core.SnowflakeIdGenerator.MaxBorrowMilliseconds = 512 -> int
 const PubSoft.Core.SnowflakeIdGenerator.MaxWorkerId = 31 -> long
 override PubSoft.Core.GateResult.Equals(object? obj) -> bool
