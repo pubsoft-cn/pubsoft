@@ -123,7 +123,7 @@ app.UsePubSoftRateLimiting();
 
 ## IP Rate Limiting and Health Endpoint
 
-The rate-limiting adapter is a bounded, process-local fixed-window limiter keyed only by normalized `HttpContext.Connection.RemoteIpAddress`:
+The rate-limiting adapter is a bounded, process-local sliding-window limiter keyed only by normalized `HttpContext.Connection.RemoteIpAddress`:
 
 ```csharp
 services.AddPubSoftRateLimiting(options =>
@@ -137,7 +137,7 @@ app.UseForwardedHeaders(); // Configure ForwardedHeadersOptions with trusted pro
 app.UsePubSoftRateLimiting();
 ```
 
-It does not read `X-Forwarded-For` itself; forwarded-header processing must be configured for trusted proxies before rate limiting. Missing remote IP and exhausted identifier capacity fail closed. The limiter is not a cluster-wide quota and currently rejects user-ID mode in this adapter.
+It does not read `X-Forwarded-For` itself; forwarded-header processing must be configured for trusted proxies before rate limiting. Missing remote IP and exhausted identifier capacity fail closed. The weighted sliding-window approximation decays prior-frame usage gradually instead of resetting to an empty burst-friendly bucket. The limiter is not a cluster-wide quota and currently rejects user-ID mode in this adapter.
 
 For route-specific quotas, register one or more named policies and opt into the policy middleware instead:
 

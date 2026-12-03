@@ -3,8 +3,13 @@ using System.Collections.Concurrent;
 namespace PubSoft.Security;
 
 
-/// <summary>A bounded, process-local fixed-window limiter with atomic per-identifier accounting.</summary>
-/// <remarks>This limiter is not distributed and must not be used as a cluster-wide quota.</remarks>
+/// <summary>A bounded, process-local sliding-window limiter with atomic per-identifier accounting.</summary>
+/// <remarks>
+/// The limiter uses the standard weighted sliding-window approximation:
+/// <c>previous * (1 - elapsed/window) + current</c>. A request is admitted only when that request
+/// still fits inside the configured weighted quota, so fixed-window boundary bursts are not accepted.
+/// This limiter is not distributed and must not be used as a cluster-wide quota.
+/// </remarks>
 public sealed class RateLimiter
 {
     private readonly ConcurrentDictionary<string, Window> _windows = new(StringComparer.Ordinal);
@@ -38,7 +43,7 @@ public sealed class RateLimiter
     {
         var now = _timeProvider.GetUtcNow();
         if (!_options.Enabled)
-            return Allowed(int.MaxValue, now + _options.WindowSize);
+            return Allowed(int.MaxValue, AddWindowClamped(now));
         if (string.IsNullOrWhiteSpace(identifier) || identifier.Length > 256)
             return Denied("invalid_identifier", now);
 
@@ -46,7 +51,7 @@ public sealed class RateLimiter
         if (!_windows.TryGetValue(identifier, out var window))
         {
             if (!countRequest)
-                return Allowed(_options.RequestsPerWindow, now + _options.WindowSize);
+                return Allowed(_options.RequestsPerWindow, AddWindowClamped(now));
 
             lock (_capacityGate)
             {
@@ -56,7 +61,7 @@ public sealed class RateLimiter
                     if (_windows.Count >= _options.MaxIdentifiers)
                         return Denied("identifier_capacity_exceeded", now);
 
-                    window = new Window(now);
+                    window = new Window(now.UtcTicks);
                     _windows.TryAdd(identifier, window);
                 }
             }
@@ -64,37 +69,48 @@ public sealed class RateLimiter
 
         lock (window.Gate)
         {
-            if (now >= window.ResetAt)
-            {
-                window.StartedAt = now;
-                window.ResetAt = now + _options.WindowSize;
-                window.Count = 0;
-            }
+            RollForward(window, now, _options.WindowSize.Ticks);
+            var elapsedTicks = Math.Clamp(now.UtcTicks - window.StartedAtTicks, 0, _options.WindowSize.Ticks);
 
-            if (window.Count >= _options.RequestsPerWindow)
+            // Scale the weighted count by windowTicks. Comparing in tick units keeps the admission
+            // decision exact without changing the standard approximation:
+            // previous * (1 - elapsed/window) + current.
+            var weightedTicks =
+                window.PreviousCount * (decimal)(_options.WindowSize.Ticks - elapsedTicks)
+                + window.Count * (decimal)_options.WindowSize.Ticks;
+            var limitTicks = (decimal)_options.RequestsPerWindow * _options.WindowSize.Ticks;
+            var resetAt = GetWindowEnd(window.StartedAtTicks);
+            if (weightedTicks + _options.WindowSize.Ticks > limitTicks)
+            {
                 return new RateLimitResult
                 {
                     IsAllowed = false,
                     RemainingRequests = 0,
-                    ResetTime = window.ResetAt.UtcDateTime,
+                    ResetTime = GetEarliestAdmissionTime(window, _options.WindowSize.Ticks).UtcDateTime,
                     RejectionReason = "rate_limit_exceeded"
                 };
+            }
 
             if (countRequest)
+            {
                 window.Count++;
-            return Allowed(_options.RequestsPerWindow - window.Count, window.ResetAt);
+                weightedTicks += _options.WindowSize.Ticks;
+            }
+
+            var remaining = (int)Math.Floor((limitTicks - weightedTicks) / _options.WindowSize.Ticks);
+            return Allowed(remaining, resetAt);
         }
     }
 
     /// <summary>Checks the IP bucket when <c>LimitByIpAddress</c> is enabled; always allowed otherwise.</summary>
     public RateLimitResult CheckByIpAddress(string? ipAddress)
-        => _options.LimitByIpAddress ? CheckRateLimit(ipAddress) : Allowed(int.MaxValue, _timeProvider.GetUtcNow() + _options.WindowSize);
+        => _options.LimitByIpAddress ? CheckRateLimit(ipAddress) : Allowed(int.MaxValue, AddWindowClamped(_timeProvider.GetUtcNow()));
 
     /// <summary>Checks the user bucket when <c>LimitByUserId</c> is enabled; always allowed otherwise.</summary>
     public RateLimitResult CheckByUserId(long userId)
-        => _options.LimitByUserId ? CheckRateLimit(userId.ToString(System.Globalization.CultureInfo.InvariantCulture)) : Allowed(int.MaxValue, _timeProvider.GetUtcNow() + _options.WindowSize);
+        => _options.LimitByUserId ? CheckRateLimit(userId.ToString(System.Globalization.CultureInfo.InvariantCulture)) : Allowed(int.MaxValue, AddWindowClamped(_timeProvider.GetUtcNow()));
 
-    /// <summary>Drops the bucket for <paramref name="identifier"/>, clearing its current-window count.</summary>
+    /// <summary>Drops the bucket for <paramref name="identifier"/>, clearing its weighted sliding-window usage.</summary>
     public void ResetRateLimit(string? identifier)
     {
         if (!string.IsNullOrWhiteSpace(identifier))
@@ -110,15 +126,16 @@ public sealed class RateLimiter
     {
         var now = _timeProvider.GetUtcNow();
         var activeCount = 0;
-        var totalRequests = 0;
+        long totalRequests = 0;
         foreach (var window in _windows.Values)
         {
             lock (window.Gate)
             {
-                if (window.ResetAt > now)
+                var effectiveCount = EffectiveCount(window, now, _options.WindowSize.Ticks);
+                if (effectiveCount > 0)
                 {
                     activeCount++;
-                    totalRequests += window.Count;
+                    totalRequests = Math.Min(int.MaxValue, totalRequests + effectiveCount);
                 }
             }
         }
@@ -127,7 +144,7 @@ public sealed class RateLimiter
         {
             TotalIdentifiers = _windows.Count,
             ActiveIdentifiers = activeCount,
-            TotalRequests = totalRequests
+            TotalRequests = (int)totalRequests
         };
     }
 
@@ -137,10 +154,73 @@ public sealed class RateLimiter
         {
             lock (pair.Value.Gate)
             {
-                if (pair.Value.ResetAt + _options.WindowSize <= now)
+                var elapsedTicks = now.UtcTicks - pair.Value.StartedAtTicks;
+                if (elapsedTicks >= 0 && elapsedTicks / _options.WindowSize.Ticks >= 2)
                     _windows.TryRemove(new KeyValuePair<string, Window>(pair.Key, pair.Value));
             }
         }
+    }
+
+    private static void RollForward(Window window, DateTimeOffset now, long windowTicks)
+    {
+        var elapsedTicks = now.UtcTicks - window.StartedAtTicks;
+        if (elapsedTicks < windowTicks)
+            return;
+
+        var elapsedWindows = elapsedTicks / windowTicks;
+        window.PreviousCount = elapsedWindows == 1 ? window.Count : 0;
+        window.Count = 0;
+        window.StartedAtTicks += elapsedWindows * windowTicks;
+    }
+
+    private static int EffectiveCount(Window window, DateTimeOffset now, long windowTicks)
+    {
+        var elapsedTicks = now.UtcTicks - window.StartedAtTicks;
+        if (elapsedTicks < 0)
+            return window.PreviousCount + window.Count;
+
+        var elapsedWindows = elapsedTicks / windowTicks;
+        if (elapsedWindows == 0)
+            return window.PreviousCount + window.Count;
+        return elapsedWindows == 1 ? window.Count : 0;
+    }
+
+    private DateTimeOffset AddWindowClamped(DateTimeOffset now)
+        => _options.WindowSize.Ticks > DateTime.MaxValue.Ticks - now.UtcTicks
+            ? DateTimeOffset.MaxValue
+            : new DateTimeOffset(now.UtcTicks + _options.WindowSize.Ticks, TimeSpan.Zero);
+
+    private DateTimeOffset GetWindowEnd(long startedAtTicks)
+        => _options.WindowSize.Ticks > DateTime.MaxValue.Ticks - startedAtTicks
+            ? DateTimeOffset.MaxValue
+            : new DateTimeOffset(startedAtTicks + _options.WindowSize.Ticks, TimeSpan.Zero);
+
+    // Earliest admission under the decaying weight, in tick-scaled units per frame:
+    // W(e) = previous*(window-e) + current*window, admissible when W(e) + window <= limit*window.
+    // When the current frame cannot decay enough (the in-frame count alone overfills the quota),
+    // rollover moves Count into the previous slot and the second frame decays the rest -- two
+    // frames always suffice because weight approaches zero continuously.
+    private DateTimeOffset GetEarliestAdmissionTime(Window window, long windowTicks)
+    {
+        var inCurrentFrame = SolveDecayOffset(window.PreviousCount, window.Count, _options.RequestsPerWindow, windowTicks);
+        var frameOffset = inCurrentFrame
+            ?? windowTicks + SolveDecayOffset(window.Count, 0, _options.RequestsPerWindow, windowTicks)!.Value;
+        return frameOffset > DateTime.MaxValue.Ticks - window.StartedAtTicks
+            ? DateTimeOffset.MaxValue
+            : new DateTimeOffset(window.StartedAtTicks + frameOffset, TimeSpan.Zero);
+    }
+
+    private static long? SolveDecayOffset(int previousCount, int currentCount, int limit, long windowTicks)
+    {
+        var rhs = (decimal)(limit - currentCount - 1) * windowTicks;
+        if (rhs < 0)
+            return null;
+        if (previousCount == 0)
+            return 0;
+        var solution = windowTicks - rhs / previousCount;
+        if (solution > windowTicks)
+            return null;
+        return solution <= 0 ? 0 : (long)Math.Ceiling(solution);
     }
 
     private static void ValidateOptions(RateLimiterOptions options)
@@ -156,11 +236,11 @@ public sealed class RateLimiter
     private static RateLimitResult Denied(string reason, DateTimeOffset now)
         => new() { IsAllowed = false, RemainingRequests = 0, ResetTime = now.UtcDateTime, RejectionReason = reason };
 
-    private sealed class Window(DateTimeOffset startedAt)
+    private sealed class Window(long startedAtTicks)
     {
         public object Gate { get; } = new();
-        public DateTimeOffset StartedAt { get; set; } = startedAt;
-        public DateTimeOffset ResetAt { get; set; } = startedAt;
+        public long StartedAtTicks { get; set; } = startedAtTicks;
+        public int PreviousCount { get; set; }
         public int Count { get; set; }
     }
 
@@ -169,9 +249,9 @@ public sealed class RateLimiter
     {
         /// <summary>Identifiers ever seen.</summary>
         public int TotalIdentifiers { get; init; }
-        /// <summary>Identifiers inside an active window.</summary>
+        /// <summary>Identifiers with usage still influencing the sliding-window approximation.</summary>
         public int ActiveIdentifiers { get; init; }
-        /// <summary>Requests counted across active windows.</summary>
+        /// <summary>Raw requests counted in non-expired frames; this is diagnostic volume, not weighted quota usage.</summary>
         public int TotalRequests { get; init; }
     }
 }

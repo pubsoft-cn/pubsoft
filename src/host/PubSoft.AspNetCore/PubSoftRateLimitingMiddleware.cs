@@ -5,7 +5,7 @@ using PubSoft.Security;
 
 namespace PubSoft.AspNetCore;
 
-/// <summary>Fixed-window rate-limiting middleware partitioned by the configured identifier selector.</summary>
+/// <summary>Sliding-window rate-limiting middleware partitioned by the configured identifier selector.</summary>
 public sealed class PubSoftRateLimitingMiddleware
 {
     private readonly TimeProvider _timeProvider = TimeProvider.System;

@@ -67,7 +67,7 @@ Persist the replacement only after successful verification, preferably with the 
 
 ## Rate Limiting and ASP.NET Core
 
-`RateLimiter` is a bounded, process-local fixed-window limiter with atomic per-identifier counts. It is not cluster-wide; use an external gateway or a separately reviewed distributed implementation for shared quotas. Invalid identifiers and capacity exhaustion fail closed.
+`RateLimiter` is a bounded, process-local sliding-window limiter with atomic per-identifier accounting. It uses the weighted `previous_window * (1 - elapsed/window) + current_window` approximation over per-identifier frames and rejects boundary double-bursts without retaining per-request timestamps. It is not cluster-wide; use an external gateway or a separately reviewed distributed implementation for shared quotas. Invalid identifiers and capacity exhaustion fail closed.
 
 `PubSoft.AspNetCore` HMAC middleware protects every path by default; excluded prefixes are opt-in. Applications must register `IAppSecretResolver`. Body hashing is opt-in and capped at 16 MiB. The default nonce store is process-local and should be replaced for multi-instance deployments. Security headers are enabled by default; HSTS is emitted only for HTTPS unless explicitly enabled for development.
 

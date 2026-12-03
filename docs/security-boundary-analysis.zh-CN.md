@@ -52,7 +52,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | 权限、客户端凭据 | 授权按 subject、tenant、client code、module 精确过滤；未定义权限与缺失 verifier 均 fail closed | 宿主必须覆盖每个受保护端点，提供可信 grant/verifier 实现，并定义管理员豁免与租户切换规则。MVC/endpoint filter 需显式 opt-in。 |
 | 租户/成员与 EF | `HttpContextTenantContext` 默认不读租户头；EF 命名过滤器覆盖 tenant/member/soft-delete；member 作用域缺少成员 ID 时返回零行 | 仅在可信边缘剥离外部值且主体有权选择该租户后才启用 header 选择。`IgnoreScopeFilters()` 与 EF `IgnoreQueryFilters()` 是特权旁路，调用点需要管控。 |
 | 口令、加密、签名 | PBKDF2 口令散列；AES-GCM 写入；CBC 仅迁移读取；HMAC 定时常量比较；nonce 在签名验证通过后才占用 | 宿主提供 `IEncryptionKeyRing`、应用 secret 解析器、轮换/备份/恢复与访问策略。内存 nonce 仅覆盖单进程；分布式存储需要原子操作与故障策略。 |
-| 入口、代理、限流 | 转发头适配器支持可信代理；固定窗口限流器限制 identifier 容量；限流策略可叠加 | 代理必须剥离伪造的转发头，且 `UseForwardedHeaders` 必须先于 IP 消费方。限流是进程内的，不是集群级配额或并发边界。 |
+| 入口、代理、限流 | 转发头适配器支持可信代理；滑动窗口限流器限制 identifier 容量；限流策略可叠加 | 代理必须剥离伪造的转发头，且 `UseForwardedHeaders` 必须先于 IP 消费方。限流是进程内的，不是集群级配额或并发边界。 |
 | 定时 HTTP 与出站 | Scheduled HTTP 默认阻断私网地址，连接时解析并固定目标，逐跳重校验重定向，不跨源转发凭据；重试默认仅限安全方法 | 宿主控制任务编写、allowlist、内网探测豁免、外部 HTTP 凭据/传输/日志与幂等性。Outbound 元数据 `IsEncrypted` 不执行加密。 |
 | Edge RPC 与会话 | handler 显式声明 scheme；会话存储与限流可插拔；scheme 含 HMAC、session、none 与遗留 MD5 | `none` 路由必须是有意公开；MD5 仅兼容用途，不用于新部署。内存会话不适合多实例；宿主控制伪路径与 OpenAPI/Swagger UI 暴露。 |
 | EF、审计、消息 | EF 写入检查作用域；审计值捕获 opt-in 且支持敏感字段掩码；Outbox/Inbox 提供事务性数据库处理并声明 at-least-once 投递 | 宿主拥有 DB 账号/迁移、跨租户运维授权、审计访问/留存、broker 权限与消费方副作用幂等。清理/归档不自动调度。 |

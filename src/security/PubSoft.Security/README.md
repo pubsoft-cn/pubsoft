@@ -32,7 +32,7 @@ PBKDF2-HMAC-SHA256 with a random 16-byte salt and 600,000 default iterations. `V
 
 ## Rate Limiting
 
-`RateLimiter` is a bounded single-process fixed-window limiter with atomic per-identifier counts. Not cluster-wide — use a gateway or reviewed distributed implementation for shared quotas. Invalid identifiers and capacity exhaustion fail closed.
+`RateLimiter` is a bounded single-process sliding-window limiter with atomic per-identifier accounting. It uses the standard weighted approximation `previous_window * (1 - elapsed/window) + current_window` over per-identifier frames and admits a request only when that request still fits the weighted quota — boundary double-bursts are rejected without storing per-request timestamps. A rejection's `ResetTime` is the exact decay-based earliest admission — solved across frame rollover when the in-frame count alone overfills the quota — so `Retry-After` is precise rather than a conservative frame end. Not cluster-wide — use a gateway or reviewed distributed implementation for shared quotas. Invalid identifiers and capacity exhaustion fail closed.
 
 ## Refresh Token Families
 

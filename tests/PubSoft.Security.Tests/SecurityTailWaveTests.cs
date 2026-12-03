@@ -1,4 +1,5 @@
 using PubSoft.Security;
+using PubSoft.Testing;
 using Xunit;
 
 namespace PubSoft.Core.Tests;
@@ -6,7 +7,7 @@ namespace PubSoft.Core.Tests;
 public sealed class SecurityTailWaveTests
 {
     [Fact]
-    public void RateLimiterFixedWindowDeniesOverLimit()
+    public void RateLimiterSlidingWindowDeniesOverLimit()
     {
         var r = new RateLimiter(new RateLimiterOptions { RequestsPerWindow = 2, LimitByIpAddress = true });
         Assert.True(r.CheckRateLimit("id1").IsAllowed);
@@ -14,6 +15,56 @@ public sealed class SecurityTailWaveTests
         var third = r.CheckRateLimit("id1");
         Assert.False(third.IsAllowed);
         Assert.Equal("rate_limit_exceeded", third.RejectionReason);
+    }
+
+    [Fact]
+    public void RateLimiterSlidingWindowSuppressesBoundaryBurst()
+    {
+        var windowSize = TimeSpan.FromSeconds(10);
+        var windowStart = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+        var time = new TestTimeProvider(windowStart);
+        var r = new RateLimiter(new RateLimiterOptions
+        {
+            RequestsPerWindow = 2,
+            WindowSize = windowSize
+        }, time);
+
+        Assert.True(r.CheckRateLimit("id1").IsAllowed);
+        Assert.True(r.CheckRateLimit("id1").IsAllowed);
+
+        time.SetUtcNow(windowStart.AddSeconds(11));
+        var boundaryBurst = r.CheckRateLimit("id1");
+        Assert.False(boundaryBurst.IsAllowed);
+        // weight decays linearly: two hits aged 5s into the next frame weigh 1.0, admitting one more.
+        Assert.Equal(windowStart.AddSeconds(15).UtcDateTime, boundaryBurst.ResetTime);
+
+        time.SetUtcNow(windowStart.AddSeconds(15));
+        Assert.True(r.CheckRateLimit("id1").IsAllowed);
+
+        time.SetUtcNow(windowStart.AddSeconds(50));
+        Assert.True(r.CheckRateLimit("id1").IsAllowed);
+        Assert.True(r.CheckRateLimit("id1").IsAllowed);
+    }
+
+    [Fact]
+    public void RateLimiterDenialLooksPastRolloverWhenCurrentCountAloneOverfills()
+    {
+        var windowStart = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+        var time = new TestTimeProvider(windowStart);
+        var r = new RateLimiter(new RateLimiterOptions
+        {
+            RequestsPerWindow = 2,
+            WindowSize = TimeSpan.FromSeconds(10)
+        }, time);
+
+        Assert.True(r.CheckRateLimit("id1").IsAllowed);
+        Assert.True(r.CheckRateLimit("id1").IsAllowed);
+        var denied = r.CheckRateLimit("id1");
+
+        Assert.False(denied.IsAllowed);
+        // In-frame count (2) already fills the quota; decay can only help after rollover at +10s,
+        // where the pair weighs (1 - e/10) -- admission at +15s, matching the continuous trajectory.
+        Assert.Equal(windowStart.AddSeconds(15).UtcDateTime, denied.ResetTime);
     }
 
     [Fact]
@@ -73,4 +124,5 @@ public sealed class SecurityTailWaveTests
         Assert.NotEqual('\0', o.BankCardMaskChar);
         Assert.NotEqual('\0', o.GeneralMaskChar);
     }
+
 }

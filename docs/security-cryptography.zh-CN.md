@@ -67,7 +67,7 @@ string? replacementHash = verification.ReplacementHash;
 
 ## 限流与 ASP.NET Core
 
-`RateLimiter` 是有界、进程内、固定窗口限流器，按标识符原子计数。非集群级——共享配额需外部网关或经评审的分布式实现。无效标识符与容量耗尽均 fail closed。
+`RateLimiter` 是有界、进程内滑动窗口限流器，按标识符原子记账。它在按标识符定相的帧上使用 `previous_window * (1 - elapsed/window) + current_window` 加权近似，无需保存逐请求时间戳即可拒绝窗口边界双倍突发。非集群级——共享配额需外部网关或经评审的分布式实现。无效标识符与容量耗尽均 fail closed。
 
 `PubSoft.AspNetCore` HMAC 中间件默认保护全部路径；排除前缀为 opt-in。应用必须注册 `IAppSecretResolver`。body 哈希为 opt-in 且上限 16 MiB。默认 nonce store 为进程内，多实例部署应替换。安全响应头默认开启；HSTS 仅对 HTTPS 输出，除非开发期显式启用。
 

@@ -117,7 +117,7 @@ app.UsePubSoftRateLimiting();
 
 ## IP 限流与健康端点
 
-限流适配器是有界、进程内固定窗口限流器，只按规范化 `HttpContext.Connection.RemoteIpAddress` 分键：
+限流适配器是有界、进程内滑动窗口限流器，只按规范化 `HttpContext.Connection.RemoteIpAddress` 分键：
 
 ```csharp
 services.AddPubSoftRateLimiting(options =>
@@ -131,7 +131,7 @@ app.UseForwardedHeaders(); // 配置可信代理/网络的 ForwardedHeadersOptio
 app.UsePubSoftRateLimiting();
 ```
 
-它不自行读 `X-Forwarded-For`——限流前须先为可信代理配置 forwarded-header 处理。缺 remote IP 与标识符容量耗尽均 fail closed。限流器非集群配额；此适配器目前拒绝 user-ID 模式。
+它不自行读 `X-Forwarded-For`——限流前须先为可信代理配置 forwarded-header 处理。缺 remote IP 与标识符容量耗尽均 fail closed。滑动窗口加权近似会让前一帧用量按比例衰减，而不是在边界突然归零形成突发窗口。限流器非集群配额；此适配器目前拒绝 user-ID 模式。
 
 按路由配额可注册一个或多个命名策略并换用策略中间件：
 

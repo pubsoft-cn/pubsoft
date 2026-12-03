@@ -6,7 +6,7 @@ using PubSoft.Security;
 namespace PubSoft.AspNetCore;
 
 
-/// <summary>Registration for the fixed-window rate limiter.</summary>
+/// <summary>Registration for the sliding-window rate limiter.</summary>
 public static class PubSoftRateLimitingExtensions
 {
     /// <summary>Registers the rate-limiting middleware with options.</summary>

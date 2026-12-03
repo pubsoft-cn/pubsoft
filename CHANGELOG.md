@@ -11,6 +11,10 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **`JwksKeyProvider` constructor changed** (suppressed as CP0002). The provider now receives `IHttpClientFactory` and creates the named JWKS client only on cache misses. A singleton-captured `HttpClient` pinned the factory handler chain and defeated DNS/connection rotation. DI registration through `AddPubSoftDualJwtAuthentication` is unaffected; direct constructions must pass the factory.
 
 
+### Changed
+- **RateLimiter is a real sliding-window limiter.** The implementation previously reset a fixed per-identifier window while the contract said sliding. It now uses the standard weighted approximation `previous_window * (1 - elapsed/window) + current_window` and admits a request only when that request still fits the weighted quota, preventing boundary double-bursts without storing per-request timestamps. Rejection `ResetTime` reports the exact decay-based earliest admission - solved across frame rollover when the in-frame count alone overfills the quota - so 429 `Retry-After` is precise rather than the conservative frame end.
+
+
 ### Fixed
 - **Empty permission requirements fail at construction.** `RequirePermissionAttribute` rejects `PermissionFlags.None` and undefined flag bits instead of creating a requirement that either passes vacuously or can never be granted.
 - **EF denylist contract matches its idempotent behavior.** Repeated revocation of the same token id is documented as an upsert, consistent with the memory and Redis implementations; revocation retries do not fail after revocation has already won.

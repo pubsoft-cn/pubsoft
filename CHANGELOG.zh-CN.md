@@ -11,6 +11,10 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **`JwksKeyProvider` 构造函数变更**（以 CP0002 抑制登记）。provider 现在接收 `IHttpClientFactory`，仅在缓存 miss 时创建命名 JWKS 客户端。此前 singleton 捕获单个 `HttpClient` 会把 factory handler 链钉死，使 DNS/连接轮换失效。经 `AddPubSoftDualJwtAuthentication` 的 DI 注册不受影响；直接构造须改传 factory。
 
 
+### 变更
+- **RateLimiter 现在是真正的滑动窗口限流器。** 此前实现按标识符固定窗口重置，与契约宣称的滑动窗口矛盾。现在使用标准加权近似 `previous_window * (1 - elapsed/window) + current_window`，且只有当前请求仍放得下加权配额才放行——无需保存逐请求时间戳即可阻止窗口边界双倍突发。拒绝响应的 `ResetTime` 报告按衰减精确解算的最早可准入时刻（帧内计数单独撑爆配额时跨 rollover 求解）——429 `Retry-After` 因此精确，不再是保守的帧边界。
+
+
 ### 修复
 - **空权限要求在构造期失败。** `RequirePermissionAttribute` 拒绝 `PermissionFlags.None` 与未定义 flag 位，不再构造出 vacuous pass 或永不可授权的要求。
 - **EF denylist 契约与幂等行为对齐。** 同一 token id 的重复吊销明确为 upsert，与 memory/Redis 实现一致——吊销已经成功后的重试不再失败。

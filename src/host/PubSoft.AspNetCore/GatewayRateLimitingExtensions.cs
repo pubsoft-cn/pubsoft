@@ -12,7 +12,7 @@ namespace PubSoft.AspNetCore;
 /// <summary>Registration for the gateway rate-limit policy buckets.</summary>
 public static class GatewayRateLimitingExtensions
 {
-    /// <summary>Binds the Gateway:RateLimit section and wires the fixed-window limiter plus forwarded-header trust.</summary>
+    /// <summary>Binds the Gateway:RateLimit section and wires the sliding-window limiter plus forwarded-header trust.</summary>
     public static IServiceCollection AddPubSoftGatewayRateLimiting(
         this IServiceCollection services, IConfiguration configuration)
     {

@@ -32,7 +32,7 @@ PBKDF2-HMAC-SHA256，随机 16 字节盐、默认 600,000 迭代。`VerifyAndReh
 
 ## 限流
 
-`RateLimiter` 是有界单进程固定窗口限流器，按标识符原子计数。非集群级——共享配额用网关或经评审的分布式实现。无效标识符与容量耗尽 fail closed。
+`RateLimiter` 是有界单进程滑动窗口限流器，按标识符原子记账。它在按标识符定相的帧上使用标准加权近似 `previous_window * (1 - elapsed/window) + current_window`，且只有当前请求仍放得下加权配额才放行——无需保存逐请求时间戳即可拒绝固定窗口边界的双倍突发。拒绝响应的 `ResetTime` 是按衰减精确解算的最早可准入时刻（帧内计数单独撑爆配额时跨 rollover 求解），`Retry-After` 因此精确而非保守的帧边界。非集群级——共享配额用网关或经评审的分布式实现。无效标识符与容量耗尽 fail closed。
 
 ## Refresh Token 族轮换
 
