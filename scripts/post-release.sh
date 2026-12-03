@@ -8,14 +8,22 @@ cd "$(dirname "$0")/.."
 tag=$(git tag -l 'v*' --sort=-v:refname | head -1)
 version="${tag#v}"
 [ -n "$version" ] || { echo "no release tag found"; exit 1; }
-# The validation baseline resolves the published package at restore time - wait for
+# The validation baseline resolves the published packages at restore time - wait for
 # nuget.org indexing before bumping, or the next CI run fails restore with NU1102.
-echo "waiting for nuget.org to index $version ..."
-for i in $(seq 1 60); do
-  if curl -sf "https://api.nuget.org/v3-flatcontainer/pubsoft.core/$version/pubsoft.core.$version.nupkg" -o /dev/null; then
-    echo "indexed after ~$((i*10))s"; break
+# Every shipped package must be indexed: nuget.org indexes them independently, and a
+# single-package probe passes while stragglers are still invisible to restore.
+mapfile -t package_ids < <(grep -ho '<PackageId>[^<]*' src/*/*/*.csproj | sed 's/<PackageId>//' | sort -u)
+echo "waiting for nuget.org to index $version (${#package_ids[@]} packages) ..."
+for i in $(seq 1 90); do
+  pending=0
+  for id in "${package_ids[@]}"; do
+    low=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')
+    curl -sf "https://api.nuget.org/v3-flatcontainer/$low/$version/$low.$version.nupkg" -o /dev/null || pending=$((pending+1))
+  done
+  if [ "$pending" -eq 0 ]; then
+    echo "all indexed after ~$((i*10))s"; break
   fi
-  [ "$i" = 60 ] && { echo " indexing timeout - bump manually once indexed"; exit 1; }
+  [ "$i" = 90 ] && { echo " indexing timeout ($pending packages pending) - bump manually once indexed"; exit 1; }
   sleep 10
 done
 bash scripts/rotate-api-ledger.sh
