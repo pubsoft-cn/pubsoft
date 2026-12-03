@@ -2,7 +2,7 @@
 purpose: Per-version upgrade friction notes for downstream consumers.
 audience: PubSoft consumers upgrading between versions.
 owner: PubSoft maintainers
-last-reviewed: 2026-11-09
+last-reviewed: 2026-12-03
 ---
 
 # Upgrade Notes
@@ -18,7 +18,18 @@ Consumers on `dev.*` need the internal feed in `packageSources` **and** a `packa
 
 Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet restore --no-cache` before debugging anything else.
 
-## unreleased correctness hardening waves
+## 0.1.0-alpha.27
+
+- **Breaking: symmetric JWT keys are Base64-encoded key material.** `JwtSigning.ImportSymmetricKey(keyId, string)` now decodes Base64 and measures the decoded bytes; previously it consumed raw UTF8 text, so the 256-bit floor measured characters rather than entropy. Re-encode legacy text keys (`Convert.ToBase64String(Encoding.UTF8.GetBytes(text))`) - note this changes the effective key bytes, so previously issued tokens stop validating; plan a key rotation when upgrading.
+- **Breaking: Alipay response signature verification is mandatory.** Missing `PlatformPublicKeyPem` (`NO_PLATFORM_KEY`) or a missing `sign` field (`SIGN_MISSING`) now throw instead of silently skipping verification. Configure the platform public key before upgrading; channels that never set it were already unverified - they now fail visibly.
+- **Breaking: MQTT pins protocol version 5.0 and validates options at construction.** Brokers restricted to MQTT 3.1.1 refuse the connection (persistent-session options were silently inert without the pin). Malformed `BrokerUri` schemes and negative reconnect delays now throw immediately rather than surfacing as connection-loop behavior.
+- **Breaking (direct construction only): two constructor changes, both CP0002-suppressed.** `JwksKeyProvider` now takes `IHttpClientFactory`; `OutboxAuditSnapshotSink<TDbContext>` is built from `DbContextOptions<TDbContext>` + `IServiceProvider`. DI registration (`AddPubSoftDualJwtAuthentication`, `AddPubSoftAuditOutbox`) is unaffected.
+- **Behavioral: AMQP connection recovery is delegated to the client.** While the connection is down, publishes fail fast (the outbox retries) instead of handwritten reconnection racing the client's recovery; subscriber consumers heal in place including topology. No action required - except note that `ReconnectDelay` now only governs initial establishment and independent-channel rebuilds, not routine disconnects.
+- **Behavioral: RateLimiter is a true sliding window.** Fixed-window boundary double-bursts are gone; quotas may admit fewer requests than the old implementation at window edges, and 429 `Retry-After` values are exact rather than conservative. Re-tune quotas that were calibrated against the boundary burst.
+- **Behavioral: explicit middleware mounts now win over auto-mounts.** If you both `Add*` and `Use*` the audit/request-save-changes middleware, the `Use*`-time ordering and options now actually apply (previously the auto-mounted instance ran first with the Add-time options). Hosts that unknowingly relied on the inverted precedence should review their pipeline order.
+- **Additive:** `AddPubSoftAudit`/`AddPubSoftRequestSaveChanges` auto-mount their middleware through `IStartupFilter`; `Use*` without the services logs a startup warning; PUBSOFT039 compile-time analysis warns on missing Add/Use pairings.
+
+## alpha.23 -> alpha.26 correctness hardening waves
 
 - **Breaking: unconfigured machine credential keys are refused.** Hosts relying on empty-claim tokens for unknown keys must set `MachineTokenOptions.AllowUnconfiguredCredentials = true` - preferably configure the keys properly instead.
 - **Breaking: DingTalk non-2xx responses now fail.** Verify webhook availability in staging; deliveries previously reported as successful through failing proxies will now surface as failures and retry.

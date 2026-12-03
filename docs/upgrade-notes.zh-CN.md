@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-11-09
+last-reviewed: 2026-12-03
 ---
 
 # 升级说明
@@ -18,7 +18,18 @@ last-reviewed: 2026-11-09
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
 
-## 未发布的正确性强化波次
+## 0.1.0-alpha.27
+
+- **破坏性：JWT 对称密钥现为 Base64 编码密钥材料。** `JwtSigning.ImportSymmetricKey(keyId, string)` 现在解码 Base64 并按解码后字节度量强度；此前按原始 UTF8 文本消费，256 位下限实际度量的是字符数而非熵。遗留文本密钥须重编码（`Convert.ToBase64String(Encoding.UTF8.GetBytes(text))`）——注意这会改变有效密钥字节，已签发 token 将不再验通，升级时应计划密钥轮换。
+- **破坏性：支付宝响应签名验签强制化。** 缺 `PlatformPublicKeyPem`（`NO_PLATFORM_KEY`）或响应缺 `sign` 字段（`SIGN_MISSING`）现在抛错，不再静默跳过验签。升级前配置平台公钥；从未配置的渠道本就来路不明——现在只是响亮失败。
+- **破坏性：MQTT 固定协议 5.0 且在构造期校验 options。** 仅限 MQTT 3.1.1 的 broker 将拒绝连接（不固定版本时 persistent-session 选项本就静默无效）。非法 `BrokerUri` scheme 与负重连延迟现在立即抛错。
+- **破坏性（仅直接构造）：两个构造函数变更，均以 CP0002 抑制登记。** `JwksKeyProvider` 改收 `IHttpClientFactory`；`OutboxAuditSnapshotSink<TDbContext>` 改由 `DbContextOptions<TDbContext>` + `IServiceProvider` 构造。DI 注册路径（`AddPubSoftDualJwtAuthentication`、`AddPubSoftAuditOutbox`）不受影响。
+- **行为变化：AMQP 连接恢复委托给客户端自动恢复。** 连接断开期间 publish 快速失败（outbox 负责重试），不再手写重连与客户端恢复循环竞争；subscriber 消费者含拓扑原地自愈。无需操作——但注意 `ReconnectDelay` 现在只管辖初次建立与独立 channel 重建，不再覆盖常规断连。
+- **行为变化：RateLimiter 是真正的滑动窗口。** 固定窗口边界双倍突发不再存在；窗口边界的准入量可能少于旧实现，429 `Retry-After` 从保守值变为精确值。按边界突发校准过的配额需要重新评估。
+- **行为变化：显式中间件挂载现在优先于自动挂载。** 同时 `Add*` 与 `Use*` 审计/request-save-changes 中间件时，`Use*` 处的顺序与 options 真正生效（此前自动挂载实例以 Add 时 options 先执行）。无意依赖了旧反转顺序的宿主应复查管线。
+- **新增：** `AddPubSoftAudit`/`AddPubSoftRequestSaveChanges` 经 `IStartupFilter` 自动挂载中间件；`Use*` 缺服务注册时启动期告警；PUBSOFT039 编译期分析对缺失的 Add/Use 配对报警。
+
+## alpha.23 -> alpha.26 正确性强化波次
 
 - **破坏性：未配置机器凭证 key 被拒绝。** 依赖未知 key 空 claims token 的宿主须设 `MachineTokenOptions.AllowUnconfiguredCredentials = true`——更建议正确配置 key。
 - **破坏性：钉钉非 2xx 响应现在判定失败。** 在 staging 验证 webhook 可用性；此前经故障代理误报成功的投递现在将暴露为失败并重试。

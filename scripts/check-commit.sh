@@ -37,7 +37,9 @@ echo "== [3] docs governance (warn-level rollout) =="
 warn=0
 for f in docs/*.md; do
   b=$(basename "$f")
-  case "$b" in README.md|README.zh-CN.md) continue;; esac
+  # generated docs (coverage matrix etc.) are exempt from front-matter like they
+  # are from the bilingual pairing — the generator owns their shape.
+  case "$b" in README.md|README.zh-CN.md|test-coverage-*.md) continue;; esac
   grep -q '^last-reviewed:' "$f" || { echo "  ! no front-matter last-reviewed: $b"; warn=1; }
 done
 for r in src/*/*/README.md; do
