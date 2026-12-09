@@ -11,6 +11,7 @@
 - [版本浪潮协议](version-wave-protocol.zh-CN.md) — 基座库、二进制中间层与消费仓的原子化升级编排；消费侧 lock 文件与启动探针防线
 - [Native AOT 可行性](aot-feasibility.zh-CN.md) — 上游支持面、已标注包清单、落地验证结果
 - [安全模型](security-cryptography.zh-CN.md) — Security/Cryptography/AspNetCore 包边界、AEAD 包封格式、nonce/HMAC 语义
+- [JWT 抗量子迁移](jwt-pqc-migration.zh-CN.md) — RS256/ML-DSA rollout 状态、AKP JWKS、平台门禁、token 尺寸规划、消费方 API 迁移
 - [安全与信任边界分析](security-boundary-analysis.zh-CN.md) — 外部审计：控制/责任矩阵、API 清单、优先级发现 R1-R6、宿主部署清单
 - [Permission Client Scope](permission-client-scope.zh-CN.md) — `ClientCode` 权限命名空间语义（跨 Authorization/EF/ASP.NET 层）
 - [宿主集成清单](host-integration-checklist.zh-CN.md) — 上线前各宿主须自测的安全边界不变量

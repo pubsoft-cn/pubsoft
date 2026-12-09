@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-12-03
+last-reviewed: 2026-12-08
 ---
 
 # 升级说明
@@ -17,6 +17,14 @@ last-reviewed: 2026-12-03
 消费 `dev.*` 需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
+
+## post-alpha.27（未发布）
+
+- **破坏性：JWT issuer/key API 从 RSA 形状改为 crypto-agile。** issuer ring 项现在使用 `IJwtPublicSigningKeyMaterial`；`JwtSigning` 签发/验证/JWKS 导出重载与 `ClientAssertion.Sign` 使用算法中立接口；`ClientAssertionPublicKey` 从 `RSAParameters` record 改为不可变 public-JWK 快照。使用文档化 DI/高层流程的消费方通常只需重编译；直接构造 RSA 形状对象的消费方须迁移到接口。相关 compatibility suppressions 是 alpha 期有意 API 破坏。
+- **行为变化：bearer/Dual 非对称算法默认仍是 RS256-only。** ML-DSA-44/65/87 必须显式加入 `AllowedAsymmetricAlgorithms`/`AllowedAlgorithms`。key 按精确 `kid` + `alg` 解析；跨算法复用、JWK 私钥材料、畸形 AKP key 与隐式 fallback 全部 fail-closed。
+- **新增：具备平台能力的运行时可使用 ML-DSA 签发、验证与 AKP JWKS。** Linux 需要 OpenSSL 3.5+；不得仅凭 target framework 推断支持。启用前按 [JWT 抗量子迁移](jwt-pqc-migration.zh-CN.md) 执行分阶段 rollout、token 尺寸验证与退役顺序。
+- **行为/兼容性：远程 OIDC JWKS 仍接受省略可选 `alg` metadata 的 RSA key。** 消费端沿用旧行为根据 RSA key 类型推导 RS256；新发布端仍应显式输出 `alg`。静态 JWKS 保持严格。
+- **新增：** bearer startup diagnostics 现在以 `jwt-asymmetric-algorithms`/`jwt-mldsa-platform` 条目暴露精确非对称白名单，并在启用 ML-DSA 时暴露运行时 `MLDsa.IsSupported` 探测结果。
 
 ## 0.1.0-alpha.27
 

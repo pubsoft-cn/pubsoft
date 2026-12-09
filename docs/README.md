@@ -12,6 +12,7 @@
 - [Version Wave Protocol](version-wave-protocol.md) — atomic upgrade orchestration across the base library, binary middle layers, and consumer repositories; consumer lock-file and startup-probe defenses
 - [Native AOT Feasibility](aot-feasibility.md) — upstream support surface, annotated packages, verified publish results
 - [Security Model](security-cryptography.md) — Security/Cryptography/AspNetCore package boundaries, AEAD envelope format, nonce/HMAC semantics
+- [JWT Post-Quantum Migration](jwt-pqc-migration.md) — RS256/ML-DSA rollout states, AKP JWKS, platform gates, token-size planning, consumer API migration
 - [Security & Trust-Boundary Analysis](security-boundary-analysis.md) — external audit: controls/responsibility matrix, API inventory, prioritized findings R1-R6, host deployment checklist
 - [Permission Client Scope](permission-client-scope.md) — `ClientCode` authorization namespace semantics across Authorization/EF/ASP.NET
 - [Host Integration Checklist](host-integration-checklist.md) — security-boundary invariants every host should test before production
