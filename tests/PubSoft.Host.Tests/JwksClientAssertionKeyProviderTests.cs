@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Authentication.Jwt;
 using Xunit;
@@ -111,7 +110,7 @@ public sealed class JwksClientAssertionKeyProviderTests
     }
 
     [Fact]
-    public async Task ReturnedParametersStayUsableAcrossCacheRefresh()
+    public async Task ReturnedKeysStayUsableAcrossCacheRefresh()
     {
         using var first = JwtSigning.CreateRsaKey("kid-1");
         using var second = JwtSigning.CreateRsaKey("kid-2");
@@ -138,14 +137,16 @@ public sealed class JwksClientAssertionKeyProviderTests
     }
 
     [Fact]
-    public async Task ReturnedParametersAreAPrivateCopy()
+    public async Task ReturnedJwkCopiesAreIndependent()
     {
         using var signer = JwtSigning.CreateRsaKey("kid-1");
         var provider = Provider(_ => Task.FromResult<string?>(Jwks(signer)));
 
         var first = await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken);
         Assert.NotNull(first);
-        first.Parameters.Modulus![0] ^= 0xFF; // callers get private arrays - mutation stays local
+        var mutableCopy = first.CreateJsonWebKey();
+        mutableCopy.N = (mutableCopy.N![0] == 'A' ? 'B' : 'A') + mutableCopy.N[1..]; // callers receive mutable copies - the cached snapshot stays intact
+        Assert.NotEqual(mutableCopy.N, first.CreateJsonWebKey().N);
 
         var second = await provider.GetPublicKeyAsync("c", "kid-1", TestContext.Current.CancellationToken);
         Assert.NotNull(second);
@@ -247,12 +248,8 @@ public sealed class JwksClientAssertionKeyProviderTests
     private static JwksClientAssertionKeyProvider Provider(Func<string, Task<string?>> fetch)
         => new(new JwksClientAssertionKeyOptions { FetchJwks = (clientId, _) => fetch(clientId) });
 
-    private static RsaSigningKeyMaterial MaterialOf(ClientAssertionPublicKey key)
-    {
-        var rsa = RSA.Create();
-        rsa.ImportParameters(key.Parameters);
-        return JwtSigning.ImportRsaPublicKey(key.KeyId, rsa);
-    }
+    private static IJwtPublicSigningKeyMaterial MaterialOf(ClientAssertionPublicKey key)
+        => JwtSigning.ImportPublicJwk(key.CreateJsonWebKey());
 
     private static string Jwks(params RsaSigningKeyMaterial[] materials)
     {

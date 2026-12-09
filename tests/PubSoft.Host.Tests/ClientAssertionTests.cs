@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using PubSoft.AspNetCore.Authentication;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Security;
@@ -97,6 +98,30 @@ public sealed class ClientAssertionTests
         Assert.False((await verifier.VerifyAsync("c", tenMinuteAssertion, TestContext.Current.CancellationToken)).Success);
     }
 
+    [MlDsaFact]
+    public async Task SignedMlDsaAssertionVerifiesAndCrossAlgorithmConfusionFails()
+    {
+        using var key = JwtSigning.CreateMlDsaKey("client-pq-key");
+        var exported = key.ExportPublicJwk();
+        var publicKey = new ClientAssertionPublicKey(new JsonWebKey
+        {
+            Kty = exported.Kty,
+            Kid = exported.Kid,
+            Use = exported.Use,
+            Alg = exported.Alg,
+            Pub = exported.Pub
+        });
+        var verifier = Verifier(new StubKeyProvider(publicKey));
+
+        var assertion = ClientAssertion.Sign(key, "svc-caller", "svc-target");
+        var result = await verifier.VerifyAsync("svc-caller", assertion, TestContext.Current.CancellationToken);
+        Assert.True(result.Success);
+
+        using var rsaKey = JwtSigning.CreateRsaKey("client-pq-key");
+        var rsaAssertion = ClientAssertion.Sign(rsaKey, "svc-caller", "svc-target");
+        Assert.False((await verifier.VerifyAsync("svc-caller", rsaAssertion, TestContext.Current.CancellationToken)).Success);
+    }
+
     [Fact]
     public void SignerBoundsLifetime()
     {
@@ -152,7 +177,18 @@ public sealed class ClientAssertionTests
         => new(provider, new ClientAssertionOptions { Audience = "svc-target" }, new MemoryNonceStore());
 
     private static ClientAssertionPublicKey PublicMaterialOf(RsaSigningKeyMaterial privateKey)
-        => new(privateKey.KeyId, privateKey.Rsa.ExportParameters(false));
+    {
+        var parameters = privateKey.Rsa.ExportParameters(false);
+        return new ClientAssertionPublicKey(new JsonWebKey
+        {
+            Kty = "RSA",
+            Kid = privateKey.KeyId,
+            Use = "sig",
+            Alg = SecurityAlgorithms.RsaSha256,
+            N = Base64UrlEncoder.Encode(parameters.Modulus!),
+            E = Base64UrlEncoder.Encode(parameters.Exponent!)
+        });
+    }
 
     private sealed class StubKeyProvider(ClientAssertionPublicKey? key) : IClientAssertionKeyProvider
     {
@@ -164,5 +200,17 @@ public sealed class ClientAssertionTests
     {
         public ValueTask<ClientCredentialVerificationResult> VerifyAsync(string clientId, string assertion, CancellationToken cancellationToken = default)
             => ValueTask.FromResult(ClientCredentialVerificationResult.Ok(clientId));
+    }
+}
+
+public sealed class MlDsaFactAttribute : FactAttribute
+{
+    public MlDsaFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = 0)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        if (!MLDsa.IsSupported)
+            Skip = "ML-DSA requires platform support (OpenSSL 3.5+ on Linux).";
     }
 }

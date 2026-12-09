@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Authentication.Jwt.AspNetCore;
 using Xunit;
@@ -151,6 +152,45 @@ public sealed class JwtIssuerKeyRingTests
         // No private JWK parameters may leak.
         var raw = document.RootElement.GetRawText();
         foreach (var parameter in new[] { "\"d\"", "\"p\"", "\"q\"", "\"dp\"", "\"dq\"", "\"qi\"", "\"oth\"" })
+            Assert.DoesNotContain(parameter, raw);
+    }
+
+    [MlDsaFact]
+    public async Task JwksEndpointServesAkpPublicParametersOnly()
+    {
+        using var ring = new ConfigJwtIssuerKeyRing(new JwtIssuerKeyRingOptions
+        {
+            ActiveKeyId = "pq-key",
+            MlDsaKeys = new Dictionary<string, JwtIssuerMlDsaKeyOptions>
+            {
+                ["pq-key"] = new()
+                {
+                    Algorithm = SecurityAlgorithms.MlDsa65,
+                    PrivateSeedBase64 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+                }
+            }
+        });
+
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddSingleton<IJwtIssuerKeyRing>(ring);
+        await using var app = builder.Build();
+        app.MapPubSoftJwks();
+        var endpoint = Assert.IsType<RouteEndpoint>(Assert.Single(
+            ((IEndpointRouteBuilder)app).DataSources.SelectMany(dataSource => dataSource.Endpoints)));
+        var context = new DefaultHttpContext { RequestServices = app.Services };
+        context.Response.Body = new MemoryStream();
+
+        await endpoint.RequestDelegate!(context);
+
+        context.Response.Body.Position = 0;
+        using var document = await JsonDocument.ParseAsync(context.Response.Body, cancellationToken: TestContext.Current.CancellationToken);
+        var key = Assert.Single(document.RootElement.GetProperty("keys").EnumerateArray());
+        Assert.Equal("AKP", key.GetProperty("kty").GetString());
+        Assert.Equal(SecurityAlgorithms.MlDsa65, key.GetProperty("alg").GetString());
+        Assert.Equal("pq-key", key.GetProperty("kid").GetString());
+        Assert.Equal(1952, Base64UrlEncoder.DecodeBytes(key.GetProperty("pub").GetString()).Length);
+        var raw = document.RootElement.GetRawText();
+        foreach (var parameter in new[] { "\"priv\"", "\"n\"", "\"e\"", "\"d\"" })
             Assert.DoesNotContain(parameter, raw);
     }
 

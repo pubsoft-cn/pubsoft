@@ -182,9 +182,13 @@ public sealed class LiftedWave2Tests
     public async Task JwksKeyProviderResolvesKnownKidAndMissesUnknown()
     {
         var rsa = System.Security.Cryptography.RSA.Create();
-        var key = new RsaSecurityKey(rsa) { KeyId = "k1" };
+        var publicRsa = System.Security.Cryptography.RSA.Create();
+        publicRsa.ImportParameters(rsa.ExportParameters(false));
+        var key = new RsaSecurityKey(publicRsa) { KeyId = "k1" };
         var jwks = new JsonWebKeySet();
-        jwks.Keys.Add(JsonWebKeyConverter.ConvertFromRSASecurityKey(key));
+        var jwk = JsonWebKeyConverter.ConvertFromRSASecurityKey(key);
+        jwk.Alg = SecurityAlgorithms.RsaSha256;
+        jwks.Keys.Add(jwk);
         var json = System.Text.Json.JsonSerializer.Serialize(jwks);
 
         var provider = new PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider(

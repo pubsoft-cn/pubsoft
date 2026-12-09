@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using Microsoft.IdentityModel.Tokens;
 
 namespace PubSoft.Authentication.Jwt.AspNetCore;
 
@@ -17,6 +18,11 @@ public sealed class PubSoftJwtBearerOptions
     public byte[]? SymmetricKey { get; set; }
     /// <summary>Key id for the symmetric key.</summary>
     public string SymmetricKeyId { get; set; } = string.Empty;
+    /// <summary>
+    /// Allowed asymmetric JOSE algorithms for JWKS/metadata validation. RS256 remains the default;
+    /// ML-DSA algorithms must be opted into explicitly during migration.
+    /// </summary>
+    public string[] AllowedAsymmetricAlgorithms { get; set; } = [SecurityAlgorithms.RsaSha256];
     /// <summary>Whether metadata must be fetched over https.</summary>
     public bool RequireHttpsMetadata { get; set; } = true;
     /// <summary>Metadata fetch timeout.</summary>

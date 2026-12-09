@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -7,12 +8,45 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Authentication.Jwt.AspNetCore;
+using PubSoft.Monitoring;
 using Xunit;
 
 namespace PubSoft.Core.Tests;
 
 public sealed class JwtBearerAuthenticationTests
 {
+    [Fact]
+    public void StartupDiagnosticsReportsExactAsymmetricAlgorithmPolicy()
+    {
+        var entries = new JwtPostureStartupDiagnostics(new PubSoftJwtBearerOptions
+        {
+            Audience = "api",
+            AllowedAsymmetricAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.MlDsa65]
+        }).Collect().ToArray();
+
+        var policy = Assert.Single(entries, entry => entry.Area == "jwt-asymmetric-algorithms");
+        Assert.Equal(StartupDiagnosticsStatus.Ok, policy.Status);
+        Assert.Contains("RS256", policy.Detail, StringComparison.Ordinal);
+        Assert.Contains("ML-DSA-65", policy.Detail, StringComparison.Ordinal);
+        Assert.Contains("exact kid + alg", policy.Detail, StringComparison.Ordinal);
+
+        var platform = Assert.Single(entries, entry => entry.Area == "jwt-mldsa-platform");
+        Assert.Equal(MLDsa.IsSupported ? StartupDiagnosticsStatus.Ok : StartupDiagnosticsStatus.Error, platform.Status);
+    }
+
+    [Fact]
+    public void StartupDiagnosticsOmitsAsymmetricPolicyForSymmetricValidation()
+    {
+        var entries = new JwtPostureStartupDiagnostics(new PubSoftJwtBearerOptions
+        {
+            Audience = "api",
+            SymmetricKey = new byte[32]
+        }).Collect().ToArray();
+
+        Assert.DoesNotContain(entries, entry => entry.Area == "jwt-asymmetric-algorithms");
+        Assert.DoesNotContain(entries, entry => entry.Area == "jwt-mldsa-platform");
+    }
+
     [Fact]
     public void BearerValidationUsesExactRsaKeyAndPreservesJwtClaimNames()
     {
@@ -30,6 +64,123 @@ public sealed class JwtBearerAuthenticationTests
         Assert.False(bearerOptions.MapInboundClaims);
         Assert.Equal(SecurityAlgorithms.RsaSha256, Assert.Single(bearerOptions.TokenValidationParameters.ValidAlgorithms!));
         Assert.Equal("user-42", principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value);
+    }
+
+    [MlDsaFact]
+    public void BearerValidationUsesExplicitlyAllowedMlDsaKey()
+    {
+        using var signingKey = JwtSigning.CreateMlDsaKey("pq-active");
+        var bearerOptions = CreateBearerOptions(
+            SerializeJwks(signingKey),
+            [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.MlDsa65]);
+        var token = JwtSigning.CreateAccessToken(signingKey, "issuer", "api",
+            new Dictionary<string, string> { [JwtRegisteredClaimNames.Sub] = "user-42" }, TimeSpan.FromMinutes(5));
+
+        var handler = new JwtSecurityTokenHandler { MapInboundClaims = bearerOptions.MapInboundClaims };
+        var principal = handler.ValidateToken(
+            token,
+            bearerOptions.TokenValidationParameters,
+            out _);
+
+        Assert.Equal([SecurityAlgorithms.RsaSha256, SecurityAlgorithms.MlDsa65], bearerOptions.TokenValidationParameters.ValidAlgorithms);
+        Assert.Equal("user-42", principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value);
+    }
+
+    [Fact]
+    public async Task RemoteMetadataAcceptsRsaKeyWithoutOptionalAlgMetadata()
+    {
+        using var signingKey = JwtSigning.CreateRsaKey("rsa-remote");
+        var jwks = JsonNode.Parse(SerializeJwks(signingKey))!.AsObject();
+        jwks["keys"]![0]!.AsObject().Remove("alg");
+        var services = new ServiceCollection();
+        services.AddAuthentication().AddPubSoftJwtBearer(options =>
+        {
+            options.Issuer = "https://issuer.example";
+            options.Audience = "api";
+            options.MetadataAddress = "https://issuer.example/.well-known/openid-configuration";
+        });
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+            options => options.BackchannelHttpHandler = new MetadataHandler(jwks.ToJsonString()));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var bearer = serviceProvider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+        var configuration = await bearer.ConfigurationManager!.GetConfigurationAsync(CancellationToken.None);
+        bearer.TokenValidationParameters.IssuerSigningKeys = configuration.SigningKeys;
+        var token = JwtSigning.CreateAccessToken(signingKey, "https://issuer.example", "api",
+            new Dictionary<string, string>(), TimeSpan.FromMinutes(5));
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+
+        Assert.Single(bearer.TokenValidationParameters.IssuerSigningKeyResolver!(
+            "", jwt, "rsa-remote", bearer.TokenValidationParameters));
+    }
+
+    [MlDsaFact]
+    public async Task RemoteMetadataValidatesExplicitlyAllowedMlDsaKey()
+    {
+        using var signingKey = JwtSigning.CreateMlDsaKey("pq-remote");
+        var services = new ServiceCollection();
+        services.AddAuthentication().AddPubSoftJwtBearer(options =>
+        {
+            options.Issuer = "https://issuer.example";
+            options.Audience = "api";
+            options.MetadataAddress = "https://issuer.example/.well-known/openid-configuration";
+            options.AllowedAsymmetricAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.MlDsa65];
+        });
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+            options => options.BackchannelHttpHandler = new MetadataHandler(SerializeJwks(signingKey)));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var bearer = serviceProvider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+        var configuration = await bearer.ConfigurationManager!.GetConfigurationAsync(CancellationToken.None);
+        bearer.TokenValidationParameters.IssuerSigningKeys = configuration.SigningKeys;
+        var token = JwtSigning.CreateAccessToken(signingKey, "https://issuer.example", "api",
+            new Dictionary<string, string> { [JwtRegisteredClaimNames.Sub] = "user-42" }, TimeSpan.FromMinutes(5));
+        var handler = new JwtSecurityTokenHandler { MapInboundClaims = bearer.MapInboundClaims };
+        var jwt = handler.ReadJwtToken(token);
+        var resolver = bearer.TokenValidationParameters.IssuerSigningKeyResolver!;
+        var resolvedKey = Assert.Single(resolver("", jwt, "pq-remote", bearer.TokenValidationParameters));
+
+        bearer.TokenValidationParameters.IssuerSigningKeys = [resolvedKey];
+        var principal = handler.ValidateToken(token, bearer.TokenValidationParameters, out _);
+
+        Assert.Equal("user-42", principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value);
+    }
+
+    [MlDsaFact]
+    public async Task RemoteMetadataDoesNotAllowMlDsaWithoutExplicitOptIn()
+    {
+        using var signingKey = JwtSigning.CreateMlDsaKey("pq-remote");
+        var services = new ServiceCollection();
+        services.AddAuthentication().AddPubSoftJwtBearer(options =>
+        {
+            options.Issuer = "https://issuer.example";
+            options.Audience = "api";
+            options.MetadataAddress = "https://issuer.example/.well-known/openid-configuration";
+        });
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+            options => options.BackchannelHttpHandler = new MetadataHandler(SerializeJwks(signingKey)));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var bearer = serviceProvider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+        var configuration = await bearer.ConfigurationManager!.GetConfigurationAsync(CancellationToken.None);
+        bearer.TokenValidationParameters.IssuerSigningKeys = configuration.SigningKeys;
+        var token = JwtSigning.CreateAccessToken(signingKey, "https://issuer.example", "api",
+            new Dictionary<string, string>(), TimeSpan.FromMinutes(5));
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        var resolver = bearer.TokenValidationParameters.IssuerSigningKeyResolver!;
+
+        Assert.Empty(resolver("", jwt, "pq-remote", bearer.TokenValidationParameters));
+    }
+
+    [Fact]
+    public void BearerConfigurationRejectsUnsupportedOrDuplicateAlgorithms()
+    {
+        Assert.Throws<ArgumentException>(() => CreateBearerOptions("{}", [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSha256]));
+        Assert.Throws<ArgumentException>(() => CreateBearerOptions("{}", [SecurityAlgorithms.EcdsaSha256]));
+        Assert.Throws<ArgumentException>(() => CreateBearerOptions("{}", []));
     }
 
     [Fact]
@@ -243,7 +394,7 @@ public sealed class JwtBearerAuthenticationTests
         }));
     }
 
-    private static JwtBearerOptions CreateBearerOptions(string jwksJson)
+    private static JwtBearerOptions CreateBearerOptions(string jwksJson, string[]? allowedAsymmetricAlgorithms = null)
     {
         var services = new ServiceCollection();
         services.AddAuthentication().AddPubSoftJwtBearer(options =>
@@ -251,6 +402,8 @@ public sealed class JwtBearerAuthenticationTests
             options.Issuer = "issuer";
             options.Audience = "api";
             options.JwksJson = jwksJson;
+            if (allowedAsymmetricAlgorithms is not null)
+                options.AllowedAsymmetricAlgorithms = allowedAsymmetricAlgorithms;
         });
 
         using var serviceProvider = services.BuildServiceProvider();
@@ -258,7 +411,7 @@ public sealed class JwtBearerAuthenticationTests
             .Get(JwtBearerDefaults.AuthenticationScheme);
     }
 
-    private static string SerializeJwks(RsaSigningKeyMaterial key) =>
+    private static string SerializeJwks(IJwtPublicSigningKeyMaterial key) =>
         JsonSerializer.Serialize(JwtSigning.ExportJwks(key), JsonSerializerOptions.Web);
 
     private sealed class MetadataHandler(string jwks) : HttpMessageHandler

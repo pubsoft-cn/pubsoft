@@ -102,8 +102,8 @@ public sealed class JwtSigningTests
         Assert.Equal("RSA", jwk.Kty);
         Assert.Equal("RS256", jwk.Alg);
         Assert.Equal("public-key", jwk.Kid);
-        Assert.NotEmpty(jwk.N);
-        Assert.NotEmpty(jwk.E);
+        Assert.NotEmpty(jwk.N!);
+        Assert.NotEmpty(jwk.E!);
         Assert.Throws<ArgumentException>(() => JwtSigning.ExportJwks([key, key]));
     }
 

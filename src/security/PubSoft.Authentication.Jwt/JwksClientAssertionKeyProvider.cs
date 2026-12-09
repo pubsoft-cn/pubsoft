@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
@@ -8,13 +7,13 @@ namespace PubSoft.Authentication.Jwt;
 /// <summary>
 /// <see cref="IClientAssertionKeyProvider"/> resolving client public keys from a per-client JWKS
 /// document (RFC 7517) pulled from the credential registry through a host-injected fetch delegate.
+/// RSA/RS256 and AKP ML-DSA keys are supported; every cached key is algorithm-bound.
 /// </summary>
 /// <remarks>
 /// Cache semantics differ from escrowed symmetric-key lanes on purpose: an expired set is never
-/// served stale - a rotated-out key must stop verifying, not linger for availability. Cached sets
-/// are immutable public-parameter snapshots handed out as private copies, so verifiers own their
-/// materialized keys outright and a refresh can never dispose a key in use. Fetches are
-/// single-flight over a fixed
+/// served stale - a rotated-out key must stop verifying, not linger for availability. Cached keys
+/// are immutable public-JWK snapshots; verifiers materialize and dispose their own key objects per
+/// verification, so no disposable state crosses the boundary. Fetches are single-flight over a fixed
 /// stripe of gates; failed or empty results are negatively cached for
 /// <see cref="JwksClientAssertionKeyOptions.MissCacheDuration"/> to bound probing cost. The cache
 /// is bounded by <see cref="JwksClientAssertionKeyOptions.MaxCacheEntries"/> - probing many unique
@@ -55,19 +54,9 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
         var keys = entry?.Keys;
         if (keys is null || keys.Count == 0)
             return null;
-        var snapshot = keyId is not null
+        return keyId is not null
             ? keys.FirstOrDefault(k => string.Equals(k.KeyId, keyId, StringComparison.Ordinal))
             : keys.Count == 1 ? keys[0] : null;
-        if (snapshot is null)
-            return null;
-
-        // Private copy of the parameter arrays - a caller mutating them must not corrupt
-        // the shared cache snapshot.
-        return new ClientAssertionPublicKey(snapshot.KeyId, new RSAParameters
-        {
-            Modulus = (byte[])snapshot.Parameters.Modulus!.Clone(),
-            Exponent = (byte[])snapshot.Parameters.Exponent!.Clone()
-        });
     }
 
     /// <inheritdoc />
@@ -91,7 +80,7 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
             if (_entries.TryGetValue(clientId, out entry) && entry.ExpiresAt > _timeProvider.GetUtcNow())
                 return entry;
 
-            IReadOnlyList<KeySnapshot>? keys = null;
+            IReadOnlyList<ClientAssertionPublicKey>? keys = null;
             try
             {
                 var jwks = await _options.FetchJwks!(clientId, cancellationToken).ConfigureAwait(false);
@@ -146,7 +135,7 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
         return oldest;
     }
 
-    private static IReadOnlyList<KeySnapshot>? Parse(
+    private static IReadOnlyList<ClientAssertionPublicKey>? Parse(
         string? jwksJson,
         int maxKeysPerDocument,
         int maxDocumentBytes)
@@ -166,43 +155,24 @@ public sealed class JwksClientAssertionKeyProvider : IClientAssertionKeyProvider
             return null;
         }
 
-        // The byte cap above bounds JSON parsing; this count cap avoids RSA validation
+        // The byte cap above bounds JSON parsing; this count cap avoids key-validation
         // work and cache occupancy for documents with too many JWKs.
         if (set.Keys.Count > maxKeysPerDocument)
             return null;
 
-        var keys = new List<KeySnapshot>(Math.Min(set.Keys.Count, maxKeysPerDocument));
+        var keys = new List<ClientAssertionPublicKey>(Math.Min(set.Keys.Count, maxKeysPerDocument));
         foreach (var jwk in set.Keys)
         {
-            // GetSigningKeys() converts to RsaSecurityKey and drops the JWK view - filter the
-            // raw set: RSA signing keys only (use must be "sig" or absent per RFC 7517).
-            if (jwk.Use is not null && !string.Equals(jwk.Use, "sig", StringComparison.Ordinal))
-                continue;
-            if (!string.Equals(jwk.Kty, "RSA", StringComparison.Ordinal)
-                || string.IsNullOrWhiteSpace(jwk.Kid) || jwk.Kid.Length > 128 || jwk.Kid.Any(char.IsControl)
-                || string.IsNullOrWhiteSpace(jwk.N) || string.IsNullOrWhiteSpace(jwk.E))
-                continue;
             try
             {
-                var parameters = new RSAParameters
-                {
-                    Modulus = Base64UrlEncoder.DecodeBytes(jwk.N),
-                    Exponent = Base64UrlEncoder.DecodeBytes(jwk.E),
-                };
-                using var rsa = RSA.Create();
-                rsa.ImportParameters(parameters); // validate now so bad keys never reach the cache
-                if (rsa.KeySize < 2048)
-                    continue; // same floor as ImportRsaPublicKey - weak keys are not cached
-                keys.Add(new KeySnapshot(jwk.Kid, parameters));
+                keys.Add(new ClientAssertionPublicKey(jwk));
             }
-            catch (Exception) // pubsoft:exempt PUBSOFT041 "malformed JWK is skipped; an empty yield becomes a miss entry"
+            catch (Exception) // pubsoft:exempt PUBSOFT041 "malformed or unsupported JWK is skipped; an empty yield becomes a miss entry"
             {
             }
         }
         return keys.Count > 0 ? keys : null;
     }
 
-    private sealed record KeySnapshot(string KeyId, RSAParameters Parameters);
-
-    private sealed record CacheEntry(DateTimeOffset ExpiresAt, IReadOnlyList<KeySnapshot>? Keys);
+    private sealed record CacheEntry(DateTimeOffset ExpiresAt, IReadOnlyList<ClientAssertionPublicKey>? Keys);
 }

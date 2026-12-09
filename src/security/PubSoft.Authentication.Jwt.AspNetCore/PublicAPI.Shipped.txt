@@ -1,5 +1,4 @@
 #nullable enable
-*REMOVED*PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.JwksKeyProvider(Microsoft.Extensions.Options.IOptions<PubSoft.Authentication.Jwt.AspNetCore.JwksOptions!>! options, Microsoft.Extensions.Caching.Memory.IMemoryCache! cache, Microsoft.Extensions.Logging.ILogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider!>! logger, System.Net.Http.HttpClient! httpClient) -> void
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtAuthenticationExtensions
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Audience.get -> string!

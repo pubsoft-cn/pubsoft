@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,28 @@ var remoteBearer = remoteProvider.GetRequiredService<IOptionsMonitor<JwtBearerOp
 var configuration = await remoteBearer.ConfigurationManager!.GetConfigurationAsync(CancellationToken.None);
 if (configuration.Issuer != "consumer-issuer" || !configuration.SigningKeys.Any(key => key.KeyId == "consumer-key"))
     throw new InvalidOperationException("Asynchronous JWT metadata/JWKS consumer check failed.");
+
+if (MLDsa.IsSupported)
+{
+    using var pqKey = JwtSigning.CreateMlDsaKey("consumer-pq-key");
+    var mixedJwks = JsonSerializer.Serialize(JwtSigning.ExportJwks([key, pqKey]), JsonSerializerOptions.Web);
+    var pqServices = new ServiceCollection();
+    pqServices.AddAuthentication().AddPubSoftJwtBearer(options =>
+    {
+        options.Issuer = "consumer-issuer";
+        options.Audience = "consumer-api";
+        options.JwksJson = mixedJwks;
+        options.AllowedAsymmetricAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.MlDsa65];
+    });
+    using var pqProvider = pqServices.BuildServiceProvider();
+    var pqBearer = pqProvider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+        .Get(JwtBearerDefaults.AuthenticationScheme);
+    var pqToken = JwtSigning.CreateAccessToken(pqKey, "consumer-issuer", "consumer-api",
+        new Dictionary<string, string> { [JwtRegisteredClaimNames.Sub] = "consumer-pq-user" }, TimeSpan.FromMinutes(5));
+    var pqPrincipal = handler.ValidateToken(pqToken, pqBearer.TokenValidationParameters, out _);
+    if (pqPrincipal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value != "consumer-pq-user")
+        throw new InvalidOperationException("ML-DSA JWT bearer consumer validation failed.");
+}
 
 Console.WriteLine("Isolated PubSoft.Authentication.Jwt.AspNetCore consumer smoke check passed.");
 

@@ -37,7 +37,10 @@ public static class JwtBearerAuthenticationExtensions
             throw new InvalidOperationException(
                 "CheckDenylist requires a registered ITokenDenylist; register it (e.g. AddPubSoftMemoryTokenDenylist or AddPubSoftRedisTokenDenylist) before AddPubSoftJwtBearer.");
 
-        JsonWebKey[] keys = useStaticJwks ? ParsePublicSigningKeys(options.JwksJson) : [];
+        var allowedAsymmetricAlgorithms = useSymmetricKey
+            ? []
+            : JwtAsymmetricAlgorithmPolicy.Validate(options.AllowedAsymmetricAlgorithms, nameof(options.AllowedAsymmetricAlgorithms));
+        JsonWebKey[] keys = useStaticJwks ? ParsePublicSigningKeys(options.JwksJson, allowedAsymmetricAlgorithms) : [];
         SymmetricSecurityKey? symmetricKey = null;
         if (useSymmetricKey)
         {
@@ -99,7 +102,7 @@ public static class JwtBearerAuthenticationExtensions
                 ValidateLifetime = true,
                 ValidAlgorithms = useSymmetricKey
                     ? [SecurityAlgorithms.HmacSha256]
-                    : [SecurityAlgorithms.RsaSha256],
+                    : allowedAsymmetricAlgorithms,
                 ClockSkew = options.ClockSkew,
                 TryAllIssuerSigningKeys = false,
                 NameClaimType = options.NameClaimType,
@@ -109,45 +112,85 @@ public static class JwtBearerAuthenticationExtensions
                         ? [symmetricKey!]
                         : string.Equals(symmetricKey!.KeyId, keyId, System.StringComparison.Ordinal) ? [symmetricKey] : []
                     : useRemoteMetadata
-                        ? (_, _, keyId, validationParameters) => ResolveSigningKeys(
+                        ? (_, securityToken, keyId, validationParameters) => ResolveSigningKeys(
                             keyId,
-                            validationParameters.IssuerSigningKeys ?? [])
-                        : (_, _, keyId, _) => ResolveSigningKeys(keyId, keys)
+                            GetTokenAlgorithm(securityToken),
+                            validationParameters.IssuerSigningKeys ?? [],
+                            allowedAsymmetricAlgorithms)
+                        : (_, securityToken, keyId, _) => ResolveSigningKeys(
+                            keyId,
+                            GetTokenAlgorithm(securityToken),
+                            keys,
+                            allowedAsymmetricAlgorithms)
             };
         });
     }
 
-    private static IEnumerable<SecurityKey> ResolveSigningKeys(string? keyId, IEnumerable<SecurityKey> candidates)
+    private static IEnumerable<SecurityKey> ResolveSigningKeys(
+        string? keyId,
+        string? algorithm,
+        IEnumerable<SecurityKey> candidates,
+        IReadOnlyCollection<string> allowedAsymmetricAlgorithms)
     {
         if (string.IsNullOrWhiteSpace(keyId))
             return [];
 
         var matches = candidates
-            .Where(key => string.Equals(key.KeyId, keyId, System.StringComparison.Ordinal) && IsPublicRsaSigningKey(key))
+            .Where(key => string.Equals(key.KeyId, keyId, System.StringComparison.Ordinal)
+                && (algorithm is null || string.Equals(GetKeyAlgorithm(key), algorithm, System.StringComparison.Ordinal))
+                && IsPublicSigningKey(key, allowedAsymmetricAlgorithms))
             .Take(2)
             .ToArray();
 
         return matches.Length == 1 ? matches : [];
     }
 
-    private static bool IsPublicRsaSigningKey(SecurityKey key)
+    private static string? GetTokenAlgorithm(SecurityToken securityToken)
+        => securityToken switch
+        {
+            JwtSecurityToken jwt => jwt.Header.Alg,
+            Microsoft.IdentityModel.JsonWebTokens.JsonWebToken jsonWebToken => jsonWebToken.Alg,
+            _ => null
+        };
+
+    private static string? GetKeyAlgorithm(SecurityKey key)
     {
         if (key is JsonWebKey jwk)
-            return string.Equals(jwk.Kty, "RSA", System.StringComparison.Ordinal)
-                && (string.IsNullOrEmpty(jwk.Use) || string.Equals(jwk.Use, "sig", System.StringComparison.Ordinal))
-                && (string.IsNullOrEmpty(jwk.Alg) || string.Equals(jwk.Alg, SecurityAlgorithms.RsaSha256, System.StringComparison.Ordinal))
-                && !string.IsNullOrWhiteSpace(jwk.N)
-                && !string.IsNullOrWhiteSpace(jwk.E)
-                && jwk.D is null
-                && jwk.P is null
-                && jwk.Q is null
-                && jwk.DP is null
-                && jwk.DQ is null
-                && jwk.QI is null
-                && jwk.Oth is not { Count: > 0 }
-                && jwk.KeySize >= 2048;
+            return JwtAsymmetricAlgorithmPolicy.GetEffectiveAlgorithm(jwk);
+        if (key is MlDsaSecurityKey mlDsaKey)
+            return JwtAsymmetricAlgorithmPolicy.GetMlDsaAlgorithmName(mlDsaKey.MLDsa.Algorithm);
+        return key is RsaSecurityKey ? SecurityAlgorithms.RsaSha256 : null;
+    }
 
-        if (key is not RsaSecurityKey rsaKey || rsaKey.KeySize < 2048)
+    private static bool IsPublicSigningKey(SecurityKey key, IReadOnlyCollection<string> allowedAsymmetricAlgorithms)
+    {
+        if (key is JsonWebKey jwk)
+        {
+            var algorithm = JwtAsymmetricAlgorithmPolicy.GetEffectiveAlgorithm(jwk);
+            if (algorithm is null || !allowedAsymmetricAlgorithms.Contains(algorithm, StringComparer.Ordinal)
+                || !JwtAsymmetricAlgorithmPolicy.TryNormalizePublicJwk(jwk, out var normalized))
+                return false;
+            try
+            {
+                JwtSigning.ValidatePublicJwk(normalized);
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        if (key is MlDsaSecurityKey mlDsaKey)
+        {
+            var algorithm = JwtAsymmetricAlgorithmPolicy.GetMlDsaAlgorithmName(mlDsaKey.MLDsa.Algorithm);
+            return algorithm is not null
+                && allowedAsymmetricAlgorithms.Contains(algorithm, StringComparer.Ordinal)
+                && mlDsaKey.PrivateKeyStatus == PrivateKeyStatus.DoesNotExist;
+        }
+
+        if (!allowedAsymmetricAlgorithms.Contains(SecurityAlgorithms.RsaSha256, StringComparer.Ordinal)
+            || key is not RsaSecurityKey rsaKey || rsaKey.KeySize < 2048)
             return false;
 
         try
@@ -196,7 +239,7 @@ public static class JwtBearerAuthenticationExtensions
         }
     }
 
-    private static JsonWebKey[] ParsePublicSigningKeys(string jwksJson)
+    private static JsonWebKey[] ParsePublicSigningKeys(string jwksJson, IReadOnlyCollection<string> allowedAsymmetricAlgorithms)
     {
         if (string.IsNullOrWhiteSpace(jwksJson) || jwksJson.Length > 256 * 1024)
             throw new ArgumentException("A non-empty JWKS document of at most 256 KiB is required.", nameof(jwksJson));
@@ -204,22 +247,21 @@ public static class JwtBearerAuthenticationExtensions
         var keys = new JsonWebKeySet(jwksJson).Keys.ToArray();
         if (keys.Length is 0 or > 64)
             throw new ArgumentException("JWKS must contain between one and 64 signing keys.", nameof(jwksJson));
-        if (keys.Any(key => !string.Equals(key.Kty, "RSA", System.StringComparison.Ordinal)
-            || !string.Equals(key.Use, "sig", System.StringComparison.Ordinal)
-            || !string.Equals(key.Alg, SecurityAlgorithms.RsaSha256, System.StringComparison.Ordinal)
-            || string.IsNullOrWhiteSpace(key.Kid)
-            || string.IsNullOrWhiteSpace(key.N)
-            || string.IsNullOrWhiteSpace(key.E)
-            || key.D is not null
-            || key.P is not null
-            || key.Q is not null
-            || key.DP is not null
-            || key.DQ is not null
-            || key.QI is not null
-            || key.Oth is { Count: > 0 }))
-            throw new ArgumentException("JWKS must contain only public RSA/RS256 signing keys with unique key ids.", nameof(jwksJson));
         if (keys.GroupBy(key => key.Kid, StringComparer.Ordinal).Any(group => group.Skip(1).Any()))
             throw new ArgumentException("JWKS key ids must be unique.", nameof(jwksJson));
+        foreach (var key in keys)
+        {
+            if (string.IsNullOrWhiteSpace(key.Alg) || !allowedAsymmetricAlgorithms.Contains(key.Alg, StringComparer.Ordinal))
+                throw new ArgumentException("JWKS contains a key whose algorithm is not explicitly allowed.", nameof(jwksJson));
+            try
+            {
+                JwtSigning.ValidatePublicJwk(key);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ArgumentException($"JWKS contains an invalid public signing key '{key.Kid}': {ex.Message}", nameof(jwksJson), ex);
+            }
+        }
 
         return keys;
     }

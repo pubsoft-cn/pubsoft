@@ -9,7 +9,7 @@ namespace PubSoft.Authentication.Jwt;
 /// deliberately run symmetric service-to-service tokens -- the algorithm is always an
 /// explicit choice and is never a fallback from an asymmetric path.
 /// </summary>
-public sealed class SymmetricSigningKeyMaterial : IDisposable
+public sealed class SymmetricSigningKeyMaterial : IJwtSigningKeyMaterial
 {
     private readonly byte[] _keyBytes;
     private bool _disposed;
@@ -23,8 +23,12 @@ public sealed class SymmetricSigningKeyMaterial : IDisposable
 
     /// <summary>Key id.</summary>
     public string KeyId { get; }
+    /// <inheritdoc />
+    public string Algorithm => SecurityAlgorithms.HmacSha256;
     /// <summary>SecurityKey wrapper.</summary>
     public SymmetricSecurityKey SecurityKey { get; }
+    /// <inheritdoc />
+    SecurityKey IJwtSigningKeyMaterial.SecurityKey => SecurityKey;
 
     /// <inheritdoc />
     public void Dispose()

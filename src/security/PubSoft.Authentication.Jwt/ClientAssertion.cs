@@ -3,8 +3,8 @@ using System.IdentityModel.Tokens.Jwt;
 namespace PubSoft.Authentication.Jwt;
 
 /// <summary>
-/// Client-assertion signing (private_key_jwt shape): an RS256 JWT whose issuer and subject are the
-/// client id, bound to an explicit audience, carrying a unique <c>jti</c> for replay rejection.
+/// Client-assertion signing (private_key_jwt shape): an asymmetrically signed JWT whose issuer and
+/// subject are the client id, bound to an explicit audience, carrying a unique <c>jti</c> for replay rejection.
 /// </summary>
 public static class ClientAssertion
 {
@@ -12,12 +12,12 @@ public static class ClientAssertion
     public static readonly TimeSpan MaxLifetime = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Signs an RS256 assertion: <c>iss</c>=<c>sub</c>=<paramref name="clientId"/>,
+    /// Signs an assertion with the exact algorithm bound to <paramref name="keyMaterial"/>: <c>iss</c>=<c>sub</c>=<paramref name="clientId"/>,
     /// <c>aud</c>=<paramref name="audience"/>, unique <c>jti</c>. Lifetime defaults to two minutes
     /// and is bounded by <see cref="MaxLifetime"/>.
     /// </summary>
     public static string Sign(
-        RsaSigningKeyMaterial keyMaterial,
+        IJwtPublicSigningKeyMaterial keyMaterial,
         string clientId,
         string audience,
         TimeSpan? lifetime = null,

@@ -1,3 +1,5 @@
+using Microsoft.IdentityModel.Tokens;
+
 namespace PubSoft.Authentication.Jwt.AspNetCore;
 
 /// <summary>JWKS endpoint validation settings for the AuthServer scheme.</summary>
@@ -15,6 +17,11 @@ public sealed class JwksOptions
     /// tokens for more than one API.
     /// </summary>
     public string Audience { get; set; } = "";
+    /// <summary>
+    /// Allowed asymmetric JOSE algorithms for AuthServer tokens. RS256 remains the default;
+    /// ML-DSA algorithms must be opted into explicitly during migration.
+    /// </summary>
+    public string[] AllowedAlgorithms { get; set; } = [SecurityAlgorithms.RsaSha256];
     /// <summary>JWKS cache TTL.</summary>
     public int CacheMinutes { get; set; } = 15;
     /// <summary>

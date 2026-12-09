@@ -65,11 +65,16 @@ Remote metadata requires HTTPS by default. Disabling `RequireHttpsMetadata` perm
 `PubSoft.Authentication.Jwt` also provides issuer-side primitives independent of the bearer adapter:
 
 ```csharp
-// Asymmetric (RS256)
+// Asymmetric (RS256 by default)
 using var key = JwtSigning.CreateRsaKey("key-1");
 var token = JwtSigning.CreateAccessToken(key, issuer, audience, claims, TimeSpan.FromMinutes(30));
 var parsed = JwtSigning.ValidateAccessToken(token, issuer, audience, key);
 var jwks = JwtSigning.ExportJwks(key);
+
+// Explicit post-quantum opt-in (ML-DSA-65 / AKP JWKS)
+// using var pqKey = JwtSigning.CreateMlDsaKey("pq-key-1");
+// var pqToken = JwtSigning.CreateAccessToken(pqKey, issuer, audience, claims, TimeSpan.FromMinutes(30));
+// var pqJwks = JwtSigning.ExportJwks(pqKey);
 
 // Symmetric (HS256) — explicit choice, never a fallback
 using var sym = JwtSigning.CreateSymmetricKey("sym-1");
@@ -79,13 +84,13 @@ var hsParsed = JwtSigning.ValidateAccessToken(hsToken, issuer, audience, sym);
 // JwtSigning.ValidateAccessToken(hsToken, issuer, audience, keyA, keyB, keyC);
 ```
 
-`SymmetricSigningKeyMaterial` requires at least 256 bits of key material (`CreateSymmetricKey` generates a random 256–1024-bit key; `ImportSymmetricKey` accepts bytes or text). The signing algorithm is fixed per overload family — the RSA overloads emit and accept only RS256, the symmetric overloads only HS256 — so an RS256-validated endpoint cannot be downgraded to an HS256 token or vice versa. Validation enforces exact issuer, audience, lifetime, and `kid`; there is no automatic algorithm fallback and no key rollover guessing. Derivation of shared secrets (master/client key hierarchies) is a host responsibility.
+`SymmetricSigningKeyMaterial` requires at least 256 bits of key material (`CreateSymmetricKey` generates a random 256–1024-bit key; `ImportSymmetricKey` accepts bytes or text). The signing algorithm is fixed by the selected key material — RSA emits/accepts only RS256, ML-DSA keys emit/accept only their exact `ML-DSA-44/65/87` algorithm, and symmetric material only HS256 — so an asymmetric endpoint cannot be downgraded to an HS256 token or vice versa. Validation enforces exact issuer, audience, lifetime, and `kid`; there is no automatic algorithm fallback and no key rollover guessing. Derivation of shared secrets (master/client key hierarchies) is a host responsibility.
 
 ### Client Assertions
 
-`ClientAssertion.Sign` mints a `private_key_jwt`-shape RS256 JWT (`iss`=`sub`=client id, audience-bound, unique `jti`, lifetime ≤ 5 minutes) for callers authenticating to services that verify assertions. Server-side, the host resolves each client's **public** key through `IClientAssertionKeyProvider` — the registry stores public keys only, so a leaked registry cannot mint assertions. Providers return an immutable `ClientAssertionPublicKey` (key id + RSA public parameters as a private copy); verifiers materialize and dispose their own key objects per verification, so no disposable state crosses the boundary. See `PubSoft.AspNetCore` for the verifier.
+`ClientAssertion.Sign` mints a `private_key_jwt`-shape asymmetric JWT using the exact algorithm of the supplied public-key material (RS256 or an explicitly selected ML-DSA parameter set) (`iss`=`sub`=client id, audience-bound, unique `jti`, lifetime ≤ 5 minutes) for callers authenticating to services that verify assertions. Server-side, the host resolves each client's **public** key through `IClientAssertionKeyProvider` — the registry stores public keys only, so a leaked registry cannot mint assertions. Providers return an immutable `ClientAssertionPublicKey` snapshot containing a strictly validated public RSA or AKP JWK; verifiers materialize and dispose their own key objects per verification, so no disposable state crosses the boundary. See `PubSoft.AspNetCore` for the verifier.
 
-`AddPubSoftJwksClientAssertionKeyProvider` is the built-in `IClientAssertionKeyProvider` implementation: a host-injected `FetchJwks` delegate returns each client's JWKS document (RFC 7517), RSA signing keys are cached per client id (`CacheDuration`, default 5 min), misses are negatively cached (`MissCacheDuration`, default 1 min), and expired sets are never served stale — a rotated-out key must stop verifying. Fetched documents are byte-limited before JSON parsing by `MaxDocumentBytes` (default 256 KiB), then limited by `MaxKeysPerDocument` before RSA import; hosts should also bound bytes while reading the registry response because the delegate returns an already-materialized string. Cached sets are immutable public-parameter snapshots handed out as private copies (a refresh can never dispose a key mid-verification), and the cache is strictly bounded by `MaxCacheEntries` (default 1024) — insertion and eviction run under one gate so concurrent lookups cannot overshoot it — so probing unique client ids cannot grow memory without limit.
+`AddPubSoftJwksClientAssertionKeyProvider` is the built-in `IClientAssertionKeyProvider` implementation: a host-injected `FetchJwks` delegate returns each client's JWKS document (RFC 7517), public RSA/AKP signing keys are cached per client id (`CacheDuration`, default 5 min), misses are negatively cached (`MissCacheDuration`, default 1 min), and expired sets are never served stale — a rotated-out key must stop verifying. Fetched documents are byte-limited before JSON parsing by `MaxDocumentBytes` (default 256 KiB), then limited by `MaxKeysPerDocument` before key import; hosts should also bound bytes while reading the registry response because the delegate returns an already-materialized string. Cached sets are immutable public-parameter snapshots handed out as private copies (a refresh can never dispose a key mid-verification), and the cache is strictly bounded by `MaxCacheEntries` (default 1024) — insertion and eviction run under one gate so concurrent lookups cannot overshoot it — so probing unique client ids cannot grow memory without limit.
 
 ### Issuer Key Ring
 
@@ -95,13 +100,16 @@ Hosts that issue tokens register a configuration-bound ring instead of passing k
 builder.Services.AddPubSoftJwtIssuerKeyRing(builder.Configuration);
 // Jwt:IssuerKeys:ActiveKeyId = "key-2"
 // Jwt:IssuerKeys:Keys:key-1 / Keys:key-2 -> RSA private key PEM values
+// Optional ML-DSA entries:
+// Jwt:IssuerKeys:MlDsaKeys:pq-1:Algorithm = "ML-DSA-65"
+// Jwt:IssuerKeys:MlDsaKeys:pq-1:PrivateSeedBase64 = "<32-byte seed, standard base64>"
 ```
 
-`IJwtIssuerKeyRing` exposes `ActiveKey` for issuance (`JwtSigning.CreateAccessToken(ring.ActiveKey, ...)`) and `PublishedKeys` for `JwtSigning.ExportJwks` and multi-key validation. Registration fails closed on an empty ring, a missing active key id, malformed PEM, or keys below 2048 bits. Every configured key is published — keep retiring keys until their issued tokens expire, then remove them. The ring performs no scheduled rotation; generating and rolling PEM material is a host operations concern.
+`IJwtIssuerKeyRing` exposes `ActiveKey` for issuance (`JwtSigning.CreateAccessToken(ring.ActiveKey, ...)`) and `PublishedKeys` for `JwtSigning.ExportJwks` and multi-key validation. Registration fails closed on an empty ring, a missing active key id, malformed PEM/seed material, keys below 2048 bits, unsupported ML-DSA parameter sets, duplicate key ids across RSA and ML-DSA entries, or a platform without ML-DSA support. Every configured key is published — keep retiring keys until their issued tokens expire, then remove them. The ring performs no scheduled rotation; generating and rolling PEM material is a host operations concern.
 
 ## Validation and Claims
 
-The adapter requires a signed token with an expiration and validates exact issuer, audience, lifetime, and signing key. It accepts only RSA keys of at least 2048 bits and RS256 tokens, selects exactly one key by `kid`, rejects private JWK parameters, and does not fall back to another key or algorithm. Static JWKS is limited to 256 KiB and 1-64 unique public signing keys.
+The adapter requires a signed token with an expiration and validates exact issuer, audience, lifetime, and signing key. It accepts RSA keys of at least 2048 bits and RS256 tokens by default. ML-DSA-44/65/87 AKP keys are supported only when the host explicitly allows the exact algorithm; validation selects exactly one key by `kid` and algorithm, rejects private JWK parameters, and does not fall back to another key or algorithm family. Static JWKS is limited to 256 KiB and 1-64 unique public signing keys. ML-DSA requires .NET 10 on a platform with OpenSSL 3.5+ (or an equivalent OS crypto provider); key creation fails closed when the platform does not support it.
 
 Inbound claim mapping is disabled. The default name claim is `sub` and default role claim is `role`; hosts may set `NameClaimType` and `RoleClaimType` to match their issuer. These settings only define how claims are surfaced by the principal. The adapter does not create authorization policies, interpret tenant claims, or authorize a tenant switch. Configure authorization and trusted tenant selection separately in the host.
 
@@ -111,7 +119,7 @@ The default clock skew is five seconds and can be configured from zero through f
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IJwtIssuerKeyRing` `JwtIssuerKeyRingOptions` `JwtIssuerKeyRingServiceCollectionExtensions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `RefreshTokenGenerator` `IClientSigningKeyProvider` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`
+- `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IJwtIssuerKeyRing` `IJwtPublicSigningKeyMaterial` `IJwtSigningKeyMaterial` `JwtIssuerKeyRingOptions` `JwtIssuerMlDsaKeyOptions` `JwtIssuerKeyRingServiceCollectionExtensions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `RefreshTokenGenerator` `IClientSigningKeyProvider` `MlDsaSigningKeyMaterial` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`
 
 <!-- pubsoft:api-surface:start -->
 
@@ -126,7 +134,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`ActiveKeyId`, `CacheDuration`, `FetchJwks`, `KeyId`, `MaxCacheEntries`, `MaxDocumentBytes`, `MaxKeysPerDocument`, `MissCacheDuration`, `Parameters`
+`ActiveKeyId`, `Algorithm`, `CacheDuration`, `FetchJwks`, `MaxCacheEntries`, `MaxDocumentBytes`, `MaxKeysPerDocument`, `MissCacheDuration`, `MlDsaKeys`, `PrivateSeedBase64`
 
 <!-- pubsoft:api-surface:end -->
 

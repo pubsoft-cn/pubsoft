@@ -9,7 +9,7 @@ last-reviewed: 2026-10-13
 
 [English](README.md) | **简体中文**
 
-`JwtBearer` 适配器，验证 `JwtSigning` 或兼容 RS256 签发方产出的 token。
+`JwtBearer` 适配器，验证 `JwtSigning` 或兼容 RS256/ML-DSA 签发方产出的 token。
 
 ## 注册
 
@@ -31,7 +31,7 @@ app.UseAuthorization();
 | 选项 | 默认 | 说明 |
 |---|---|---|
 | `Issuer` / `Audience` | 必填 | 精确匹配验证 |
-| `JwksJson` | — | 静态公钥 JWKS（≤256 KiB、1–64 把唯一 RSA 公钥） |
+| `JwksJson` | — | 静态公钥 JWKS（≤256 KiB、1–64 把唯一 RSA/AKP 公钥） |
 | `MetadataAddress` | — | OIDC discovery 端点；与 `JwksJson`/`SymmetricKey` 互斥 |
 | `SymmetricKey` | — | 原始字节，最小 256-bit；共享密钥签发方用 HS256 模式；与其他两种密钥源互斥 |
 | `SymmetricKeyId` | — | 可选 `kid` 强制校验；缺省则单钥放行 |
@@ -39,22 +39,26 @@ app.UseAuthorization();
 | `BackchannelTimeout` | 15 秒 | 上限 2 分钟；远程拉取走 JwtBearer 缓存 + 未知 kid 刷新 |
 | `ClockSkew` | 5 秒 | 可配 0–5 分钟 |
 | `NameClaimType` / `RoleClaimType` | `sub` / `role` | 其余不做 claim 重映射 |
+| `AllowedAsymmetricAlgorithms` | `[RS256]` | 非对称算法精确白名单；迁移期须显式加入 ML-DSA（例如 `RS256` + `ML-DSA-65`） |
 | `CheckDenylist` | `false` | opt-in 吊销检查：每个验签通过的请求对原始 token 取 SHA-256 查已注册的 `ITokenDenylist`（`PubSoft.Security`）；要求 denylist 在 `AddPubSoftJwtBearer` **之前**注册——注册期与请求期 denylist 不可达均 fail-closed |
 
 ## 边界
 
-两类密钥源按 scheme 互斥：**非对称**（静态 JWKS 或 OIDC metadata——仅 RS256、`kid` 精确、拒绝 JWK 私钥参数）与**对称**（`SymmetricKey`——仅 HS256、最小 256-bit、可选 `SymmetricKeyId` 强制校验共享密钥签发方）。两种模式均无算法回退。适配器只验证 token——subject 解析、租户解释与权限检查是独立宿主层。完整参考见 [PubSoft.Authentication.Jwt](../../security/PubSoft.Authentication.Jwt/README.zh-CN.md)。
+两类密钥源按 scheme 互斥：**非对称**（静态 JWKS 或 OIDC metadata——默认 RS256、`kid` 与算法精确匹配、拒绝 JWK 私钥参数；ML-DSA AKP 密钥须显式配置 `AllowedAsymmetricAlgorithms`）与**对称**（`SymmetricKey`——仅 HS256、最小 256-bit、可选 `SymmetricKeyId` 强制校验共享密钥签发方）。两种模式均无算法回退。适配器只验证 token——subject 解析、租户解释与权限检查是独立宿主层。完整参考见 [PubSoft.Authentication.Jwt](../../security/PubSoft.Authentication.Jwt/README.zh-CN.md)。
+
+注册还会贡献 startup diagnostics：`jwt-asymmetric-algorithms` 记录精确非对称白名单；启用 ML-DSA 时，`jwt-mldsa-platform` 报告运行时 `MLDsa.IsSupported` 探测结果。该平台条目为 rollout/rollback 验证提供正向证据；平台不支持的 ML-DSA 配置仍在注册期 fail-closed。
 
 ## Dual JWT（本地 HS256 + 远端 AuthServer JWKS）
 
-`AddPubSoftDualJwtAuthentication(configuration)` 注册第二组 scheme：`alg` 头为 `RS256` 的 bearer token 转发到 `AuthServerJwks`，其余按本地 `Jwt:` 配置验证。
+`AddPubSoftDualJwtAuthentication(configuration)` 注册第二组 scheme：`alg` 头命中 AuthServer 白名单的 bearer token 转发到 `AuthServerJwks`，其余按本地 `Jwt:` 配置验证。
 
 | 节 | 键 | 行为 |
 |---|---|---|
 | `Jwt:` | `Issuer`、`Audience`、`SecretKey` | 本地 HS256 bearer——issuer/audience/有效期/密钥全校验，算法固定 HS256 |
-| `AuthServer:` | `Issuer`、`JwksUri`、`Audience`、`CacheMinutes`、`AllowInsecureJwksUri` | 远端 JWKS 的 `AuthServerJwks` scheme——算法固定 RS256 |
+| `AuthServer:` | `Issuer`、`JwksUri`、`Audience`、`CacheMinutes`、`AllowInsecureJwksUri`、`AllowedAlgorithms` | 远端 JWKS 的 `AuthServerJwks` scheme——默认 RS256；ML-DSA 只在显式列入白名单时启用 |
 
 - `JwksUri` 必须是绝对 https URI；loopback 主机允许用于开发，其他明文端点须 `AllowInsecureJwksUri = true`。`CacheMinutes` 必须为正。两者在注册期校验，非法即启动失败。
+- 分流使用已签名 JWT header 的 `alg`：命中配置的非对称 AuthServer 算法即进入远端 JWKS scheme，其余留在本地对称 scheme；HS256 绝不作为非对称路径回退。
 - 已解析 key 的有效期跟随 JWKS 集合的 `CacheMinutes` TTL——缓存集合过期后，JWKS 中已消失的 `kid` 签发的 token 会被拒绝。空 JWKS 响应同样按 TTL 缓存——移除响应保持生效，且空集合不会逐 token 回源。
 - `AuthServer:` 的 `Audience` 可选——配置后 scheme 校验 `aud`；为空则跳过。issuer 为多个 API 签发 token 时应配置。
 - `JwksKeyProvider` 在创建 `JwtBearerOptions` 时经宿主容器解析。它持有 `IHttpClientFactory` 而非被 singleton 固定的单个 `HttpClient`，仅在缓存 miss 时创建命名 `JwksKeyProvider` 客户端——DNS/handler 轮换遵循 factory 生命周期。

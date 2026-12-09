@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Cryptography;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Security;
 
@@ -8,7 +7,7 @@ namespace PubSoft.AspNetCore.Authentication;
 
 
 /// <summary>
-/// <see cref="IClientAssertionVerifier"/> validating RS256 client assertions
+/// <see cref="IClientAssertionVerifier"/> validating asymmetric client assertions
 /// (<c>private_key_jwt</c> shape): <c>iss</c>=<c>sub</c>=client id, exact audience, bounded
 /// lifetime, and <c>jti</c> replay rejection through <see cref="INonceStore"/>. Client public keys
 /// come from the host-registered <see cref="IClientAssertionKeyProvider"/> -- the registry stores
@@ -56,11 +55,9 @@ public sealed class JwtClientAssertionVerifier : IClientAssertionVerifier
             if (key is null)
                 return ClientCredentialVerificationResult.Fail();
 
-            // The provider hands out immutable public parameters - materialize and dispose the
+            // The provider hands out immutable public JWK snapshots - materialize and dispose the
             // verification key deterministically inside this request.
-            using var rsa = RSA.Create();
-            rsa.ImportParameters(key.Parameters);
-            using var keyMaterial = JwtSigning.ImportRsaPublicKey(key.KeyId, rsa);
+            using var keyMaterial = JwtSigning.ImportPublicJwk(key.CreateJsonWebKey());
 
             // Issuer pinned to the claimed client id -- a token minted by another client never verifies.
             var claims = JwtSigning.ValidateAccessToken(

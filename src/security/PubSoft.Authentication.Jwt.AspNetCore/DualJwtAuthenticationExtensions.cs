@@ -29,11 +29,20 @@ public static class DualJwtAuthenticationExtensions
         JwksOptions? jwksOptions = null;
         if (hasAuthServer)
         {
-            jwksOptions = authServerSection.Get<JwksOptions>() ?? new JwksOptions();
+            jwksOptions = BindJwksOptions(authServerSection);
             if (string.IsNullOrWhiteSpace(jwksOptions.JwksUri) && !string.IsNullOrWhiteSpace(jwksOptions.Issuer))
                 jwksOptions.JwksUri = $"{jwksOptions.Issuer.TrimEnd('/')}/.well-known/jwks.json";
             ValidateJwksOptions(jwksOptions);
-            services.Configure<JwksOptions>(authServerSection);
+            services.Configure<JwksOptions>(options =>
+            {
+                var bound = BindJwksOptions(authServerSection);
+                options.Issuer = bound.Issuer;
+                options.JwksUri = bound.JwksUri;
+                options.Audience = bound.Audience;
+                options.AllowedAlgorithms = bound.AllowedAlgorithms;
+                options.CacheMinutes = bound.CacheMinutes;
+                options.AllowInsecureJwksUri = bound.AllowInsecureJwksUri;
+            });
             services.AddOptions<JwksOptions>()
                 .PostConfigure<Microsoft.Extensions.Logging.ILogger<JwksOptions>>((options, logger) =>
                 {
@@ -78,6 +87,7 @@ public static class DualJwtAuthenticationExtensions
 
             if (hasAuthServer)
             {
+                var allowedAuthServerAlgorithms = jwksOptions!.AllowedAlgorithms;
                 options.ForwardDefaultSelector = ctx =>
                 {
                     var authHeader = ctx.Request.Headers.Authorization.ToString();
@@ -91,7 +101,8 @@ public static class DualJwtAuthenticationExtensions
                         var headerJson = Encoding.UTF8.GetString(Convert.FromBase64String(PadBase64(parts[0])));
                         using var doc = JsonDocument.Parse(headerJson);
                         if (doc.RootElement.TryGetProperty("alg", out var alg)
-                            && string.Equals(alg.GetString(), "RS256", System.StringComparison.Ordinal))
+                            && alg.GetString() is { } algorithm
+                            && allowedAuthServerAlgorithms.Contains(algorithm, StringComparer.Ordinal))
                             return AuthServerScheme;
                     }
                     catch { /* pubsoft:exempt PUBSOFT041 "unparseable JWT header falls back to the default scheme" */ }
@@ -147,11 +158,17 @@ public static class DualJwtAuthenticationExtensions
                         ValidAudience = string.IsNullOrWhiteSpace(jwksOptions.Audience) ? null : jwksOptions.Audience,
                         ValidateLifetime = true,
                         ValidateIssuerSigningKey = true,
-                        ValidAlgorithms = ["RS256"],
+                        ValidAlgorithms = jwksOptions.AllowedAlgorithms,
                         ClockSkew = TimeSpan.FromMinutes(1),
-                        IssuerSigningKeyResolver = (_, _, kid, _) =>
+                        IssuerSigningKeyResolver = (_, securityToken, kid, _) =>
                         {
-                            var key = keyProvider.ResolveSigningKeyAsync(kid ?? "").GetAwaiter().GetResult(); // pubsoft:exempt PUBSOFT017 "intentional sync bridge - callback is sync by contract"
+                            var algorithm = securityToken switch
+                            {
+                                JwtSecurityToken jwt => jwt.Header.Alg,
+                                Microsoft.IdentityModel.JsonWebTokens.JsonWebToken jsonWebToken => jsonWebToken.Alg,
+                                _ => null
+                            };
+                            var key = keyProvider.ResolveSigningKeyAsync(kid ?? "", algorithm).GetAwaiter().GetResult(); // pubsoft:exempt PUBSOFT017 "intentional sync bridge - callback is sync by contract"
                             return key is null ? Array.Empty<SecurityKey>() : new[] { key };
                         },
                     };
@@ -161,8 +178,22 @@ public static class DualJwtAuthenticationExtensions
         return services;
     }
 
+    private static JwksOptions BindJwksOptions(IConfiguration section)
+    {
+        // ConfigurationBinder appends array values to a pre-populated default. Start the array
+        // empty, bind, then apply the RS256 default only when no algorithm was configured so
+        // explicit duplicate entries remain visible to validation.
+        var options = new JwksOptions { AllowedAlgorithms = [] };
+        section.Bind(options);
+        if (options.AllowedAlgorithms.Length == 0)
+            options.AllowedAlgorithms = [SecurityAlgorithms.RsaSha256];
+        return options;
+    }
+
     private static void ValidateJwksOptions(JwksOptions options)
     {
+        options.AllowedAlgorithms = JwtAsymmetricAlgorithmPolicy.Validate(
+            options.AllowedAlgorithms, nameof(options.AllowedAlgorithms));
         if (options.CacheMinutes <= 0)
             throw new InvalidOperationException("AuthServer:CacheMinutes must be a positive number of minutes.");
         if (!Uri.TryCreate(options.JwksUri, UriKind.Absolute, out var uri)

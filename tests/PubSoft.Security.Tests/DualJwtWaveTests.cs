@@ -1,5 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
@@ -71,6 +73,61 @@ public sealed class DualJwtWaveTests
         var bearer = monitor.Get(JwtBearerDefaults.AuthenticationScheme);
         Assert.Equal(new[] { "HS256" }, bearer.TokenValidationParameters.ValidAlgorithms);
         Assert.True(bearer.TokenValidationParameters.ValidateAudience);
+    }
+
+    [MlDsaFact]
+    public void ForwardSelectorRoutesOnlyConfiguredAuthServerAlgorithms()
+    {
+        using var provider = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = new string('k', 48),
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:JwksUri"] = "https://id.test/jwks.json",
+            ["AuthServer:AllowedAlgorithms:0"] = "RS256",
+            ["AuthServer:AllowedAlgorithms:1"] = "ML-DSA-65",
+        });
+        var selector = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme).ForwardDefaultSelector!;
+
+        Assert.Equal(DualJwtAuthenticationExtensions.AuthServerScheme,
+            selector(ContextForToken(CompactWithAlgorithm("RS256"))));
+        Assert.Equal(DualJwtAuthenticationExtensions.AuthServerScheme,
+            selector(ContextForToken(CompactWithAlgorithm("ML-DSA-65"))));
+        Assert.Equal(JwtBearerDefaults.AuthenticationScheme,
+            selector(ContextForToken(CompactWithAlgorithm("HS256"))));
+        Assert.Equal(JwtBearerDefaults.AuthenticationScheme,
+            selector(ContextForToken(CompactWithAlgorithm("ML-DSA-44"))));
+    }
+
+    [Fact]
+    public void DuplicateConfiguredAuthServerAlgorithmsFailStartup()
+    {
+        Assert.Throws<ArgumentException>(() => BuildProvider(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = new string('k', 48),
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:JwksUri"] = "https://id.test/jwks.json",
+            ["AuthServer:AllowedAlgorithms:0"] = "RS256",
+            ["AuthServer:AllowedAlgorithms:1"] = "RS256",
+        }));
+    }
+
+    [Fact]
+    public void ForwardSelectorDoesNotRouteMlDsaWithoutExplicitOptIn()
+    {
+        using var provider = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = new string('k', 48),
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:JwksUri"] = "https://id.test/jwks.json",
+        });
+        var selector = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme).ForwardDefaultSelector!;
+
+        Assert.Equal(DualJwtAuthenticationExtensions.AuthServerScheme,
+            selector(ContextForToken(CompactWithAlgorithm("RS256"))));
+        Assert.Equal(JwtBearerDefaults.AuthenticationScheme,
+            selector(ContextForToken(CompactWithAlgorithm("ML-DSA-65"))));
     }
 
     [Fact]
@@ -195,6 +252,72 @@ public sealed class DualJwtWaveTests
     }
 
     [Fact]
+    public async Task KeyProviderInfersMissingAlgorithmMetadataForRsaAndAkp()
+    {
+        var rsaJson = JwksJson("rsa-key").Replace(",\"alg\":\"RS256\"", "");
+        var rsaProvider = NewKeyProvider(new SwapHandler(rsaJson), new MemoryCache(new MemoryCacheOptions()));
+        Assert.NotNull(await rsaProvider.ResolveSigningKeyAsync("rsa-key", SecurityAlgorithms.RsaSha256, TestContext.Current.CancellationToken));
+
+        var akpJson = "{\"keys\":[{\"kty\":\"AKP\",\"use\":\"sig\",\"kid\":\"pq-key\",\"pub\":\""
+            + Base64UrlEncoder.Encode(new byte[1952]) + "\"}]}";
+        var akpProvider = new JwksKeyProvider(
+            Options.Create(new JwksOptions
+            {
+                Issuer = Issuer,
+                JwksUri = "https://id.test/jwks.json",
+                AllowedAlgorithms = [SecurityAlgorithms.MlDsa65]
+            }),
+            new MemoryCache(new MemoryCacheOptions()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
+            new TestHttpClientFactory(new SwapHandler(akpJson)));
+        Assert.NotNull(await akpProvider.ResolveSigningKeyAsync("pq-key", SecurityAlgorithms.MlDsa65, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task KeyProviderResolvesAkpOnlyByExactAlgorithm()
+    {
+        var publicKey = Base64UrlEncoder.Encode(new byte[1952]);
+        var json = "{\"keys\":[{\"kty\":\"AKP\",\"use\":\"sig\",\"kid\":\"pq-key\",\"alg\":\"ML-DSA-65\",\"pub\":\"" + publicKey + "\"}]}";
+        var provider = new JwksKeyProvider(
+            Options.Create(new JwksOptions
+            {
+                Issuer = Issuer,
+                JwksUri = "https://id.test/jwks.json",
+                AllowedAlgorithms = [SecurityAlgorithms.MlDsa65]
+            }),
+            new MemoryCache(new MemoryCacheOptions()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
+            new TestHttpClientFactory(new SwapHandler(json)));
+
+        Assert.NotNull(await provider.ResolveSigningKeyAsync("pq-key", SecurityAlgorithms.MlDsa65, TestContext.Current.CancellationToken));
+        Assert.Null(await provider.ResolveSigningKeyAsync("pq-key", SecurityAlgorithms.RsaSha256, TestContext.Current.CancellationToken));
+        Assert.Null(await provider.ResolveSigningKeyAsync("missing", SecurityAlgorithms.MlDsa65, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("\"priv\":\"AA\",")]
+    [InlineData("")]
+    public async Task KeyProviderRejectsInvalidAkpDocuments(string privateMember)
+    {
+        var publicKey = privateMember.Length == 0
+            ? Base64UrlEncoder.Encode(new byte[1951])
+            : Base64UrlEncoder.Encode(new byte[1952]);
+        var json = "{\"keys\":[{\"kty\":\"AKP\",\"use\":\"sig\",\"kid\":\"pq-key\",\"alg\":\"ML-DSA-65\"," + privateMember + "\"pub\":\"" + publicKey + "\"}]}";
+        var provider = new JwksKeyProvider(
+            Options.Create(new JwksOptions
+            {
+                Issuer = Issuer,
+                JwksUri = "https://id.test/jwks.json",
+                AllowedAlgorithms = [SecurityAlgorithms.MlDsa65]
+            }),
+            new MemoryCache(new MemoryCacheOptions()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
+            new TestHttpClientFactory(new SwapHandler(json)));
+
+        Assert.Null(await provider.ResolveSigningKeyAsync("pq-key", SecurityAlgorithms.MlDsa65, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task EmptyJwksSetIsCachedForTheTtl()
     {
         var handler = new SwapHandler("{\"keys\":[]}");
@@ -247,6 +370,20 @@ public sealed class DualJwtWaveTests
         }
     }
 
+    private static DefaultHttpContext ContextForToken(string token)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Authorization = "Bearer " + token;
+        return context;
+    }
+
+    private static string CompactWithAlgorithm(string algorithm)
+    {
+        var header = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(
+            "{\"alg\":\"" + algorithm + "\",\"typ\":\"JWT\",\"kid\":\"key1\"}"));
+        return header + ".e30.e30";
+    }
+
     private static string JwksJson(params string[] keyIds)
     {
         var keys = keyIds.Select(kid =>
@@ -255,7 +392,7 @@ public sealed class DualJwtWaveTests
             var p = rsa.ExportParameters(includePrivateParameters: false);
             var n = Base64UrlEncoder.Encode(p.Modulus);
             var e = Base64UrlEncoder.Encode(p.Exponent);
-            return $"{{\"kty\":\"RSA\",\"use\":\"sig\",\"kid\":\"{kid}\",\"n\":\"{n}\",\"e\":\"{e}\"}}";
+            return $"{{\"kty\":\"RSA\",\"use\":\"sig\",\"kid\":\"{kid}\",\"alg\":\"RS256\",\"n\":\"{n}\",\"e\":\"{e}\"}}";
         });
         return $"{{\"keys\":[{string.Join(',', keys)}]}}";
     }
