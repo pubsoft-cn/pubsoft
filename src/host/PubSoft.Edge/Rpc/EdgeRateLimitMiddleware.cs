@@ -18,7 +18,7 @@ namespace PubSoft.Edge;
 public sealed class EdgeRateLimitMiddleware : IDisposable
 {
     private readonly RequestDelegate _next;
-    private readonly TimeProvider _timeProvider = TimeProvider.System;
+    private readonly TimeProvider _timeProvider;
     private readonly string _path;
     private readonly EdgeRateLimitOptions _options;
     private readonly bool _pseudoPathsEnabled;
@@ -168,12 +168,17 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         TimeSpan window,
         CancellationToken cancellationToken)
     {
-        var queued = false;
+        EdgeRateQueueWaiter? waiter = null;
+        EdgeRateCounter? waiterCounter = null;
         try
         {
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                ReleaseQueuedPermits(counter, permitLimit, window);
+                if (waiter?.Completion.Task.IsCompleted == true)
+                    return true;
+
                 TimeSpan wait;
                 bool detached;
                 lock (counter.Gate)
@@ -182,11 +187,6 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
                         || !ReferenceEquals(canonical, counter);
                     if (detached)
                     {
-                        if (queued)
-                        {
-                            counter.QueuedCount--;
-                            queued = false;
-                        }
                         wait = TimeSpan.Zero;
                     }
                     else
@@ -198,23 +198,20 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
                             counter.ResetAt = now.Add(window);
                         }
 
-                        if (counter.Count < permitLimit && (queued || counter.QueuedCount == 0))
+                        if (waiter is null && counter.Queue.Count == 0 && counter.Count < permitLimit)
                         {
                             counter.Count++;
-                            if (queued)
-                            {
-                                counter.QueuedCount--;
-                                queued = false;
-                            }
                             return true;
                         }
 
-                        if (!queued)
+                        if (waiter is null)
                         {
-                            if (_options.QueueLimit == 0 || counter.QueuedCount >= _options.QueueLimit)
+                            if (permitLimit == 0 || _options.QueueLimit == 0 || counter.Queue.Count >= _options.QueueLimit)
                                 return false;
-                            counter.QueuedCount++;
-                            queued = true;
+                            waiter = new EdgeRateQueueWaiter();
+                            waiter.Node = counter.Queue.AddLast(waiter);
+                            waiter.Queued = true;
+                            waiterCounter = counter;
                         }
                         wait = counter.ResetAt - now;
                     }
@@ -222,21 +219,69 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
 
                 if (detached)
                 {
+                    if (waiter is not null && waiterCounter is not null)
+                    {
+                        RemoveQueuedWaiter(waiterCounter, waiter);
+                        waiter = null;
+                        waiterCounter = null;
+                    }
                     counter = _totalCounters.GetOrAdd(totalKey,
                         _ => new EdgeRateCounter { Count = 0, ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window) });
                     continue;
                 }
 
-                await Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.FromMilliseconds(1), cancellationToken).ConfigureAwait(false);
+                var delay = Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.FromMilliseconds(1), _timeProvider, cancellationToken);
+                var completed = await Task.WhenAny(waiter!.Completion.Task, delay).ConfigureAwait(false);
+                if (completed == waiter.Completion.Task)
+                    return true;
             }
         }
         finally
         {
-            if (queued)
+            if (waiter is not null && waiterCounter is not null)
+                RemoveQueuedWaiter(waiterCounter, waiter);
+        }
+    }
+
+    private void ReleaseQueuedPermits(EdgeRateCounter counter, int permitLimit, TimeSpan window)
+    {
+        List<EdgeRateQueueWaiter>? ready = null;
+        lock (counter.Gate)
+        {
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            if (now >= counter.ResetAt)
             {
-                lock (counter.Gate)
-                    counter.QueuedCount--;
+                counter.Count = 0;
+                counter.ResetAt = now.Add(window);
             }
+
+            while (counter.Count < permitLimit && counter.Queue.First is not null)
+            {
+                var queued = counter.Queue.First.Value;
+                counter.Queue.RemoveFirst();
+                queued.Node = null;
+                queued.Queued = false;
+                counter.Count++;
+                (ready ??= []).Add(queued);
+            }
+        }
+
+        if (ready is null)
+            return;
+        foreach (var queued in ready)
+            queued.Completion.TrySetResult(null);
+    }
+
+    private static void RemoveQueuedWaiter(EdgeRateCounter counter, EdgeRateQueueWaiter waiter)
+    {
+        lock (counter.Gate)
+        {
+            if (!waiter.Queued)
+                return;
+            if (waiter.Node is not null)
+                counter.Queue.Remove(waiter.Node);
+            waiter.Node = null;
+            waiter.Queued = false;
         }
     }
 

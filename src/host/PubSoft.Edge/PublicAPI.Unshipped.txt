@@ -1,1 +1,3 @@
 #nullable enable
+PubSoft.Edge.EdgeSessionManager.EdgeSessionManager(PubSoft.Edge.IEdgeSessionStore! store, System.TimeProvider! timeProvider, System.TimeSpan? defaultExpiry = null) -> void
+PubSoft.Edge.InMemoryEdgeSessionStore.InMemoryEdgeSessionStore(System.TimeProvider! timeProvider) -> void

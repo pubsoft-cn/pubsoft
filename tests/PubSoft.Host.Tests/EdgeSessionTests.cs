@@ -81,6 +81,20 @@ public sealed class EdgeSessionTests
         }
     }
 
+
+    [Fact]
+    public async Task Store_And_Manager_Should_Use_Injected_Clock()
+    {
+        var time = new PubSoft.Testing.TestTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        using var store = new InMemoryEdgeSessionStore(time);
+        var manager = new EdgeSessionManager(store, time, TimeSpan.FromMinutes(1));
+        var key = await manager.CreateAsync("c", "a", "t", ct: TestContext.Current.CancellationToken);
+
+        Assert.NotNull(await manager.ValidateAsync(key, ct: TestContext.Current.CancellationToken));
+        time.Advance(TimeSpan.FromMinutes(2));
+        Assert.Null(await manager.ValidateAsync(key, autoRenew: false, ct: TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task Validate_Should_AutoRenew_By_Default()
     {

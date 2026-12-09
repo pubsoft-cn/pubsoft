@@ -61,13 +61,19 @@ public interface IEdgeSessionStore
 /// </summary>
 public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
 {
-    private readonly TimeProvider _timeProvider = TimeProvider.System;
+    private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, EdgeSession> _sessions = new();
     private readonly Timer _cleanupTimer;
 
-    /// <summary>Creates the store.</summary>
-    public InMemoryEdgeSessionStore()
+    /// <summary>Creates the store using the system clock.</summary>
+    public InMemoryEdgeSessionStore() : this(TimeProvider.System)
     {
+    }
+
+    /// <summary>Creates the store using an explicit clock.</summary>
+    public InMemoryEdgeSessionStore(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
         _cleanupTimer = new Timer(CleanupExpired, null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
     }
 
@@ -81,7 +87,7 @@ public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
     /// <inheritdoc />
     public Task<EdgeSession?> GetAsync(string sessionKey, CancellationToken ct = default)
     {
-        if (_sessions.TryGetValue(sessionKey, out var session) && session.IsExpired)
+        if (_sessions.TryGetValue(sessionKey, out var session) && IsExpired(session))
         {
             _sessions.TryRemove(new KeyValuePair<string, EdgeSession>(sessionKey, session));
             session = null;
@@ -101,7 +107,7 @@ public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
     {
         while (_sessions.TryGetValue(sessionKey, out var session))
         {
-            if (session.IsExpired)
+            if (IsExpired(session))
                 break;
             var renewed = session with
             {
@@ -115,6 +121,10 @@ public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
 
     /// <inheritdoc />
     public void Dispose() => _cleanupTimer.Dispose();
+
+
+    private bool IsExpired(EdgeSession session)
+        => _timeProvider.GetUtcNow().ToUnixTimeMilliseconds() > session.ExpiresAt;
 
     [PubSoft.Core.BoundedCost("timer purge - bounded periodic scan")]
     private void CleanupExpired(object? state)
@@ -135,14 +145,21 @@ public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
 /// </summary>
 public sealed class EdgeSessionManager
 {
-    private readonly TimeProvider _timeProvider = TimeProvider.System;
+    private readonly TimeProvider _timeProvider;
     private readonly IEdgeSessionStore _store;
     private readonly TimeSpan _defaultExpiry;
 
     /// <summary>Creates the manager over a session store.</summary>
     public EdgeSessionManager(IEdgeSessionStore store, TimeSpan? defaultExpiry = null)
+        : this(store, TimeProvider.System, defaultExpiry)
+    {
+    }
+
+    /// <summary>Creates the manager over a session store with an explicit clock.</summary>
+    public EdgeSessionManager(IEdgeSessionStore store, TimeProvider timeProvider, TimeSpan? defaultExpiry = null)
     {
         _store = store;
+        _timeProvider = timeProvider;
         _defaultExpiry = defaultExpiry ?? TimeSpan.FromHours(2);
     }
 
@@ -185,7 +202,7 @@ public sealed class EdgeSessionManager
             return null;
 
         var session = await _store.GetAsync(sessionKey, ct).ConfigureAwait(false);
-        if (session is null || session.IsExpired)
+        if (session is null || IsExpired(session))
             return null;
 
         if (autoRenew)
@@ -205,6 +222,9 @@ public sealed class EdgeSessionManager
     {
         return $"{clientId}:{appId}:{Guid.NewGuid():N}";
     }
+
+    private bool IsExpired(EdgeSession session)
+        => _timeProvider.GetUtcNow().ToUnixTimeMilliseconds() > session.ExpiresAt;
 }
 
 /// <summary>
@@ -217,7 +237,10 @@ public static class EdgeSessionExtensions
     {
         services.AddSingleton<InMemoryEdgeSessionStore>();
         services.AddSingleton<IEdgeSessionStore>(sp => sp.GetRequiredService<InMemoryEdgeSessionStore>());
-        services.AddSingleton(sp => new EdgeSessionManager(sp.GetRequiredService<IEdgeSessionStore>(), defaultExpiry));
+        services.AddSingleton(sp => new EdgeSessionManager(
+            sp.GetRequiredService<IEdgeSessionStore>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            defaultExpiry));
         return services;
     }
 
@@ -226,7 +249,10 @@ public static class EdgeSessionExtensions
         where TStore : class, IEdgeSessionStore
     {
         services.AddSingleton<IEdgeSessionStore, TStore>();
-        services.AddSingleton(sp => new EdgeSessionManager(sp.GetRequiredService<IEdgeSessionStore>(), defaultExpiry));
+        services.AddSingleton(sp => new EdgeSessionManager(
+            sp.GetRequiredService<IEdgeSessionStore>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            defaultExpiry));
         return services;
     }
 }

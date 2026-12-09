@@ -28,6 +28,12 @@ var saver  = new DelegateSaveParticipant(ct => mySave(ct));// IPubSoftSavePartic
 | `TestTimeProvider` | `TimeProvider` | expiry, retry-delay, retention, scheduling tests |
 | `DelegateSaveParticipant` | `IPubSoftSaveParticipant` | request-finalization pipeline tests without a DbContext |
 
+## TestTimeProvider semantics
+
+`TestTimeProvider` controls UTC now and timers created through `CreateTimer`, so `Task.Delay(..., timeProvider, ct)` can be tested without wall-clock sleeps. Timers fire synchronously when `Advance` or `SetUtcNow` moves time past their due time; periodic timers fire once per elapsed period. `SetUtcNow` must not move backwards. A zero period is treated as one-shot, matching the deterministic fake-timer model.
+
+It is intentionally smaller than a full fake clock: there is no auto-advance-on-read, independent time adjustment, or fake local timezone. Timestamp/local-timezone members fall through to the system provider.
+
 ## Boundaries
 
 These fakes are intentionally minimal — they do **not** emulate AsyncLocal ambient behavior. For tests of `Change()` scope semantics use `AmbientTenantContext`/`AmbientMemberScopeContext` directly.

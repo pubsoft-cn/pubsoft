@@ -28,6 +28,12 @@ var saver  = new DelegateSaveParticipant(ct => mySave(ct));// IPubSoftSavePartic
 | `TestTimeProvider` | `TimeProvider` | 过期、重试延迟、保留期、调度测试 |
 | `DelegateSaveParticipant` | `IPubSoftSaveParticipant` | 无 DbContext 测请求收尾管线 |
 
+## TestTimeProvider 语义
+
+`TestTimeProvider` 控制 UTC 当前时间与经 `CreateTimer` 创建的 timer，因此 `Task.Delay(..., timeProvider, ct)` 可以不依赖真实 sleep 进行测试。`Advance` / `SetUtcNow` 推进到触发点后，timer 同步触发；周期 timer 按已跨越的周期逐次触发。`SetUtcNow` 不允许回拨。period 为 0 时按 one-shot 处理，符合确定性 fake-timer 模型。
+
+它刻意不是完整假时钟：不支持读取时自动推进、独立调整时间或 fake local timezone。timestamp/local timezone 成员仍回落到 system provider。
+
 ## 边界
 
 这些 fake 刻意最小——**不**模拟 AsyncLocal ambient 行为。测 `Change()` scope 语义请直接用 `AmbientTenantContext`/`AmbientMemberScopeContext`。

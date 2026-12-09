@@ -54,7 +54,7 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 
 ## 会话
 
-`EdgeSessionManager` 签发 `{clientId}:{appId}:{guid}`；`IEdgeSessionStore` 可插拔（默认内存——多实例请接分布式存储）。
+`EdgeSessionManager` 签发 `{clientId}:{appId}:{guid}`；`IEdgeSessionStore` 可插拔（默认内存——多实例请接分布式存储）。在 DI 中注册 `TimeProvider` 可让会话过期校验与测试共用同一时钟；未注册时两者使用 `TimeProvider.System`。
 
 ## 远端签名密钥
 
@@ -97,5 +97,5 @@ app.MapEdgeOpenApi("/rpc");
 
 - `Edge:Gateway:TimestampToleranceSeconds`——签名时间窗（默认 300 秒，0 关闭）
 - `Edge:Gateway:EnablePseudoPaths`——接受 `POST /rpc/{method}` 伪路径（默认 false）
-- `Edge:RateLimit:*`——按 clientId/方案/IP 的限流 + 失败限流；`QueueLimit` 让有限数量的超额请求等待到下一窗口，而不是立即拒绝
+- `Edge:RateLimit:*`——按 clientId/方案/IP 的限流 + 失败限流；`QueueLimit` 让有限数量的超额请求按 FIFO 顺序等待后续窗口，而不是立即拒绝
 - `Edge:OpenApi:*`——文档/UI 路径、标题、clientId 示例

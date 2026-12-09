@@ -54,7 +54,7 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 
 ## Sessions
 
-`EdgeSessionManager` issues `{clientId}:{appId}:{guid}` keys; `IEdgeSessionStore` is the pluggable store (in-memory default — use a distributed store for multi-instance).
+`EdgeSessionManager` issues `{clientId}:{appId}:{guid}` keys; `IEdgeSessionStore` is the pluggable store (in-memory default — use a distributed store for multi-instance). Register a `TimeProvider` in DI to share one clock with session expiry validation and tests; otherwise both use `TimeProvider.System`.
 
 ## Remote sign keys
 
@@ -97,7 +97,7 @@ app.MapEdgeOpenApi("/rpc");
 
 - `Edge:Gateway:TimestampToleranceSeconds` — signature timestamp window (default 300, 0 disables)
 - `Edge:Gateway:EnablePseudoPaths` — accept `POST /rpc/{method}` pseudo-paths (default false)
-- `Edge:RateLimit:*` — per-clientId/scheme/IP limits + failure limiting; `QueueLimit` holds a bounded number of excess requests until the next window instead of rejecting them immediately
+- `Edge:RateLimit:*` — per-clientId/scheme/IP limits + failure limiting; `QueueLimit` holds a bounded number of excess requests in FIFO order for future windows instead of rejecting them immediately
 - `Edge:OpenApi:*` — document/UI paths, title, clientId example
 
 ## API surface
