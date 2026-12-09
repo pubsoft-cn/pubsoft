@@ -41,9 +41,10 @@ public sealed class MachineTokenProvider : ITokenProvider, IDisposable
         var claims = isConfigured
             ? credential!.Claims
             : new Dictionary<string, string>(StringComparer.Ordinal);
-        var keyMaterial = credential?.SigningKey is { } key
+        using var overrideKeyMaterial = credential?.SigningKey is { } key
             ? JwtSigning.ImportSymmetricKey(credential.KeyId ?? _options.KeyId, key)
-            : _keyMaterial;
+            : null;
+        var keyMaterial = overrideKeyMaterial ?? _keyMaterial;
         var token = JwtSigning.CreateAccessToken(keyMaterial, _options.Issuer, _options.Audience, claims, _options.Lifetime);
         _cache[credentialKey] = (token, now.Add(_options.Lifetime));
         return Task.FromResult<string?>(token);

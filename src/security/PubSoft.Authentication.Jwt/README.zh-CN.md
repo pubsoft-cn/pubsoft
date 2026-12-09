@@ -2,7 +2,7 @@
 purpose: PubSoft.Authentication.Jwt 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-09
 ---
 
 # PubSoft.Authentication.Jwt
@@ -87,7 +87,7 @@ var hsParsed = JwtSigning.ValidateAccessToken(hsToken, issuer, audience, sym);
 
 ### Client Assertion
 
-`ClientAssertion.Sign` 按所供公钥密钥材料的精确算法签发 `private_key_jwt` 形态的非对称 JWT（RS256 或显式选择的 ML-DSA 参数集）（`iss`=`sub`=client id、绑定 audience、唯一 `jti`、寿命 ≤5 分钟），供调用方向校验 assertion 的服务认证。服务端经 `IClientAssertionKeyProvider` 按 clientId 解析**公钥**——注册表只存公钥，泄露也无法伪造 assertion。实现方返回不可变 `ClientAssertionPublicKey` 快照，内含严格校验的 RSA 或 AKP 公钥 JWK；verifier 每次验签自行物化并释放密钥对象，边界上无可 dispose 的共享状态。服务端 verifier 见 `PubSoft.AspNetCore`。
+`ClientAssertion.Sign` 按所供公钥密钥材料的精确算法签发 `private_key_jwt` 形态的非对称 JWT（RS256 或显式选择的 ML-DSA 参数集）（`iss`=`sub`=client id、绑定 audience、唯一 `jti`、寿命 ≤5 分钟），供调用方向校验 assertion 的服务认证。服务端经 `IClientAssertionKeyProvider` 按 clientId 解析**公钥**——注册表只存公钥，泄露也无法伪造 assertion。实现方返回不可变 `ClientAssertionPublicKey` 快照，内含严格校验的 RSA 或 AKP 公钥 JWK（拒绝私钥/对称密钥材料与未定义扩展成员）；verifier 每次验签自行物化并释放密钥对象，边界上无可 dispose 的共享状态。服务端 verifier 见 `PubSoft.AspNetCore`。
 
 `AddPubSoftJwksClientAssertionKeyProvider` 是内置 `IClientAssertionKeyProvider` 实现：宿主注入 `FetchJwks` 委托按 clientId 返回 JWKS 文档（RFC 7517），RSA/AKP 验签公钥按 clientId 缓存（`CacheDuration` 默认 5 分钟），miss 负缓存（`MissCacheDuration` 默认 1 分钟），过期集合不复用——被轮换的公钥必须停止验签。`MaxDocumentBytes`（默认 256 KiB）在 JSON 解析前限制文档 UTF-8 字节数，随后 `MaxKeysPerDocument` 限制密钥导入数量；宿主还应在读取 registry 响应时限制 wire bytes，因为委托返回的是已物化字符串。缓存为不可变公钥参数快照、以私有副本下发（刷新不可能 dispose 使用中的密钥），并受 `MaxCacheEntries`（默认 1024）严格上限约束——写入与淘汰在同一门内进行，并发查找不会超限——探测大量唯一 clientId 不会无限占用内存。
 
@@ -104,11 +104,11 @@ builder.Services.AddPubSoftJwtIssuerKeyRing(builder.Configuration);
 // Jwt:IssuerKeys:MlDsaKeys:pq-1:PrivateSeedBase64 = "<32 字节 seed 的标准 base64>"
 ```
 
-`IJwtIssuerKeyRing` 暴露 `ActiveKey`（签发用，`JwtSigning.CreateAccessToken(ring.ActiveKey, ...)`）与 `PublishedKeys`（全部在环密钥，供 `JwtSigning.ExportJwks` 与多密钥验证）。注册即 fail-closed：空环、active key 缺失、PEM/seed 无法解析、RSA 低于 2048 位、ML-DSA 参数集不受支持、RSA 与 ML-DSA 项 key id 冲突或平台不支持 ML-DSA 都会抛错。所有在环密钥都会发布——退役密钥保留到其签发的 token 过期后再移除。ring 不做定时轮换；生成与滚动 PEM 是宿主运维职责。
+`IJwtIssuerKeyRing` 暴露 `ActiveKey`（签发用，`JwtSigning.CreateAccessToken(ring.ActiveKey, ...)`）与 `PublishedKeys`（全部在环密钥，供 `JwtSigning.ExportJwks` 与多密钥验证）。注册即 fail-closed：空环、active key id 未按序数语义精确匹配唯一密钥、PEM/seed 无法解析、RSA 低于 2048 位、ML-DSA 参数集不受支持、RSA 与 ML-DSA 项 key id 冲突或平台不支持 ML-DSA 都会抛错。所有在环密钥都会发布——退役密钥保留到其签发的 token 过期后再移除。ring 不做定时轮换；生成与滚动 PEM 是宿主运维职责。
 
 ## 验证与 Claims
 
-适配器要求带过期时间的签名 token，验证精确 issuer、audience、有效期与签名密钥。默认接受 ≥2048 位 RSA 密钥与 RS256 token。ML-DSA-44/65/87 AKP 密钥仅在宿主显式允许精确算法时启用；验证按 `kid` 与算法精确选择一把密钥，拒绝 JWK 私钥参数，不回退到其他密钥或算法族。静态 JWKS 上限 256 KiB、1–64 把唯一公钥。ML-DSA 要求 .NET 10 且平台具备 OpenSSL 3.5+（或等价 OS crypto provider）；平台不支持时创建密钥 fail-closed。
+适配器要求带过期时间的签名 token，验证精确 issuer、audience、有效期与签名密钥。默认接受 ≥2048 位 RSA 密钥与 RS256 token。ML-DSA-44/65/87 AKP 密钥仅在宿主显式允许精确算法时启用；验证按 `kid` 与算法精确选择一把密钥，拒绝 JWK 私钥/对称密钥材料与未定义扩展成员，不回退到其他密钥或算法族。静态 JWKS 上限 256 KiB、1–64 把唯一公钥。ML-DSA 要求 .NET 10 且平台具备 OpenSSL 3.5+（或等价 OS crypto provider）；平台不支持时创建密钥 fail-closed。
 
 入站 claim 映射已禁用。默认 name claim 为 `sub`、role claim 为 `role`；宿主可设 `NameClaimType`/`RoleClaimType` 匹配其签发方——只影响 claim 在 principal 上的呈现。适配器不创建授权策略、不解释租户 claim、不授权租户切换；授权与可信租户选择在宿主单独配置。
 

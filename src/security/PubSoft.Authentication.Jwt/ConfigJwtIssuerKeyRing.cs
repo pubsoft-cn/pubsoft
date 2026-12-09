@@ -23,10 +23,11 @@ public sealed class ConfigJwtIssuerKeyRing : IJwtIssuerKeyRing
         ArgumentNullException.ThrowIfNull(options.MlDsaKeys);
         if (options.Keys.Count + options.MlDsaKeys.Count == 0)
             throw new ArgumentException("At least one issuer signing key is required.", nameof(options));
-        if (!options.Keys.ContainsKey(options.ActiveKeyId) && !options.MlDsaKeys.ContainsKey(options.ActiveKeyId))
-            throw new ArgumentException($"ActiveKeyId '{options.ActiveKeyId}' has no entry in Keys or MlDsaKeys.", nameof(options));
-        if (options.Keys.Keys.Any(options.MlDsaKeys.ContainsKey))
+        var keyIds = options.Keys.Keys.Concat(options.MlDsaKeys.Keys).ToArray();
+        if (keyIds.GroupBy(keyId => keyId, StringComparer.Ordinal).Any(group => group.Skip(1).Any()))
             throw new ArgumentException("Issuer key ids cannot appear in both Keys and MlDsaKeys.", nameof(options));
+        if (!keyIds.Any(keyId => string.Equals(keyId, options.ActiveKeyId, StringComparison.Ordinal)))
+            throw new ArgumentException($"ActiveKeyId '{options.ActiveKeyId}' must exactly match one entry in Keys or MlDsaKeys using ordinal comparison.", nameof(options));
 
         var keys = new List<IJwtPublicSigningKeyMaterial>(options.Keys.Count + options.MlDsaKeys.Count);
         try
@@ -55,7 +56,7 @@ public sealed class ConfigJwtIssuerKeyRing : IJwtIssuerKeyRing
                 if (string.Equals(keyId, options.ActiveKeyId, StringComparison.Ordinal))
                     active = material;
             }
-            ActiveKey = active!;
+            ActiveKey = active ?? throw new ArgumentException($"ActiveKeyId '{options.ActiveKeyId}' must exactly match one issuer key using ordinal comparison.", nameof(options));
         }
         catch
         {

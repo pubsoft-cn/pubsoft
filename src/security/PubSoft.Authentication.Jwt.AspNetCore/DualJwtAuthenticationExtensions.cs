@@ -29,29 +29,30 @@ public static class DualJwtAuthenticationExtensions
         JwksOptions? jwksOptions = null;
         if (hasAuthServer)
         {
-            jwksOptions = BindJwksOptions(authServerSection);
-            if (string.IsNullOrWhiteSpace(jwksOptions.JwksUri) && !string.IsNullOrWhiteSpace(jwksOptions.Issuer))
-                jwksOptions.JwksUri = $"{jwksOptions.Issuer.TrimEnd('/')}/.well-known/jwks.json";
+            jwksOptions = CompleteJwksOptions(BindJwksOptions(authServerSection));
             ValidateJwksOptions(jwksOptions);
             services.Configure<JwksOptions>(options =>
             {
-                var bound = BindJwksOptions(authServerSection);
+                var bound = CompleteJwksOptions(BindJwksOptions(authServerSection));
                 options.Issuer = bound.Issuer;
                 options.JwksUri = bound.JwksUri;
                 options.Audience = bound.Audience;
                 options.AllowedAlgorithms = bound.AllowedAlgorithms;
                 options.CacheMinutes = bound.CacheMinutes;
                 options.AllowInsecureJwksUri = bound.AllowInsecureJwksUri;
+                options.AllowUnvalidatedAudience = bound.AllowUnvalidatedAudience;
             });
             services.AddOptions<JwksOptions>()
                 .PostConfigure<Microsoft.Extensions.Logging.ILogger<JwksOptions>>((options, logger) =>
                 {
-                    if (string.IsNullOrWhiteSpace(options.Audience))
+                    if (string.IsNullOrWhiteSpace(options.Audience) && options.AllowUnvalidatedAudience)
                         logger.LogWarning(
-                            "AuthServer:Audience is not configured - 'aud' is not validated on the " +
+                            "AuthServer:AllowUnvalidatedAudience is enabled - 'aud' is not validated on the " +
                             "AuthServerJwks scheme. Any token the issuer mints for other services is " +
-                            "accepted here. Set AuthServer:Audience unless this is intentional.");
+                            "accepted here. Configure AuthServer:Audience instead unless this is intentional.");
                 });
+            services.AddSingleton<PubSoft.Monitoring.IStartupDiagnostics>(
+                new DualJwtAuthServerStartupDiagnostics(jwksOptions));
             services.AddHttpClient(nameof(JwksKeyProvider));
             services.AddSingleton(sp => new JwksKeyProvider(
                 sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<JwksOptions>>(),
@@ -190,6 +191,16 @@ public static class DualJwtAuthenticationExtensions
         return options;
     }
 
+    private static JwksOptions CompleteJwksOptions(JwksOptions options)
+    {
+        if (!string.IsNullOrWhiteSpace(options.JwksUri) || string.IsNullOrWhiteSpace(options.Issuer))
+            return options;
+        if (!Uri.TryCreate(options.Issuer, UriKind.Absolute, out _))
+            throw new InvalidOperationException("AuthServer:Issuer must be an absolute URI when AuthServer:JwksUri is omitted.");
+        options.JwksUri = JwksUriHelpers.Normalize(options.Issuer).AbsoluteUri;
+        return options;
+    }
+
     private static void ValidateJwksOptions(JwksOptions options)
     {
         options.AllowedAlgorithms = JwtAsymmetricAlgorithmPolicy.Validate(
@@ -201,6 +212,14 @@ public static class DualJwtAuthenticationExtensions
             throw new InvalidOperationException(
                 "AuthServer:JwksUri must be an absolute https URI (loopback hosts are permitted for development); " +
                 "set AuthServer:AllowInsecureJwksUri = true to allow plaintext metadata on other hosts.");
+        if (!string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment))
+            throw new InvalidOperationException("AuthServer:JwksUri must not contain user info or a fragment.");
+        if (string.IsNullOrWhiteSpace(options.Audience) && !options.AllowUnvalidatedAudience)
+            throw new InvalidOperationException(
+                "AuthServer:Audience is required. Configure the exact audience, or set " +
+                "AuthServer:AllowUnvalidatedAudience = true only as a deliberate compatibility escape hatch.");
+        if (options.Audience.Any(char.IsControl))
+            throw new InvalidOperationException("AuthServer:Audience cannot contain control characters.");
     }
 
     private static bool IsLoopbackHost(string host)

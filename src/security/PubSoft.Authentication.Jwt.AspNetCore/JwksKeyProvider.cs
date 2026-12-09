@@ -1,4 +1,4 @@
-using System.Net.Http.Json;
+using System.Text;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,6 +10,9 @@ namespace PubSoft.Authentication.Jwt.AspNetCore;
 /// <summary>Resolves signing keys from a cached JWKS document.</summary>
 public sealed class JwksKeyProvider
 {
+    private const int MaxDocumentBytes = 256 * 1024;
+    private const int MaxKeysPerDocument = 64;
+
     private readonly JwksOptions _options;
     private readonly IMemoryCache _cache;
     private readonly ILogger<JwksKeyProvider> _logger;
@@ -63,15 +66,27 @@ public sealed class JwksKeyProvider
         try
         {
             var httpClient = _httpClientFactory.CreateClient(nameof(JwksKeyProvider));
-            var set = await httpClient.GetFromJsonAsync<JsonWebKeySet>(NormalizeUri(_options.JwksUri), ct).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, JwksUriHelpers.Normalize(_options.JwksUri));
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > MaxDocumentBytes)
+                throw new InvalidOperationException($"JWKS responses must be at most {MaxDocumentBytes} bytes.");
+
+            var documentBytes = await ReadBoundedAsync(response.Content, MaxDocumentBytes, ct).ConfigureAwait(false);
+            var set = new JsonWebKeySet(Encoding.UTF8.GetString(documentBytes));
+            if (set.Keys.Count > MaxKeysPerDocument)
+                throw new InvalidOperationException($"JWKS documents must contain at most {MaxKeysPerDocument} keys.");
+            if (set.Keys.GroupBy(key => key.Kid, StringComparer.Ordinal).Any(group => group.Skip(1).Any()))
+                throw new InvalidOperationException("JWKS key ids must be unique.");
+
             var keys = new List<SecurityKey>();
-            foreach (var jwk in set?.Keys ?? Enumerable.Empty<JsonWebKey>())
+            foreach (var jwk in set.Keys)
             {
                 var algorithm = JwtAsymmetricAlgorithmPolicy.GetEffectiveAlgorithm(jwk);
                 if (!JwtAsymmetricAlgorithmPolicy.ContainsExact(_options.AllowedAlgorithms, algorithm))
                     continue;
                 if (!JwtAsymmetricAlgorithmPolicy.TryNormalizePublicJwk(jwk, out var normalized))
-                    throw new ArgumentException("JWKS contains private or malformed public key material.");
+                    throw new ArgumentException("JWKS contains private, symmetric, or malformed public key material.");
                 JwtSigning.ValidatePublicJwk(normalized);
                 keys.Add(normalized);
             }
@@ -81,13 +96,32 @@ public sealed class JwksKeyProvider
             _cache.Set(cacheKey, keyArray, TimeSpan.FromMinutes(_options.CacheMinutes));
             return keyArray;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "JWKS fetch failed from {Uri}", _options.JwksUri);
+            _logger.LogWarning(ex, "JWKS fetch failed from {Uri}", JwksUriHelpers.Redact(_options.JwksUri));
             return null;
         }
     }
 
-    private static string NormalizeUri(string uri)
-        => uri.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? uri : $"{uri.TrimEnd('/')}/.well-known/jwks.json";
+    private static async Task<byte[]> ReadBoundedAsync(HttpContent content, int maxBytes, CancellationToken ct)
+    {
+        await using var stream = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        var buffer = new byte[maxBytes + 1];
+        var total = 0;
+        while (total < buffer.Length)
+        {
+            var read = await stream.ReadAsync(buffer.AsMemory(total, buffer.Length - total), ct).ConfigureAwait(false);
+            if (read == 0)
+                break;
+            total += read;
+        }
+        if (total > maxBytes)
+            throw new InvalidOperationException($"JWKS responses must be at most {maxBytes} bytes.");
+        return buffer[..total];
+    }
+
 }

@@ -2,7 +2,7 @@
 purpose: Operational migration guide for crypto-agile JWT signing and explicit ML-DSA adoption.
 audience: PubSoft host operators and integrating developers planning post-quantum JWT migration.
 owner: PubSoft maintainers
-last-reviewed: 2026-12-08
+last-reviewed: 2026-12-09
 ---
 
 # JWT Post-Quantum Migration Guide
@@ -44,7 +44,7 @@ if (!System.Security.Cryptography.MLDsa.IsSupported)
     throw new PlatformNotSupportedException("ML-DSA is unavailable on this host.");
 ```
 
-PubSoft fails closed when ML-DSA key creation or an explicitly allowed ML-DSA validation algorithm is configured on an unsupported platform. It does not silently downgrade to RSA or HS256. Bearer registration also exposes `jwt-asymmetric-algorithms` and `jwt-mldsa-platform` startup-diagnostics entries so operators can verify the exact allow-list and positive runtime probe during rollout.
+PubSoft fails closed when ML-DSA key creation or an explicitly allowed ML-DSA validation algorithm is configured on an unsupported platform. It does not silently downgrade to RSA or HS256. Bearer registration exposes `jwt-asymmetric-algorithms` and `jwt-mldsa-platform` startup-diagnostics entries. Dual JWT AuthServer registration exposes the corresponding `jwt-authserver-algorithms` and `jwt-authserver-mldsa-platform` entries, plus a `jwt-authserver-audience` warning when the host explicitly disables `aud` validation. Hosted `MapPubSoftJwks()` also writes a map-time startup log listing the public key count and published algorithms, so operators can verify whether AKP keys are actually exposed during rollout.
 
 ## Token and JWKS size planning
 
@@ -84,7 +84,7 @@ Upgrade consuming services first. The default remains RS256-only, so this phase 
 
 ### Phase 2 — publish an inactive ML-DSA public key
 
-Configure the issuer ring with the existing RSA active key plus a new ML-DSA key. Every configured key is published in JWKS; only `ActiveKeyId` signs new tokens.
+Configure the issuer ring with the existing RSA active key plus a new ML-DSA key. Every configured key is published in JWKS; only `ActiveKeyId` signs new tokens. `ActiveKeyId` must match exactly one configured key using ordinal comparison.
 
 ```json
 {
@@ -132,7 +132,9 @@ Dual JWT AuthServer configuration:
 }
 ```
 
-Wait for configuration rollout and remote JWKS cache expiry before moving on. Tokens are routed and validated by exact `kid` and exact `alg`; unknown keys, private JWK material, cross-algorithm key use, and implicit fallback remain rejected.
+`AuthServer:Audience` is required by default. Upgraded Dual JWT hosts that previously omitted it fail registration rather than silently accepting tokens issued for other APIs; the only compatibility escape hatch is the explicit dangerous `AuthServer:AllowUnvalidatedAudience = true` opt-in. Remote AuthServer JWKS consumption is capped at 256 KiB and 64 unique keys, and key ids must be unique.
+
+Wait for configuration rollout and remote JWKS cache expiry before moving on. Tokens are routed and validated by exact `kid` and exact `alg`; unknown keys, private/symmetric JWK material, undefined JWK extension members, cross-algorithm key use, and implicit fallback remain rejected.
 
 ### Phase 4 — flip the issuer active key
 
@@ -154,7 +156,7 @@ Rollback is the reverse explicit operation: restore the RSA key as active or re-
 4. Switch the client signer to ML-DSA key material.
 5. Remove the retired RSA public key after the maximum assertion lifetime and cache/negative-cache windows.
 
-`ClientAssertionPublicKey` snapshots only public JWK material. Private JWK members such as RSA `d/p/q/dp/dq/qi/oth` or AKP `priv` are rejected.
+`ClientAssertionPublicKey` snapshots only public JWK material. Private or symmetric JWK members such as RSA `d/p/q/dp/dq/qi/oth`, AKP `priv`, or symmetric `k` are rejected, as are undefined extension members that would otherwise be silently ignored.
 
 ## Public API migration notes for consumers
 
@@ -175,7 +177,7 @@ Before production rollout, verify:
 
 - `MLDsa.IsSupported` is true in every issuer/verifier runtime that must handle ML-DSA;
 - static and remote JWKS consumers resolve exactly one key by `kid` and `alg`;
-- unknown `kid`, wrong algorithm family, malformed AKP key length, and private JWK fields fail closed;
+- unknown `kid`, wrong algorithm family, malformed AKP key length, private/symmetric JWK fields, and undefined JWK extension members fail closed;
 - hosted JWKS publishes only public parameters;
 - real ML-DSA-65 tokens fit through the actual proxy/WAF/header path;
 - key rollover works with old tokens expiring before old keys disappear;

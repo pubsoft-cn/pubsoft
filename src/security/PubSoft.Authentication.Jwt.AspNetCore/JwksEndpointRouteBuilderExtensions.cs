@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace PubSoft.Authentication.Jwt.AspNetCore;
 
@@ -43,6 +44,10 @@ public static class JwksEndpointRouteBuilderExtensions
         var body = System.Text.Encoding.UTF8.GetBytes(
             JsonSerializer.Serialize(JwtSigning.ExportJwks(ring.PublishedKeys), s_jsonOptions));
         var cacheControl = $"public, max-age={cacheMaxAgeSeconds.ToString(CultureInfo.InvariantCulture)}";
+        var algorithms = string.Join(", ", ring.PublishedKeys.Select(key => key.Algorithm).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        endpoints.ServiceProvider.GetService<ILoggerFactory>()?
+            .CreateLogger("PubSoft.Authentication.Jwt.AspNetCore.JwksEndpoint")
+            .LogInformation("JWKS endpoint {Pattern} publishes {KeyCount} public keys using algorithms: {Algorithms}", pattern, ring.PublishedKeys.Count, algorithms);
 
         RequestDelegate handler = context =>
         {

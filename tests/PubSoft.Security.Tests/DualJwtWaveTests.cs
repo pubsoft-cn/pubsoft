@@ -6,9 +6,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PubSoft.Authentication.Jwt.AspNetCore;
+using PubSoft.Monitoring;
 using Xunit;
 
 namespace PubSoft.Core.Tests;
@@ -41,19 +43,35 @@ public sealed class DualJwtWaveTests
     }
 
     [Fact]
-    public void AuthServerSchemeSkipsAudienceWhenUnconfigured()
+    public void MissingAuthServerAudienceFailsClosedByDefault()
+    {
+        var config = BuildConfig(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = new string('k', 48),
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:JwksUri"] = "https://id.test/jwks.json",
+        });
+        var services = new ServiceCollection();
+
+        Assert.Throws<InvalidOperationException>(() => services.AddPubSoftDualJwtAuthentication(config));
+    }
+
+    [Fact]
+    public void AuthServerSchemeSkipsAudienceOnlyWithExplicitOptIn()
     {
         using var provider = BuildProvider(new Dictionary<string, string?>
         {
             ["Jwt:SecretKey"] = new string('k', 48),
             ["AuthServer:Issuer"] = Issuer,
             ["AuthServer:JwksUri"] = "https://id.test/jwks.json",
+            ["AuthServer:AllowUnvalidatedAudience"] = "true",
         });
 
         var options = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
             .Get(DualJwtAuthenticationExtensions.AuthServerScheme);
 
         Assert.False(options.TokenValidationParameters.ValidateAudience);
+        Assert.True(provider.GetRequiredService<IOptions<JwksOptions>>().Value.AllowUnvalidatedAudience);
     }
 
     [Fact]
@@ -97,6 +115,49 @@ public sealed class DualJwtWaveTests
             selector(ContextForToken(CompactWithAlgorithm("HS256"))));
         Assert.Equal(JwtBearerDefaults.AuthenticationScheme,
             selector(ContextForToken(CompactWithAlgorithm("ML-DSA-44"))));
+    }
+
+    [Fact]
+    public void RegistrationReportsAuthServerStartupDiagnostics()
+    {
+        using var provider = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = new string('k', 48),
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:JwksUri"] = "https://id.test/jwks.json",
+            ["AuthServer:AllowedAlgorithms:0"] = "RS256",
+            ["AuthServer:AllowUnvalidatedAudience"] = "true",
+        });
+
+        var entries = provider.GetServices<IStartupDiagnostics>().SelectMany(item => item.Collect()).ToArray();
+
+        var algorithms = Assert.Single(entries, entry => entry.Area == "jwt-authserver-algorithms");
+        Assert.Equal(StartupDiagnosticsStatus.Ok, algorithms.Status);
+        Assert.Contains("RS256", algorithms.Detail, StringComparison.Ordinal);
+        Assert.Contains("exact kid + alg", algorithms.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(entries, entry => entry.Area == "jwt-authserver-mldsa-platform");
+        var audience = Assert.Single(entries, entry => entry.Area == "jwt-authserver-audience");
+        Assert.Equal(StartupDiagnosticsStatus.Warning, audience.Status);
+    }
+
+    [MlDsaFact]
+    public void RegistrationReportsAuthServerMlDsaPlatformDiagnostics()
+    {
+        using var provider = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = new string('k', 48),
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:JwksUri"] = "https://id.test/jwks.json",
+            ["AuthServer:AllowedAlgorithms:0"] = "RS256",
+            ["AuthServer:AllowedAlgorithms:1"] = "ML-DSA-65",
+        });
+
+        var entries = provider.GetServices<IStartupDiagnostics>().SelectMany(item => item.Collect()).ToArray();
+
+        var algorithms = Assert.Single(entries, entry => entry.Area == "jwt-authserver-algorithms");
+        Assert.Contains("ML-DSA-65", algorithms.Detail, StringComparison.Ordinal);
+        var platform = Assert.Single(entries, entry => entry.Area == "jwt-authserver-mldsa-platform");
+        Assert.Equal(StartupDiagnosticsStatus.Ok, platform.Status);
     }
 
     [Fact]
@@ -160,6 +221,7 @@ public sealed class DualJwtWaveTests
         {
             ["AuthServer:Issuer"] = Issuer,
             ["AuthServer:JwksUri"] = jwksUri,
+            ["AuthServer:Audience"] = "expected-aud",
         });
         var services = new ServiceCollection();
 
@@ -188,6 +250,7 @@ public sealed class DualJwtWaveTests
             ["Jwt:SecretKey"] = new string('k', 48),
             ["AuthServer:Issuer"] = "http://localhost:8080",
             ["AuthServer:JwksUri"] = "http://localhost:8080/jwks.json",
+            ["AuthServer:Audience"] = "expected-aud",
         });
         var services = new ServiceCollection();
 
@@ -317,6 +380,111 @@ public sealed class DualJwtWaveTests
         Assert.Null(await provider.ResolveSigningKeyAsync("pq-key", SecurityAlgorithms.MlDsa65, TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData("k")]
+    [InlineData("unexpected-private")]
+    public async Task KeyProviderRejectsSecretAndUnknownJwkMembers(string member)
+    {
+        var json = JwksJson("key1");
+        json = json.Insert(json.IndexOf("\"n\":", StringComparison.Ordinal), $"\"{member}\":\"AA\",");
+        var provider = NewKeyProvider(new SwapHandler(json), new MemoryCache(new MemoryCacheOptions()));
+
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task KeyProviderEnforcesRemoteJwksByteCapBeforeParsing()
+    {
+        const int maxBytes = 256 * 1024;
+        var json = JwksJson("key1");
+        var exact = json + new string(' ', maxBytes - Encoding.UTF8.GetByteCount(json));
+        var exactProvider = NewKeyProvider(new SwapHandler(exact), new MemoryCache(new MemoryCacheOptions()));
+        Assert.NotNull(await exactProvider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+
+        var oversized = json + new string(' ', maxBytes + 1 - Encoding.UTF8.GetByteCount(json));
+        var oversizedProvider = NewKeyProvider(new SwapHandler(oversized), new MemoryCache(new MemoryCacheOptions()));
+        Assert.Null(await oversizedProvider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task KeyProviderRejectsTooManyKeysAndDuplicateKeyIds()
+    {
+        var tooMany = NewKeyProvider(new SwapHandler(JwksJsonWithSharedKey(65)), new MemoryCache(new MemoryCacheOptions()));
+        Assert.Null(await tooMany.ResolveSigningKeyAsync("key-0", TestContext.Current.CancellationToken));
+
+        var duplicates = NewKeyProvider(new SwapHandler(JwksJson("key1", "key1")), new MemoryCache(new MemoryCacheOptions()));
+        Assert.Null(await duplicates.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task KeyProviderDoesNotSwallowCallerCancellation()
+    {
+        var provider = NewKeyProvider(new DelayedHandler(), new MemoryCache(new MemoryCacheOptions()));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ResolveSigningKeyAsync("key1", cts.Token));
+    }
+
+    [Fact]
+    public async Task KeyProviderRedactsJwksUriSecretsInFailureLogs()
+    {
+        var logger = new ListLogger<JwksKeyProvider>();
+        var provider = new JwksKeyProvider(
+            Options.Create(new JwksOptions { Issuer = Issuer, JwksUri = "https://id.test/jwks.json?sig=secret-query" }),
+            new MemoryCache(new MemoryCacheOptions()),
+            logger,
+            new TestHttpClientFactory(new ThrowingHandler()));
+
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("https://id.test/jwks.json", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret-query", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task KeyProviderPreservesQueryWhenDerivingWellKnownJwksPath()
+    {
+        var handler = new SwapHandler(JwksJson("key1"));
+        var provider = new JwksKeyProvider(
+            Options.Create(new JwksOptions { Issuer = Issuer, JwksUri = "https://id.test/base?client=abc" }),
+            new MemoryCache(new MemoryCacheOptions()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
+            new TestHttpClientFactory(handler));
+
+        Assert.NotNull(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        Assert.Equal("https://id.test/base/.well-known/jwks.json?client=abc", handler.LastRequestUri?.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("https://user:password@id.test/jwks.json")]
+    [InlineData("https://id.test/jwks.json#fragment")]
+    public void JwksUriRejectsUserInfoAndFragments(string jwksUri)
+    {
+        var config = BuildConfig(new Dictionary<string, string?>
+        {
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:JwksUri"] = jwksUri,
+        });
+        var services = new ServiceCollection();
+
+        Assert.Throws<InvalidOperationException>(() => services.AddPubSoftDualJwtAuthentication(config));
+    }
+
+    [Fact]
+    public void RegistrationDerivesJwksUriIntoRuntimeOptionsWhenOmitted()
+    {
+        using var provider = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Jwt:SecretKey"] = new string('k', 48),
+            ["AuthServer:Issuer"] = Issuer,
+            ["AuthServer:Audience"] = "expected-aud",
+        });
+
+        var options = provider.GetRequiredService<IOptions<JwksOptions>>().Value;
+        Assert.Equal("https://id.test/.well-known/jwks.json", options.JwksUri);
+    }
+
     [Fact]
     public async Task EmptyJwksSetIsCachedForTheTtl()
     {
@@ -340,10 +508,17 @@ public sealed class DualJwtWaveTests
 
     private static ServiceProvider BuildProvider(Dictionary<string, string?> values)
     {
+        var effectiveValues = new Dictionary<string, string?>(values, StringComparer.Ordinal);
+        var hasAuthServer = effectiveValues.ContainsKey("AuthServer:Issuer") || effectiveValues.ContainsKey("AuthServer:JwksUri");
+        if (hasAuthServer
+            && !effectiveValues.ContainsKey("AuthServer:Audience")
+            && !effectiveValues.ContainsKey("AuthServer:AllowUnvalidatedAudience"))
+            effectiveValues["AuthServer:Audience"] = "expected-aud";
+
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddMemoryCache();
-        services.AddPubSoftDualJwtAuthentication(BuildConfig(values));
+        services.AddPubSoftDualJwtAuthentication(BuildConfig(effectiveValues));
         return services.BuildServiceProvider();
     }
 
@@ -384,6 +559,17 @@ public sealed class DualJwtWaveTests
         return header + ".e30.e30";
     }
 
+    private static string JwksJsonWithSharedKey(int count)
+    {
+        using var rsa = RSA.Create(2048);
+        var parameters = rsa.ExportParameters(includePrivateParameters: false);
+        var n = Base64UrlEncoder.Encode(parameters.Modulus);
+        var e = Base64UrlEncoder.Encode(parameters.Exponent);
+        var keys = Enumerable.Range(0, count).Select(index =>
+            $"{{\"kty\":\"RSA\",\"use\":\"sig\",\"kid\":\"key-{index}\",\"alg\":\"RS256\",\"n\":\"{n}\",\"e\":\"{e}\"}}");
+        return $"{{\"keys\":[{string.Join(',', keys)}]}}";
+    }
+
     private static string JwksJson(params string[] keyIds)
     {
         var keys = keyIds.Select(kid =>
@@ -397,15 +583,41 @@ public sealed class DualJwtWaveTests
         return $"{{\"keys\":[{string.Join(',', keys)}]}}";
     }
 
+    private sealed class DelayedHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
+    private sealed class ThrowingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw new HttpRequestException("JWKS endpoint unavailable.");
+    }
+
+    private sealed class ListLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Messages.Add(formatter(state, exception));
+    }
+
     private sealed class SwapHandler(string json) : HttpMessageHandler
     {
         public string Json = json;
         public int FetchCount;
+        public Uri? LastRequestUri { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             FetchCount++;
+            LastRequestUri = request.RequestUri;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(Json, System.Text.Encoding.UTF8, "application/json"),

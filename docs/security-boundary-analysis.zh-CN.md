@@ -2,7 +2,7 @@
 purpose: 安全与信任边界分析——库强制 vs 宿主责任
 audience: 集成宿主、审计、评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-11-05
+last-reviewed: 2026-12-09
 ---
 
 # PubSoft 安全与信任边界分析
@@ -184,7 +184,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 
 **严重级：中；置信度：高，影响随部署而定。** [DualJwtAuthenticationExtensions.cs](../src/security/PubSoft.Authentication.Jwt.AspNetCore/DualJwtAuthenticationExtensions.cs) 为 `AuthServerJwks` 设置 `ValidateAudience = false`。若同一 issuer 为多个 API 签发不同 audience 的令牌，本 API 可能接受并非发给它的令牌。
 
-**前置条件/影响：** 该 scheme 已启用、issuer 使用 audience 隔离、且无上层强制目标 audience。issuer、签名与有效期仍会校验；本发现不意味着可伪造任意令牌。**建议：** 配置并校验预期 audience，或文档化 AuthServer 令牌共享等价 audience 边界的理由，并增加跨 audience 拒绝测试。**状态：** 已在评审基线后修复——新增 `JwksOptions.Audience`；配置后 scheme 校验 `aud`（且 `ValidAlgorithms` 固定为 RS256）。未配置仍跳过校验，残余暴露成为宿主显式选择。
+**前置条件/影响：** 该 scheme 已启用、issuer 使用 audience 隔离、且无上层强制目标 audience。issuer、签名与有效期仍会校验；本发现不意味着可伪造任意令牌。**建议：** 配置并校验预期 audience，或文档化 AuthServer 令牌共享等价 audience 边界的理由，并增加跨 audience 拒绝测试。**状态：** 已在评审基线后修复——新增 `JwksOptions.Audience`；配置后 scheme 校验 `aud`。当前 alpha 中该项默认必填，省略即注册失败；跳过校验的唯一方式是显式且危险的 `AuthServer:AllowUnvalidatedAudience = true` opt-in。非对称算法固定于显式白名单（默认 RS256）。
 
 ### R4：JWKS Provider 经由第二个 DI 容器解析
 
@@ -320,7 +320,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 |---|---|
 | PubSoft.Authentication | subject 解析信任 issuer 声明映射；账号状态/角色语义归宿主。 |
 | PubSoft.Authentication.Jwt | 对称签名密钥熵不足；跨密钥源 `kid` 碰撞（算法已固定；密钥源隔离仍是宿主配置）。 |
-| PubSoft.Authentication.Jwt.AspNetCore | 修复后残余：`AuthServer:Audience` 未配仍跳过校验——现启动期记 warning 点名暴露面（宿主显式选择）；`ForwardDefaultSelector` 按攻击者可选的 `alg` 路由——严格校验可收敛，但将来新增 scheme 必须各自固定算法；JWKS 中断 → AuthServer token 全拒（可用性）。 |
+| PubSoft.Authentication.Jwt.AspNetCore | 修复后残余：只有显式 `AuthServer:AllowUnvalidatedAudience = true` 逃生门会跳过 audience 校验——startup diagnostics/log 会点名该暴露面；`ForwardDefaultSelector` 按攻击者可选的 `alg` 路由——严格校验可收敛，但将来新增 scheme 必须各自固定算法；JWKS 中断 → AuthServer token 全拒（可用性）。 |
 | PubSoft.Authentication.OAuthProviders | state/nonce 未绑定 user-agent 事务 → CSRF/登录 CSRF；缺 PKCE；redirect URI 未 allowlist → 授权码外泄；按未验证 provider 邮箱自动绑账号 → 账号接管（皆宿主流程决策）。 |
 | PubSoft.Authorization | grant/verifier 实现返回过宽 scope；module/flag 键笔误 fail closed（安全方向）；宿主 resolver 不得引入通配语义。 |
 | PubSoft.Security | 时间戳偏移 300 秒在时钟漂移下放宽重放窗口；多副本环境误注册 `MemoryNonceStore`；identifier 容量耗尽拒绝*新* identifier——**结论：按设计保留 fail-closed 拒绝**；饿死只伤新客而存量配额照常执行，LRU 逐出反而会让攻击者冲走所有窗口（identifier 应绑定已验证来源）；PBKDF2 最小迭代与登录 CPU 成本权衡。 |

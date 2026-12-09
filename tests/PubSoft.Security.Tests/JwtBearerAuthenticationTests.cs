@@ -198,12 +198,15 @@ public sealed class JwtBearerAuthenticationTests
             out _));
     }
 
-    [Fact]
-    public void BearerConfigurationRejectsPrivateJwkMaterial()
+    [Theory]
+    [InlineData("d")]
+    [InlineData("k")]
+    [InlineData("unexpected-private")]
+    public void BearerConfigurationRejectsPrivateOrUnknownJwkMaterial(string member)
     {
         using var signingKey = JwtSigning.CreateRsaKey("private-key");
         var jwks = JsonNode.Parse(SerializeJwks(signingKey))!.AsObject();
-        jwks["keys"]![0]!["d"] = "AQ";
+        jwks["keys"]![0]![member] = "AQ";
         var services = new ServiceCollection();
 
         Assert.Throws<ArgumentException>(() => services.AddAuthentication().AddPubSoftJwtBearer(options =>

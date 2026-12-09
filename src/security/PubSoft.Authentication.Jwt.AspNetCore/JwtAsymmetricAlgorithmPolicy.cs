@@ -93,14 +93,16 @@ internal static class JwtAsymmetricAlgorithmPolicy
         return null;
     }
     private static bool HasPrivateMaterial(JsonWebKey key)
-        => key.D is not null
+        => key.K is not null
+            || key.D is not null
             || key.P is not null
             || key.Q is not null
             || key.DP is not null
             || key.DQ is not null
             || key.QI is not null
             || key.Oth is { Count: > 0 }
-            || key.Priv is not null;
+            || key.Priv is not null
+            || key.AdditionalData is { Count: > 0 };
 
 
 }

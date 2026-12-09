@@ -2,7 +2,7 @@
 purpose: security and trust-boundary analysis — enforced vs. host-owned
 audience: integrating hosts, auditors, reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-11-05
+last-reviewed: 2026-12-09
 ---
 
 # PubSoft Security and Trust-Boundary Analysis
@@ -184,7 +184,7 @@ The following items were rechecked at baseline `81a7f52`. Severity is a consumer
 
 **Severity: Medium; confidence: High, with deployment-dependent impact.** [DualJwtAuthenticationExtensions.cs](../src/security/PubSoft.Authentication.Jwt.AspNetCore/DualJwtAuthenticationExtensions.cs) sets `ValidateAudience = false` for `AuthServerJwks`. If one issuer issues tokens with different audiences for multiple APIs, this API may accept a token not intended for it.
 
-**Preconditions/impact:** The scheme is enabled, the issuer uses audience separation, and no upper layer enforces the intended audience. Issuer, signature, and lifetime are still validated; this finding does not mean arbitrary tokens can be forged. **Recommendation:** Configure and validate the expected audience, or document why AuthServer tokens share an equivalent audience boundary, and add cross-audience rejection tests. **Status:** fixed after the review baseline — `JwksOptions.Audience` was added; when set the scheme validates `aud` (and `ValidAlgorithms` is pinned to RS256). An unset audience still skips validation, so the residual exposure is an explicit host choice.
+**Preconditions/impact:** The scheme is enabled, the issuer uses audience separation, and no upper layer enforces the intended audience. Issuer, signature, and lifetime are still validated; this finding does not mean arbitrary tokens can be forged. **Recommendation:** Configure and validate the expected audience, or document why AuthServer tokens share an equivalent audience boundary, and add cross-audience rejection tests. **Status:** fixed after the review baseline — `JwksOptions.Audience` was added; when set the scheme validates `aud`. In the current alpha it is required by default and registration fails when it is omitted; the only way to skip validation is the explicit dangerous `AuthServer:AllowUnvalidatedAudience = true` opt-in. Asymmetric algorithms are pinned to an explicit allow-list (RS256 by default).
 
 ### R4: JWKS Provider Is Resolved Through a Second DI Container
 
@@ -320,7 +320,7 @@ This section extends the audit from confirmed findings (R1-R6) to a systematic i
 |---|---|
 | PubSoft.Authentication | Subject resolution trusts issuer claim mapping; account-status/role semantics host-side. |
 | PubSoft.Authentication.Jwt | Symmetric signing keys below recommended entropy; `kid` collisions across key sources (pinning covers algorithm; key-source separation remains host config). |
-| PubSoft.Authentication.Jwt.AspNetCore | Post-fix residuals: unset `AuthServer:Audience` still skips validation — now logs a startup warning naming the exposure (explicit host choice); `ForwardDefaultSelector` routes on attacker-chosen `alg` — strict validation contains it, but any future scheme added must pin its own algorithm; JWKS outage → all AuthServer tokens rejected (availability). |
+| PubSoft.Authentication.Jwt.AspNetCore | Post-fix residuals: only the explicit `AuthServer:AllowUnvalidatedAudience = true` escape hatch skips audience validation — startup diagnostics/log output name that exposure; `ForwardDefaultSelector` routes on attacker-chosen `alg` — strict validation contains it, but any future scheme added must pin its own algorithm; JWKS outage → all AuthServer tokens rejected (availability). |
 | PubSoft.Authentication.OAuthProviders | State/nonce not bound to user-agent transaction → CSRF/login-CSRF; missing PKCE; un-allowlisted redirect URIs → code exfiltration; auto account-linking on unverified provider emails → account takeover (all host flow decisions). |
 | PubSoft.Authorization | Grant/verifier implementations returning broad scopes; module/flag key typos fail closed (safe direction); wildcard-like semantics must not be introduced by host resolvers. |
 | PubSoft.Security | Timestamp skew 300 s widens replay window on clock drift; `MemoryNonceStore` registered where replicas exist; identifier-capacity exhaustion rejects *new* identifiers — **verdict: fail-closed deny retained by design**; starvation hits only newcomers while established budgets stay enforced, whereas LRU eviction would let an attacker flush every window (bound identifiers to verified sources); PBKDF2 minimum iteration vs login CPU cost. |

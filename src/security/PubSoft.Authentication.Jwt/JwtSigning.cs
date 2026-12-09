@@ -296,6 +296,8 @@ public static class JwtSigning
         ValidateKeyId(publicKey.Kid);
         if (!string.IsNullOrEmpty(publicKey.Use) && !string.Equals(publicKey.Use, "sig", StringComparison.Ordinal))
             throw new ArgumentException("Public signing JWKs must use 'sig' when use is present.", nameof(publicKey));
+        if (HasSecretOrUnknownJwkMaterial(publicKey))
+            throw new ArgumentException("Public JWKs cannot contain private, symmetric, or undefined key material.", nameof(publicKey));
 
         if (string.Equals(publicKey.Alg, SecurityAlgorithms.RsaSha256, StringComparison.Ordinal))
         {
@@ -338,6 +340,18 @@ public static class JwtSigning
 
         throw new ArgumentException("Public JWKs must use RS256, ML-DSA-44, ML-DSA-65, or ML-DSA-87.", nameof(publicKey));
     }
+
+    private static bool HasSecretOrUnknownJwkMaterial(JsonWebKey publicKey)
+        => publicKey.K is not null
+            || publicKey.D is not null
+            || publicKey.P is not null
+            || publicKey.Q is not null
+            || publicKey.DP is not null
+            || publicKey.DQ is not null
+            || publicKey.QI is not null
+            || publicKey.Oth is { Count: > 0 }
+            || publicKey.Priv is not null
+            || publicKey.AdditionalData is { Count: > 0 };
 
     private static JwtSecurityToken ReadTokenAndValidateKid(string token, string? expectedKeyId)
     {

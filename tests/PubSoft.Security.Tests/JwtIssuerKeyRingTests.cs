@@ -73,6 +73,20 @@ public sealed class JwtIssuerKeyRingTests
     }
 
     [Fact]
+    public void RingRejectsActiveKeyIdThatOnlyMatchesThroughACustomDictionaryComparer()
+    {
+        Assert.Throws<ArgumentException>(() => new ConfigJwtIssuerKeyRing(new JwtIssuerKeyRingOptions
+        {
+            ActiveKeyId = "active",
+            Keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Active"] = NewPrivateKeyPem()
+            },
+            MlDsaKeys = new Dictionary<string, JwtIssuerMlDsaKeyOptions>(StringComparer.OrdinalIgnoreCase)
+        }));
+    }
+
+    [Fact]
     public void RegistrationBindsSectionAndKeepsFirstRing()
     {
         var firstPem = NewPrivateKeyPem();
@@ -98,6 +112,29 @@ public sealed class JwtIssuerKeyRingTests
         var ring = Assert.Single(provider.GetServices<IJwtIssuerKeyRing>());
         Assert.Equal("active", ring.ActiveKey.KeyId);
         Assert.Equal(2, ring.PublishedKeys.Count);
+    }
+
+    [MlDsaFact]
+    public void RegistrationBindsMlDsaSection()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Jwt:IssuerKeys:ActiveKeyId"] = "pq-active",
+                ["Jwt:IssuerKeys:MlDsaKeys:pq-active:Algorithm"] = SecurityAlgorithms.MlDsa65,
+                ["Jwt:IssuerKeys:MlDsaKeys:pq-active:PrivateSeedBase64"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            }).Build();
+        var services = new ServiceCollection();
+
+        services.AddPubSoftJwtIssuerKeyRing(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        var ring = Assert.Single(provider.GetServices<IJwtIssuerKeyRing>());
+        Assert.Equal("pq-active", ring.ActiveKey.KeyId);
+        Assert.Equal(SecurityAlgorithms.MlDsa65, ring.ActiveKey.Algorithm);
+        var jwk = Assert.Single(JwtSigning.ExportJwks(ring.PublishedKeys).Keys);
+        Assert.Equal("AKP", jwk.Kty);
+        Assert.Equal("pq-active", jwk.Kid);
     }
 
     [Fact]

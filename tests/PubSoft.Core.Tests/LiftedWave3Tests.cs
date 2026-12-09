@@ -82,6 +82,7 @@ public sealed class LiftedWave3Tests
             {
                 ["Jwt:SecretKey"] = Base64Key("k".PadRight(40, 'x')),
                 ["AuthServer:Issuer"] = "https://id.test",
+                ["AuthServer:Audience"] = "expected-aud",
             }).Build();
         services.AddPubSoftDualJwtAuthentication(config);
         Assert.Contains(services, d => d.ServiceType == typeof(PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider));

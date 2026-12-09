@@ -12,11 +12,17 @@ public sealed class JwksOptions
     /// <summary>JWKS endpoint (derived from issuer when omitted).</summary>
     public string JwksUri { get; set; } = "";
     /// <summary>
-    /// Expected token audience for the AuthServer scheme. When set, audience is
-    /// validated; when empty it is not -- configure it whenever the issuer mints
-    /// tokens for more than one API.
+    /// Expected token audience for the AuthServer scheme. Audience validation is required
+    /// unless <see cref="AllowUnvalidatedAudience"/> is explicitly enabled.
     /// </summary>
     public string Audience { get; set; } = "";
+    /// <summary>
+    /// Permits an empty <see cref="Audience"/> and disables audience validation on the
+    /// AuthServer scheme. Default false. This is a dangerous compatibility escape hatch:
+    /// tokens the issuer mints for other APIs will also be accepted, so prefer configuring
+    /// the exact audience instead.
+    /// </summary>
+    public bool AllowUnvalidatedAudience { get; set; }
     /// <summary>
     /// Allowed asymmetric JOSE algorithms for AuthServer tokens. RS256 remains the default;
     /// ML-DSA algorithms must be opted into explicitly during migration.

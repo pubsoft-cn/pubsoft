@@ -2,7 +2,7 @@
 purpose: JWT 签名从 RSA-only 向显式 ML-DSA 迁移的运维指南。
 audience: 规划 JWT 抗量子迁移的 PubSoft 宿主运维与集成开发者。
 owner: PubSoft 维护组
-last-reviewed: 2026-12-08
+last-reviewed: 2026-12-09
 ---
 
 # JWT 抗量子迁移指南
@@ -44,7 +44,7 @@ if (!System.Security.Cryptography.MLDsa.IsSupported)
     throw new PlatformNotSupportedException("ML-DSA is unavailable on this host.");
 ```
 
-当平台不支持 ML-DSA 却创建 ML-DSA key 或显式允许 ML-DSA 验签算法时，PubSoft 会 fail-closed；不会静默降级到 RSA 或 HS256。bearer 注册还会暴露 `jwt-asymmetric-algorithms` 与 `jwt-mldsa-platform` startup diagnostics 条目，便于运维在 rollout 中核对精确白名单与正向运行时探测结果。
+当平台不支持 ML-DSA 却创建 ML-DSA key 或显式允许 ML-DSA 验签算法时，PubSoft 会 fail-closed；不会静默降级到 RSA 或 HS256。bearer 注册会暴露 `jwt-asymmetric-algorithms` 与 `jwt-mldsa-platform` startup diagnostics 条目；Dual JWT AuthServer 注册会暴露对应的 `jwt-authserver-algorithms` 与 `jwt-authserver-mldsa-platform` 条目，并在宿主显式关闭 `aud` 校验时给出 `jwt-authserver-audience` 警告。托管 `MapPubSoftJwks()` 也会在映射时输出启动日志，列出公钥数量与已发布算法，便于运维在 rollout 中确认 AKP key 是否真正暴露。
 
 ## Token 与 JWKS 尺寸规划
 
@@ -84,7 +84,7 @@ ML-DSA 签名明显大于 RSA-2048 签名。上线前必须验证代理、ingres
 
 ### 阶段 2 — 发布尚未激活的 ML-DSA 公钥
 
-issuer key ring 同时配置现有 RSA active key 与新的 ML-DSA key。所有在环 key 都发布进 JWKS；只有 `ActiveKeyId` 用于签发新 token。
+issuer key ring 同时配置现有 RSA active key 与新的 ML-DSA key。所有在环 key 都发布进 JWKS；只有 `ActiveKeyId` 用于签发新 token。`ActiveKeyId` 必须按序数语义精确匹配唯一已配置 key。
 
 ```json
 {
@@ -132,7 +132,9 @@ Dual JWT AuthServer 配置：
 }
 ```
 
-等待配置 rollout 与远端 JWKS 缓存过期后再进入下一步。token 按精确 `kid` 与精确 `alg` 路由、解析与验证；未知 key、JWK 私钥材料、跨算法误用与隐式 fallback 继续被拒绝。
+`AuthServer:Audience` 默认必填。此前遗漏该值的 Dual JWT 宿主升级后会在注册期失败，而不是继续静默接受 issuer 为其他 API 签发的 token；唯一的兼容逃生门是显式且危险的 `AuthServer:AllowUnvalidatedAudience = true`。远端 AuthServer JWKS 消费上限为 256 KiB 与 64 把唯一 key，且 key id 不得重复。
+
+等待配置 rollout 与远端 JWKS 缓存过期后再进入下一步。token 按精确 `kid` 与精确 `alg` 路由、解析与验证；未知 key、JWK 私钥/对称密钥材料、未定义 JWK 扩展成员、跨算法误用与隐式 fallback 继续被拒绝。
 
 ### 阶段 4 — 切换 issuer active key
 
@@ -154,7 +156,7 @@ Dual JWT AuthServer 配置：
 4. 切换 client signer 到 ML-DSA key material。
 5. 在 assertion 最大寿命、缓存与负缓存窗口全部过后移除旧 RSA 公钥。
 
-`ClientAssertionPublicKey` 只快照公钥 JWK 材料。RSA `d/p/q/dp/dq/qi/oth` 或 AKP `priv` 等私钥字段一律拒绝。
+`ClientAssertionPublicKey` 只快照公钥 JWK 材料。RSA `d/p/q/dp/dq/qi/oth`、AKP `priv` 或对称 `k` 等私钥/秘密字段一律拒绝；否则可能被静默忽略的未定义扩展成员也一律拒绝。
 
 ## 消费方 Public API 迁移说明
 
@@ -175,7 +177,7 @@ alpha API 已从 RSA 形状改为 crypto-agile：
 
 - 所有必须处理 ML-DSA 的 issuer/verifier 运行时 `MLDsa.IsSupported` 为 true；
 - 静态与远端 JWKS consumer 均按 `kid` 与 `alg` 精确解析唯一 key；
-- 未知 `kid`、错误算法族、错误 AKP 长度、JWK 私钥字段全部 fail-closed；
+- 未知 `kid`、错误算法族、错误 AKP 长度、JWK 私钥/对称密钥字段、未定义 JWK 扩展成员全部 fail-closed；
 - hosted JWKS 只发布公钥参数；
 - 真实 ML-DSA-65 token 能通过实际 proxy/WAF/header 路径；
 - key rollover 在旧 token 全部过期后才移除旧 key；

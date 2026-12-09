@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using Microsoft.IdentityModel.Tokens;
 using PubSoft.Authentication.Jwt;
 using Xunit;
@@ -92,6 +93,21 @@ public sealed class JwtSigningTests
         Assert.Throws<SecurityTokenException>(() => JwtSigning.ValidateAccessToken(compactToken, "issuer", "api", key));
     }
 
+    [Theory]
+    [InlineData("RSA")]
+    [InlineData("AKP")]
+    public void PublicJwkValidationRejectsSymmetricAndUnknownExtensionMaterial(string kty)
+    {
+        foreach (var member in new[] { "k", "unexpected-private" })
+        {
+            var json = JsonNode.Parse(ValidPublicJwkJson(kty))!.AsObject();
+            json[member] = "AQ";
+            var jwk = new JsonWebKey(json.ToJsonString());
+
+            Assert.Throws<ArgumentException>(() => JwtSigning.ValidatePublicJwk(jwk));
+        }
+    }
+
     [Fact]
     public void JwksExportsOnlyPublicRsaParametersAndUniqueIds()
     {
@@ -136,6 +152,19 @@ public sealed class JwtSigningTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => JwtSigning.CreateRsaKey("weak", 1024));
         Assert.Throws<ArgumentException>(() => JwtSigning.CreateRsaKey(" "));
+    }
+
+    private static string ValidPublicJwkJson(string kty)
+    {
+        if (string.Equals(kty, "AKP", StringComparison.Ordinal))
+            return "{\"kty\":\"AKP\",\"use\":\"sig\",\"kid\":\"pq-public\",\"alg\":\"ML-DSA-65\",\"pub\":\""
+                + Base64UrlEncoder.Encode(new byte[1952]) + "\"}";
+
+        using var rsa = RSA.Create(2048);
+        var parameters = rsa.ExportParameters(includePrivateParameters: false);
+        return "{\"kty\":\"RSA\",\"use\":\"sig\",\"kid\":\"rsa-public\",\"alg\":\"RS256\",\"n\":\""
+            + Base64UrlEncoder.Encode(parameters.Modulus) + "\",\"e\":\""
+            + Base64UrlEncoder.Encode(parameters.Exponent) + "\"}";
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

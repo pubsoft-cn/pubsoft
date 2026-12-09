@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Authentication.Jwt.AspNetCore
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-09
 ---
 
 # PubSoft.Authentication.Jwt.AspNetCore
@@ -44,9 +44,9 @@ app.UseAuthorization();
 
 ## Boundaries
 
-Two key-source families, mutually exclusive per scheme: **asymmetric** (static JWKS or OIDC metadata — RS256 by default, exact `kid` and algorithm matching, rejects JWK private-key params; ML-DSA AKP keys require explicit `AllowedAsymmetricAlgorithms` opt-in) and **symmetric** (`SymmetricKey` — HS256 only, min 256-bit, optional `SymmetricKeyId` enforcement for shared-secret issuers). No algorithm fallback in either mode. The adapter only validates tokens — subject resolution, tenant interpretation, and permission checks are separate host layers. Full reference: [PubSoft.Authentication.Jwt](../../security/PubSoft.Authentication.Jwt/README.md).
+Two key-source families, mutually exclusive per scheme: **asymmetric** (static JWKS or OIDC metadata — RS256 by default, exact `kid` and algorithm matching, rejects JWK private/symmetric-key params and undefined extension members; ML-DSA AKP keys require explicit `AllowedAsymmetricAlgorithms` opt-in) and **symmetric** (`SymmetricKey` — HS256 only, min 256-bit, optional `SymmetricKeyId` enforcement for shared-secret issuers). No algorithm fallback in either mode. The adapter only validates tokens — subject resolution, tenant interpretation, and permission checks are separate host layers. Full reference: [PubSoft.Authentication.Jwt](../../security/PubSoft.Authentication.Jwt/README.md).
 
-Registration also contributes startup diagnostics: `jwt-asymmetric-algorithms` records the exact asymmetric allow-list, and `jwt-mldsa-platform` reports the runtime `MLDsa.IsSupported` probe whenever ML-DSA is enabled. The platform entry is positive evidence for rollout/rollback validation; unsupported ML-DSA configuration still fails closed at registration.
+Registration also contributes startup diagnostics: `jwt-asymmetric-algorithms` records the exact asymmetric allow-list, and `jwt-mldsa-platform` reports the runtime `MLDsa.IsSupported` probe whenever ML-DSA is enabled. Dual AuthServer registration contributes the corresponding `jwt-authserver-algorithms` and `jwt-authserver-mldsa-platform` entries; `jwt-authserver-audience` warns only when the host has explicitly chosen `AllowUnvalidatedAudience`. The platform entries are positive evidence for rollout/rollback validation; unsupported ML-DSA configuration still fails closed at registration.
 
 ## Dual JWT (local HS256 + remote AuthServer JWKS)
 
@@ -55,12 +55,13 @@ Registration also contributes startup diagnostics: `jwt-asymmetric-algorithms` r
 | Section | Keys | Behavior |
 |---|---|---|
 | `Jwt:` | `Issuer`, `Audience`, `SecretKey` | local HS256 bearer — issuer/audience/lifetime/key validated, algorithm pinned to HS256 |
-| `AuthServer:` | `Issuer`, `JwksUri`, `Audience`, `CacheMinutes`, `AllowInsecureJwksUri`, `AllowedAlgorithms` | remote-JWKS `AuthServerJwks` scheme — RS256 by default; ML-DSA algorithms only when explicitly listed |
+| `AuthServer:` | `Issuer`, `JwksUri`, `Audience`, `AllowUnvalidatedAudience`, `CacheMinutes`, `AllowInsecureJwksUri`, `AllowedAlgorithms` | remote-JWKS `AuthServerJwks` scheme — RS256 by default; ML-DSA algorithms only when explicitly listed |
 
-- `JwksUri` must be an absolute https URI; loopback hosts are permitted for development, other plaintext endpoints require `AllowInsecureJwksUri = true`. `CacheMinutes` must be positive. Both are validated at registration and fail startup.
+- `JwksUri` must be an absolute https URI without user info or a fragment; loopback hosts are permitted for development, other plaintext endpoints require `AllowInsecureJwksUri = true`. Query strings are preserved when a complete `.json` endpoint is configured or when `.well-known/jwks.json` is derived from a base URI. `CacheMinutes` must be positive. Both are validated at registration and fail startup.
+- Remote AuthServer JWKS responses are capped at 256 KiB and 64 keys before per-key validation; duplicate key ids fail closed. Caller cancellation is propagated rather than converted into a JWKS miss, and fetch-failure logs redact query/user-info/fragment material.
 - Token routing uses the signed JWT header `alg`: configured asymmetric AuthServer algorithms go to the remote-JWKS scheme; everything else remains on the local symmetric scheme. HS256 is never used as an asymmetric fallback.
 - Resolved keys live only for the JWKS set's `CacheMinutes` TTL — once the cached set expires and a `kid` is absent from JWKS, tokens signed by it are rejected. An empty JWKS response is cached for the TTL too, so removal responses hold and empty sets are not refetched per token.
-- `Audience` is optional on `AuthServer:` — when set, the scheme validates `aud`; when empty it is skipped. Configure it whenever the issuer mints tokens for more than one API.
+- `Audience` is required on `AuthServer:` and the scheme validates it exactly. The only escape hatch is the explicit dangerous opt-in `AuthServer:AllowUnvalidatedAudience = true`, which disables `aud` validation and also accepts tokens the issuer minted for other APIs.
 - `JwksKeyProvider` resolves through the host container when `JwtBearerOptions` are created. It keeps `IHttpClientFactory` rather than a singleton-captured `HttpClient` and creates the named `JwksKeyProvider` client only on cache misses, so DNS/handler rotation follows the factory lifetime.
 
 ## Hosted JWKS Endpoint
@@ -73,7 +74,7 @@ var app = builder.Build();
 app.MapPubSoftJwks(); // serves GET /.well-known/jwks.json
 ```
 
-The document is serialized once at map time — rollover takes effect on redeploy of the ring configuration. Mapping without a registered `IJwtIssuerKeyRing` throws at startup. The endpoint is anonymous by design and never emits private JWK parameters. `cacheMaxAgeSeconds` (default 60, range 0–86400) sets the response `Cache-Control` max-age; keep it short enough that consumers pick up rotated keys promptly.
+The document is serialized once at map time — rollover takes effect on redeploy of the ring configuration. Mapping without a registered `IJwtIssuerKeyRing` throws at startup. Mapping also writes a startup log with the public key count and distinct published algorithms, making AKP rollout visible without exposing key material. The endpoint is anonymous by design and never emits private JWK parameters. `cacheMaxAgeSeconds` (default 60, range 0–86400) sets the response `Cache-Control` max-age; keep it short enough that consumers pick up rotated keys promptly.
 
 ## Public API surface
 
@@ -95,7 +96,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`AllowedAlgorithms`, `AllowedAsymmetricAlgorithms`, `AllowInsecureJwksUri`, `Audience`, `BackchannelTimeout`, `CacheMinutes`, `CheckDenylist`, `ClientIdClaimType`, `ClockSkew`, `Issuer`, `JwksJson`, `JwksUri`, `MetadataAddress`, `NameClaimType`, `RequireHttpsMetadata`, `RoleClaimType`, `SecretKey`, `SymmetricKey`, `SymmetricKeyId`
+`AllowedAlgorithms`, `AllowedAsymmetricAlgorithms`, `AllowInsecureJwksUri`, `AllowUnvalidatedAudience`, `Audience`, `BackchannelTimeout`, `CacheMinutes`, `CheckDenylist`, `ClientIdClaimType`, `ClockSkew`, `Issuer`, `JwksJson`, `JwksUri`, `MetadataAddress`, `NameClaimType`, `RequireHttpsMetadata`, `RoleClaimType`, `SecretKey`, `SymmetricKey`, `SymmetricKeyId`
 
 <!-- pubsoft:api-surface:end -->
 
