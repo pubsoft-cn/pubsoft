@@ -12,12 +12,16 @@ PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SecretKey.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SecretKey.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksEndpointRouteBuilderExtensions
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider
-PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.JwksKeyProvider(Microsoft.Extensions.Options.IOptions<PubSoft.Authentication.Jwt.AspNetCore.JwksOptions!>! options, Microsoft.Extensions.Caching.Memory.IMemoryCache! cache, Microsoft.Extensions.Logging.ILogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider!>! logger, System.Net.Http.HttpClient! httpClient) -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.JwksKeyProvider(Microsoft.Extensions.Options.IOptions<PubSoft.Authentication.Jwt.AspNetCore.JwksOptions!>! options, Microsoft.Extensions.Caching.Memory.IMemoryCache! cache, Microsoft.Extensions.Logging.ILogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider!>! logger, System.Net.Http.IHttpClientFactory! httpClientFactory) -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.ResolveSigningKeyAsync(string! keyId, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.IdentityModel.Tokens.SecurityKey?>!
+PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.ResolveSigningKeyAsync(string! keyId, string? algorithm, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.IdentityModel.Tokens.SecurityKey?>!
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowInsecureJwksUri.get -> bool
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowInsecureJwksUri.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowUnvalidatedAudience.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowUnvalidatedAudience.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowedAlgorithms.get -> string![]!
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowedAlgorithms.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Audience.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Audience.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CacheMinutes.get -> int
@@ -32,6 +36,8 @@ PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics.Collect() -> System.Collections.Generic.IEnumerable<PubSoft.Monitoring.StartupDiagnosticsEntry>!
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics.JwtPostureStartupDiagnostics(PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions! options) -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.AllowedAsymmetricAlgorithms.get -> string![]!
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.AllowedAsymmetricAlgorithms.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.Audience.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.Audience.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.BackchannelTimeout.get -> System.TimeSpan

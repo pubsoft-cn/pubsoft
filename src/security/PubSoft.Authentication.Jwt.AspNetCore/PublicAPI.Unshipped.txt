@@ -1,9 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.JwksKeyProvider(Microsoft.Extensions.Options.IOptions<PubSoft.Authentication.Jwt.AspNetCore.JwksOptions!>! options, Microsoft.Extensions.Caching.Memory.IMemoryCache! cache, Microsoft.Extensions.Logging.ILogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider!>! logger, System.Net.Http.HttpClient! httpClient) -> void
-PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.ResolveSigningKeyAsync(string! keyId, string? algorithm, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.IdentityModel.Tokens.SecurityKey?>!
-PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowUnvalidatedAudience.get -> bool
-PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowUnvalidatedAudience.set -> void
-PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowedAlgorithms.get -> string![]!
-PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.AllowedAlgorithms.set -> void
-PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.AllowedAsymmetricAlgorithms.get -> string![]!
-PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.AllowedAsymmetricAlgorithms.set -> void
