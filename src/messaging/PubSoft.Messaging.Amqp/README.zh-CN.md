@@ -96,6 +96,10 @@ channel 或连接断开时，未 ack 的投递会由 broker requeue 并重新投
 是恢复的正常结果，`InboxReceipt` 去重仍然必需。恢复只是传输层自愈，不构成
 投递保障：broker 可用性规划、死信拓扑与负载校验仍是宿主职责。
 
+opt-in 的 `scripts/verify-amqp-chaos.sh` harness 会启动独立的 RabbitMQ 容器，
+在发布/消费流量进行中将其 kill，再重启并验证 automatic recovery 能恢复发布端拓扑
+与消费者订阅。它会变更 Docker 容器状态，因此有意不并入常规 pre-push 门禁。
+
 ## 投递保障与边界
 
 | 保障 | 机制 |

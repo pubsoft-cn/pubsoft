@@ -109,6 +109,11 @@ dedup remains required. Recovery is transport healing, not a delivery guarantee:
 broker availability planning, dead-letter topology, and payload validation remain
 host responsibilities.
 
+The opt-in `scripts/verify-amqp-chaos.sh` harness starts an isolated RabbitMQ container,
+kills it while publish/consume traffic is active, restarts it, and verifies that automatic
+recovery heals publisher topology and the consumer subscription. It is intentionally separate
+from the normal pre-push gate because it mutates Docker container state.
+
 ## Delivery guarantees and residuals
 
 | Guarantee | Mechanism |
