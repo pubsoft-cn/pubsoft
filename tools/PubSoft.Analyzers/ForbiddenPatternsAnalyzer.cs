@@ -66,13 +66,13 @@ public sealed class ForbiddenPatternsAnalyzer : DiagnosticAnalyzer
         Regex? strict, Regex? lenient)
     {
         if (text is null) return;
-        var patterns = Merge(strict, lenient);
-        if (patterns is null) return;
+        var applicableLenient = IsUnderTests(path) ? null : lenient;
+        if (strict is null && applicableLenient is null) return;
         foreach (var line in text.Lines)
         {
             var s = line.ToString();
-            var match = patterns.Match(s);
-            if (match.Success && !Exemption.IsExempt(s, DiagnosticId))
+            var match = strict?.IsMatch(s) == true || applicableLenient?.IsMatch(s) == true;
+            if (match && !Exemption.IsExempt(s, DiagnosticId))
             {
                 report(Diagnostic.Create(
                     Rule,
@@ -82,8 +82,7 @@ public sealed class ForbiddenPatternsAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static Regex? Merge(Regex? strict, Regex? lenient)
-        => strict is null ? lenient
-            : lenient is null ? strict
-            : new Regex(strict.ToString() + "|" + lenient.ToString(), RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static bool IsUnderTests(string path)
+        => path.Replace('\\', '/').Split('/')
+            .Any(segment => string.Equals(segment, "tests", StringComparison.OrdinalIgnoreCase));
 }

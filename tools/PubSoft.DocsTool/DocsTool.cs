@@ -57,7 +57,11 @@ internal static class DocsTool
             {
                 Assembly asm;
                 try { asm = Assembly.LoadFrom(dll); }
-                catch { continue; }
+                catch (Exception ex) when (ex is BadImageFormatException or FileLoadException or FileNotFoundException)
+                {
+                    Console.Error.WriteLine($"warning: unable to load {dll}: {ex.Message}");
+                    continue;
+                }
                 foreach (var t in SafeTypes(asm))
                 {
                     types.Add(t.Name.Split('`')[0]);

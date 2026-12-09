@@ -1,7 +1,6 @@
 // Member-level API coverage: reflection over built src DLLs (public surface)
 // x Roslyn semantic analysis of test sources (referenced members).
 using System.Reflection;
-using System.Reflection.PortableExecutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -28,17 +27,29 @@ foreach (var dll in dlls)
 {
     Assembly asm;
     try { asm = mlc.LoadFromAssemblyPath(Path.GetFullPath(dll)); }
-    catch { continue; }
+    catch (Exception ex) when (ex is BadImageFormatException or FileLoadException or FileNotFoundException)
+    {
+        Console.Error.WriteLine($"warning: unable to load {dll}: {ex.Message}");
+        continue;
+    }
     var members = new List<string>();
     Type[] exported;
     try { exported = asm.GetExportedTypes(); }
-    catch { continue; }
+    catch (ReflectionTypeLoadException ex)
+    {
+        Console.Error.WriteLine($"warning: partially loading exported types from {dll}: {ex.Message}");
+        exported = ex.Types.OfType<Type>().Where(t => t.IsVisible).ToArray();
+    }
     foreach (var t in exported)
     {
         if (t.FullName is null) continue;
         members.Add($"T:{t.Name}");
         var ifaces = new List<string>();
-        try { foreach (var i in t.GetInterfaces()) ifaces.Add(i.Name); } catch { }
+        try { foreach (var i in t.GetInterfaces()) ifaces.Add(i.Name); }
+        catch (Exception ex) when (ex is TypeLoadException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"warning: unable to inspect interfaces on {t.FullName}: {ex.Message}");
+        }
         if (t.IsInterface) continue; // interface members have no implementation — coverage accrues on concrete impls
         typeFull[$"T:{t.Name}"] = t.FullName!;
         genericConstrained[$"{t.FullName}"] = t.IsGenericType && HasConstraints(t);
@@ -66,7 +77,11 @@ static bool HasRequiredMembers(Type t)
         return t.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Any(m => m.CustomAttributes.Any(a => a.AttributeType.Name == "RequiredMemberAttribute"));
     }
-    catch { return true; }
+    catch (Exception ex) when (ex is TypeLoadException or FileNotFoundException)
+    {
+        Console.Error.WriteLine($"warning: unable to inspect required members on {t.FullName}: {ex.Message}");
+        return true;
+    }
 }
 
 static bool HasConstraints(Type t)
@@ -77,7 +92,11 @@ static bool HasConstraints(Type t)
             a.GetGenericParameterConstraints().Length > 0
             || (a.GenericParameterAttributes & GenericParameterAttributes.SpecialConstraintMask) != 0);
     }
-    catch { return true; } // undecodable → don't emit
+    catch (Exception ex) when (ex is TypeLoadException or FileNotFoundException)
+    {
+        Console.Error.WriteLine($"warning: unable to inspect generic constraints on {t.FullName}: {ex.Message}");
+        return true;
+    }
 }
 
 // ── 2. Roslyn: parse test sources, resolve referenced symbols ──
