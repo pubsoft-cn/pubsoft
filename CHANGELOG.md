@@ -3,6 +3,29 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [0.1.0-alpha.28] — 2026-12-09
+
+### Breaking
+- **JWT issuer/key APIs are crypto-agile rather than RSA-shaped.** Issuer ring entries now use `IJwtPublicSigningKeyMaterial`; `JwtSigning` issue/validate/JWKS export overloads and `ClientAssertion.Sign` use algorithm-neutral interfaces; `ClientAssertionPublicKey` is an immutable public-JWK snapshot rather than an `RSAParameters` record. Consumers using documented DI/high-level flows generally only recompile; direct RSA-shaped construction must migrate to the interfaces. The compatibility suppressions record the intentional alpha API breaks.
+- **Dual AuthServer audience validation is required by default.** `AuthServer:Audience` must be configured exactly; registrations that previously omitted it now fail instead of accepting tokens issued for other APIs. The only compatibility escape hatch is the explicit dangerous `AuthServer:AllowUnvalidatedAudience = true` opt-in.
+
+### Added
+- **ML-DSA-44/65/87 JWT issuance, validation, key rotation, and AKP JWKS export.** Keys resolve by exact `kid` + `alg`; malformed AKP keys, cross-algorithm confusion, private/symmetric JWK material, undefined JWK extension members, and unsupported platforms fail closed. Linux ML-DSA support requires OpenSSL 3.5+ and must be probed at runtime rather than inferred from the target framework.
+- **Configuration-bound issuer key rings support mixed RSA/ML-DSA rotation.** `AddPubSoftJwtIssuerKeyRing` binds both `Keys` and `MlDsaKeys` sections and validates the complete ring fail-closed at registration.
+- **Explicit asymmetric algorithm policy and startup posture.** Bearer and Dual AuthServer JWKS lanes remain RS256-only by default and accept ML-DSA only through explicit allow-lists. Startup diagnostics expose the exact allow-lists plus the runtime `MLDsa.IsSupported` probe; hosted `MapPubSoftJwks()` logs the public key count and published algorithms at map time.
+- **JWT post-quantum migration guide** (`docs/jwt-pqc-migration.md` / `.zh-CN.md`) covering the staged RS256-only → mixed RS256+ML-DSA-65 → ML-DSA-only rollout, issuer/consumer ordering, token/header size validation, platform support probing, and ML-DSA retirement order.
+
+### Security
+- **Public JWK validation is strict across static, remote, and client-assertion consumers.** RSA/AKP keys reject private members, symmetric `k`, and undefined extension members instead of silently ignoring them.
+- **Remote AuthServer JWKS retrieval is bounded and hardened.** Responses are capped at 256 KiB and 64 unique keys, duplicate key ids fail closed, caller cancellation is propagated, user info/fragments are rejected, and fetch-failure logs redact query/user-info/fragment material.
+- **Issuer ring active-key resolution is ordinal and fail-closed.** `ActiveKeyId` must exactly match one configured key; custom dictionary comparers can no longer produce a null active key or a different key-id spelling.
+- **Machine-token per-credential signing-key overrides are zeroized after signing.** Temporary key material imported for a credential-specific override is disposed immediately after token creation rather than leaving cloned key bytes for garbage collection.
+
+### Changed
+- **Remote OIDC RSA compatibility remains explicit but tolerant of omitted optional `alg` metadata.** The consumer derives RS256 from the RSA key type as before; new publishers should still emit explicit `alg`. Static JWKS remains strict.
+- **Dependency floor updates.** Microsoft.IdentityModel.Tokens/System.IdentityModel.Tokens.Jwt are 8.25.0; StackExchange.Redis is 3.5.0. Consumers with custom Redis interface decorators or hand-written fakes should review the upstream 3.5.0 interface additions before upgrading test doubles.
+- **Release engineering hardening.** Public API ledger rotation now applies `*REMOVED*` entries as removals instead of copying them into shipped ledgers, RS0024/RS0050 are compile-time errors in local and CI builds, source-generated `EdgeEnvelopeJsonContext` members are declared in the shipped public API ledger, and the post-release NuGet indexing probe has bounded curl timeouts.
+
 ## [0.1.0-alpha.27] — 2026-12-03
 
 ### Breaking

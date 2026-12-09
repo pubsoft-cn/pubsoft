@@ -3,6 +3,29 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [0.1.0-alpha.28] — 2026-12-09
+
+### 破坏性变更
+- **JWT issuer/key API 从 RSA 形状改为 crypto-agile。** issuer ring 项现在使用 `IJwtPublicSigningKeyMaterial`；`JwtSigning` 签发/验证/JWKS 导出重载与 `ClientAssertion.Sign` 使用算法中立接口；`ClientAssertionPublicKey` 从 `RSAParameters` record 改为不可变 public-JWK 快照。使用文档化 DI/高层流程的消费方通常只需重编译；直接构造 RSA 形状对象的消费方须迁移到接口。compatibility suppressions 已记录这些 alpha 期有意破坏。
+- **Dual AuthServer 默认强制 audience 校验。** 必须精确配置 `AuthServer:Audience`；此前省略该值的注册现在会失败，而不是继续接受 issuer 为其他 API 签发的 token。唯一兼容逃生门是显式且危险的 `AuthServer:AllowUnvalidatedAudience = true`。
+
+### 新增
+- **ML-DSA-44/65/87 JWT 签发、验证、密钥轮换与 AKP JWKS 导出。** key 按精确 `kid` + `alg` 解析；畸形 AKP key、跨算法混淆、JWK 私钥/对称密钥材料、未定义 JWK 扩展成员与不支持平台全部 fail-closed。Linux 的 ML-DSA 支持要求 OpenSSL 3.5+，必须在运行时探测，不能仅凭 target framework 推断。
+- **配置绑定的 issuer key ring 支持 RSA/ML-DSA 混合轮换。** `AddPubSoftJwtIssuerKeyRing` 同时绑定 `Keys` 与 `MlDsaKeys` 节，并在注册时对整个 ring fail-closed 校验。
+- **显式非对称算法策略与启动姿态。** bearer 与 Dual AuthServer JWKS lane 默认仍是 RS256-only，只有显式 allow-list 才接受 ML-DSA。startup diagnostics 暴露精确白名单与运行时 `MLDsa.IsSupported` 探测结果；托管 `MapPubSoftJwks()` 会在映射时输出公钥数量与已发布算法。
+- **JWT 抗量子迁移指南**（`docs/jwt-pqc-migration.md` / `.zh-CN.md`），覆盖 RS256-only → RS256+ML-DSA-65 混合 → ML-DSA-only 的分阶段 rollout、issuer/consumer 顺序、token/header 尺寸验证、平台支持探测与 ML-DSA 退役顺序。
+
+### 安全
+- **static、remote 与 client-assertion 消费路径的 public JWK 校验均为严格形状。** RSA/AKP key 会拒绝私钥成员、对称 `k` 与未定义扩展成员，不再静默忽略。
+- **远端 AuthServer JWKS 拉取已加上限并加固。** 响应上限 256 KiB 与 64 把唯一 key，重复 key id fail-closed，调用方取消正常传播，拒绝 user info/fragment，抓取失败日志脱敏 query/user-info/fragment。
+- **issuer ring active-key 解析改为序数语义并 fail-closed。** `ActiveKeyId` 必须精确匹配唯一已配置 key；自定义 dictionary comparer 不再可能让 active key 变成 null 或匹配到不同拼写。
+- **machine token 的 per-credential signing-key override 会在签发后清零。** 针对单个 credential 临时导入的密钥材料现在在 token 创建后立即 dispose，不再把克隆的 key bytes 留给 GC 非确定性清理。
+
+### 变更
+- **远程 OIDC RSA 兼容行为保留：可容忍省略可选 `alg` metadata。** 消费端沿用旧行为根据 RSA key 类型推导 RS256；新发布端仍应显式输出 `alg`。静态 JWKS 保持严格。
+- **依赖下限更新。** Microsoft.IdentityModel.Tokens/System.IdentityModel.Tokens.Jwt 为 8.25.0；StackExchange.Redis 为 3.5.0。消费方若有自定义 Redis interface decorator 或手写 fake，升级测试替身前应审查上游 3.5.0 的接口新增成员。
+- **发布工程加固。** Public API ledger rotation 现在按删除语义处理 `*REMOVED*` 条目，而不是复制进 shipped ledger；RS0024/RS0050 在本地与 CI build 中作为编译错误强制；source-generated `EdgeEnvelopeJsonContext` 成员已声明进 shipped public API ledger；post-release NuGet indexing probe 的 curl 有明确超时上限。
+
 ## [0.1.0-alpha.27] — 2026-12-03
 
 ### 破坏性变更

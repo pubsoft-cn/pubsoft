@@ -2,7 +2,7 @@
 purpose: Per-version upgrade friction notes for downstream consumers.
 audience: PubSoft consumers upgrading between versions.
 owner: PubSoft maintainers
-last-reviewed: 2026-12-08
+last-reviewed: 2026-12-09
 ---
 
 # Upgrade Notes
@@ -18,13 +18,17 @@ Consumers on `dev.*` need the internal feed in `packageSources` **and** a `packa
 
 Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet restore --no-cache` before debugging anything else.
 
-## post-alpha.27 (unreleased)
+## 0.1.0-alpha.28
 
 - **Breaking: JWT issuer/key APIs are crypto-agile rather than RSA-shaped.** Issuer ring entries now use `IJwtPublicSigningKeyMaterial`; `JwtSigning` issue/validate/JWKS export overloads and `ClientAssertion.Sign` use the algorithm-neutral interfaces; `ClientAssertionPublicKey` is an immutable public-JWK snapshot rather than an `RSAParameters` record. Consumers using the documented DI/high-level flows generally only recompile; direct RSA-shaped construction must migrate to the interfaces. The exact compatibility suppressions are intentional alpha API breaks.
-- **Behavioral: bearer/Dual asymmetric algorithms remain RS256-only by default.** ML-DSA-44/65/87 must be explicitly added to `AllowedAsymmetricAlgorithms`/`AllowedAlgorithms`. Keys are resolved by exact `kid` + `alg`; cross-algorithm reuse, private JWK material, malformed AKP keys, and implicit fallback fail closed.
+- **Behavioral: bearer/Dual asymmetric algorithms remain RS256-only by default.** ML-DSA-44/65/87 must be explicitly added to `AllowedAsymmetricAlgorithms`/`AllowedAlgorithms`. Keys are resolved by exact `kid` + `alg`; cross-algorithm reuse, private/symmetric JWK material, undefined JWK extension members, malformed AKP keys, and implicit fallback fail closed.
+- **Breaking behavior: Dual AuthServer audience validation is required by default.** `AuthServer:Audience` must be configured exactly; registrations that previously omitted it now fail instead of accepting tokens issued for other APIs. The only compatibility escape hatch is the explicit dangerous `AuthServer:AllowUnvalidatedAudience = true` opt-in.
+- **Security behavior: remote AuthServer JWKS retrieval is bounded and hardened.** Responses are capped at 256 KiB and 64 unique keys, duplicate key ids fail closed, caller cancellation is propagated, user info/fragments are rejected, and fetch-failure logs redact query/user-info/fragment material.
+- **Behavioral: issuer ring `ActiveKeyId` uses ordinal exact matching.** Directly constructed key-ring dictionaries with non-ordinal comparers can no longer make the active key resolve to null or match a different key id spelling.
 - **Additive: ML-DSA issuance, validation, and AKP JWKS are available on capable runtimes.** Linux requires OpenSSL 3.5+; do not infer support from the target framework. Follow the staged rollout, token-size validation, and retirement order in [JWT Post-Quantum Migration](jwt-pqc-migration.md) before enabling it.
 - **Behavioral/compatibility: remote OIDC JWKS still accepts RSA keys with omitted optional `alg` metadata.** The consumer derives RS256 from the RSA key type as before; new publishers should still emit explicit `alg`. Static JWKS remains strict.
-- **Additive:** bearer startup diagnostics now expose the exact asymmetric allow-list and, when ML-DSA is enabled, the runtime `MLDsa.IsSupported` probe as `jwt-asymmetric-algorithms`/`jwt-mldsa-platform` entries.
+- **Additive:** bearer startup diagnostics now expose the exact asymmetric allow-list and, when ML-DSA is enabled, the runtime `MLDsa.IsSupported` probe as `jwt-asymmetric-algorithms`/`jwt-mldsa-platform` entries. Dual AuthServer registration exposes the corresponding `jwt-authserver-*` entries, and hosted `MapPubSoftJwks()` logs the public key count and published algorithms at map time.
+- **Dependency compatibility: StackExchange.Redis is 3.5.0.** PubSoft itself does not implement the Redis interfaces or use the changed Sentinel/pub-sub/transaction paths, and its Redis integration suite passes. Consumers with their own `IConnectionMultiplexer`/`IDatabase*`/`IServer` decorators or hand-written fakes must add the new interface members; `HashSlot("key")` can also become ambiguous on C# 12 or earlier. See the upstream 3.5.0 upgrade notes before upgrading consumer test doubles.
 
 ## 0.1.0-alpha.27
 
