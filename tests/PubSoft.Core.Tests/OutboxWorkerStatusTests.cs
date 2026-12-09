@@ -103,7 +103,7 @@ public sealed class OutboxWorkerStatusTests
             do
             {
                 snapshot = tracker.Snapshot();
-                if (snapshot.TotalDelivered >= 1)
+                if (snapshot.TotalDelivered >= 1 && snapshot.LastPollCompletedUtc is not null)
                     break;
                 await Task.Delay(10, TestContext.Current.CancellationToken);
             }

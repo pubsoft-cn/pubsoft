@@ -59,7 +59,7 @@ public sealed class EdgeSessionTests
     {
         var store = new InMemoryEdgeSessionStore();
         var manager = new EdgeSessionManager(store, TimeSpan.FromHours(1));
-        var key = await manager.CreateAsync("c", "a", "t", expiry: TimeSpan.FromMilliseconds(50), ct: TestContext.Current.CancellationToken);
+        var key = await manager.CreateAsync("c", "a", "t", expiry: TimeSpan.FromMinutes(10), ct: TestContext.Current.CancellationToken);
         var before = (await store.GetAsync(key, TestContext.Current.CancellationToken))!.ExpiresAt;
         await manager.ValidateAsync(key, ct: TestContext.Current.CancellationToken);
         var after = (await store.GetAsync(key, TestContext.Current.CancellationToken))!.ExpiresAt;
