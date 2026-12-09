@@ -44,6 +44,6 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <!-- CS9057 = analyzer assembly skipped for compiler-version mismatch:
          never let the repo analyzers go silently unloaded. -->
-    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904;CS9057</WarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904;CS9057;RS0024;RS0050</WarningsAsErrors>
   </PropertyGroup>
 </Project>

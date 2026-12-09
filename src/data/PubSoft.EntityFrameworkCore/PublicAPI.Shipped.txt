@@ -1,5 +1,4 @@
 #nullable enable
-*REMOVED*PubSoft.EntityFrameworkCore.Auditing.EfCoreAuditSnapshotSink<TDbContext>.EfCoreAuditSnapshotSink(TDbContext! dbContext, PubSoft.Core.IIdGenerator! idGenerator) -> void
 PubSoft.EntityFrameworkCore.AuditChangeCaptureHook
 PubSoft.EntityFrameworkCore.AuditChangeCaptureHook.AuditChangeCaptureHook(PubSoft.Auditing.IAuditChangeCollector! collector, PubSoft.Auditing.AuditChangeCollectorOptions? options = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.EntityFrameworkCore.AuditChangeCaptureHook.BeforeSaveChanges(Microsoft.EntityFrameworkCore.DbContext! context) -> void

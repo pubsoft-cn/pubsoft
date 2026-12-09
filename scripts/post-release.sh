@@ -18,7 +18,7 @@ for i in $(seq 1 90); do
   pending=0
   for id in "${package_ids[@]}"; do
     low=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')
-    curl -sf "https://api.nuget.org/v3-flatcontainer/$low/$version/$low.$version.nupkg" -o /dev/null || pending=$((pending+1))
+    curl -sf --connect-timeout 5 --max-time 15 "https://api.nuget.org/v3-flatcontainer/$low/$version/$low.$version.nupkg" -o /dev/null || pending=$((pending+1))
   done
   if [ "$pending" -eq 0 ]; then
     echo "all indexed after ~$((i*10))s"; break

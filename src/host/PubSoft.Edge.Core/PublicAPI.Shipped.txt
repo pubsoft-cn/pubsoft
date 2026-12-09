@@ -5,6 +5,18 @@ PubSoft.Edge.EdgeAuthScheme.Md5 = 3 -> PubSoft.Edge.EdgeAuthScheme
 PubSoft.Edge.EdgeAuthScheme.None = 2 -> PubSoft.Edge.EdgeAuthScheme
 PubSoft.Edge.EdgeAuthScheme.Session = 1 -> PubSoft.Edge.EdgeAuthScheme
 PubSoft.Edge.EdgeEnvelopeJsonContext
+~PubSoft.Edge.EdgeEnvelopeJsonContext.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+static PubSoft.Edge.EdgeEnvelopeJsonContext.Default.get -> PubSoft.Edge.EdgeEnvelopeJsonContext!
+~PubSoft.Edge.EdgeEnvelopeJsonContext.EdgeAuthScheme.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<PubSoft.Edge.EdgeAuthScheme>
+PubSoft.Edge.EdgeEnvelopeJsonContext.EdgeEnvelopeJsonContext() -> void
+PubSoft.Edge.EdgeEnvelopeJsonContext.EdgeEnvelopeJsonContext(System.Text.Json.JsonSerializerOptions! options) -> void
+~PubSoft.Edge.EdgeEnvelopeJsonContext.EdgeRpcRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<PubSoft.Edge.EdgeRpcRequest>
+~PubSoft.Edge.EdgeEnvelopeJsonContext.EdgeRpcResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<PubSoft.Edge.EdgeRpcResponse>
+override PubSoft.Edge.EdgeEnvelopeJsonContext.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+~PubSoft.Edge.EdgeEnvelopeJsonContext.Int64.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<long>
+~PubSoft.Edge.EdgeEnvelopeJsonContext.JsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement>
+~PubSoft.Edge.EdgeEnvelopeJsonContext.NullableJsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement?>
+~PubSoft.Edge.EdgeEnvelopeJsonContext.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
 PubSoft.Edge.EdgeError
 PubSoft.Edge.EdgeErrorCodes
 PubSoft.Edge.EdgeJsonOptions
