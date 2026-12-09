@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -89,6 +90,40 @@ public sealed class PipelineAutoMountTests
 
         response.EnsureSuccessStatusCode();
         Assert.Equal(1, sink.Writes);
+    }
+
+
+    [Fact]
+    public async Task AddPubSoftAudit_HeadAutoMount_CapturesLateClientIpAndActor()
+    {
+        var sink = new CountingAuditSink();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddPubSoftAudit(options =>
+        {
+            options.CaptureClientIp = true;
+            options.CaptureActor = true;
+        });
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditScope, CountingAuditScope>();
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditSnapshotSink>(_ => sink);
+        builder.Services.AddScoped<PubSoft.Auditing.IAuditActorAccessor, ItemAuditActorAccessor>();
+        await using var app = builder.Build();
+        app.Use((context, next) =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.42");
+            context.Items["actor"] = new PubSoft.Auditing.AuditActorContext("subject-42", "late-user");
+            return next(context);
+        });
+        app.MapGet("/", () => "ok");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var response = await app.GetTestClient().GetAsync("/", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, sink.Writes);
+        Assert.Equal("198.51.100.42", sink.LastSnapshot?.Request.ClientIp);
+        Assert.Equal("subject-42", sink.LastSnapshot?.Request.Actor?.SubjectId);
     }
 
     [Fact]
@@ -200,7 +235,7 @@ public sealed class PipelineAutoMountTests
         public void MarkFailure(string? failureCode = null) { }
         public PubSoft.Auditing.AuditRequestSnapshot? Finalize(bool success, int statusCode)
             => new(
-                new PubSoft.Auditing.AuditRequestContext(DateTimeOffset.UtcNow, "GET", "/"),
+                LastRequest ?? new PubSoft.Auditing.AuditRequestContext(DateTimeOffset.UtcNow, "GET", "/"),
                 new PubSoft.Auditing.AuditBusinessContext(),
                 success,
                 statusCode,
@@ -209,12 +244,21 @@ public sealed class PipelineAutoMountTests
                 []);
     }
 
+    private sealed class ItemAuditActorAccessor(Microsoft.AspNetCore.Http.IHttpContextAccessor httpContextAccessor)
+        : PubSoft.Auditing.IAuditActorAccessor
+    {
+        public PubSoft.Auditing.AuditActorContext? GetCurrentActor()
+            => httpContextAccessor.HttpContext?.Items["actor"] as PubSoft.Auditing.AuditActorContext;
+    }
+
     private sealed class CountingAuditSink : PubSoft.Auditing.IAuditSnapshotSink
     {
         public int Writes;
+        public PubSoft.Auditing.AuditRequestSnapshot? LastSnapshot;
         public ValueTask WriteAsync(PubSoft.Auditing.AuditRequestSnapshot snapshot, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref Writes);
+            LastSnapshot = snapshot;
             return ValueTask.CompletedTask;
         }
     }

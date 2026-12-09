@@ -54,6 +54,33 @@ public sealed class EdgeSessionTests
         Assert.Null(await manager.ValidateAsync(key, ct: TestContext.Current.CancellationToken));
     }
 
+
+    [Fact]
+    public async Task Remove_Concurrent_With_Renew_Should_Not_Resurrect_Session()
+    {
+        for (var iteration = 0; iteration < 300; iteration++)
+        {
+            using var store = new InMemoryEdgeSessionStore();
+            var manager = new EdgeSessionManager(store, TimeSpan.FromHours(1));
+            var key = await manager.CreateAsync("c", "a", "t", ct: TestContext.Current.CancellationToken);
+            using var start = new ManualResetEventSlim(false);
+            var renew = Task.Run(async () =>
+            {
+                start.Wait(TestContext.Current.CancellationToken);
+                await store.RenewAsync(key, TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+            }, TestContext.Current.CancellationToken);
+            var remove = Task.Run(async () =>
+            {
+                start.Wait(TestContext.Current.CancellationToken);
+                await store.RemoveAsync(key, TestContext.Current.CancellationToken);
+            }, TestContext.Current.CancellationToken);
+            start.Set();
+            await Task.WhenAll(renew, remove);
+
+            Assert.Null(await store.GetAsync(key, TestContext.Current.CancellationToken));
+        }
+    }
+
     [Fact]
     public async Task Validate_Should_AutoRenew_By_Default()
     {

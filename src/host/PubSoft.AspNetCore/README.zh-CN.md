@@ -62,6 +62,8 @@ app.UsePubSoftAudit(new AuditMiddlewareOptions
 
 两条路径在管线构建期跑同一注册检查：中间件挂了而 `IAuditScope`/`IAuditSnapshotSink` 未注册时，启动期告警并点名缺失服务——不再静默一行审计都不写。
 
+Client IP 与 actor 会在管线回退、snapshot 写入前再次采集；因此即使自动挂载实例位于管线头部，也会记录下游 forwarded-header 与 authentication 中间件填充后的值，而不是冻结预处理阶段的值。
+
 IP/User-Agent/Actor 采集默认关闭——评审隐私、代理、身份与保留要求后再启用。actor 映射由宿主经 `IAuditActorAccessor` 提供；本适配器不解释 claims。审计 sink 失败记日志，不替换应用响应。每条 snapshot 同时携带 ambient W3C `Activity` 的 trace id（无 Activity 时回落请求关联 id）——无需 opt-in，它是审计行与分布式 trace、CDC 事件流 join 的关联键。
 
 `UsePubSoftCorrelationId` 解析入站 `traceparent`（trace id **与**调用方 span id），在响应头回显，并向非 HTTP 流发布 ambient 兜底三元组。`CorrelationPropagationHandler` 出站 HTTP 盖 `00-{traceId}-{spanId}-{flags}`，取自 `Activity.Current`（ASP.NET server span）——下游 `psid` 始终指向本服务真实发出的 span；ambient 三元组只在无 W3C activity 时兜底。配合 `PubSoft.Tracing` 可持久化这些 id join 的 span doc。

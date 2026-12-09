@@ -1,4 +1,7 @@
+using System.Collections;
+using System.Reflection;
 using PubSoft.Security;
+using PubSoft.Testing;
 using Xunit;
 
 namespace PubSoft.Core.Tests;
@@ -15,6 +18,48 @@ public sealed class RateLimiterTests
         Assert.Equal(32, results.Count(result => result.IsAllowed));
         Assert.Equal(1_968, results.Count(result => result.RejectionReason == "rate_limit_exceeded"));
         Assert.Equal(32, limiter.GetStats().TotalRequests);
+    }
+
+
+    [Fact]
+    public async Task CheckRateLimit_DoesNotLoseInFlightRequestWhenExpiredBucketIsRemoved()
+    {
+        var detachedAccounting = 0;
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var windowStart = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+            var time = new TestTimeProvider(windowStart);
+            var limiter = new RateLimiter(new RateLimiterOptions
+            {
+                RequestsPerWindow = 1,
+                WindowSize = TimeSpan.FromSeconds(10)
+            }, time);
+            Assert.True(limiter.CheckRateLimit("client").IsAllowed);
+            time.SetUtcNow(windowStart.AddSeconds(25));
+
+            var windowsField = typeof(RateLimiter).GetField("_windows", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            object? window = null;
+            foreach (var entry in (IEnumerable)windowsField.GetValue(limiter)!)
+                window = entry.GetType().GetProperty("Value")!.GetValue(entry);
+            Assert.NotNull(window);
+            var gate = window.GetType().GetProperty("Gate")!.GetValue(window)!;
+
+            Task? cleanup = null;
+            Task<RateLimitResult>? inFlight = null;
+            lock (gate)
+            {
+                cleanup = Task.Run(() => limiter.CleanupExpiredEntries(), TestContext.Current.CancellationToken);
+                inFlight = Task.Run(() => limiter.CheckRateLimit("client"), TestContext.Current.CancellationToken);
+                Thread.Sleep(10);
+            }
+
+            await cleanup;
+            Assert.True((await inFlight).IsAllowed);
+            if (limiter.CheckRateLimit("client").IsAllowed)
+                detachedAccounting++;
+        }
+
+        Assert.Equal(0, detachedAccounting);
     }
 
     [Fact]

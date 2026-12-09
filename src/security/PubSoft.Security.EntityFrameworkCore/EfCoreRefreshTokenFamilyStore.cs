@@ -198,7 +198,9 @@ public sealed class EfCoreRefreshTokenFamilyStore<TDbContext> : IRefreshTokenFam
             var winner = await context.Set<RefreshTokenFamilyRevocationRecord>()
                 .FirstOrDefaultAsync(record => record.FamilyId == familyId, cancellationToken) // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
                 .ConfigureAwait(false);
-            if (winner is not null && winner.ExpiresAt < until)
+            if (winner is null)
+                throw;
+            if (winner.ExpiresAt < until)
             {
                 winner.ExpiresAt = until;
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

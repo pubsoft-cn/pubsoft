@@ -38,6 +38,26 @@ public sealed class RefreshTokenFamilyStoreContractTests
         Assert.False((await store.GetByHashAsync(hash, TestContext.Current.CancellationToken))!.Consumed);
     }
 
+
+    [Fact]
+    public async Task EfCoreStore_RevocationWriteFailureDoesNotDisappearAsConcurrentMarker()
+    {
+        await using var fixture = await SqliteSecurityFixture.CreateAsync();
+        const long collidingId = 42;
+        await fixture.InsertRevocationAsync(new RefreshTokenFamilyRevocationRecord
+        {
+            Id = collidingId,
+            FamilyId = "other-family",
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5)
+        });
+        var store = fixture.CreateStore(new FixedIdGenerator(collidingId));
+        var hash = await SaveTokenAsync(store, "ef-revocation-write-failure");
+        var record = (await store.GetByHashAsync(hash, TestContext.Current.CancellationToken))!;
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            store.RevokeFamilyAsync(record.FamilyId, DateTimeOffset.UtcNow.AddMinutes(5), TestContext.Current.CancellationToken).AsTask());
+    }
+
     private static async Task<string> SaveTokenAsync(IRefreshTokenFamilyStore store, string familyId)
     {
         var now = DateTimeOffset.UtcNow;
@@ -77,14 +97,27 @@ public sealed class RefreshTokenFamilyStoreContractTests
             return new SqliteSecurityFixture(keepAlive, provider);
         }
 
-        public EfCoreRefreshTokenFamilyStore<SecurityContractDbContext> CreateStore()
-            => new(_provider.GetRequiredService<IServiceScopeFactory>(), new SnowflakeIdGenerator(1));
+        public EfCoreRefreshTokenFamilyStore<SecurityContractDbContext> CreateStore(IIdGenerator? idGenerator = null)
+            => new(_provider.GetRequiredService<IServiceScopeFactory>(), idGenerator ?? new SnowflakeIdGenerator(1));
+
+        public async Task InsertRevocationAsync(RefreshTokenFamilyRevocationRecord record)
+        {
+            await using var scope = _provider.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<SecurityContractDbContext>();
+            context.Set<RefreshTokenFamilyRevocationRecord>().Add(record);
+            await context.SaveChangesAsync();
+        }
 
         public async ValueTask DisposeAsync()
         {
             await _provider.DisposeAsync();
             await _keepAlive.DisposeAsync();
         }
+    }
+
+    private sealed class FixedIdGenerator(long id) : IIdGenerator
+    {
+        public long NextId() => id;
     }
 
     private sealed class SecurityContractDbContext(DbContextOptions<SecurityContractDbContext> options) : DbContext(options)

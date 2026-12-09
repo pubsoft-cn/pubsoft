@@ -180,6 +180,7 @@ public sealed class CorePrimitiveTests
 
         Assert.Equal(9_007_199_254_740_991, id);
         Assert.Throws<InvalidOperationException>(() => generator.NextId());
+        Assert.Throws<InvalidOperationException>(() => generator.NextId());
     }
 
     [Fact]

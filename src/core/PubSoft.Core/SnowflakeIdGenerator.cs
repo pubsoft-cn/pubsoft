@@ -66,13 +66,17 @@ public sealed class SnowflakeIdGenerator : IIdGenerator
 
             if (timestamp == _lastTimestamp)
             {
-                _sequence = (_sequence + 1) & MaxSequence;
-                if (_sequence == 0)
+                if (_sequence == MaxSequence)
                 {
                     if (_lastTimestamp == MaxTimestamp)
                         throw new InvalidOperationException("The Snowflake timestamp range is exhausted.");
                     timestamp = _lastTimestamp + 1; // borrow the next millisecond instead of spinning
                     WaitIfBorrowAhead(timestamp);
+                    _sequence = 0;
+                }
+                else
+                {
+                    _sequence++;
                 }
             }
             else

@@ -83,7 +83,7 @@ public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
     {
         if (_sessions.TryGetValue(sessionKey, out var session) && session.IsExpired)
         {
-            _sessions.TryRemove(sessionKey, out _);
+            _sessions.TryRemove(new KeyValuePair<string, EdgeSession>(sessionKey, session));
             session = null;
         }
         return Task.FromResult(session);
@@ -99,12 +99,16 @@ public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
     /// <inheritdoc />
     public Task RenewAsync(string sessionKey, TimeSpan extendBy, CancellationToken ct = default)
     {
-        if (_sessions.TryGetValue(sessionKey, out var session) && !session.IsExpired)
+        while (_sessions.TryGetValue(sessionKey, out var session))
         {
-            _sessions[sessionKey] = session with
+            if (session.IsExpired)
+                break;
+            var renewed = session with
             {
                 ExpiresAt = _timeProvider.GetUtcNow().Add(extendBy).ToUnixTimeMilliseconds()
             };
+            if (_sessions.TryUpdate(sessionKey, renewed, session))
+                break;
         }
         return Task.CompletedTask;
     }
@@ -117,7 +121,7 @@ public sealed class InMemoryEdgeSessionStore : IEdgeSessionStore, IDisposable
     {
         var now = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
         foreach (var kv in _sessions.Where(kv => kv.Value.ExpiresAt < now).ToList())
-            _sessions.TryRemove(kv.Key, out _);
+            _sessions.TryRemove(new KeyValuePair<string, EdgeSession>(kv.Key, kv.Value));
     }
 }
 

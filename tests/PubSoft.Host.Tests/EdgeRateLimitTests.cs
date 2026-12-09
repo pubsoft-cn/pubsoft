@@ -46,6 +46,7 @@ public sealed class EdgeRateLimitTests
                         o.FailureRateLimitEnabled = options.FailureRateLimitEnabled;
                         o.NoneFailurePermitLimit = options.NoneFailurePermitLimit;
                         o.WindowSeconds = options.WindowSeconds;
+                        o.QueueLimit = options.QueueLimit;
                         o.FailureWindowSeconds = options.FailureWindowSeconds;
                     });
                     services.AddEdgeHandler<AnyHandler>();
@@ -83,6 +84,28 @@ public sealed class EdgeRateLimitTests
         Assert.True((await PostAsync(client, "t.call")).GetProperty("ok").GetBoolean());
         var third = await PostAsync(client, "t.call");
         Assert.Equal("10429", third.GetProperty("code").GetString());
+    }
+
+
+    [Fact]
+    public async Task Queue_Limit_Should_Hold_Excess_Request_For_Next_Window()
+    {
+        using var host = await StartHostAsync(new EdgeRateLimitOptions
+        {
+            NonePermitLimit = 1,
+            QueueLimit = 1,
+            WindowSeconds = 1,
+            FailureRateLimitEnabled = false,
+        });
+        var client = host.GetTestClient();
+        Assert.True((await PostAsync(client, "t.call")).GetProperty("ok").GetBoolean());
+
+        var queued = PostAsync(client, "t.call");
+        var overflow = PostAsync(client, "t.call");
+        var results = await Task.WhenAll(queued, overflow);
+
+        Assert.Single(results, result => result.GetProperty("ok").GetBoolean());
+        Assert.Single(results, result => result.GetProperty("code").GetString() == "10429");
     }
 
     [Fact]

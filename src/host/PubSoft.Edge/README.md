@@ -97,7 +97,7 @@ app.MapEdgeOpenApi("/rpc");
 
 - `Edge:Gateway:TimestampToleranceSeconds` — signature timestamp window (default 300, 0 disables)
 - `Edge:Gateway:EnablePseudoPaths` — accept `POST /rpc/{method}` pseudo-paths (default false)
-- `Edge:RateLimit:*` — per-clientId/scheme/IP limits + failure limiting
+- `Edge:RateLimit:*` — per-clientId/scheme/IP limits + failure limiting; `QueueLimit` holds a bounded number of excess requests until the next window instead of rejecting them immediately
 - `Edge:OpenApi:*` — document/UI paths, title, clientId example
 
 ## API surface

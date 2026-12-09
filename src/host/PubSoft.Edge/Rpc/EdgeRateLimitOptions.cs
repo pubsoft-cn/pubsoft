@@ -24,7 +24,7 @@ public sealed class EdgeRateLimitOptions
     /// <summary>Total-limit window (seconds).</summary>
     public int WindowSeconds { get; set; } = 60;
 
-    /// <summary>Total-limit queue length (0 = reject immediately when exceeded).</summary>
+    /// <summary>Total-limit queue length; excess requests wait for the next window (0 = reject immediately when exceeded).</summary>
     public int QueueLimit { get; set; } = 0;
 
     // ── per-scheme quotas ──

@@ -73,7 +73,19 @@ public sealed class AuditMiddleware
             {
                 var snapshot = scope.Finalize(success, context.Response.StatusCode);
                 if (snapshot is not null)
+                {
+                    snapshot = snapshot with
+                    {
+                        Request = snapshot.Request with
+                        {
+                            ClientIp = _options.CaptureClientIp && context.Connection.RemoteIpAddress is { } lateRemoteIp
+                                ? IpNormalizer.Normalize(lateRemoteIp.ToString())
+                                : null,
+                            Actor = GetActor(services)
+                        }
+                    };
                     await sink.WriteAsync(snapshot, CancellationToken.None).ConfigureAwait(false);
+                }
             }
             catch (Exception exception)
             {

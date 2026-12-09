@@ -158,12 +158,12 @@ public sealed class RedisRefreshTokenFamilyStore : IRefreshTokenFamilyStore
             return 0;
 
         var batch = db.CreateBatch();
-        var tasks = new List<Task>(familyIds.Length + 1);
+        var tasks = new List<Task>(familyIds.Length);
         foreach (var familyId in familyIds)
             tasks.Add(batch.StringSetAsync(FamilyKey(familyId.ToString()), "1", ttl));
-        tasks.Add(batch.KeyDeleteAsync(SubjectKey(subject)));
         batch.Execute();
         await Task.WhenAll(tasks).ConfigureAwait(false);
+        await db.SetRemoveAsync(SubjectKey(subject), familyIds).ConfigureAwait(false);
         return familyIds.Length;
     }
 

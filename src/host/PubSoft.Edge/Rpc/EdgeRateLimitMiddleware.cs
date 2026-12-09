@@ -102,19 +102,10 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         var permitLimit = GetPermitLimit(scheme, _options);
         var window = TimeSpan.FromSeconds(Math.Max(1, _options.WindowSeconds));
 
-        if (!_totalCounters.TryGetValue(totalKey, out var totalCounter))
-        {
-            totalCounter = new EdgeRateCounter { Count = 0, ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window) };
-            _totalCounters[totalKey] = totalCounter;
-        }
+        var totalCounter = _totalCounters.GetOrAdd(totalKey,
+            _ => new EdgeRateCounter { Count = 0, ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window) });
 
-        if (_timeProvider.GetUtcNow().UtcDateTime >= totalCounter.ResetAt)
-        {
-            Interlocked.Exchange(ref totalCounter.Count, 0);
-            totalCounter.ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window);
-        }
-
-        if (totalCounter.IsExceeded(permitLimit))
+        if (!await TryAcquireTotalPermitAsync(totalKey, totalCounter, permitLimit, window, context.RequestAborted).ConfigureAwait(false))
         {
             _logger.LogWarning("[EdgeRateLimit] total limit hit key={Key} count={Count} limit={Limit}",
                 totalKey, totalCounter.Count, permitLimit);
@@ -123,8 +114,6 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
                 (int)Math.Max(1, (totalCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
             return;
         }
-
-        Interlocked.Increment(ref totalCounter.Count);
 
         var originalBodyStream = context.Response.Body;
         using var memoryStream = new MemoryStream();
@@ -170,6 +159,86 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
 
     /// <inheritdoc />
     public void Dispose() => _cleanupTimer.Dispose();
+
+
+    private async Task<bool> TryAcquireTotalPermitAsync(
+        string totalKey,
+        EdgeRateCounter counter,
+        int permitLimit,
+        TimeSpan window,
+        CancellationToken cancellationToken)
+    {
+        var queued = false;
+        try
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                TimeSpan wait;
+                bool detached;
+                lock (counter.Gate)
+                {
+                    detached = !_totalCounters.TryGetValue(totalKey, out var canonical)
+                        || !ReferenceEquals(canonical, counter);
+                    if (detached)
+                    {
+                        if (queued)
+                        {
+                            counter.QueuedCount--;
+                            queued = false;
+                        }
+                        wait = TimeSpan.Zero;
+                    }
+                    else
+                    {
+                        var now = _timeProvider.GetUtcNow().UtcDateTime;
+                        if (now >= counter.ResetAt)
+                        {
+                            counter.Count = 0;
+                            counter.ResetAt = now.Add(window);
+                        }
+
+                        if (counter.Count < permitLimit && (queued || counter.QueuedCount == 0))
+                        {
+                            counter.Count++;
+                            if (queued)
+                            {
+                                counter.QueuedCount--;
+                                queued = false;
+                            }
+                            return true;
+                        }
+
+                        if (!queued)
+                        {
+                            if (_options.QueueLimit == 0 || counter.QueuedCount >= _options.QueueLimit)
+                                return false;
+                            counter.QueuedCount++;
+                            queued = true;
+                        }
+                        wait = counter.ResetAt - now;
+                    }
+                }
+
+                if (detached)
+                {
+                    counter = _totalCounters.GetOrAdd(totalKey,
+                        _ => new EdgeRateCounter { Count = 0, ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window) });
+                    continue;
+                }
+
+                await Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.FromMilliseconds(1), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (queued)
+            {
+                lock (counter.Gate)
+                    counter.QueuedCount--;
+            }
+        }
+    }
 
     private static async Task WriteLimitedAsync(HttpContext context, EdgeRpcRequest? request, string code, string message, int retryAfter)
     {
@@ -243,7 +312,13 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         foreach (var kv in _totalCounters.Where(x => x.Value.ResetAt < now).ToList())
-            _totalCounters.TryRemove(kv.Key, out _);
+        {
+            lock (kv.Value.Gate)
+            {
+                if (kv.Value.QueuedCount == 0 && kv.Value.ResetAt < now)
+                    _totalCounters.TryRemove(new KeyValuePair<string, EdgeRateCounter>(kv.Key, kv.Value));
+            }
+        }
 
         foreach (var kv in _failureCounters.Where(x => x.Value.ResetAt < now).ToList())
             _failureCounters.TryRemove(kv.Key, out _);

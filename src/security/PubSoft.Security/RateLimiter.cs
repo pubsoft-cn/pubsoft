@@ -48,57 +48,64 @@ public sealed class RateLimiter
             return Denied("invalid_identifier", now);
 
         identifier = identifier.Trim();
-        if (!_windows.TryGetValue(identifier, out var window))
+        while (true)
         {
-            if (!countRequest)
-                return Allowed(_options.RequestsPerWindow, AddWindowClamped(now));
-
-            lock (_capacityGate)
+            now = _timeProvider.GetUtcNow();
+            if (!_windows.TryGetValue(identifier, out var window))
             {
-                CleanupExpiredEntries(now);
-                if (!_windows.TryGetValue(identifier, out window))
-                {
-                    if (_windows.Count >= _options.MaxIdentifiers)
-                        return Denied("identifier_capacity_exceeded", now);
+                if (!countRequest)
+                    return Allowed(_options.RequestsPerWindow, AddWindowClamped(now));
 
-                    window = new Window(now.UtcTicks);
-                    _windows.TryAdd(identifier, window);
+                lock (_capacityGate)
+                {
+                    CleanupExpiredEntries(now);
+                    if (!_windows.TryGetValue(identifier, out window))
+                    {
+                        if (_windows.Count >= _options.MaxIdentifiers)
+                            return Denied("identifier_capacity_exceeded", now);
+
+                        window = new Window(now.UtcTicks);
+                        _windows.TryAdd(identifier, window);
+                    }
                 }
             }
-        }
 
-        lock (window.Gate)
-        {
-            RollForward(window, now, _options.WindowSize.Ticks);
-            var elapsedTicks = Math.Clamp(now.UtcTicks - window.StartedAtTicks, 0, _options.WindowSize.Ticks);
-
-            // Scale the weighted count by windowTicks. Comparing in tick units keeps the admission
-            // decision exact without changing the standard approximation:
-            // previous * (1 - elapsed/window) + current.
-            var weightedTicks =
-                window.PreviousCount * (decimal)(_options.WindowSize.Ticks - elapsedTicks)
-                + window.Count * (decimal)_options.WindowSize.Ticks;
-            var limitTicks = (decimal)_options.RequestsPerWindow * _options.WindowSize.Ticks;
-            var resetAt = GetWindowEnd(window.StartedAtTicks);
-            if (weightedTicks + _options.WindowSize.Ticks > limitTicks)
+            lock (window.Gate)
             {
-                return new RateLimitResult
+                if (!_windows.TryGetValue(identifier, out var canonical) || !ReferenceEquals(canonical, window))
+                    continue;
+
+                RollForward(window, now, _options.WindowSize.Ticks);
+                var elapsedTicks = Math.Clamp(now.UtcTicks - window.StartedAtTicks, 0, _options.WindowSize.Ticks);
+
+                // Scale the weighted count by windowTicks. Comparing in tick units keeps the admission
+                // decision exact without changing the standard approximation:
+                // previous * (1 - elapsed/window) + current.
+                var weightedTicks =
+                    window.PreviousCount * (decimal)(_options.WindowSize.Ticks - elapsedTicks)
+                    + window.Count * (decimal)_options.WindowSize.Ticks;
+                var limitTicks = (decimal)_options.RequestsPerWindow * _options.WindowSize.Ticks;
+                var resetAt = GetWindowEnd(window.StartedAtTicks);
+                if (weightedTicks + _options.WindowSize.Ticks > limitTicks)
                 {
-                    IsAllowed = false,
-                    RemainingRequests = 0,
-                    ResetTime = GetEarliestAdmissionTime(window, _options.WindowSize.Ticks).UtcDateTime,
-                    RejectionReason = "rate_limit_exceeded"
-                };
-            }
+                    return new RateLimitResult
+                    {
+                        IsAllowed = false,
+                        RemainingRequests = 0,
+                        ResetTime = GetEarliestAdmissionTime(window, _options.WindowSize.Ticks).UtcDateTime,
+                        RejectionReason = "rate_limit_exceeded"
+                    };
+                }
 
-            if (countRequest)
-            {
-                window.Count++;
-                weightedTicks += _options.WindowSize.Ticks;
-            }
+                if (countRequest)
+                {
+                    window.Count++;
+                    weightedTicks += _options.WindowSize.Ticks;
+                }
 
-            var remaining = (int)Math.Floor((limitTicks - weightedTicks) / _options.WindowSize.Ticks);
-            return Allowed(remaining, resetAt);
+                var remaining = (int)Math.Floor((limitTicks - weightedTicks) / _options.WindowSize.Ticks);
+                return Allowed(remaining, resetAt);
+            }
         }
     }
 
@@ -113,8 +120,12 @@ public sealed class RateLimiter
     /// <summary>Drops the bucket for <paramref name="identifier"/>, clearing its weighted sliding-window usage.</summary>
     public void ResetRateLimit(string? identifier)
     {
-        if (!string.IsNullOrWhiteSpace(identifier))
-            _windows.TryRemove(identifier.Trim(), out _);
+        if (!string.IsNullOrWhiteSpace(identifier)
+            && _windows.TryGetValue(identifier.Trim(), out var window))
+        {
+            lock (window.Gate)
+                _windows.TryRemove(new KeyValuePair<string, Window>(identifier.Trim(), window));
+        }
     }
 
     /// <summary>Removes windows that have fully expired.</summary>
