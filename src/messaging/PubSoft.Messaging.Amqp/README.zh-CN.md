@@ -2,7 +2,7 @@
 purpose: PubSoft.Messaging.Amqp 包级宿主接入指南
 audience: 接入方宿主开发者
 owner: PubSoft maintainers
-last-reviewed: 2026-12-03
+last-reviewed: 2026-12-10
 ---
 
 # PubSoft.Messaging.Amqp
@@ -98,7 +98,13 @@ channel 或连接断开时，未 ack 的投递会由 broker requeue 并重新投
 
 opt-in 的 `scripts/verify-amqp-chaos.sh` harness 会启动独立的 RabbitMQ 容器，
 在发布/消费流量进行中将其 kill，再重启并验证 automatic recovery 能恢复发布端拓扑
-与消费者订阅。它会变更 Docker 容器状态，因此有意不并入常规 pre-push 门禁。
+与消费者订阅。同一 harness 还会经 Toxiproxy 代理 broker，并验证无 broker 重启情况下
+上游 TCP reset 后的自动恢复。proxy disable/enable 循环会验证网络端点消失并恢复后的
+自动恢复；对称 latency/jitter toxics 会验证退化网络下 confirm publish/consume 仍能完成。
+downstream timeout toxic 会在 broker 已接收消息后 blackhole publisher confirm；重试同一
+outbox row 因而产生重复 broker 投递，harness 会验证 EF-backed inbox 去重最终只触发一次
+handler。它会变更 Docker 容器状态，因此有意不并入
+常规 pre-push 门禁；release gate 与 manual/weekly AMQP Chaos workflow 会将其作为更重的可靠性层执行。
 
 ## 投递保障与边界
 

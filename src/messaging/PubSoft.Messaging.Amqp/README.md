@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Messaging.Amqp
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-03
+last-reviewed: 2026-12-10
 ---
 
 # PubSoft.Messaging.Amqp
@@ -111,8 +111,15 @@ host responsibilities.
 
 The opt-in `scripts/verify-amqp-chaos.sh` harness starts an isolated RabbitMQ container,
 kills it while publish/consume traffic is active, restarts it, and verifies that automatic
-recovery heals publisher topology and the consumer subscription. It is intentionally separate
-from the normal pre-push gate because it mutates Docker container state.
+recovery heals publisher topology and the consumer subscription. The same harness also puts
+the broker behind Toxiproxy and proves recovery from an upstream TCP reset without a broker
+restart. A proxy disable/enable cycle proves recovery when the network endpoint disappears and
+returns, while symmetric latency/jitter toxics prove confirmed publish/consume still complete
+under a degraded network. A downstream timeout toxic blackholes publisher confirms after broker
+acceptance; retrying the same outbox row then creates duplicate broker deliveries, and the harness
+verifies that EF-backed inbox dedup collapses them to one handler invocation. It is intentionally separate
+from the normal pre-push gate because it mutates Docker container state; the release gate and the
+manual/weekly AMQP Chaos workflow run it as the heavier reliability tier.
 
 ## Delivery guarantees and residuals
 
