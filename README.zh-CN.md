@@ -48,11 +48,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> o, ITenantContex
 ## 验证
 
 ```bash
-dotnet test PubSoft.sln -c Release && dotnet pack PubSoft.sln -c Release
-bash scripts/verify-package-consumer.sh && bash scripts/verify-aot-consumer.sh
+bash scripts/verify-before-push.sh   # pre-push 门禁，包含临时集成依赖
+bash scripts/verify-release.sh       # release-tier 门禁
 ```
 
-配置 `PUBSOFT_REDIS`/`PUBSOFT_MYSQL` 后集成用例才会真正执行（未配置则跳过）；verify 脚本负责隔离 consumer、pack 期 nuspec 自检与原生 AOT smoke。发布工程细节：[docs/packaging.zh-CN.md](docs/packaging.zh-CN.md)。
+`docker-compose.test.yml` 定义临时 Redis Cluster/MySQL/RabbitMQ/Mosquitto 依赖。测试 wrapper 会在测试前启动、结束后移除；本地 targeted test 使用 `scripts/with-test-dependencies.sh`。发布工程细节：[docs/packaging.zh-CN.md](docs/packaging.zh-CN.md)。
 
 ## 许可证与联系
 

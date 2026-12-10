@@ -48,11 +48,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> o, ITenantContex
 ## Verification
 
 ```bash
-dotnet test PubSoft.sln -c Release && dotnet pack PubSoft.sln -c Release
-bash scripts/verify-package-consumer.sh && bash scripts/verify-aot-consumer.sh
+bash scripts/verify-before-push.sh   # pre-push gate, including ephemeral integration dependencies
+bash scripts/verify-release.sh       # release-tier gate
 ```
 
-Set `PUBSOFT_REDIS`/`PUBSOFT_MYSQL` so integration cases actually run (they skip otherwise); the verify scripts exercise isolated consumers, the pack-time nuspec self-check, and the native AOT smoke. Release engineering details: [docs/packaging.md](docs/packaging.md).
+`docker-compose.test.yml` defines ephemeral Redis Cluster/MySQL/RabbitMQ/Mosquitto dependencies. Test wrappers start them before test execution and remove them afterwards; use `scripts/with-test-dependencies.sh` for targeted local test runs. Release engineering details: [docs/packaging.md](docs/packaging.md).
 
 ## License & contact
 

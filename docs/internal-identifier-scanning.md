@@ -33,8 +33,9 @@ analyzer uses .NET regex; avoid engine-specific lookahead or backreferences.
    cp docs/examples/pubsoft-forbidden-patterns.env.example .env.pubsoft-scan
    ```
 
-   `.env.pubsoft-scan` is covered by the git-ignored `.env.*` pattern. Replace the example values with the org-private list from
-   the approved secret store. Do not paste real identifiers into the repository,
+   `.env.pubsoft-scan` is covered by the git-ignored `.env.*` pattern; the scanner script itself
+   is committed and contains no private tokens. Replace the example values with the org-private list
+   from the approved secret store. Do not paste real identifiers into the repository,
    issues, chat logs, or shell history shared with others.
 
 2. Load the file in the shell before verification:
@@ -55,9 +56,10 @@ analyzer uses .NET regex; avoid engine-specific lookahead or backreferences.
    bash scripts/check-internal-identifiers.sh
    ```
 
-The shell script is intentionally git-ignored and optional because organizations may distribute
-it with their private scanning setup; when it is absent, `verify-before-push.sh` skips that
-local shell scan. Unset variables intentionally make the scan a no-op; CI remains authoritative.
+The shell script is committed because it is pattern-free; only the private regex values remain
+outside the repository. Unset variables intentionally make the scan a no-op in public forks or
+unconfigured local environments; the organization CI remains authoritative because it injects the
+approved list. Invalid shell regexes fail closed rather than silently skipping the scan.
 If an internal identifier is unavoidable in a test fixture, prefer neutral values first.
 Use `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS` only when the fixture genuinely needs
 a realistic shape. Use the narrowest possible regex and escape regex metacharacters.

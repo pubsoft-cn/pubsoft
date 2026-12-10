@@ -34,15 +34,14 @@ dotnet build PubSoft.sln -c Release
 # 同步 API 基线（修 RS0016）
 dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync
 
-# 全部测试（含 Redis/MySQL 集成）
-dotnet test tests/PubSoft.Core.Tests -c Release
+# 全部测试（自动 up/down docker-compose.test.yml 中的 Redis/MySQL/AMQP/MQTT 依赖）
+bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln -c Release
 
-# 集成测试环境变量（不设置则相关用例自动跳过）
-export PUBSOFT_REDIS="localhost:7000"           # Redis 集群（pubsoft-test-redis-cluster 容器）
-export PUBSOFT_MYSQL="Server=localhost;Port=3306;Database=pubsoft_test;User=root;Password=..."
+# targeted 本地迭代同样走 wrapper；需要连续多轮时可先 test-dependencies-up.sh，
+# 或设 PUBSOFT_TEST_DEPENDENCIES_KEEP_UP=1，完成后 test-dependencies-down.sh
 ```
 
-**不要用跳过模式跑测试**——`Skipped` 会掩盖真 bug（如 Redis 集群下 `KEYS`+`DEL unpack` 清理脚本失效）。CI/交付验证一律带齐 `PUBSOFT_REDIS` + `PUBSOFT_MYSQL`。
+**不要用跳过模式跑测试**——`Skipped` 会掩盖真 bug（如 Redis 集群下 `KEYS`+`DEL unpack` 清理脚本失效）。CI/交付验证一律通过 wrapper 或显式环境变量带齐 Redis/MySQL/AMQP/MQTT 集成依赖。
 
 ## 提交纪律
 
@@ -63,7 +62,7 @@ export PUBSOFT_MYSQL="Server=localhost;Port=3306;Database=pubsoft_test;User=root
 
 - **中英文档双写**：`README.md` + `README.zh-CN.md`（`docs/` 同规则）
 - **AOT**：纯托管叶子包声明 `IsAotCompatible`；反射 JSON 件不标（Edge Client 用 `System.Net.Http.Json` 即反射——如要 AOT 需加源生成 `JsonSerializerContext`）
-- **无业务泄漏**：公开源码/README/注释不得出现内部组织标识/内部域名/具体业务示例——示例一律用 `demo-app`/`itemId` 这类中性名；内部标识扫描在 CI 内联执行，模式清单经仓库变量 `PUBSOFT_FORBIDDEN_PATTERNS` / `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`（后者跳过 `tests/`）注入——清单不进仓库；本地同名脚本（gitignored）读同样变量；私有值可放 gitignored `.env` 文件
+- **无业务泄漏**：公开源码/README/注释不得出现内部组织标识/内部域名/具体业务示例——示例一律用 `demo-app`/`itemId` 这类中性名；内部标识扫描在 CI 门禁执行，模式清单经仓库变量 `PUBSOFT_FORBIDDEN_PATTERNS` / `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`（后者跳过 `tests/`）注入——清单不进仓库；本地同名 pattern-free 脚本读同样变量；私有值可放 gitignored `.env` 文件
 - **金额**统一 `decimal` + `HasPrecision(18, 2)`；主键 `long` Snowflake + `ValueGenerated.Never`
 - **客户端命名**：`XxxClientSdk` / `XxxClient`（薄 HTTP 封装，Bearer/`X-Client-*` 由调用方注入）
 

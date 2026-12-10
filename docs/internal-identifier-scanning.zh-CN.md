@@ -33,7 +33,7 @@ alternation——shell gate 用 POSIX ERE，analyzer 用 .NET regex；避免引�
    cp docs/examples/pubsoft-forbidden-patterns.env.example .env.pubsoft-scan
    ```
 
-   `.env.pubsoft-scan` 命中 gitignored `.env.*` 模式。把示例值替换为批准 secret store 中的组织私有清单；
+   `.env.pubsoft-scan` 命中 gitignored `.env.*` 模式；scanner 脚本本身已提交，且不含私有 token。把示例值替换为批准 secret store 中的组织私有清单；
    不要把真实标识符写进仓库、issue、可共享聊天记录或共享 shell history。
 
 2. 验证前在当前 shell 加载：
@@ -54,7 +54,7 @@ alternation——shell gate 用 POSIX ERE，analyzer 用 .NET regex；避免引�
    bash scripts/check-internal-identifiers.sh
    ```
 
-shell 脚本本身有意 gitignore 且可选，因为组织可能会随私有扫描配置分发它；脚本不存在时，
-`verify-before-push.sh` 会跳过本地 shell 扫描。变量未设置时扫描有意 no-op；CI 仍是权威门禁。测试 fixture 优先使用中性值；
-只有确实需要真实形态时才放进 `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`。
+shell 脚本本身不含私有 pattern，因此会提交进仓库；只有私有 regex 值留在仓库外。公开 fork
+或未配置本地环境中变量未设置时扫描有意 no-op；组织 CI 会注入批准清单，仍是权威门禁。无效 shell regex 会 fail-closed，而不是静默跳过扫描。
+测试 fixture 优先使用中性值；只有确实需要真实形态时才放进 `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`。
 正则尽量收窄，并转义 regex metacharacter。

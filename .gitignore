@@ -13,6 +13,4 @@ feed/
 .env
 .env.*
 
-# org-private identifier scan — pattern lists would leak the tokens they guard
-scripts/check-internal-identifiers.sh
 internal/llm-review/out/

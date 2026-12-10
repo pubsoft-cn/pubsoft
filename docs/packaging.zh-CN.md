@@ -2,7 +2,7 @@
 purpose: 打包、版本与发布工程
 audience: 贡献者与发布维护者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-10
 ---
 
 # 打包与发布工程
@@ -37,7 +37,7 @@ last-reviewed: 2026-10-13
 
 ## CI（`.github/workflows/ci.yml`）
 
-restore → Release 构建 → 全量测试（Redis + MySQL 服务可用时跑集成）→ format 校验 → 打包 → 隔离 consumer → AOT smoke → gitleaks secret scan（`fetch-depth: 0`）→ 漏洞列表。高危/严重 NuGet 告警经 `NU1903`/`NU1904` warnings-as-errors 在 restore 阶段即失败。CI 不含 publish 步骤——发布需单独授权管线。
+restore → Release 构建 → 使用 ephemeral docker-compose 集成依赖跑全量测试 → format 校验 → 打包 → 隔离 consumer → AOT smoke → gitleaks secret scan（`fetch-depth: 0`）→ 漏洞列表。高危/严重 NuGet 告警经 `NU1903`/`NU1904` warnings-as-errors 在 restore 阶段即失败。CI 不含 publish 步骤——发布需单独授权管线。
 
 ## 环境门控测试
 
@@ -47,3 +47,4 @@ restore → Release 构建 → 全量测试（Redis + MySQL 服务可用时跑�
 
 - **内部验证**：`$(PubSoftVersion)` 带 `-alpha.N` 后缀。打包到 feed 目录，经消费方 `local-dev` NuGet 源接入；prerelease 包不作为稳定版出现，业务验证不会占用正式发布所需版本号。
 - **公开发布**：去掉 prerelease 后缀、提升稳定版本号，仓库转公开后发往 NuGet.org。`RepositoryUrl` 已嵌入包元数据。
+- **tag release 硬门**：tag 触发的 GitHub release workflow 会先运行隔离 AMQP chaos job；只有 chaos recovery 全绿，`release` environment 审批与 NuGet 发布 job 才能开始。

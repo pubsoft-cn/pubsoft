@@ -104,7 +104,8 @@ opt-in 的 `scripts/verify-amqp-chaos.sh` harness 会启动独立的 RabbitMQ �
 downstream timeout toxic 会在 broker 已接收消息后 blackhole publisher confirm；重试同一
 outbox row 因而产生重复 broker 投递，harness 会验证 EF-backed inbox 去重最终只触发一次
 handler。它会变更 Docker 容器状态，因此有意不并入
-常规 pre-push 门禁；release gate 与 manual/weekly AMQP Chaos workflow 会将其作为更重的可靠性层执行。
+常规 pre-push 门禁；release gate、tag-release workflow 与 manual/weekly AMQP Chaos workflow
+会将其作为更重的可靠性层执行。
 
 ## 投递保障与边界
 

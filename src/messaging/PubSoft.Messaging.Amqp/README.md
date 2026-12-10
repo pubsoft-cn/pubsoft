@@ -118,8 +118,8 @@ returns, while symmetric latency/jitter toxics prove confirmed publish/consume s
 under a degraded network. A downstream timeout toxic blackholes publisher confirms after broker
 acceptance; retrying the same outbox row then creates duplicate broker deliveries, and the harness
 verifies that EF-backed inbox dedup collapses them to one handler invocation. It is intentionally separate
-from the normal pre-push gate because it mutates Docker container state; the release gate and the
-manual/weekly AMQP Chaos workflow run it as the heavier reliability tier.
+from the normal pre-push gate because it mutates Docker container state; the release gate, tag-release workflow,
+and manual/weekly AMQP Chaos workflow run it as the heavier reliability tier.
 
 ## Delivery guarantees and residuals
 

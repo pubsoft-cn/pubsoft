@@ -2,7 +2,7 @@
 purpose: packaging, versioning, and release engineering
 audience: contributors and release maintainers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-10
 ---
 
 # Packaging & Release Engineering
@@ -38,7 +38,7 @@ last-reviewed: 2026-10-13
 
 ## CI (`.github/workflows/ci.yml`)
 
-restore → Release build → full test suite (Redis + MySQL integration when services are up) → format check → pack → isolated consumers → AOT smoke → gitleaks secret scan (`fetch-depth: 0`) → vulnerability listing. High/critical NuGet advisories fail at restore via `NU1903`/`NU1904` warnings-as-errors. CI contains no publish step — releases require a separately authorized pipeline.
+restore → Release build → full test suite with ephemeral docker-compose integration dependencies → format check → pack → isolated consumers → AOT smoke → gitleaks secret scan (`fetch-depth: 0`) → vulnerability listing. High/critical NuGet advisories fail at restore via `NU1903`/`NU1904` warnings-as-errors. CI contains no publish step — releases require a separately authorized pipeline.
 
 ## Environment-Gated Tests
 
@@ -48,3 +48,4 @@ restore → Release build → full test suite (Redis + MySQL integration when se
 
 - **Internal validation**: `$(PubSoftVersion)` carries a `-alpha.N` suffix. Pack to a feed directory consumed via a `local-dev` NuGet source; prerelease packages never appear as stable, so business validation never claims a version number the public release needs.
 - **Public release**: drop the prerelease suffix, bump the stable version, and publish to NuGet.org after the repository goes public. `RepositoryUrl` is already embedded in package metadata.
+- **Tag release hard gate**: the tag-driven GitHub release workflow runs the isolated AMQP chaos job before the publish job; the `release` environment approval and NuGet publish cannot start unless chaos recovery is green.

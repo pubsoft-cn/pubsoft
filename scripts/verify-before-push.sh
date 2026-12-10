@@ -8,10 +8,10 @@ echo "== [0] commit-content gate =="
 bash scripts/check-commit.sh
 
 echo "== [1] internal-identifier scan (if configured) =="
-if [ -n "${PUBSOFT_FORBIDDEN_PATTERNS:-}" ] && [ -f scripts/check-internal-identifiers.sh ]; then
+if [ -n "${PUBSOFT_FORBIDDEN_PATTERNS:-}" ] || [ -n "${PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS:-}" ]; then
   bash scripts/check-internal-identifiers.sh
 else
-  echo "  (skipped — PUBSOFT_FORBIDDEN_PATTERNS not set locally; CI runs it)"
+  echo "  (skipped — no forbidden-pattern variables set locally; CI runs it)"
 fi
 
 echo "== [1.5] secret scan (gitleaks, mirrors CI step) =="
@@ -44,17 +44,9 @@ for smoke in tests/PubSoft.PackageConsumerSmoke tests/PubSoft.SecurityConsumerSm
 done
 
 echo "== [5] tests =="
-# Mirror the CI env so integration tests never silently skip locally — a skipped
-# MySQL/AMQP test here runs for real in CI, so local green would lie about push safety.
-export PUBSOFT_REDIS="${PUBSOFT_REDIS:-localhost:7000}"
-# The default MySQL target is an ephemeral loopback container. Disable TLS there:
-# integration coverage is not a TLS test, and this bypasses a known upstream
-# MySql.Data concurrent SSL-startup race. External PUBSOFT_MYSQL overrides keep
-# their own TLS posture.
-export PUBSOFT_MYSQL="${PUBSOFT_MYSQL:-Server=localhost;Port=3307;Database=pubsoft_test;User=root;Password=pubsoft-it;SslMode=Disabled}"
-export PUBSOFT_AMQP="${PUBSOFT_AMQP:-amqp://guest:guest@localhost:5673}"
-export PUBSOFT_MQTT="${PUBSOFT_MQTT:-mqtt://localhost:1883}"
-dotnet test PubSoft.sln -c Release --no-restore
+# The wrapper mirrors CI defaults, starts the ephemeral compose dependencies, and
+# removes them even when the test command fails.
+bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln -c Release --no-restore
 
 echo "== [6] doc drift (warn) =="
 dotnet run --project tools/PubSoft.DocsTool -c Release -- --check || echo "  (drift warnings — run: dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync)"

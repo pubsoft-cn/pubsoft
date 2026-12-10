@@ -28,16 +28,9 @@ echo "== release build =="
 dotnet build PubSoft.sln -c Release --no-restore
 
 echo "== [2/7] tests with coverage =="
-export PUBSOFT_REDIS="${PUBSOFT_REDIS:-localhost:7000}"
-# The default MySQL target is an ephemeral loopback container. Disable TLS there:
-# integration coverage is not a TLS test, and this bypasses a known upstream
-# MySql.Data concurrent SSL-startup race. External PUBSOFT_MYSQL overrides keep
-# their own TLS posture.
-export PUBSOFT_MYSQL="${PUBSOFT_MYSQL:-Server=localhost;Port=3307;Database=pubsoft_test;User=root;Password=pubsoft-it;SslMode=Disabled}"
-export PUBSOFT_AMQP="${PUBSOFT_AMQP:-amqp://guest:guest@localhost:5673}"
-export PUBSOFT_MQTT="${PUBSOFT_MQTT:-mqtt://localhost:1883}"
 rm -rf coverage-results
-dotnet test PubSoft.sln --no-restore --configuration Release \
+# Same ephemeral dependency lifecycle as the pre-push gate and CI.
+bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln --no-restore --configuration Release \
   --coverage --coverage-output-format cobertura --results-directory coverage-results
 
 echo "== [3/7] AMQP chaos =="

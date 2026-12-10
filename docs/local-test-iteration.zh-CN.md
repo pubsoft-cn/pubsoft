@@ -11,10 +11,10 @@ push 前必须跑完整门禁，但日常编辑/验证循环不必每次全量�
 优先按所属测试项目加 class/name filter：
 
 ```bash
-dotnet test tests/PubSoft.Core.Tests/PubSoft.Core.Tests.csproj -c Release \
+bash scripts/with-test-dependencies.sh dotnet test tests/PubSoft.Core.Tests/PubSoft.Core.Tests.csproj -c Release \
   --no-restore --filter 'FullyQualifiedName~TestTimeProviderTests'
 
-dotnet test tests/PubSoft.Data.Tests/PubSoft.Data.Tests.csproj -c Release \
+bash scripts/with-test-dependencies.sh dotnet test tests/PubSoft.Data.Tests/PubSoft.Data.Tests.csproj -c Release \
   --no-restore --filter 'FullyQualifiedName~AmqpInboxTests'
 ```
 
@@ -27,9 +27,12 @@ dotnet test tests/PubSoft.Data.Tests/PubSoft.Data.Tests.csproj -c Release \
 ```
 
 `|`、`&`、`!` 是 shell metacharacter，整个表达式必须加引号。依赖已恢复后用
-`--no-restore`；只有源码与测试输入都没变时才用 `--no-build`。集成测试仍需文档中的
-`PUBSOFT_REDIS`、`PUBSOFT_MYSQL`、`PUBSOFT_AMQP`、`PUBSOFT_MQTT` 环境变量。AMQP chaos
-测试仍通过 `scripts/verify-amqp-chaos.sh` opt-in，不进入普通 filtered run。
+`--no-restore`；只有源码与测试输入都没变时才用 `--no-build`。`scripts/with-test-dependencies.sh`
+会导出默认集成连接变量，在命令前启动 `docker-compose.test.yml`，结束后移除 composition。
+连续多轮迭代可设 `PUBSOFT_TEST_DEPENDENCIES_KEEP_UP=1`，完成后运行
+`bash scripts/test-dependencies-down.sh`；全部依赖都由外部管理时设
+`PUBSOFT_TEST_DEPENDENCIES_EXTERNAL=1`。AMQP chaos 测试仍通过
+`scripts/verify-amqp-chaos.sh` opt-in，不进入普通 filtered run。
 
 ## `PubSoft.Core.Tests` 拆分评估
 
