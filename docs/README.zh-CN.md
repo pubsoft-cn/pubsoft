@@ -1,3 +1,10 @@
+---
+purpose: PubSoft 框架级文档索引与 owner 地图
+audience: 贡献者、集成方与评审者
+owner: PubSoft maintainers
+last-reviewed: 2026-12-10
+---
+
 # PubSoft 文档
 
 [English](README.md) | **简体中文**
@@ -16,6 +23,8 @@
 - [Permission Client Scope](permission-client-scope.zh-CN.md) — `ClientCode` 权限命名空间语义（跨 Authorization/EF/ASP.NET 层）
 - [宿主集成清单](host-integration-checklist.zh-CN.md) — 上线前各宿主须自测的安全边界不变量
 - [文档治理](documentation-governance.zh-CN.md) — 双语文档策略：源码英文、zh-CN 经 IntelliSense 卫星管线、PUBSOFT037/038 规则
+- [内部标识符扫描](internal-identifier-scanning.zh-CN.md) — 不提交 token 清单前提下配置本地 forbidden-pattern 门禁
+- [本地测试迭代](local-test-iteration.zh-CN.md) — focused `dotnet test --filter` 工作流与当前 `PubSoft.Core.Tests` 拆分决策
 
 ## 包文档索引
 

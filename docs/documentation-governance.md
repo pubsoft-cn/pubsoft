@@ -2,7 +2,7 @@
 purpose: documentation tier structure, templates, and review discipline for PubSoft
 audience: contributors and reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-11-05
+last-reviewed: 2026-12-10
 ---
 
 # Documentation Governance
@@ -62,7 +62,9 @@ Each change class maps to mandatory artifacts — all of them, in the same commi
 | `docs/design-principles` | PubSoft maintainers | — |
 | `docs/security-boundary-analysis` | PubSoft maintainers | — |
 | `docs/packaging` | PubSoft maintainers | — |
-| `docs/documentation-governance` | PubSoft maintainers | 2026-11-05 |
+| `docs/documentation-governance` | PubSoft maintainers | 2026-12-10 |
+| `docs/internal-identifier-scanning` | PubSoft maintainers | 2026-12-10 |
+| `docs/local-test-iteration` | PubSoft maintainers | 2026-12-10 |
 | `docs/templates/package-readme` | PubSoft maintainers | 2026-11-05 |
 
 ## Analyzer provenance

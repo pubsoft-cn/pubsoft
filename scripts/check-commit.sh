@@ -33,20 +33,23 @@ for f in CONTRIBUTING.md CODE_OF_CONDUCT.md CHANGELOG.md SECURITY.md README.md; 
 done
 [ $miss -eq 0 ] && ok "root governance docs bilingual pairs complete"
 
-echo "== [3] docs governance (warn-level rollout) =="
-warn=0
+echo "== [3] docs governance =="
+missing_meta=0
 for f in docs/*.md; do
   b=$(basename "$f")
   # generated docs (coverage matrix etc.) are exempt from front-matter like they
   # are from the bilingual pairing — the generator owns their shape.
-  case "$b" in README.md|README.zh-CN.md|test-coverage-*.md) continue;; esac
-  grep -q '^last-reviewed:' "$f" || { echo "  ! no front-matter last-reviewed: $b"; warn=1; }
+  case "$b" in test-coverage-*.md) continue;; esac
+  grep -q '^last-reviewed:' "$f" || { bad "missing front-matter last-reviewed: $f"; missing_meta=1; }
+done
+for r in src/*/*/README.md src/*/*/README.zh-CN.md; do
+  grep -q '^last-reviewed:' "$r" || { bad "missing front-matter last-reviewed: $r"; missing_meta=1; }
 done
 for r in src/*/*/README.md; do
   pkg=$(basename $(dirname "$r"))
   grep -qiE '^#|scope|选项|Options' "$r" || echo "  ! README lacks standard sections: $pkg"
 done
-[ $warn -eq 0 ] && ok "docs front-matter complete" || echo "  (front-matter rollout — warnings only until backfilled)"
+[ $missing_meta -eq 0 ] && ok "docs front-matter complete"
 
 echo "== [4] commit type =="
 if [ $# -ge 1 ]; then

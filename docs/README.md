@@ -1,3 +1,10 @@
+---
+purpose: documentation index and ownership map for framework-level PubSoft docs
+audience: contributors, integrators, and reviewers
+owner: PubSoft maintainers
+last-reviewed: 2026-12-10
+---
+
 # PubSoft Documentation
 
 **English** | [简体中文](README.zh-CN.md)
@@ -17,6 +24,8 @@
 - [Permission Client Scope](permission-client-scope.md) — `ClientCode` authorization namespace semantics across Authorization/EF/ASP.NET
 - [Host Integration Checklist](host-integration-checklist.md) — security-boundary invariants every host should test before production
 - [Documentation Governance](documentation-governance.md) — bilingual docs policy: source English, zh-CN through the satellite IntelliSense pipeline, PUBSOFT037/038 rules
+- [Internal Identifier Scanning](internal-identifier-scanning.md) — local setup for org-private forbidden-pattern gates without committing the token list
+- [Local Test Iteration](local-test-iteration.md) — focused `dotnet test --filter` workflows and the current `PubSoft.Core.Tests` split decision
 
 ## Package guide index
 

@@ -12,7 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PUBSOFT_REDIS: localhost:7000,abortConnect=false
-      PUBSOFT_MYSQL: Server=localhost;User=root;Password=pubsoft-it;AllowUserVariables=True
+      # Ephemeral loopback MySQL — TLS is outside this integration matrix and
+      # MySql.Data has a known concurrent SSL-startup race under parallel tests.
+      PUBSOFT_MYSQL: Server=localhost;User=root;Password=pubsoft-it;AllowUserVariables=True;SslMode=Disabled
       PUBSOFT_AMQP: amqp://guest:guest@localhost:5673
       PUBSOFT_MQTT: mqtt://localhost:1883
       # Org-private token lists reach the PUBSOFT002 analyzer via env → MSBuild

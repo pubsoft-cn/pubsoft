@@ -2,7 +2,7 @@
 purpose: PubSoft 文档分层结构、模板与复审纪律
 audience: 贡献者与评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-11-05
+last-reviewed: 2026-12-10
 ---
 
 # 文档治理
@@ -57,7 +57,9 @@ README 代码块是承诺不是装饰——必须与发布的公共 API 一致�
 | `docs/design-principles` | PubSoft 维护组 | — |
 | `docs/security-boundary-analysis` | PubSoft 维护组 | — |
 | `docs/packaging` | PubSoft 维护组 | — |
-| `docs/documentation-governance` | PubSoft 维护组 | 2026-11-05 |
+| `docs/documentation-governance` | PubSoft 维护组 | 2026-12-10 |
+| `docs/internal-identifier-scanning` | PubSoft 维护组 | 2026-12-10 |
+| `docs/local-test-iteration` | PubSoft 维护组 | 2026-12-10 |
 | `docs/templates/package-readme` | PubSoft 维护组 | 2026-11-05 |
 
 ## 分析器出处

@@ -63,7 +63,7 @@ export PUBSOFT_MYSQL="Server=localhost;Port=3306;Database=pubsoft_test;User=root
 
 - **中英文档双写**：`README.md` + `README.zh-CN.md`（`docs/` 同规则）
 - **AOT**：纯托管叶子包声明 `IsAotCompatible`；反射 JSON 件不标（Edge Client 用 `System.Net.Http.Json` 即反射——如要 AOT 需加源生成 `JsonSerializerContext`）
-- **无业务泄漏**：公开源码/README/注释不得出现内部组织标识/内部域名/具体业务示例——示例一律用 `demo-app`/`itemId` 这类中性名；内部标识扫描在 CI 内联执行，模式清单经仓库变量 `PUBSOFT_FORBIDDEN_PATTERNS` / `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`（后者跳过 `tests/`）注入——清单不进仓库；本地同名脚本（gitignored）读同样变量
+- **无业务泄漏**：公开源码/README/注释不得出现内部组织标识/内部域名/具体业务示例——示例一律用 `demo-app`/`itemId` 这类中性名；内部标识扫描在 CI 内联执行，模式清单经仓库变量 `PUBSOFT_FORBIDDEN_PATTERNS` / `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`（后者跳过 `tests/`）注入——清单不进仓库；本地同名脚本（gitignored）读同样变量；私有值可放 gitignored `.env` 文件
 - **金额**统一 `decimal` + `HasPrecision(18, 2)`；主键 `long` Snowflake + `ValueGenerated.Never`
 - **客户端命名**：`XxxClientSdk` / `XxxClient`（薄 HTTP 封装，Bearer/`X-Client-*` 由调用方注入）
 

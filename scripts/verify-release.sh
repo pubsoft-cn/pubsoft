@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "== [0/6] binary-compat baseline drift =="
+echo "== [0/7] binary-compat baseline drift =="
 # The pack-time API compat gate validates against PackageValidationBaselineVersion.
 # It must track the latest published release tag or the gate silently validates
 # against a stale baseline. Rotate api ledgers (scripts/rotate-api-ledger.sh) and
@@ -19,7 +19,7 @@ if [ -n "$latest_tag" ] && [ "$baseline" != "$latest_tag" ]; then
 fi
 echo "baseline $baseline matches latest tag"
 
-echo "== [1/6] fast gate (format + ledger + build) =="
+echo "== [1/7] fast gate (format + ledger + build) =="
 echo "== format =="
 dotnet format PubSoft.sln --verify-no-changes --no-restore
 echo "== public API ledger drift =="
@@ -27,25 +27,34 @@ dotnet format analyzers PubSoft.sln --verify-no-changes --diagnostics RS0016 RS0
 echo "== release build =="
 dotnet build PubSoft.sln -c Release --no-restore
 
-echo "== [2/6] tests with coverage =="
+echo "== [2/7] tests with coverage =="
 export PUBSOFT_REDIS="${PUBSOFT_REDIS:-localhost:7000}"
-export PUBSOFT_MYSQL="${PUBSOFT_MYSQL:-Server=localhost;Port=3307;Database=pubsoft_test;User=root;Password=pubsoft-it}"
+# The default MySQL target is an ephemeral loopback container. Disable TLS there:
+# integration coverage is not a TLS test, and this bypasses a known upstream
+# MySql.Data concurrent SSL-startup race. External PUBSOFT_MYSQL overrides keep
+# their own TLS posture.
+export PUBSOFT_MYSQL="${PUBSOFT_MYSQL:-Server=localhost;Port=3307;Database=pubsoft_test;User=root;Password=pubsoft-it;SslMode=Disabled}"
 export PUBSOFT_AMQP="${PUBSOFT_AMQP:-amqp://guest:guest@localhost:5673}"
 export PUBSOFT_MQTT="${PUBSOFT_MQTT:-mqtt://localhost:1883}"
 rm -rf coverage-results
 dotnet test PubSoft.sln --no-restore --configuration Release \
   --coverage --coverage-output-format cobertura --results-directory coverage-results
 
-echo "== [3/6] coverage gate =="
+echo "== [3/7] AMQP chaos =="
+# Too slow/state-mutating for the per-push gate, but appropriate for the release tier:
+# it kills/restarts a dedicated broker and injects proxied network failures.
+bash scripts/verify-amqp-chaos.sh
+
+echo "== [4/7] coverage gate =="
 bash scripts/check-coverage.sh
 
-echo "== [4/6] pack =="
+echo "== [5/7] pack =="
 dotnet pack PubSoft.sln --no-restore --configuration Release
 
-echo "== [5/6] package consumer smoke =="
+echo "== [6/7] package consumer smoke =="
 bash scripts/verify-package-consumer.sh
 
-echo "== [6/6] native AOT consumer =="
+echo "== [7/7] native AOT consumer =="
 bash scripts/verify-aot-consumer.sh
 
 echo "RELEASE GATE GREEN — safe to bump and release"
