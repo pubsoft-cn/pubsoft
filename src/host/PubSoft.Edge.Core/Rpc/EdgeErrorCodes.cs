@@ -70,6 +70,10 @@ public static class EdgeErrorCodes
     /// <summary>Duplicate request (nonce already used).</summary>
     public const string DuplicateRequest = "10409";
 
+    // ── 10413 payload too large ──
+    /// <summary>Request envelope exceeds the configured maximum size.</summary>
+    public const string PayloadTooLarge = "10413";
+
     // ── 10429 rate limited ──
     /// <summary>Too many requests (total limit).</summary>
     public const string RateLimited = "10429";

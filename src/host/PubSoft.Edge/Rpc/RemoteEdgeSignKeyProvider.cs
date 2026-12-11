@@ -43,8 +43,8 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
 
     /// <inheritdoc />
     public EdgeSignKeyPoolSource Source =>
-        !_remoteLoaded ? EdgeSignKeyPoolSource.LocalFallback
-        : _lastFetchFailed ? EdgeSignKeyPoolSource.Degraded
+        _lastFetchFailed ? EdgeSignKeyPoolSource.Degraded
+        : !_remoteLoaded ? EdgeSignKeyPoolSource.LocalFallback
         : EdgeSignKeyPoolSource.Remote;
 
     /// <inheritdoc />
@@ -93,15 +93,45 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
     private async Task RefreshAsync(bool waitForLock = false)
     {
         // The synchronous first-miss pull waits for an in-flight refresh (bounded); the
-        // background timer skips instead of stacking behind a slow fetch.
+        // background timer skips instead of stacking behind a slow fetch. The lock wait and
+        // the fetch itself share the RefreshOnMissTimeout budget, so a slow or hung registry
+        // delegate cannot block the synchronous lookup beyond the documented upper bound or
+        // wedge key rotation by holding the refresh lock forever.
+        var timeout = _options.RefreshOnMissTimeout;
+        var startedAt = _timeProvider.GetUtcNow();
         var acquired = waitForLock
-            ? await _refreshLock.WaitAsync(_options.RefreshOnMissTimeout).ConfigureAwait(false)
+            ? await _refreshLock.WaitAsync(timeout).ConfigureAwait(false)
             : await _refreshLock.WaitAsync(0).ConfigureAwait(false);
         if (!acquired)
             return;
+
+        var lockHandedOff = false;
+        CancellationTokenSource? timeoutCts = null;
         try
         {
-            var entries = await _options.FetchKeys!(CancellationToken.None).ConfigureAwait(false);
+            var fetchBudget = waitForLock ? timeout - (_timeProvider.GetUtcNow() - startedAt) : timeout;
+            if (fetchBudget <= TimeSpan.Zero)
+                return;
+
+            timeoutCts = new CancellationTokenSource(fetchBudget, _timeProvider);
+            var fetchTask = _options.FetchKeys!(timeoutCts.Token);
+            var completed = await Task.WhenAny(fetchTask, Task.Delay(fetchBudget, _timeProvider)).ConfigureAwait(false);
+            if (completed != fetchTask)
+            {
+                // The delegate overran its budget. Fail closed now; the zombie task keeps the
+                // lock until it finishes so wedged delegates cannot stack unbounded overlapping
+                // fetches, and its late result is discarded in favor of the next scheduled refresh.
+                await timeoutCts.CancelAsync().ConfigureAwait(false);
+                _lastFetchFailed = true;
+                _lastFetchError = $"fetch did not complete within {fetchBudget.TotalSeconds:0.#} seconds";
+                _logger?.LogWarning("Edge sign-key fetch timed out after {Timeout} - keeping the last good pool", fetchBudget);
+                _ = ReleaseLockWhenFetchCompletesAsync(fetchTask, timeoutCts); // pubsoft:exempt PUBSOFT062 "continuation only observes the zombie, disposes the cts and releases the lock"
+                timeoutCts = null; // ownership moved to the hand-off continuation
+                lockHandedOff = true;
+                return;
+            }
+
+            var entries = await fetchTask.ConfigureAwait(false);
             if (entries is null)
             {
                 _lastFetchFailed = true;
@@ -128,7 +158,31 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
         }
         finally
         {
-            _refreshLock.Release();
+            timeoutCts?.Dispose();
+            if (!lockHandedOff)
+                _refreshLock.Release();
+        }
+    }
+
+    private async Task ReleaseLockWhenFetchCompletesAsync(Task fetchTask, CancellationTokenSource timeoutCts)
+    {
+        try
+        {
+            await fetchTask.ConfigureAwait(false);
+        }
+        catch // pubsoft:exempt PUBSOFT041 "observed so the abandoned task cannot surface as UnobservedTaskException; the timeout failure was already recorded when the fetch overran its budget"
+        {
+        }
+        finally
+        {
+            timeoutCts.Dispose();
+            try
+            {
+                _refreshLock.Release();
+            }
+            catch (ObjectDisposedException) // pubsoft:exempt PUBSOFT041 "provider disposed while the abandoned fetch was still in flight"
+            {
+            }
         }
     }
 

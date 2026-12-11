@@ -1,3 +1,17 @@
 #nullable enable
+PubSoft.Edge.EdgeGatewayOptions.MaxEnvelopeBytes.get -> int
+PubSoft.Edge.EdgeGatewayOptions.MaxEnvelopeBytes.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.ClientIdWindowSeconds.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.ClientIdWindowSeconds.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.MaxClientIdsPerIp.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.MaxClientIdsPerIp.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.MaxPartitions.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.MaxPartitions.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.MaxTrackedIps.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.MaxTrackedIps.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.PerIpFailurePermitLimit.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.PerIpFailurePermitLimit.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.PerIpPermitLimit.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.PerIpPermitLimit.set -> void
 PubSoft.Edge.EdgeSessionManager.EdgeSessionManager(PubSoft.Edge.IEdgeSessionStore! store, System.TimeProvider! timeProvider, System.TimeSpan? defaultExpiry = null) -> void
 PubSoft.Edge.InMemoryEdgeSessionStore.InMemoryEdgeSessionStore(System.TimeProvider! timeProvider) -> void

@@ -1,1 +1,2 @@
 #nullable enable
+const PubSoft.Edge.EdgeErrorCodes.PayloadTooLarge = "10413" -> string!

@@ -297,4 +297,102 @@ public sealed class EdgeGatewayTests
         var resp = await host.GetTestClient().GetStringAsync("/health", TestContext.Current.CancellationToken);
         Assert.Equal("fallthrough", resp);
     }
+
+    // ── envelope size cap (R8) ──
+
+    [Fact]
+    public async Task Gateway_Oversized_Envelope_Should_Return_10413()
+    {
+        using var host = await StartHostAsync(services => services.AddEdgeGateway(o => o.MaxEnvelopeBytes = 128));
+        var client = host.GetTestClient();
+        // A signed echo request serialized well beyond 128 bytes is rejected before parsing.
+        var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = new string('x', 256) }));
+        Assert.False(resp.GetProperty("ok").GetBoolean());
+        Assert.Equal("10413", resp.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Gateway_Envelope_Within_Cap_Should_Still_Parse_On_Parse_Failure_Path()
+    {
+        using var host = await StartHostAsync(services => services.AddEdgeGateway(o => o.MaxEnvelopeBytes = 1024 * 1024));
+        var client = host.GetTestClient();
+        var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = "hi" }));
+        Assert.True(resp.GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Gateway_Unknown_Length_Oversized_Envelope_Should_Return_10413()
+    {
+        // Chunked/undeclared bodies cannot use the Content-Length fast path - the bounded read
+        // must stop at the cap instead of buffering the whole body.
+        var services = new ServiceCollection();
+        services.AddEdgeGateway(o => o.MaxEnvelopeBytes = 64);
+        services.AddEdgeHandler<EchoHandler>();
+        await using var provider = services.BuildServiceProvider();
+        var middleware = new EdgeGatewayMiddleware(
+            _ => Task.CompletedTask,
+            "/rpc",
+            Microsoft.Extensions.Options.Options.Create(new EdgeGatewayOptions { MaxEnvelopeBytes = 64 }));
+
+        var context = new DefaultHttpContext { RequestServices = provider };
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Path = "/rpc";
+        var oversized = System.Text.Encoding.UTF8.GetBytes(
+            "{\"clientId\":\"test-client\",\"method\":\"echo.test\",\"scheme\":\"none\",\"params\":{\"" + new string('x', 256) + "\"}}");
+        context.Request.Body = new MemoryStream(oversized);
+        // No ContentLength - simulates an undeclared/chunked body.
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.Body.Position = 0;
+        var body = await new StreamReader(context.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("10413", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Gateway_Should_Not_Reparse_Envelope_Stashed_By_Upstream_Middleware()
+    {
+        // The rate-limit middleware parses the envelope once and hands it over via Items;
+        // the gateway must reuse it rather than reading the body a second time.
+        var services = new ServiceCollection();
+        services.AddEdgeGateway();
+        services.AddSingleton<IEdgeSignKeyProvider, TestKeyProvider>();
+        services.AddSingleton<PubSoft.Security.INonceStore>(new PubSoft.Security.MemoryNonceStore());
+        services.AddEdgeHandler<LoginHandler>();
+        await using var provider = services.BuildServiceProvider();
+
+        var stashed = new EdgeRpcRequest
+        {
+            ClientId = "test-client",
+            Method = "auth.login",
+            Scheme = EdgeAuthScheme.None,
+            Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        };
+        var middleware = new EdgeGatewayMiddleware(
+            _ => Task.CompletedTask,
+            "/rpc",
+            Microsoft.Extensions.Options.Options.Create(new EdgeGatewayOptions()));
+
+        var context = new DefaultHttpContext { RequestServices = provider };
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Path = "/rpc";
+        // Deliberately invalid JSON in the body: when the stash is honored the body is never read.
+        context.Request.Body = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("not json"));
+        context.Request.ContentLength = 8;
+        context.Response.Body = new MemoryStream();
+
+        // Stash through the real internal key (InternalsVisibleTo is not granted - reflection).
+        var itemKey = typeof(PubSoft.Edge.EdgeGatewayMiddleware).Assembly
+            .GetType("PubSoft.Edge.EdgeEnvelopeReader")!
+            .GetField("ParsedRequestItemKey", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!
+            .GetValue(null)!;
+        context.Items[itemKey] = stashed;
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.Body.Position = 0;
+        using var doc = JsonDocument.Parse(context.Response.Body);
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+    }
 }

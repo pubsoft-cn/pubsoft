@@ -22,4 +22,17 @@ public sealed class EdgeGatewayOptions
     /// When enabled, <see cref="EdgeRateLimitMiddleware"/> matches pseudo-paths too.
     /// </summary>
     public bool EnablePseudoPaths { get; set; }
+
+    /// <summary>
+    /// Maximum request envelope size in bytes (default 1 MiB). Oversized envelopes are
+    /// rejected with code 10413 before parsing, bounding pre-authentication JSON parse
+    /// memory/CPU and body buffering. Size this for the largest legitimate params payload;
+    /// must be positive.
+    /// </summary>
+    public int MaxEnvelopeBytes { get; set; } = 1024 * 1024;
+
+    internal void Validate()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxEnvelopeBytes);
+    }
 }

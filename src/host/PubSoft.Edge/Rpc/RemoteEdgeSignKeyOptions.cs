@@ -36,8 +36,13 @@ public sealed class RemoteEdgeSignKeyOptions
     public bool RefreshOnMiss { get; set; } = true;
 
     /// <summary>
-    /// Upper bound for the synchronous first-miss pull, including the wait for an in-flight
-    /// refresh (default 10 seconds). On timeout the lookup fails closed.
+    /// Upper bound for every registry fetch (default 10 seconds). The synchronous first-miss
+    /// pull shares this budget with its wait for an in-flight refresh; on timeout the lookup
+    /// fails closed. Background refreshes are bounded by the same budget - an overrunning
+    /// delegate is cancelled cooperatively and abandoned (its late result is discarded) so a
+    /// wedged registry client cannot block key rotation indefinitely. Delegates should honor
+    /// the cancellation token; the budget is enforced even when they do not. Hosts with a
+    /// legitimately slow registry should raise this value.
     /// </summary>
     public TimeSpan RefreshOnMissTimeout { get; set; } = TimeSpan.FromSeconds(10);
 

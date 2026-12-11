@@ -9,19 +9,30 @@ namespace PubSoft.Edge;
 /// <summary>
 /// Edge rate-limit middleware -- install before <see cref="EdgeGatewayMiddleware"/>.
 ///
-/// Partitions by clientId + scheme + method:
-/// - total limit: clientId + scheme, returns a rate-limit response when exceeded
-/// - failure limit: counts only auth failures/handler errors, blocks probing
+/// Layers:
+/// - unconditional per-IP aggregate ceilings: bound the product of any clientId/method
+///   rotation, because envelope fields are unauthenticated input
+/// - per-partition total limit (clientId + scheme + method), returns a rate-limit response when exceeded
+/// - per-partition + per-IP failure limit: counts only auth failures/handler errors, blocks probing
+///
+/// Client-id cardinality is bounded per IP; over-cap identities fall back to shared IP+scheme
+/// buckets, and counter dictionaries are capacity-bounded with a shared overflow bucket.
 ///
 /// The path is supplied to the middleware and must match UseEdgeGateway.
 /// </summary>
 public sealed class EdgeRateLimitMiddleware : IDisposable
 {
+    private const int MaxKeyComponentLength = 128;
+    private const string TotalOverflowKey = "total:overflow";
+    private const string FailureOverflowKey = "fail:overflow";
+
     private readonly RequestDelegate _next;
     private readonly TimeProvider _timeProvider;
     private readonly string _path;
     private readonly EdgeRateLimitOptions _options;
     private readonly bool _pseudoPathsEnabled;
+    private readonly int _maxEnvelopeBytes;
+    private readonly EdgeClientIdCardinalityGuard _cardinalityGuard;
     private readonly ConcurrentDictionary<string, EdgeRateCounter> _totalCounters = new();
     private readonly ConcurrentDictionary<string, EdgeRateCounter> _failureCounters = new();
     private readonly ILogger<EdgeRateLimitMiddleware> _logger;
@@ -41,6 +52,11 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         _options = options.Value;
         _options.Validate();
         _pseudoPathsEnabled = gatewayOptions?.Value.EnablePseudoPaths ?? false;
+        _maxEnvelopeBytes = gatewayOptions?.Value.MaxEnvelopeBytes ?? new EdgeGatewayOptions().MaxEnvelopeBytes;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_maxEnvelopeBytes);
+        _cardinalityGuard = new EdgeClientIdCardinalityGuard(
+            _options.MaxClientIdsPerIp, _options.MaxTrackedIps,
+            TimeSpan.FromSeconds(_options.ClientIdWindowSeconds), _timeProvider);
         _logger = logger;
         _cleanupTimer = new Timer(CleanupExpired, null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
     }
@@ -61,15 +77,26 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
             return;
         }
 
-        // Peek at the envelope without consuming the body (buffer then rewind).
+        // Peek at the envelope without consuming the body (bounded read, then rewind).
+        // Oversized or unparseable bodies stay unparsed here - the gateway enforces the
+        // size cap and reports the protocol error; they are keyed as "unknown" below.
         EdgeRpcRequest? request = null;
-        if (context.Request.ContentLength > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding"))
+        var declaredLength = context.Request.ContentLength;
+        var hasBody = declaredLength > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding");
+        var withinCap = declaredLength is null || declaredLength <= _maxEnvelopeBytes;
+        if (hasBody && withinCap)
         {
             context.Request.EnableBuffering();
             try
             {
-                request = await System.Text.Json.JsonSerializer.DeserializeAsync<EdgeRpcRequest>(
-                    context.Request.Body, EdgeJsonOptions.Default, context.RequestAborted).ConfigureAwait(false);
+                var bytes = await EdgeEnvelopeReader.ReadBoundedAsync(
+                    context.Request.Body, _maxEnvelopeBytes, context.RequestAborted).ConfigureAwait(false);
+                if (bytes is not null)
+                {
+                    request = System.Text.Json.JsonSerializer.Deserialize<EdgeRpcRequest>(bytes, EdgeJsonOptions.Default);
+                    if (request is not null)
+                        context.Items[EdgeEnvelopeReader.ParsedRequestItemKey] = request;
+                }
             }
             catch // pubsoft:exempt PUBSOFT041 "body parse failures are delegated to the gateway middleware"
             {
@@ -84,26 +111,63 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
             : remoteIp.IsIPv4MappedToIPv6 ? remoteIp.MapToIPv4().ToString()
             : remoteIp.ToString();
 
-        // ── 1. failure-limit pre-check ──
-        var failKey = BuildFailureKey(clientId, scheme, ip);
-        if (_options.FailureRateLimitEnabled &&
-            _failureCounters.TryGetValue(failKey, out var failCounter) &&
-            failCounter.IsExceeded(GetFailureLimit(scheme, _options)))
+        // Partition identity resolution: unauthenticated clientId/method rotation must not
+        // mint fresh partitions. Over-length or over-cap clientIds fall back to shared
+        // IP+scheme buckets; over-length methods collapse into the method-less bucket.
+        var useClientKey = scheme != EdgeAuthScheme.None
+            && clientId.Length <= MaxKeyComponentLength
+            && _cardinalityGuard.Admit(ip, clientId);
+        var methodRaw = pseudoMethod ?? request?.Method;
+        var methodKey = methodRaw is { Length: > MaxKeyComponentLength } ? null : methodRaw;
+
+        var failKey = BuildFailureKey(clientId, scheme, ip, useClientKey);
+        var failWindow = TimeSpan.FromSeconds(Math.Max(1, GetFailureWindow(scheme, _options)));
+
+        // ── 1. failure-limit pre-check: unconditional per-IP aggregate first, then partition ──
+        var aggregateFailKey = BuildAggregateFailureKey(ip);
+        if (_options.FailureRateLimitEnabled)
         {
-            _logger.LogWarning("[EdgeRateLimit] failure limit hit key={Key}", failKey);
-            await WriteLimitedAsync(context, request, EdgeErrorCodes.FailureRateLimited,
-                "Too many failed requests, try again later",
-                (int)Math.Max(1, (failCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
-            return;
+            if (_options.PerIpFailurePermitLimit > 0
+                && _failureCounters.TryGetValue(aggregateFailKey, out var aggregateFailCounter)
+                && aggregateFailCounter.IsExceeded(_options.PerIpFailurePermitLimit))
+            {
+                _logger.LogWarning("[EdgeRateLimit] aggregate per-IP failure limit hit ip={Ip}", ip);
+                await WriteLimitedAsync(context, request, EdgeErrorCodes.FailureRateLimited,
+                    "Too many failed requests, try again later",
+                    (int)Math.Max(1, (aggregateFailCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
+                return;
+            }
+
+            if (_failureCounters.TryGetValue(failKey, out var failCounter) &&
+                failCounter.IsExceeded(GetFailureLimit(scheme, _options)))
+            {
+                _logger.LogWarning("[EdgeRateLimit] failure limit hit key={Key}", failKey);
+                await WriteLimitedAsync(context, request, EdgeErrorCodes.FailureRateLimited,
+                    "Too many failed requests, try again later",
+                    (int)Math.Max(1, (failCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
+                return;
+            }
         }
 
-        // ── 2. total-limit pre-check ──
-        var totalKey = BuildTotalKey(clientId, scheme, pseudoMethod ?? request?.Method, ip);
-        var permitLimit = GetPermitLimit(scheme, _options);
+        // ── 2. unconditional per-IP aggregate total ceiling (no queueing) ──
         var window = TimeSpan.FromSeconds(Math.Max(1, _options.WindowSeconds));
+        if (_options.PerIpPermitLimit > 0)
+        {
+            var (_, aggregateCounter) = AcquireTotalCounter(BuildAggregateTotalKey(ip), window);
+            if (!TryConsumeFixed(aggregateCounter, _options.PerIpPermitLimit, window))
+            {
+                _logger.LogWarning("[EdgeRateLimit] aggregate per-IP total limit hit ip={Ip} count={Count} limit={Limit}",
+                    ip, aggregateCounter.Count, _options.PerIpPermitLimit);
+                await WriteLimitedAsync(context, request, EdgeErrorCodes.RateLimited,
+                    "Too many requests, try again later",
+                    (int)Math.Max(1, (aggregateCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
+                return;
+            }
+        }
 
-        var totalCounter = _totalCounters.GetOrAdd(totalKey,
-            _ => new EdgeRateCounter { Count = 0, ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window) });
+        // ── 3. partition total limit ──
+        var permitLimit = GetPermitLimit(scheme, _options);
+        var (totalKey, totalCounter) = AcquireTotalCounter(BuildTotalKey(clientId, scheme, methodKey, ip, useClientKey), window);
 
         if (!await TryAcquireTotalPermitAsync(totalKey, totalCounter, permitLimit, window, context.RequestAborted).ConfigureAwait(false))
         {
@@ -137,7 +201,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
 
                 if (rpcResponse is { Ok: false } && !string.Equals(rpcResponse.Code, EdgeErrorCodes.RateLimited, System.StringComparison.Ordinal) && !string.Equals(rpcResponse.Code, EdgeErrorCodes.FailureRateLimited, System.StringComparison.Ordinal))
                 {
-                    RecordFailure(failKey, TimeSpan.FromSeconds(Math.Max(1, GetFailureWindow(scheme, _options))));
+                    RecordFailures(failKey, aggregateFailKey, failWindow);
                 }
             }
         }
@@ -145,7 +209,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         {
             if (_options.FailureRateLimitEnabled)
             {
-                RecordFailure(failKey, TimeSpan.FromSeconds(Math.Max(1, GetFailureWindow(scheme, _options))));
+                RecordFailures(failKey, aggregateFailKey, failWindow);
             }
             throw;
         }
@@ -225,8 +289,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
                         waiter = null;
                         waiterCounter = null;
                     }
-                    counter = _totalCounters.GetOrAdd(totalKey,
-                        _ => new EdgeRateCounter { Count = 0, ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window) });
+                    (totalKey, counter) = AcquireTotalCounter(totalKey, window);
                     continue;
                 }
 
@@ -296,21 +359,68 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         await System.Text.Json.JsonSerializer.SerializeAsync(context.Response.Body, response, EdgeJsonOptions.Default, context.RequestAborted).ConfigureAwait(false);
     }
 
-    private static string BuildTotalKey(string clientId, EdgeAuthScheme scheme, string? method, string ip)
+    private static string BuildTotalKey(string clientId, EdgeAuthScheme scheme, string? method, string ip, bool useClientKey)
     {
         // None scheme is rate-limited per IP (no clientId auth).
         if (scheme == EdgeAuthScheme.None)
             return $"total:none:{ip}";
 
+        // Over-cap or abusive clientIds collapse into a shared per-IP+scheme bucket so
+        // rotating forged identities cannot multiply the total quota.
+        if (!useClientKey)
+            return $"total:ipf:{scheme}:{ip}";
+
         return $"total:{clientId}:{scheme}:{method ?? "any"}";
     }
 
-    private static string BuildFailureKey(string clientId, EdgeAuthScheme scheme, string ip)
+    private static string BuildFailureKey(string clientId, EdgeAuthScheme scheme, string ip, bool useClientKey)
     {
         if (scheme == EdgeAuthScheme.None)
             return $"fail:none:{ip}";
 
+        if (!useClientKey)
+            return $"fail:ipf:{scheme}:{ip}";
+
         return $"fail:{clientId}:{scheme}:{ip}";
+    }
+
+    private static string BuildAggregateTotalKey(string ip) => $"total:ipagg:{ip}";
+
+    private static string BuildAggregateFailureKey(string ip) => $"fail:ipagg:{ip}";
+
+    private EdgeRateCounter NewCounter(TimeSpan window)
+        => new() { Count = 0, ResetAt = _timeProvider.GetUtcNow().UtcDateTime.Add(window) };
+
+    /// <summary>
+    /// Resolves the counter for a partition key. At dictionary capacity, unseen keys share the
+    /// overflow bucket instead of growing memory without bound; already-tracked partitions are
+    /// unaffected. The returned key is the effective dictionary key (possibly the overflow key).
+    /// </summary>
+    private (string Key, EdgeRateCounter Counter) AcquireTotalCounter(string key, TimeSpan window)
+    {
+        if (_totalCounters.TryGetValue(key, out var existing))
+            return (key, existing);
+        if (_totalCounters.Count < _options.MaxPartitions)
+            return (key, _totalCounters.GetOrAdd(key, _ => NewCounter(window)));
+        return (TotalOverflowKey, _totalCounters.GetOrAdd(TotalOverflowKey, _ => NewCounter(window)));
+    }
+
+    /// <summary>Non-queuing fixed-window consume used by the unconditional aggregate ceilings.</summary>
+    private bool TryConsumeFixed(EdgeRateCounter counter, int permitLimit, TimeSpan window)
+    {
+        lock (counter.Gate)
+        {
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            if (now >= counter.ResetAt)
+            {
+                counter.Count = 0;
+                counter.ResetAt = now.Add(window);
+            }
+            if (counter.Count >= permitLimit)
+                return false;
+            counter.Count++;
+            return true;
+        }
     }
 
     private static int GetPermitLimit(EdgeAuthScheme scheme, EdgeRateLimitOptions options) => scheme switch
@@ -334,10 +444,21 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         _ => options.FailureWindowSeconds,
     };
 
+    /// <summary>Records a failure into both the partition bucket and the unconditional per-IP
+    /// aggregate bucket. At dictionary capacity unseen keys share the overflow bucket.</summary>
+    private void RecordFailures(string partitionKey, string aggregateKey, TimeSpan window)
+    {
+        RecordFailure(partitionKey, window);
+        if (_options.PerIpFailurePermitLimit > 0)
+            RecordFailure(aggregateKey, window);
+    }
+
     private void RecordFailure(string key, TimeSpan window)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        _failureCounters.AddOrUpdate(
+        if (!_failureCounters.ContainsKey(key) && _failureCounters.Count >= _options.MaxPartitions)
+            key = FailureOverflowKey;
+        var updated = _failureCounters.AddOrUpdate(
             key,
             _ => new EdgeRateCounter { Count = 1, ResetAt = now.Add(window) },
             (_, existing) =>
@@ -349,7 +470,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
 
         if (_logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug("[EdgeRateLimit] RecordFailure key={Key} count={Count}", key, _failureCounters[key].Count);
+            _logger.LogDebug("[EdgeRateLimit] RecordFailure key={Key} count={Count}", key, updated.Count);
         }
     }
 

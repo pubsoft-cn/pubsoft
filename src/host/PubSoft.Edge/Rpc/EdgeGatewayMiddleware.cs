@@ -34,6 +34,7 @@ public sealed class EdgeGatewayMiddleware
         _next = next;
         _path = path.TrimEnd('/');
         _options = options?.Value ?? new EdgeGatewayOptions();
+        _options.Validate();
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
@@ -51,17 +52,44 @@ public sealed class EdgeGatewayMiddleware
         var handlerRegistry = context.RequestServices.GetRequiredService<EdgeHandlerRegistry>();
         var signKeyProvider = context.RequestServices.GetService<IEdgeSignKeyProvider>();
 
+        // Reuse the envelope parsed by the rate-limit middleware when present; otherwise
+        // read it here with the configured size cap. The declared-length fast path runs
+        // either way - rate limiting is an optional pipeline component, so this middleware
+        // must be able to enforce the cap independently.
+        if (context.Request.ContentLength > _options.MaxEnvelopeBytes)
+        {
+            await WriteResponseAsync(context, null, EdgeRpcResponse.Error(
+                EdgeErrorCodes.PayloadTooLarge, "request envelope exceeds the configured maximum size")).ConfigureAwait(false);
+            return;
+        }
+
         EdgeRpcRequest? request;
-        try
+        if (context.Items.TryGetValue(EdgeEnvelopeReader.ParsedRequestItemKey, out var cached)
+            && cached is EdgeRpcRequest parsed)
+        {
+            request = parsed;
+        }
+        else
         {
             context.Request.EnableBuffering();
-            request = await JsonSerializer.DeserializeAsync<EdgeRpcRequest>(
-                context.Request.Body, EdgeJsonOptions.Default, context.RequestAborted).ConfigureAwait(false);
-        }
-        catch (JsonException ex)
-        {
-            await WriteResponseAsync(context, null, EdgeError.BadRequest($"Request parsing failed: {ex.Message}")).ConfigureAwait(false);
-            return;
+            var bytes = await EdgeEnvelopeReader.ReadBoundedAsync(
+                context.Request.Body, _options.MaxEnvelopeBytes, context.RequestAborted).ConfigureAwait(false);
+            if (bytes is null)
+            {
+                await WriteResponseAsync(context, null, EdgeRpcResponse.Error(
+                    EdgeErrorCodes.PayloadTooLarge, "request envelope exceeds the configured maximum size")).ConfigureAwait(false);
+                return;
+            }
+
+            try
+            {
+                request = JsonSerializer.Deserialize<EdgeRpcRequest>(bytes, EdgeJsonOptions.Default);
+            }
+            catch (JsonException ex)
+            {
+                await WriteResponseAsync(context, null, EdgeError.BadRequest($"Request parsing failed: {ex.Message}")).ConfigureAwait(false);
+                return;
+            }
         }
 
         // Pseudo-path: the path tail is authoritative for dispatch (doc and wire agree).

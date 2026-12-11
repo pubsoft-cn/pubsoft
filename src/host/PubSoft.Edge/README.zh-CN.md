@@ -2,7 +2,7 @@
 purpose: PubSoft.Edge 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-14
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft.Edge
@@ -71,9 +71,9 @@ builder.Services.AddRemoteEdgeSignKeys(o =>
 
 - `FetchKeys`（必填）——拉取本服务的 `EdgeSignKeyEntry` 列表（`ClientId`/`SecretKey`/可选 `Scheme` 约束）。注册表调用通常需要调用方自身凭证（自域收窄），凭证在委托内提供——PubSoft 不绑定具体注册表 SDK。
 - 刷新：启动时一次，之后每 `RefreshInterval`（默认 5 分钟）。拉取失败或返回 null 时保留上次可用密钥池。冲突时注册表条目覆盖 `LocalKeys`。
-- 首次成功拉取前，密钥 miss 会触发一次同步拉取（上限 `RefreshOnMissTimeout`，默认 10 秒；可用 `RefreshOnMiss=false` 关闭）——避免冷启动拒绝。
+- 首次成功拉取前，密钥 miss 会触发一次同步拉取（上限 `RefreshOnMissTimeout`，默认 10 秒；可用 `RefreshOnMiss=false` 关闭）——避免冷启动拒绝。`RefreshOnMissTimeout` 约束**每次注册表拉取本身**（含后台刷新与等待 in-flight 刷新的时间）：超时即 fail-closed，超时委托被协作取消并放弃（迟到结果丢弃，由下一次计划刷新取代），因此卡死的注册表客户端不能无限期阻塞查找或锁死密钥轮换。注册表确实较慢的宿主应调大该值。
 - `Scheme` 映射到 `IEdgeSchemePolicy`（`hmac`/`md5`/`session`/`none`；未知值不约束方案）。未知 clientId 返回 null，网关 fail-closed。
-- 降级状态可观测：provider 同时实现 `IEdgeSignKeyPoolStatus`（`Source` = `LocalFallback`/`Remote`/`Degraded`、`LastFetchSucceededUtc`、`LastFetchError`）。注册表持续故障时按设计继续服务上次可用池——把状态接入 readiness，让降级显形而非只剩一条 warning 日志。
+- 降级状态可观测：provider 同时实现 `IEdgeSignKeyPoolStatus`（`Source` = `LocalFallback`/`Remote`/`Degraded`、`LastFetchSucceededUtc`、`LastFetchError`）。`Degraded` 在**任何**拉取失败/超时后报告——包括首次拉取从未成功的初始注册表故障（`LocalFallback` 仅表示首个拉取结果未知前的启动态）——注册表持续故障时按设计继续服务上次可用池或本地兜底密钥。把状态接入 readiness，让降级显形而非只剩一条 warning 日志。
 - 注意：条目持明文对称密钥——这是第三方签名协议的密钥托管，不是服务间认证。密钥轮换在一个 `RefreshInterval` 内传播到验签方。
 
 ## OpenAPI（opt-in）
@@ -97,5 +97,6 @@ app.MapEdgeOpenApi("/rpc");
 
 - `Edge:Gateway:TimestampToleranceSeconds`——签名时间窗（默认 300 秒，0 关闭）
 - `Edge:Gateway:EnablePseudoPaths`——接受 `POST /rpc/{method}` 伪路径（默认 false）
-- `Edge:RateLimit:*`——按 clientId/方案/IP 的限流 + 失败限流；`QueueLimit` 让有限数量的超额请求按 FIFO 顺序等待后续窗口，而不是立即拒绝
+- `Edge:Gateway:MaxEnvelopeBytes`——请求 envelope 大小上限（默认 1 MiB），超限在解析前以 10413 拒绝，约束认证前 JSON 解析的内存/CPU；按最大合法 params 载荷调整
+- `Edge:RateLimit:*`——按 clientId/方案/IP 的限流 + 失败限流；`QueueLimit` 让有限数量的超额请求按 FIFO 顺序等待后续窗口，而不是立即拒绝。envelope 的 clientId/method 是**未认证输入**：`PerIpPermitLimit`/`PerIpFailurePermitLimit`（默认 2000/100）是无条件按 IP 聚合上限，约束任意 clientId/method 轮换的总量；`MaxClientIdsPerIp`（默认 32）限制单 IP 可声明的 clientId 基数，超额退化到共享 IP+scheme 桶；`MaxPartitions`（默认 50000）为计数器字典容量上限，容量耗尽时新分区共享单个 overflow 桶——内存在分布式轮换攻击下仍有界。按 IP 统计依赖可信代理由 `UseForwardedHeaders` 还原真实客户端 IP（置于限流之前），共享出口/NAT 场景需按部署调上限
 - `Edge:OpenApi:*`——文档/UI 路径、标题、clientId 示例

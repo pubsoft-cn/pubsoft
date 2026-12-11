@@ -114,17 +114,96 @@ public sealed class RemoteEdgeSignKeyProviderTests
     }
 
     [Fact]
-    public void PoolStatusReportsLocalFallbackBeforeRemoteLoad()
+    public void PoolStatusReportsLocalFallbackBeforeFirstFetchOutcome()
     {
+        var gate = new TaskCompletionSource<IReadOnlyList<EdgeSignKeyEntry>?>();
+        var provider = Provider(ct => gate.Task,
+            localKeys: new Dictionary<string, string> { ["app-1"] = "local-key" });
+
+        // While the first fetch is still in flight the pool is in the neutral startup state.
+        Assert.Equal(EdgeSignKeyPoolSource.LocalFallback, provider.Source);
+        gate.TrySetResult([new("app-1", "remote-key")]);
+        WaitLoaded(provider);
+        provider.Dispose();
+    }
+
+    [Fact]
+    public void PoolStatusReportsDegradedWhenInitialFetchFails()
+    {
+        // An initial registry outage must be visible to readiness checks - key rotations are
+        // not propagating even though the local fallback keys keep serving traffic.
         var provider = Provider(ct => Task.FromException<IReadOnlyList<EdgeSignKeyEntry>?>(
                 new HttpRequestException("registry down")),
             localKeys: new Dictionary<string, string> { ["app-1"] = "local-key" });
         for (var i = 0; i < 50 && provider.LastFetchError is null; i++)
             Thread.Sleep(10);
 
-        Assert.Equal(EdgeSignKeyPoolSource.LocalFallback, provider.Source);
+        Assert.Equal(EdgeSignKeyPoolSource.Degraded, provider.Source);
         Assert.Null(provider.LastFetchSucceededUtc);
         Assert.Equal("registry down", provider.LastFetchError);
+        provider.Dispose();
+    }
+
+    [Fact]
+    public void HungFetchTimesOutAndFailsClosedWithinBudget()
+    {
+        // A registry delegate that never completes must not block the synchronous first-miss
+        // lookup beyond RefreshOnMissTimeout - before the fix the budget only covered the lock
+        // wait and the fetch itself could hang the request thread indefinitely.
+        var never = new TaskCompletionSource<IReadOnlyList<EdgeSignKeyEntry>?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new RemoteEdgeSignKeyProvider(new RemoteEdgeSignKeyOptions
+        {
+            FetchKeys = ct => never.Task,
+            RefreshInterval = TimeSpan.FromMinutes(10),
+            RefreshOnMissTimeout = TimeSpan.FromMilliseconds(200),
+        });
+
+        var started = Environment.TickCount64;
+        var key = provider.GetSecretKey("app-1");
+        var elapsedMs = Environment.TickCount64 - started;
+
+        Assert.Null(key);
+        Assert.True(elapsedMs < 5_000, $"first-miss lookup blocked {elapsedMs}ms - budget not enforced");
+        for (var i = 0; i < 100 && provider.LastFetchError is null; i++)
+            Thread.Sleep(20);
+        Assert.Contains("did not complete", provider.LastFetchError, StringComparison.Ordinal);
+        Assert.Equal(EdgeSignKeyPoolSource.Degraded, provider.Source);
+        provider.Dispose();
+    }
+
+    [Fact]
+    public void ZombieFetchReleasesLockAfterCompletionSoRotationResumes()
+    {
+        // The overrunning fetch keeps the lock until it finishes (no unbounded overlapping
+        // fetches); once it completes, later refreshes must be able to apply new keys.
+        var gate = new TaskCompletionSource<IReadOnlyList<EdgeSignKeyEntry>?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var provider = new RemoteEdgeSignKeyProvider(new RemoteEdgeSignKeyOptions
+        {
+            FetchKeys = ct =>
+            {
+                var call = Interlocked.Increment(ref calls);
+                return call == 1
+                    ? gate.Task
+                    : Task.FromResult<IReadOnlyList<EdgeSignKeyEntry>?>([new("app-1", "rotated-key")]);
+            },
+            RefreshInterval = TimeSpan.FromMilliseconds(100),
+            RefreshOnMissTimeout = TimeSpan.FromMilliseconds(150),
+        });
+
+        // Wait for the first fetch to time out, then let the zombie complete.
+        for (var i = 0; i < 100 && provider.LastFetchError is null; i++)
+            Thread.Sleep(20);
+        Assert.Contains("did not complete", provider.LastFetchError, StringComparison.Ordinal);
+        gate.TrySetResult([new("app-1", "stale-key")]);
+
+        // Once the zombie finishes, the lock frees and a subsequent timer refresh applies the
+        // fresh bundle - the late zombie result itself must be discarded.
+        for (var i = 0; i < 250 && provider.GetSecretKey("app-1") != "rotated-key"; i++)
+            Thread.Sleep(20);
+        Assert.Equal("rotated-key", provider.GetSecretKey("app-1"));
         provider.Dispose();
     }
 

@@ -293,4 +293,145 @@ public sealed class EdgeRateLimitTests
         Assert.True((await PostAsync(client, "t.call")).GetProperty("ok").GetBoolean());
         Assert.True((await PostAsync(client, "t.call")).GetProperty("ok").GetBoolean());
     }
+
+    // ── anti-partitioning regression tests (R7): unauthenticated envelope fields must not
+    //    multiply quota or grow counter memory without bound ──
+
+    private static EdgeRateLimitMiddleware CreateMiddleware(EdgeRateLimitOptions options, RequestDelegate? next = null)
+    {
+        next ??= context => context.Response.WriteAsync("{\"ok\":true,\"code\":\"OK\"}");
+        return new EdgeRateLimitMiddleware(
+            next,
+            "/rpc",
+            Microsoft.Extensions.Options.Options.Create(options),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<EdgeRateLimitMiddleware>.Instance);
+    }
+
+    private static DefaultHttpContext CreateSignedShapeContext(string clientId, string method)
+    {
+        var json = $"{{\"clientId\":\"{clientId}\",\"method\":\"{method}\",\"scheme\":\"hmac\",\"params\":{{}}}}";
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Path = "/rpc";
+        context.Request.Body = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        context.Request.ContentLength = context.Request.Body.Length;
+        context.Response.Body = new MemoryStream();
+        return context;
+    }
+
+    private static async Task<bool> IsLimitedAsync(EdgeRateLimitMiddleware middleware, DefaultHttpContext context)
+    {
+        await middleware.InvokeAsync(context);
+        context.Response.Body.Position = 0;
+        var body = await new StreamReader(context.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        return body.Contains("10429", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Rotating_Methods_Should_Hit_Aggregate_PerIp_Ceiling()
+    {
+        // Pre-fix: each rotated method minted a fresh clientId+scheme+method partition, so the
+        // per-partition limit never engaged and a single IP could multiply its quota without bound.
+        using var middleware = CreateMiddleware(new EdgeRateLimitOptions
+        {
+            HmacPermitLimit = 2,
+            PerIpPermitLimit = 3,
+            FailureRateLimitEnabled = false,
+            WindowSeconds = 600,
+        });
+
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("c1", "m0")));
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("c1", "m1")));
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("c1", "m2")));
+        Assert.True(await IsLimitedAsync(middleware, CreateSignedShapeContext("c1", "m3")));
+        Assert.True(await IsLimitedAsync(middleware, CreateSignedShapeContext("c1", "m4")));
+    }
+
+    [Fact]
+    public async Task Rotating_ClientIds_Should_Collapse_Into_Shared_Ip_Bucket()
+    {
+        using var middleware = CreateMiddleware(new EdgeRateLimitOptions
+        {
+            HmacPermitLimit = 2,
+            MaxClientIdsPerIp = 2,
+            PerIpPermitLimit = 0,
+            FailureRateLimitEnabled = false,
+            WindowSeconds = 600,
+        });
+
+        // c1/c2 are admitted and use their own partitions (one use each - below the limit).
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("c1", "m")));
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("c2", "m")));
+        // Further clientIds overflow the cardinality window and share one IP+scheme bucket:
+        // two more fit the bucket limit, the third is rejected - pre-fix each rotated clientId
+        // received a fresh partition and all five passed.
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("c3", "m")));
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("c4", "m")));
+        Assert.True(await IsLimitedAsync(middleware, CreateSignedShapeContext("c5", "m")));
+    }
+
+    [Fact]
+    public async Task Rotating_ClientIds_Failures_Should_Hit_Aggregate_Failure_Ceiling()
+    {
+        // Pre-fix: every rotated clientId started a fresh failure partition, so signature probing
+        // from one IP never tripped the failure limiter.
+        using var middleware = CreateMiddleware(
+            new EdgeRateLimitOptions
+            {
+                FailurePermitLimit = 100,
+                PerIpFailurePermitLimit = 2,
+                PerIpPermitLimit = 0,
+                WindowSeconds = 600,
+            },
+            context => context.Response.WriteAsync("{\"ok\":false,\"code\":\"10500\",\"message\":\"x\"}"));
+
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("f1", "m")));
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext("f2", "m")));
+        Assert.True(await IsLimitedAsync(middleware, CreateSignedShapeContext("f3", "m")));
+    }
+
+    [Fact]
+    public async Task Overlength_ClientIds_Should_Share_The_Ip_Fallback_Bucket()
+    {
+        using var middleware = CreateMiddleware(new EdgeRateLimitOptions
+        {
+            HmacPermitLimit = 2,
+            PerIpPermitLimit = 0,
+            FailureRateLimitEnabled = false,
+            WindowSeconds = 600,
+        });
+
+        static string Long(char c) => new(c, 200);
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext(Long('a'), "m")));
+        Assert.False(await IsLimitedAsync(middleware, CreateSignedShapeContext(Long('b'), "m")));
+        Assert.True(await IsLimitedAsync(middleware, CreateSignedShapeContext(Long('c'), "m")));
+    }
+
+    [Fact]
+    public async Task Total_Counters_Should_Stay_Bounded_Under_ClientId_Rotation()
+    {
+        using var middleware = CreateMiddleware(new EdgeRateLimitOptions
+        {
+            HmacPermitLimit = 1000,
+            PerIpPermitLimit = 0,
+            MaxPartitions = 4,
+            MaxClientIdsPerIp = 1000,
+            FailureRateLimitEnabled = false,
+            WindowSeconds = 600,
+        });
+
+        for (var i = 0; i < 40; i++)
+            await middleware.InvokeAsync(CreateSignedShapeContext($"c{i}", $"m{i}"));
+
+        // 4 partitions + 1 shared overflow bucket - rotation cannot grow the dictionary further.
+        Assert.True(GetTotalCounterCount(middleware) <= 5, $"expected at most 5 counter entries, got {GetTotalCounterCount(middleware)}");
+    }
+
+    private static int GetTotalCounterCount(EdgeRateLimitMiddleware middleware)
+    {
+        var counters = (System.Collections.ICollection)typeof(EdgeRateLimitMiddleware)
+            .GetField("_totalCounters", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(middleware)!;
+        return counters.Count;
+    }
 }
