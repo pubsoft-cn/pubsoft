@@ -8,6 +8,8 @@ namespace PubSoft.Security;
 /// <param name="timeProvider">Clock; UTC real time when null.</param>
 public sealed class MemoryRefreshTokenFamilyStore(int maxEntries = 100_000, TimeProvider? timeProvider = null) : IRefreshTokenFamilyStore
 {
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(5);
+
     private readonly int _maxEntries = maxEntries is >= 1 and <= 1_000_000
         ? maxEntries
         : throw new ArgumentOutOfRangeException(nameof(maxEntries), "maxEntries must be within 1-1_000_000.");
@@ -17,6 +19,7 @@ public sealed class MemoryRefreshTokenFamilyStore(int maxEntries = 100_000, Time
     private readonly List<string> _expiredTokenKeys = new();
     private readonly List<string> _expiredFamilyKeys = new();
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private DateTimeOffset _lastSweepUtc = DateTimeOffset.MinValue;
 
     /// <inheritdoc />
     public ValueTask<RefreshTokenFamilyRecord?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken = default)
@@ -31,6 +34,12 @@ public sealed class MemoryRefreshTokenFamilyStore(int maxEntries = 100_000, Time
         ArgumentNullException.ThrowIfNull(record);
         lock (_tokens)
         {
+            if (_timeProvider.GetUtcNow() - _lastSweepUtc >= SweepInterval)
+            {
+                SweepExpired();
+                _lastSweepUtc = _timeProvider.GetUtcNow();
+            }
+
             if (!_tokens.TryGetValue(record.TokenHash, out _) && _tokens.Count >= _maxEntries)
             {
                 SweepExpired();

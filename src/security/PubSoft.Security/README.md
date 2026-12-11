@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Security
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft.Security
@@ -28,7 +28,7 @@ PBKDF2-HMAC-SHA256 with a random 16-byte salt and 600,000 default iterations. `V
 
 ## HMAC Replay Protection
 
-`HmacSignatureValidator` verifies `method`/`path+rawQuery`/`timestamp`/`nonce`/`bodyHash` signatures with constant-time comparison. The nonce is reserved via `INonceStore` **only after** the signature verifies; `MemoryNonceStore` is bounded and process-local — multi-instance deployments register a distributed implementation (`PubSoft.Security.Redis`).
+`HmacSignatureValidator` verifies `method`/`path+rawQuery`/`timestamp`/`nonce`/`bodyHash` signatures with constant-time comparison. The nonce is reserved via `INonceStore` **only after** the signature verifies; `MemoryNonceStore` is bounded and process-local — multi-instance deployments register a distributed implementation (`PubSoft.Security.Redis`). Expired nonces are swept on writes at a five-minute cadence as well as at capacity, so a burst of short-lived entries does not linger until the hard cap.
 
 ## Rate Limiting
 
@@ -40,7 +40,7 @@ PBKDF2-HMAC-SHA256 with a random 16-byte salt and 600,000 default iterations. `V
 
 ## Token Denylist
 
-`ITokenDenylist` is the revocation source of truth: `DenyAsync` records a token id (`TokenDenyIds.ForToken` = SHA-256 of the raw token, or a caller-chosen stable id such as jti) until the token's own expiry, and `IsDeniedAsync` answers per-request revocation checks. Entries self-clean at expiry — the denylist never outlives the tokens it denies. `AddPubSoftMemoryTokenDenylist` registers the bounded in-process implementation — single-instance only; register a shared implementation (e.g. `PubSoft.Security.Redis`) for multi-instance deployments. Note: in-process revocation state does not survive restarts — a revoked access token can revive for its remaining TTL after a restart unless a shared/durable store is used.
+`ITokenDenylist` is the revocation source of truth: `DenyAsync` records a token id (`TokenDenyIds.ForToken` = SHA-256 of the raw token, or a caller-chosen stable id such as jti) until the token's own expiry, and `IsDeniedAsync` answers per-request revocation checks. Entries self-clean at expiry — the denylist never outlives the tokens it denies. Expired residue is reclaimed by a write-cadence sweep (at most one full pass per five minutes, amortized over writes; no background threads) plus the capacity-triggered sweep, so idle pressure does not wait for the hard cap. `AddPubSoftMemoryTokenDenylist` registers the bounded in-process implementation — single-instance only; register a shared implementation (e.g. `PubSoft.Security.Redis`) for multi-instance deployments. Note: in-process revocation state does not survive restarts — a revoked access token can revive for its remaining TTL after a restart unless a shared/durable store is used.
 
 ## Boundaries
 

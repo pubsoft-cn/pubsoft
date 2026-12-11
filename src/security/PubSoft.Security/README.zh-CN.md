@@ -2,7 +2,7 @@
 purpose: PubSoft.Security 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft.Security
@@ -28,7 +28,7 @@ PBKDF2-HMAC-SHA256，随机 16 字节盐、默认 600,000 迭代。`VerifyAndReh
 
 ## HMAC 防重放
 
-`HmacSignatureValidator` 验证 `method`/`path+rawQuery`/`timestamp`/`nonce`/`bodyHash` 签名，定时常量比较。nonce 经 `INonceStore` **仅在签名验证通过后**占用；`MemoryNonceStore` 有界且进程内——多实例部署须注册分布式实现（`PubSoft.Security.Redis`）。
+`HmacSignatureValidator` 验证 `method`/`path+rawQuery`/`timestamp`/`nonce`/`bodyHash` 签名，定时常量比较。nonce 经 `INonceStore` **仅在签名验证通过后**占用；`MemoryNonceStore` 有界且进程内——多实例部署须注册分布式实现（`PubSoft.Security.Redis`）。过期 nonce 除容量触发外还按五分钟 cadence 在写入路径清扫，短寿命条目突发不会一直滞留到硬上限。
 
 ## 限流
 
@@ -40,7 +40,7 @@ PBKDF2-HMAC-SHA256，随机 16 字节盐、默认 600,000 迭代。`VerifyAndReh
 
 ## Token 吊销名单
 
-`ITokenDenylist` 是吊销真相源：`DenyAsync` 记录 token id（`TokenDenyIds.ForToken`=原始 token 的 SHA-256，或 jti 等稳定 id）直至该 token 自身过期；`IsDeniedAsync` 响应每次请求的吊销检查。条目随 token 过期自清——名单不会比被吊销的 token 活得更久。`AddPubSoftMemoryTokenDenylist` 注册有界进程内实现——仅单实例；多实例部署须注册共享实现（如 `PubSoft.Security.Redis`）。注意：进程内吊销状态不跨重启——重启后已吊销的 access token 在剩余 TTL 内会复活，除非使用共享/持久化 store。
+`ITokenDenylist` 是吊销真相源：`DenyAsync` 记录 token id（`TokenDenyIds.ForToken`=原始 token 的 SHA-256，或 jti 等稳定 id）直至该 token 自身过期；`IsDeniedAsync` 响应每次请求的吊销检查。条目随 token 过期自清——名单不会比被吊销的 token 活得更久。过期残留由写入 cadence 清扫回收（每五分钟至多一次全量扫描、摊销在写入路径上，无后台线程），叠加容量触发清扫——空闲压力不再等到硬上限。`AddPubSoftMemoryTokenDenylist` 注册有界进程内实现——仅单实例；多实例部署须注册共享实现（如 `PubSoft.Security.Redis`）。注意：进程内吊销状态不跨重启——重启后已吊销的 access token 在剩余 TTL 内会复活，除非使用共享/持久化 store。
 
 ## 边界
 

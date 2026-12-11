@@ -123,4 +123,25 @@ public sealed class TokenDenylistTests
         });
         Assert.NotNull(result);
     }
+
+    [Fact]
+    public async Task CadenceSweepReclaimsExpiredEntries()
+    {
+        var clock = new ManualClock();
+        var denylist = new MemoryTokenDenylist(timeProvider: clock);
+        var shortLived = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        await denylist.DenyAsync(new TokenDenyEntry("id-a", null, shortLived, null), TestContext.Current.CancellationToken);
+        await denylist.DenyAsync(new TokenDenyEntry("id-b", null, shortLived, null), TestContext.Current.CancellationToken);
+        Assert.Equal(2, CountEntries(denylist));
+
+        clock.Advance(TimeSpan.FromMinutes(6)); // expired AND cadence due
+        await denylist.DenyAsync(new TokenDenyEntry("id-c", null, clock.GetUtcNow() + TimeSpan.FromMinutes(5), null), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, CountEntries(denylist)); // write-cadence sweep reclaimed residue below capacity
+    }
+
+    private static int CountEntries(MemoryTokenDenylist denylist)
+        => ((System.Collections.IDictionary)typeof(MemoryTokenDenylist)
+            .GetField("_entries", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(denylist)!).Count;
 }

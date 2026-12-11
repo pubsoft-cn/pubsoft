@@ -231,4 +231,26 @@ public sealed class RefreshTokenFamilyTests
             .BuildServiceProvider();
         Assert.NotNull(sp.GetRequiredService<RefreshTokenFamilyService>());
     }
+
+    [Fact]
+    public async Task CadenceSweepReclaimsExpiredTokens()
+    {
+        var clock = new ManualClock();
+        var store = new MemoryRefreshTokenFamilyStore(timeProvider: clock);
+        var expiry = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        await store.SaveAsync(new RefreshTokenFamilyRecord("hash-a", "fam-a", "subject-1", clock.GetUtcNow(), expiry, expiry + TimeSpan.FromDays(1), false), TestContext.Current.CancellationToken);
+        await store.SaveAsync(new RefreshTokenFamilyRecord("hash-b", "fam-b", "subject-1", clock.GetUtcNow(), expiry, expiry + TimeSpan.FromDays(1), false), TestContext.Current.CancellationToken);
+        Assert.Equal(2, CountTokens(store));
+
+        clock.Advance(TimeSpan.FromMinutes(6)); // expired AND cadence due
+        var liveExpiry = clock.GetUtcNow() + TimeSpan.FromMinutes(10);
+        await store.SaveAsync(new RefreshTokenFamilyRecord("hash-c", "fam-c", "subject-1", clock.GetUtcNow(), liveExpiry, liveExpiry + TimeSpan.FromDays(1), false), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, CountTokens(store)); // write-cadence sweep reclaimed residue below capacity
+    }
+
+    private static int CountTokens(MemoryRefreshTokenFamilyStore store)
+        => ((System.Collections.IDictionary)typeof(MemoryRefreshTokenFamilyStore)
+            .GetField("_tokens", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(store)!).Count;
 }

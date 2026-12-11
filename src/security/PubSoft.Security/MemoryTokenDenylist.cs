@@ -10,6 +10,7 @@ public sealed class MemoryTokenDenylist(int maxEntries = 100_000, TimeProvider? 
 {
     private const int MaxTokenIdLength = 128;
     private const int MaxFieldLength = 256;
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(5);
 
     private readonly int _maxEntries = maxEntries is >= 1 and <= 1_000_000
         ? maxEntries
@@ -17,6 +18,7 @@ public sealed class MemoryTokenDenylist(int maxEntries = 100_000, TimeProvider? 
     private readonly Dictionary<string, TokenDenyEntry> _entries = new(StringComparer.Ordinal);
     private readonly List<string> _sweepBuffer = new();
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private DateTimeOffset _lastSweepUtc = DateTimeOffset.MinValue;
 
     /// <inheritdoc />
     public ValueTask DenyAsync(TokenDenyEntry entry, CancellationToken cancellationToken = default)
@@ -32,6 +34,12 @@ public sealed class MemoryTokenDenylist(int maxEntries = 100_000, TimeProvider? 
 
         lock (_entries)
         {
+            if (now - _lastSweepUtc >= SweepInterval)
+            {
+                SweepExpired(now);
+                _lastSweepUtc = now;
+            }
+
             if (!_entries.TryGetValue(entry.TokenId, out _) && _entries.Count >= _maxEntries)
             {
                 SweepExpired(now);
