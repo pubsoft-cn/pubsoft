@@ -26,7 +26,14 @@
   <!-- Pack-time nuspec self-check: dependency ids in the generated nuspec must
        equal the declared set (PackageReference minus PrivateAssets=all, plus
        ProjectReference PackageIds minus PrivateAssets/ReferenceOutputAssembly).
-       Catches SDK-injected deps and PrivateAssets leaks without any allowlist file. -->
+       Catches SDK-injected deps and PrivateAssets leaks without any allowlist file.
+       Centrally pinned ids (@(PackageVersion)) are legitimate additional entries:
+       with CentralPackageTransitivePinningEnabled NuGet deliberately promotes
+       elevated transitives into the nuspec so consumers restore the same floored
+       versions - that is the consumer-facing half of a security pin (see the
+       Microsoft.Bcl.Cryptography CVE-2026-128145 entry), not a leak. What this
+       still catches: nuspec deps with no central version governance at all, and
+       every declared dep missing from the nuspec. -->
   <Target Name="VerifyNuspecDependencies" AfterTargets="GenerateNuspec"
           Condition="'$(IsPackable)' != 'false' and '$(IsPackable)' != ''">
     <ItemGroup>
@@ -45,7 +52,7 @@
       <Output TaskParameter="Result" ItemName="_NuspecDeps" />
     </XmlPeek>
     <ItemGroup>
-      <_Undeclared Include="@(_NuspecDeps)" Exclude="@(_DeclPkgRefs);@(_DeclProjIds)" />
+      <_Undeclared Include="@(_NuspecDeps)" Exclude="@(_DeclPkgRefs);@(_DeclProjIds);@(PackageVersion)" />
       <_Dropped Include="@(_DeclPkgRefs);@(_DeclProjIds)" Exclude="@(_NuspecDeps)" />
     </ItemGroup>
     <Error Condition="'@(_Undeclared)' != ''"
