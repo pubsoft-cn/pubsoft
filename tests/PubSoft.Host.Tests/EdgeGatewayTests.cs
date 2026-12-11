@@ -119,6 +119,7 @@ public sealed class EdgeGatewayTests
         var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = "hi" }, credential: "bad"));
         Assert.False(resp.GetProperty("ok").GetBoolean());
         Assert.Equal("10401", resp.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.InvalidSignature, resp.GetProperty("subCode").GetString());
     }
 
     [Fact]
@@ -143,6 +144,7 @@ public sealed class EdgeGatewayTests
         var replayed = await PostAsync(client, second);
         Assert.False(replayed.GetProperty("ok").GetBoolean());
         Assert.Equal("10401", replayed.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.NonceReused, replayed.GetProperty("subCode").GetString()); // replay is a security signal, distinct from expiry
         Assert.Contains("replay", replayed.GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -154,6 +156,7 @@ public sealed class EdgeGatewayTests
         var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = "hi" }, nonceOverride: ""));
         Assert.False(resp.GetProperty("ok").GetBoolean());
         Assert.Equal("10401", resp.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.MissingNonce, resp.GetProperty("subCode").GetString());
     }
 
     [Fact]
@@ -212,6 +215,7 @@ public sealed class EdgeGatewayTests
             @params = new { },
         });
         Assert.Equal("10401", resp.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.SessionInvalid, resp.GetProperty("subCode").GetString()); // re-login-and-retry class, distinct from replay
     }
 
     [Fact]
@@ -272,6 +276,7 @@ public sealed class EdgeGatewayTests
         var client = host.GetTestClient();
         var resp = await PostAsync(client, new { method = "echo.test", scheme = "none", @params = new { } });
         Assert.Equal("10400", resp.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.MissingClientId, resp.GetProperty("subCode").GetString());
     }
 
     [Fact]
@@ -309,6 +314,7 @@ public sealed class EdgeGatewayTests
         var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Hmac, "echo.test", new { text = new string('x', 256) }));
         Assert.False(resp.GetProperty("ok").GetBoolean());
         Assert.Equal("10413", resp.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.PayloadTooLarge, resp.GetProperty("subCode").GetString());
     }
 
     [Fact]

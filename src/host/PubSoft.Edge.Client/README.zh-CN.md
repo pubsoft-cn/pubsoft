@@ -21,7 +21,7 @@ var client = new EdgeClient(http, "my-client", "secret");
 var dto = await client.InvokeAsync<MyDto>("demo.ping", new { itemId = 1 });
 ```
 
-- `InvokeAsync<T>` / `InvokeVoidAsync`——错误信封抛 `EdgeRpcException`
+- `InvokeAsync<T>` / `InvokeVoidAsync`——错误信封抛 `EdgeRpcException`；异常携带 `Code`（粗类）与服务端提供时的 `SubCode`/`SubMessage`（编程分支用机器可读明细）
 - `LastRequestId`——上一次调用的关联 id（回显为 `requestId`）
 - `BuildRequest` / `GetSignPayload`——调试辅助
 

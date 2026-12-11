@@ -84,6 +84,7 @@ public sealed class EdgeRateLimitTests
         Assert.True((await PostAsync(client, "t.call")).GetProperty("ok").GetBoolean());
         var third = await PostAsync(client, "t.call");
         Assert.Equal("10429", third.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.RateLimited, third.GetProperty("subCode").GetString());
     }
 
 
@@ -268,6 +269,7 @@ public sealed class EdgeRateLimitTests
         await PostAsync(client, "t.fail");
         var third = await PostAsync(client, "t.call");
         Assert.Equal("10429", third.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.FailureRateLimited, third.GetProperty("subCode").GetString());
     }
 
     [Fact]

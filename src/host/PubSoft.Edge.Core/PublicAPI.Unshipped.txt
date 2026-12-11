@@ -1,2 +1,25 @@
 #nullable enable
 const PubSoft.Edge.EdgeErrorCodes.PayloadTooLarge = "10413" -> string!
+const PubSoft.Edge.EdgeSubCodes.AuthError = "edge.auth-error" -> string!
+const PubSoft.Edge.EdgeSubCodes.ClientNotConfigured = "edge.client-not-configured" -> string!
+const PubSoft.Edge.EdgeSubCodes.FailureRateLimited = "edge.failure-rate-limited" -> string!
+const PubSoft.Edge.EdgeSubCodes.InvalidArgument = "edge.invalid-argument" -> string!
+const PubSoft.Edge.EdgeSubCodes.InvalidParams = "edge.invalid-params" -> string!
+const PubSoft.Edge.EdgeSubCodes.InvalidSignature = "edge.invalid-signature" -> string!
+const PubSoft.Edge.EdgeSubCodes.InvalidTimestamp = "edge.invalid-timestamp" -> string!
+const PubSoft.Edge.EdgeSubCodes.MalformedEnvelope = "edge.malformed-envelope" -> string!
+const PubSoft.Edge.EdgeSubCodes.MethodNotFound = "edge.method-not-found" -> string!
+const PubSoft.Edge.EdgeSubCodes.MissingClientId = "edge.missing-client-id" -> string!
+const PubSoft.Edge.EdgeSubCodes.MissingMethod = "edge.missing-method" -> string!
+const PubSoft.Edge.EdgeSubCodes.MissingNonce = "edge.missing-nonce" -> string!
+const PubSoft.Edge.EdgeSubCodes.MissingSessionKey = "edge.missing-session-key" -> string!
+const PubSoft.Edge.EdgeSubCodes.NonceReused = "edge.nonce-reused" -> string!
+const PubSoft.Edge.EdgeSubCodes.NonceStoreNotConfigured = "edge.nonce-store-not-configured" -> string!
+const PubSoft.Edge.EdgeSubCodes.PayloadTooLarge = "edge.payload-too-large" -> string!
+const PubSoft.Edge.EdgeSubCodes.RateLimited = "edge.rate-limited" -> string!
+const PubSoft.Edge.EdgeSubCodes.SchemeNotAccepted = "edge.scheme-not-accepted" -> string!
+const PubSoft.Edge.EdgeSubCodes.SessionInvalid = "edge.session-invalid" -> string!
+const PubSoft.Edge.EdgeSubCodes.SessionServiceNotConfigured = "edge.session-service-not-configured" -> string!
+const PubSoft.Edge.EdgeSubCodes.SignServiceNotConfigured = "edge.sign-service-not-configured" -> string!
+const PubSoft.Edge.EdgeSubCodes.UnknownScheme = "edge.unknown-scheme" -> string!
+PubSoft.Edge.EdgeSubCodes

@@ -7,7 +7,7 @@ last-reviewed: 2026-10-14
 
 # PubSoft.Edge.Core
 
-Edge RPC 基础件：请求/响应信封、凭证方案、规范化签名与共享错误码。
+Edge RPC 基础件：请求/响应信封、凭证方案、规范化签名与共享错误码词表——`EdgeErrorCodes` 为粗类线上值（每个 distinct 值一个常量），`EdgeSubCodes` 为客户端编程分支所依据的机器可读明细层。
 
 ## 请求信封
 

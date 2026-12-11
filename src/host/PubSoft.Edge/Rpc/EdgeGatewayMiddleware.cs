@@ -58,8 +58,8 @@ public sealed class EdgeGatewayMiddleware
         // must be able to enforce the cap independently.
         if (context.Request.ContentLength > _options.MaxEnvelopeBytes)
         {
-            await WriteResponseAsync(context, null, EdgeRpcResponse.Error(
-                EdgeErrorCodes.PayloadTooLarge, "request envelope exceeds the configured maximum size")).ConfigureAwait(false);
+            await WriteResponseAsync(context, null, EdgeRpcResponse.ErrorWithSub(
+                EdgeErrorCodes.PayloadTooLarge, "request envelope exceeds the configured maximum size", EdgeSubCodes.PayloadTooLarge)).ConfigureAwait(false);
             return;
         }
 
@@ -76,8 +76,8 @@ public sealed class EdgeGatewayMiddleware
                 context.Request.Body, _options.MaxEnvelopeBytes, context.RequestAborted).ConfigureAwait(false);
             if (bytes is null)
             {
-                await WriteResponseAsync(context, null, EdgeRpcResponse.Error(
-                    EdgeErrorCodes.PayloadTooLarge, "request envelope exceeds the configured maximum size")).ConfigureAwait(false);
+                await WriteResponseAsync(context, null, EdgeRpcResponse.ErrorWithSub(
+                    EdgeErrorCodes.PayloadTooLarge, "request envelope exceeds the configured maximum size", EdgeSubCodes.PayloadTooLarge)).ConfigureAwait(false);
                 return;
             }
 
@@ -87,7 +87,7 @@ public sealed class EdgeGatewayMiddleware
             }
             catch (JsonException ex)
             {
-                await WriteResponseAsync(context, null, EdgeError.BadRequest($"Request parsing failed: {ex.Message}")).ConfigureAwait(false);
+                await WriteResponseAsync(context, null, EdgeError.BadRequest($"Request parsing failed: {ex.Message}", EdgeSubCodes.MalformedEnvelope)).ConfigureAwait(false);
                 return;
             }
         }
@@ -98,13 +98,13 @@ public sealed class EdgeGatewayMiddleware
 
         if (request is null || string.IsNullOrWhiteSpace(request.Method))
         {
-            await WriteResponseAsync(context, request, EdgeError.BadRequest("method is required")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeError.BadRequest("method is required", EdgeSubCodes.MissingMethod)).ConfigureAwait(false);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(request.ClientId))
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.ClientIdRequired, "clientId is required")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.BadRequest, "clientId is required", EdgeSubCodes.MissingClientId)).ConfigureAwait(false);
             return;
         }
 
@@ -116,14 +116,14 @@ public sealed class EdgeGatewayMiddleware
             if (skew > _options.TimestampToleranceSeconds * 1000L)
             {
                 await WriteResponseAsync(context, request,
-                    EdgeRpcResponse.Error(EdgeErrorCodes.TimestampOutOfRange, "timestamp outside accepted window")).ConfigureAwait(false);
+                    EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.BadRequest, "timestamp outside accepted window", EdgeSubCodes.InvalidTimestamp)).ConfigureAwait(false);
                 return;
             }
         }
 
         if (!handlerRegistry.TryGetHandler(request.Method, out var handler))
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.MethodNotFound, $"method not found: {request.Method}")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.NotFound, $"method not found: {request.Method}", EdgeSubCodes.MethodNotFound)).ConfigureAwait(false);
             return;
         }
 
@@ -132,16 +132,16 @@ public sealed class EdgeGatewayMiddleware
         var allowedScheme = schemePolicy?.GetAllowedScheme(request.ClientId);
         if (allowedScheme.HasValue && request.Scheme != allowedScheme.Value)
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SchemeNotAccepted,
-                $"clientId={request.ClientId} only accepts scheme={allowedScheme.Value}")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                $"clientId={request.ClientId} only accepts scheme={allowedScheme.Value}", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
             return;
         }
 
         var handlerSchemes = GetHandlerSchemes(handler);
         if (!handlerSchemes.Contains(request.Scheme))
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SchemeNotAccepted,
-                $"method does not accept scheme={request.Scheme}")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                $"method does not accept scheme={request.Scheme}", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
             return;
         }
 
@@ -159,7 +159,7 @@ public sealed class EdgeGatewayMiddleware
         catch (Exception ex)
         {
             logger?.LogError(ex, "Edge authentication error: {Method}", request.Method);
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.AuthError, "Authentication error")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, "Authentication error", EdgeSubCodes.AuthError)).ConfigureAwait(false);
             return;
         }
 
@@ -202,7 +202,7 @@ public sealed class EdgeGatewayMiddleware
                 return await AuthenticateSessionAsync(context, request, baseContext, logger).ConfigureAwait(false);
 
             default:
-                await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.UnknownScheme, $"Unknown scheme: {request.Scheme}")).ConfigureAwait(false);
+                await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, $"Unknown scheme: {request.Scheme}", EdgeSubCodes.UnknownScheme)).ConfigureAwait(false);
                 return baseContext with { IsVerified = false };
         }
     }
@@ -215,14 +215,25 @@ public sealed class EdgeGatewayMiddleware
         if (signKeyProvider is null)
         {
             logger?.LogError("IEdgeSignKeyProvider not registered");
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SignServiceNotConfigured, "Signing service not configured")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.InternalError, "Signing service not configured", EdgeSubCodes.SignServiceNotConfigured)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 
         var secretKey = signKeyProvider.GetSecretKey(request.ClientId);
         if (string.IsNullOrEmpty(secretKey))
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.ClientNotConfigured, $"clientId not configured: {request.ClientId}")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, $"clientId not configured: {request.ClientId}", EdgeSubCodes.ClientNotConfigured)).ConfigureAwait(false);
+            return baseContext with { IsVerified = false };
+        }
+
+        // Replay hardening: the nonce is inside the signed payload, so once consumed it
+        // cannot be replayed within the timestamp window. Fail-closed - signature schemes
+        // require a nonce and a registered INonceStore. Presence is structural and checked
+        // before verification; consumption stays after it so only authenticated requests
+        // can burn a nonce.
+        if (string.IsNullOrWhiteSpace(request.Nonce))
+        {
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, "nonce is required for signature schemes", EdgeSubCodes.MissingNonce)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 
@@ -232,23 +243,14 @@ public sealed class EdgeGatewayMiddleware
             var msg = signKeyProvider.ShowSignDebug && result.SignPayload is not null
                 ? $"{result.ErrorMessage}, signing payload: {result.SignPayload}"
                 : result.ErrorMessage ?? "Signature verification failed";
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SignatureInvalid, msg)).ConfigureAwait(false);
-            return baseContext with { IsVerified = false };
-        }
-
-        // Replay hardening: the nonce is inside the signed payload, so once consumed it
-        // cannot be replayed within the timestamp window. Fail-closed - signature schemes
-        // require a nonce and a registered INonceStore.
-        if (string.IsNullOrWhiteSpace(request.Nonce))
-        {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.NonceRequired, "nonce is required for signature schemes")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, msg, EdgeSubCodes.InvalidSignature)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
         var nonceStore = context.RequestServices.GetService<INonceStore>();
         if (nonceStore is null)
         {
             logger?.LogError("INonceStore not registered - signature authentication is fail-closed without replay protection");
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SignServiceNotConfigured, "Nonce store not configured")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.InternalError, "Nonce store not configured", EdgeSubCodes.NonceStoreNotConfigured)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
         var nonceTtl = TimeSpan.FromSeconds(Math.Max(2 * timestampToleranceSeconds, 600));
@@ -257,7 +259,7 @@ public sealed class EdgeGatewayMiddleware
             timeProvider.GetUtcNow().Add(nonceTtl), context.RequestAborted).ConfigureAwait(false);
         if (!consumed)
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.NonceReused, "nonce already consumed - replay rejected")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, "nonce already consumed - replay rejected", EdgeSubCodes.NonceReused)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 
@@ -271,20 +273,20 @@ public sealed class EdgeGatewayMiddleware
         if (sessionManager is null)
         {
             logger?.LogError("EdgeSessionManager not registered");
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SessionServiceNotConfigured, "Session service not configured")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.InternalError, "Session service not configured", EdgeSubCodes.SessionServiceNotConfigured)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 
         if (string.IsNullOrEmpty(request.Credential))
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SessionKeyRequired, "credential (sessionKey) is required")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, "credential (sessionKey) is required", EdgeSubCodes.MissingSessionKey)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 
         var session = await sessionManager.ValidateAsync(request.Credential, ct: context.RequestAborted).ConfigureAwait(false);
         if (session is null)
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.Error(EdgeErrorCodes.SessionKeyInvalid, "sessionKey expired or does not exist")).ConfigureAwait(false);
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, "sessionKey expired or does not exist", EdgeSubCodes.SessionInvalid)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 

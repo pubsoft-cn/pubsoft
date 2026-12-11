@@ -1,95 +1,36 @@
 namespace PubSoft.Edge;
 
 /// <summary>
-/// Edge error codes -- single vocabulary shared by the gateway and clients.
+/// Edge error codes -- the coarse category layer of the gateway error model.
 ///
-/// Encoding:
-/// 10XXX -- gateway-level errors
-///   104XX -- client errors (4xx semantics)
-///   105XX -- server errors (5xx semantics)
-///
-/// The gateway always returns HTTP 200; the code lives in the response body.
+/// The gateway always returns HTTP 200; the code lives in the response body and mirrors
+/// HTTP status semantics (104xx client errors, 105xx server errors) so clients can make
+/// coarse retry/escalation decisions. The code is a deliberate category, not a taxonomy:
+/// many distinct error situations share one value. Programmatic detail travels in
+/// <see cref="EdgeRpcResponse.SubCode"/> -- see <see cref="EdgeSubCodes"/> for the stable
+/// machine-readable gateway vocabulary. Never parse the human-readable message.
 /// </summary>
 public static class EdgeErrorCodes
 {
-    // ── 10400 request format ──
-    /// <summary>Request JSON failed to parse.</summary>
+    /// <summary>Malformed request envelope or parameters (400 semantics).</summary>
     public const string BadRequest = "10400";
-    /// <summary>method is empty.</summary>
-    public const string MethodRequired = "10400";
-    /// <summary>clientId is empty.</summary>
-    public const string ClientIdRequired = "10400";
-    /// <summary>params failed to deserialize into the handler's parameter type.</summary>
-    public const string ParamsInvalid = "10400";
-    /// <summary>Business-layer argument validation failed.</summary>
-    public const string ParamsValidationFailed = "10400";
-    /// <summary>timestamp outside the accepted tolerance window.</summary>
-    public const string TimestampOutOfRange = "10400";
-
-    // ── 10401 authentication ──
-    /// <summary>Authentication failed (generic).</summary>
+    /// <summary>Authentication missing or failed (401 semantics).</summary>
     public const string Unauthorized = "10401";
-    /// <summary>Handler does not accept this scheme.</summary>
-    public const string SchemeNotAccepted = "10401";
-    /// <summary>Unknown scheme.</summary>
-    public const string UnknownScheme = "10401";
-    /// <summary>No signing key configured for the clientId.</summary>
-    public const string ClientNotConfigured = "10401";
-    /// <summary>Signature verification failed.</summary>
-    public const string SignatureInvalid = "10401";
-    /// <summary>nonce is required for signature schemes.</summary>
-    public const string NonceRequired = "10401";
-    /// <summary>The nonce was already consumed - replay of a signed request.</summary>
-    public const string NonceReused = "10401";
-    /// <summary>sessionKey is empty.</summary>
-    public const string SessionKeyRequired = "10401";
-    /// <summary>sessionKey expired or does not exist.</summary>
-    public const string SessionKeyInvalid = "10401";
-    /// <summary>sessionKey expired.</summary>
-    public const string SessionKeyExpired = "10401";
-    /// <summary>Exception during authentication.</summary>
-    public const string AuthError = "10401";
-
-    // ── 10403 forbidden ──
-    /// <summary>Not allowed to access the resource.</summary>
+    /// <summary>Authenticated but not permitted (403 semantics).</summary>
     public const string Forbidden = "10403";
-    /// <summary>Session roles do not satisfy the requirement.</summary>
-    public const string RoleRequired = "10403";
-    /// <summary>Tenant mismatch.</summary>
-    public const string TenantMismatch = "10403";
-
-    // ── 10404 not found ──
-    /// <summary>method does not exist.</summary>
-    public const string MethodNotFound = "10404";
-    /// <summary>Business resource not found.</summary>
+    /// <summary>Method or resource not found (404 semantics).</summary>
     public const string NotFound = "10404";
-
-    // ── 10409 conflict ──
-    /// <summary>Resource exists / state conflict.</summary>
+    /// <summary>Resource exists / state conflict (409 semantics).</summary>
     public const string Conflict = "10409";
-    /// <summary>Duplicate request (nonce already used).</summary>
-    public const string DuplicateRequest = "10409";
-
-    // ── 10413 payload too large ──
-    /// <summary>Request envelope exceeds the configured maximum size.</summary>
+    /// <summary>Request envelope exceeds the configured maximum size (413 semantics).</summary>
     public const string PayloadTooLarge = "10413";
-
-    // ── 10429 rate limited ──
-    /// <summary>Too many requests (total limit).</summary>
+    /// <summary>Too many requests (429 semantics).</summary>
     public const string RateLimited = "10429";
-    /// <summary>Too many failed requests (failure limit).</summary>
-    public const string FailureRateLimited = "10429";
-
-    // ── 10500 server errors ──
-    /// <summary>Internal error (generic).</summary>
+    /// <summary>Internal error (500 semantics).</summary>
     public const string InternalError = "10500";
-    /// <summary>IEdgeSignKeyProvider not registered.</summary>
-    public const string SignServiceNotConfigured = "10500";
-    /// <summary>EdgeSessionManager not registered.</summary>
-    public const string SessionServiceNotConfigured = "10500";
-    /// <summary>Service temporarily unavailable.</summary>
+    /// <summary>Service temporarily unavailable (503 semantics).</summary>
     public const string ServiceUnavailable = "10503";
-    /// <summary>Request timed out.</summary>
+    /// <summary>Request timed out (504 semantics).</summary>
     public const string GatewayTimeout = "10504";
 }
 

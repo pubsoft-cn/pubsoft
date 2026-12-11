@@ -132,7 +132,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
                 && aggregateFailCounter.IsExceeded(_options.PerIpFailurePermitLimit))
             {
                 _logger.LogWarning("[EdgeRateLimit] aggregate per-IP failure limit hit ip={Ip}", ip);
-                await WriteLimitedAsync(context, request, EdgeErrorCodes.FailureRateLimited,
+                await WriteLimitedAsync(context, request, EdgeSubCodes.FailureRateLimited,
                     "Too many failed requests, try again later",
                     (int)Math.Max(1, (aggregateFailCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
                 return;
@@ -142,7 +142,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
                 failCounter.IsExceeded(GetFailureLimit(scheme, _options)))
             {
                 _logger.LogWarning("[EdgeRateLimit] failure limit hit key={Key}", failKey);
-                await WriteLimitedAsync(context, request, EdgeErrorCodes.FailureRateLimited,
+                await WriteLimitedAsync(context, request, EdgeSubCodes.FailureRateLimited,
                     "Too many failed requests, try again later",
                     (int)Math.Max(1, (failCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
                 return;
@@ -158,7 +158,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
             {
                 _logger.LogWarning("[EdgeRateLimit] aggregate per-IP total limit hit ip={Ip} count={Count} limit={Limit}",
                     ip, aggregateCounter.Count, _options.PerIpPermitLimit);
-                await WriteLimitedAsync(context, request, EdgeErrorCodes.RateLimited,
+                await WriteLimitedAsync(context, request, EdgeSubCodes.RateLimited,
                     "Too many requests, try again later",
                     (int)Math.Max(1, (aggregateCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
                 return;
@@ -173,7 +173,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         {
             _logger.LogWarning("[EdgeRateLimit] total limit hit key={Key} count={Count} limit={Limit}",
                 totalKey, totalCounter.Count, permitLimit);
-            await WriteLimitedAsync(context, request, EdgeErrorCodes.RateLimited,
+            await WriteLimitedAsync(context, request, EdgeSubCodes.RateLimited,
                 "Too many requests, try again later",
                 (int)Math.Max(1, (totalCounter.ResetAt - _timeProvider.GetUtcNow().UtcDateTime).TotalSeconds)).ConfigureAwait(false);
             return;
@@ -199,7 +199,7 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
                 }
                 catch { /* pubsoft:exempt PUBSOFT041 "non-edge response body — not counted toward failure rate" */ }
 
-                if (rpcResponse is { Ok: false } && !string.Equals(rpcResponse.Code, EdgeErrorCodes.RateLimited, System.StringComparison.Ordinal) && !string.Equals(rpcResponse.Code, EdgeErrorCodes.FailureRateLimited, System.StringComparison.Ordinal))
+                if (rpcResponse is { Ok: false } && !string.Equals(rpcResponse.Code, EdgeErrorCodes.RateLimited, System.StringComparison.Ordinal))
                 {
                     RecordFailures(failKey, aggregateFailKey, failWindow);
                 }
@@ -348,12 +348,12 @@ public sealed class EdgeRateLimitMiddleware : IDisposable
         }
     }
 
-    private static async Task WriteLimitedAsync(HttpContext context, EdgeRpcRequest? request, string code, string message, int retryAfter)
+    private static async Task WriteLimitedAsync(HttpContext context, EdgeRpcRequest? request, string subCode, string message, int retryAfter)
     {
         context.Response.StatusCode = StatusCodes.Status200OK;
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.RetryAfter = retryAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var response = EdgeRpcResponse.Error(code, message);
+        var response = EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.RateLimited, message, subCode);
         if (request is not null)
             response = response.WithDiagnostics(request);
         await System.Text.Json.JsonSerializer.SerializeAsync(context.Response.Body, response, EdgeJsonOptions.Default, context.RequestAborted).ConfigureAwait(false);

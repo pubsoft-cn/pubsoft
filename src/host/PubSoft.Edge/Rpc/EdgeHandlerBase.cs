@@ -36,7 +36,7 @@ public abstract class EdgeHandlerBase<TParams> : IEdgeHandler
         }
         catch (JsonException ex)
         {
-            return EdgeRpcResponse.Error(EdgeErrorCodes.ParamsInvalid, $"Params deserialization failed: {ex.Message}");
+            return EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.BadRequest, $"Params deserialization failed: {ex.Message}", EdgeSubCodes.InvalidParams);
         }
 
         try
@@ -49,7 +49,7 @@ public abstract class EdgeHandlerBase<TParams> : IEdgeHandler
         }
         catch (ArgumentException ex)
         {
-            return EdgeRpcResponse.Error(EdgeErrorCodes.ParamsValidationFailed, ex.Message);
+            return EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.BadRequest, ex.Message, EdgeSubCodes.InvalidArgument);
         }
         catch (HttpRequestException ex)
         {

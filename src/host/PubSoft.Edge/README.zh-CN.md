@@ -41,6 +41,31 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 - `EdgeContext` 暴露 `ClientId`、`RequestId`、`Session`（+ `UserId`/`MemberId`/`Roles`/`Token`）
 - 业务错误抛 `EdgeException(code, message)`
 
+## 错误模型
+
+错误采用开放平台式分层（支付宝/淘宝开放网关约定）：网关恒返回 HTTP 200，线上报文携带 `code` + `subCode` 与人读 `message`/`subMessage`。
+
+- **`code` 是粗类**（`EdgeErrorCodes`，镜像 HTTP 语义：`10400` 格式错误、`10401` 认证失败、`10403` 越权、`10404` 不存在、`10409` 冲突、`10413` 超限、`10429` 限流、`10500/10503/10504` 服务端）。只用于粗粒度重试/升级决策——按设计多个不同错误情形共享同一值。
+- **`subCode` 是客户端编程分支所依据的机器可读明细。** 网关错误携带下表稳定的 `EdgeSubCodes` 词表；**不要解析 `message` 做分支**。客户端经 `EdgeRpcException.SubCode`/`SubMessage` 获取两个字段。
+
+| subCode | 含义 | 典型客户端处置 |
+|---|---|---|
+| `edge.malformed-envelope` | 请求 JSON 解析失败 | 修序列化；不重试 |
+| `edge.missing-method` / `edge.missing-client-id` / `edge.missing-nonce` / `edge.missing-session-key` | envelope 必填字段缺失 | 修客户端；不重试 |
+| `edge.invalid-params` / `edge.invalid-argument` | params 反序列化/校验失败 | 修调用；不重试 |
+| `edge.invalid-timestamp` | timestamp 超出容忍窗 | 校准客户端时钟后重试 |
+| `edge.payload-too-large` | envelope 超过配置上限 | 缩减载荷或调高宿主上限 |
+| `edge.method-not-found` | method 未注册 | 核对方法名/目录 |
+| `edge.invalid-signature` | 签名验证失败 | 检查密钥对/规范化；不盲目重试 |
+| `edge.nonce-reused` | nonce 已消费——重放 | 安全信号；排查，切勿用同一 nonce 重试 |
+| `edge.session-invalid` | sessionKey 过期或不存在 | 重新登录后重试一次 |
+| `edge.scheme-not-accepted` / `edge.unknown-scheme` / `edge.client-not-configured` | scheme/客户端配置不匹配 | 修客户端配置 |
+| `edge.rate-limited` / `edge.failure-rate-limited` | 总量/失败限流命中 | 按 `Retry-After` 退避；失败限流还意味着停止重放坏调用 |
+| `edge.sign-service-not-configured` / `edge.nonce-store-not-configured` / `edge.session-service-not-configured` | 宿主装配缺失 | 服务端 bug——升级给宿主运维 |
+| `edge.auth-error` | 认证过程异常 | 稍后重试；持续则升级 |
+
+业务 handler 抛 `EdgeException(code, message, subCode, subMessage)`——`code` 从 `EdgeErrorCodes` 选粗类，sub-code 用**业务命名空间下自有的稳定词表**（如 `inventory.insufficient-stock`）；`edge.*` 命名空间保留给网关。业务 sub-code 按已发布 API 契约维护：稳定、可枚举、文档化。
+
 ## 凭证方案
 
 | 方案 | 凭证 | 用途 |

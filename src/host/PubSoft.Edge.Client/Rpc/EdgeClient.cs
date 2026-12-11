@@ -184,7 +184,7 @@ public sealed class EdgeClient
 
         var rpcResponse = await response.Content.ReadFromJsonAsync(EdgeEnvelopeJsonContext.Default.EdgeRpcResponse, ct).ConfigureAwait(false);
         if (rpcResponse is null || !rpcResponse.Ok)
-            throw new EdgeRpcException(rpcResponse?.Code ?? "0", rpcResponse?.Message ?? "Unknown error", method);
+            throw new EdgeRpcException(rpcResponse?.Code ?? "0", rpcResponse?.Message ?? "Unknown error", method, rpcResponse?.SubCode, rpcResponse?.SubMessage);
 
         return rpcResponse;
     }
@@ -198,12 +198,16 @@ public sealed class EdgeClient
 /// <summary>
 /// Edge RPC exception -- thrown client-side on error responses.
 /// </summary>
-public class EdgeRpcException(string code, string message, string method) : Exception($"[{code}] {method}: {message}")
+public class EdgeRpcException(string code, string message, string method, string? subCode = null, string? subMessage = null) : Exception($"[{code}] {method}: {message}")
 {
-    /// <summary>The edge error code.</summary>
+    /// <summary>The edge error code - the coarse category; branch on <see cref="SubCode"/> for programmatic detail.</summary>
     public string Code { get; } = code;
     /// <summary>The RPC method that failed.</summary>
     public string Method { get; } = method;
+    /// <summary>The machine-readable detail sub-code (e.g. <c>edge.session-invalid</c>) when the server supplied one.</summary>
+    public string? SubCode { get; } = subCode;
+    /// <summary>Supplementary human-readable detail for <see cref="SubCode"/>, when supplied.</summary>
+    public string? SubMessage { get; } = subMessage;
 }
 
 /// <summary>

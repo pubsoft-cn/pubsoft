@@ -1,1 +1,4 @@
 #nullable enable
+PubSoft.Edge.EdgeRpcException.EdgeRpcException(string! code, string! message, string! method, string? subCode = null, string? subMessage = null) -> void
+PubSoft.Edge.EdgeRpcException.SubCode.get -> string?
+PubSoft.Edge.EdgeRpcException.SubMessage.get -> string?

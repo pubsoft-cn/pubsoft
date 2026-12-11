@@ -21,7 +21,7 @@ var client = new EdgeClient(http, "my-client", "secret");
 var dto = await client.InvokeAsync<MyDto>("demo.ping", new { itemId = 1 });
 ```
 
-- `InvokeAsync<T>` / `InvokeVoidAsync` — throw `EdgeRpcException` on error envelopes
+- `InvokeAsync<T>` / `InvokeVoidAsync` — throw `EdgeRpcException` on error envelopes; the exception carries `Code` (coarse category) plus `SubCode`/`SubMessage` (machine-readable detail for programmatic branching) when the server supplies them
 - `LastRequestId` — correlation id sent with the last call (echoed as `requestId`)
 - `BuildRequest` / `GetSignPayload` — debugging helpers
 

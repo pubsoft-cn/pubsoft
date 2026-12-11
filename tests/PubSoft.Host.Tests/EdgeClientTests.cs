@@ -94,6 +94,18 @@ public sealed partial class EdgeClientTests
         var ex = await Assert.ThrowsAsync<EdgeRpcException>(() => client.InvokeAsync<string>("m", null, TestContext.Current.CancellationToken));
         Assert.Equal("E403", ex.Code);
         Assert.Contains("denied", ex.Message);
+        Assert.Null(ex.SubCode); // absent on the wire stays absent - no fabricated detail
+    }
+
+    [Fact]
+    public async Task InvokeAsyncRpcErrorCapturesSubCodeAndSubMessage()
+    {
+        var stub = new StubHttp(_ => JsonResponse(new { ok = false, code = "10401", message = "unauthorized", subCode = "edge.session-invalid", subMessage = "sessionKey expired or does not exist" }));
+        var client = new EdgeClient(new HttpClient(stub) { BaseAddress = new Uri("https://edge.test") }, "cid", "secret");
+        var ex = await Assert.ThrowsAsync<EdgeRpcException>(() => client.InvokeAsync<string>("m", null, TestContext.Current.CancellationToken));
+        Assert.Equal("10401", ex.Code);
+        Assert.Equal("edge.session-invalid", ex.SubCode); // machine-branching detail survives the wire
+        Assert.Equal("sessionKey expired or does not exist", ex.SubMessage);
     }
 
     [Fact]

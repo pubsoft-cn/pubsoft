@@ -7,7 +7,7 @@ last-reviewed: 2026-10-14
 
 # PubSoft.Edge.Core
 
-Edge RPC primitives: request/response envelope, credential schemes, canonical signing, and the shared error-code vocabulary.
+Edge RPC primitives: request/response envelope, credential schemes, canonical signing, and the shared error-code vocabulary - `EdgeErrorCodes` holds the coarse wire categories (one constant per distinct value), `EdgeSubCodes` the machine-readable detail layer clients branch on.
 
 ## Request envelope
 

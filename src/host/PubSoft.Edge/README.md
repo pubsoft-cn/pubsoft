@@ -41,6 +41,31 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 - `EdgeContext` exposes `ClientId`, `RequestId`, `Session` (+ `UserId`/`MemberId`/`Roles`/`Token`)
 - Throw `EdgeException(code, message)` for business errors
 
+## Error model
+
+Errors are layered open-platform style (alipay/淘宝 open-gateway convention): the gateway always returns HTTP 200 and the wire carries `code` + `subCode` + human-readable `message`/`subMessage`.
+
+- **`code` is the coarse category** (`EdgeErrorCodes`, mirroring HTTP status semantics: `10400` malformed, `10401` auth failed, `10403` forbidden, `10404` not found, `10409` conflict, `10413` too large, `10429` rate limited, `10500/10503/10504` server-side). Use it only for coarse retry/escalation decisions — many distinct error situations share one value by design.
+- **`subCode` is the machine-readable detail clients branch on.** Gateway errors carry the stable `EdgeSubCodes` vocabulary below; never parse `message` for branching. Client-side, `EdgeRpcException.SubCode`/`SubMessage` capture both fields.
+
+| subCode | meaning | typical client reaction |
+|---|---|---|
+| `edge.malformed-envelope` | request JSON failed to parse | fix serialization; no retry |
+| `edge.missing-method` / `edge.missing-client-id` / `edge.missing-nonce` / `edge.missing-session-key` | required envelope field absent | fix the client; no retry |
+| `edge.invalid-params` / `edge.invalid-argument` | params failed deserialization / validation | fix the call; no retry |
+| `edge.invalid-timestamp` | timestamp outside tolerance | sync client clock, then retry |
+| `edge.payload-too-large` | envelope over the configured cap | shrink payload or raise host cap |
+| `edge.method-not-found` | method not registered | check method name/catalog |
+| `edge.invalid-signature` | signature verification failed | check key pair/canonicalization; no blind retry |
+| `edge.nonce-reused` | nonce already consumed — replay | security signal; investigate, never retry the same nonce |
+| `edge.session-invalid` | sessionKey expired or unknown | re-login, then retry once |
+| `edge.scheme-not-accepted` / `edge.unknown-scheme` / `edge.client-not-configured` | scheme/client configuration mismatch | fix client configuration |
+| `edge.rate-limited` / `edge.failure-rate-limited` | total / failure limit hit | back off per `Retry-After`; failure-limit additionally means stop hammering broken calls |
+| `edge.sign-service-not-configured` / `edge.nonce-store-not-configured` / `edge.session-service-not-configured` | host wiring missing | server-side bug — escalate to the host operator |
+| `edge.auth-error` | exception during authentication | retry later; escalate if persistent |
+
+Business handlers throw `EdgeException(code, message, subCode, subMessage)` — pick a coarse `code` from `EdgeErrorCodes` and define **your own stable sub-code vocabulary in a business namespace** (e.g. `inventory.insufficient-stock`); the `edge.*` namespace is reserved for the gateway. Treat business sub-codes as published API contract: stable, enumerated, documented.
+
 ## Credential schemes
 
 | Scheme | Credential | Use |

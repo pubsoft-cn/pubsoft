@@ -8,27 +8,56 @@ public sealed class EdgeCoreTailWaveTests
     [Fact]
     public void ErrorCodeConstantsAreStable()
     {
-        Assert.Equal("10400", EdgeErrorCodes.MethodRequired);
-        Assert.Equal("10401", EdgeErrorCodes.SignatureInvalid);
-        Assert.Equal("10401", EdgeErrorCodes.NonceRequired);
-        Assert.Equal("10401", EdgeErrorCodes.SessionKeyExpired);
-        Assert.Equal("10400", EdgeErrorCodes.ParamsValidationFailed);
-        Assert.Equal("10400", EdgeErrorCodes.TimestampOutOfRange);
-        Assert.Equal("10401", EdgeErrorCodes.SchemeNotAccepted);
-        Assert.Equal("10401", EdgeErrorCodes.ClientNotConfigured);
-        Assert.Equal("10401", EdgeErrorCodes.AuthError);
-        Assert.Equal("10403", EdgeErrorCodes.RoleRequired);
-        Assert.Equal("10403", EdgeErrorCodes.TenantMismatch);
-        Assert.Equal("10404", EdgeErrorCodes.MethodNotFound);
-        Assert.Equal("10409", EdgeErrorCodes.DuplicateRequest);
-        Assert.Equal("10429", EdgeErrorCodes.FailureRateLimited);
-        Assert.Equal("10500", EdgeErrorCodes.SignServiceNotConfigured);
-        Assert.Equal("10500", EdgeErrorCodes.SessionServiceNotConfigured);
-        Assert.Equal("10401", EdgeErrorCodes.UnknownScheme);
-        Assert.Equal("10400", EdgeErrorCodes.ClientIdRequired);
-        Assert.Equal("10400", EdgeErrorCodes.ParamsInvalid);
-        Assert.Equal("10401", EdgeErrorCodes.SessionKeyRequired);
-        Assert.Equal("10401", EdgeErrorCodes.SessionKeyInvalid);
+        // Coarse category layer: one constant per distinct wire value, stable forever.
+        Assert.Equal("10400", EdgeErrorCodes.BadRequest);
+        Assert.Equal("10401", EdgeErrorCodes.Unauthorized);
+        Assert.Equal("10403", EdgeErrorCodes.Forbidden);
+        Assert.Equal("10404", EdgeErrorCodes.NotFound);
+        Assert.Equal("10409", EdgeErrorCodes.Conflict);
+        Assert.Equal("10413", EdgeErrorCodes.PayloadTooLarge);
+        Assert.Equal("10429", EdgeErrorCodes.RateLimited);
+        Assert.Equal("10500", EdgeErrorCodes.InternalError);
+        Assert.Equal("10503", EdgeErrorCodes.ServiceUnavailable);
+        Assert.Equal("10504", EdgeErrorCodes.GatewayTimeout);
+    }
+
+    [Fact]
+    public void GatewaySubCodesAreStableAndDistinct()
+    {
+        // The machine-readable detail layer clients branch on - every value distinct,
+        // lowercase dotted, and reserved to the edge.* namespace.
+        var values = typeof(EdgeSubCodes).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Select(f => (string)f.GetValue(null)!)
+            .ToArray();
+        Assert.Equal(values.Length, values.Distinct().Count());
+        Assert.All(values, v =>
+        {
+            Assert.StartsWith("edge.", v);
+            Assert.Matches("^edge\\.[a-z][a-z0-9-]*$", v);
+        });
+
+        Assert.Equal("edge.malformed-envelope", EdgeSubCodes.MalformedEnvelope);
+        Assert.Equal("edge.missing-method", EdgeSubCodes.MissingMethod);
+        Assert.Equal("edge.missing-client-id", EdgeSubCodes.MissingClientId);
+        Assert.Equal("edge.invalid-params", EdgeSubCodes.InvalidParams);
+        Assert.Equal("edge.invalid-argument", EdgeSubCodes.InvalidArgument);
+        Assert.Equal("edge.invalid-timestamp", EdgeSubCodes.InvalidTimestamp);
+        Assert.Equal("edge.payload-too-large", EdgeSubCodes.PayloadTooLarge);
+        Assert.Equal("edge.scheme-not-accepted", EdgeSubCodes.SchemeNotAccepted);
+        Assert.Equal("edge.unknown-scheme", EdgeSubCodes.UnknownScheme);
+        Assert.Equal("edge.client-not-configured", EdgeSubCodes.ClientNotConfigured);
+        Assert.Equal("edge.invalid-signature", EdgeSubCodes.InvalidSignature);
+        Assert.Equal("edge.missing-nonce", EdgeSubCodes.MissingNonce);
+        Assert.Equal("edge.nonce-reused", EdgeSubCodes.NonceReused);
+        Assert.Equal("edge.missing-session-key", EdgeSubCodes.MissingSessionKey);
+        Assert.Equal("edge.session-invalid", EdgeSubCodes.SessionInvalid);
+        Assert.Equal("edge.auth-error", EdgeSubCodes.AuthError);
+        Assert.Equal("edge.method-not-found", EdgeSubCodes.MethodNotFound);
+        Assert.Equal("edge.rate-limited", EdgeSubCodes.RateLimited);
+        Assert.Equal("edge.failure-rate-limited", EdgeSubCodes.FailureRateLimited);
+        Assert.Equal("edge.sign-service-not-configured", EdgeSubCodes.SignServiceNotConfigured);
+        Assert.Equal("edge.nonce-store-not-configured", EdgeSubCodes.NonceStoreNotConfigured);
+        Assert.Equal("edge.session-service-not-configured", EdgeSubCodes.SessionServiceNotConfigured);
     }
 
     [Fact]

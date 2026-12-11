@@ -15,7 +15,6 @@ PubSoft.Edge.EdgeClient.LastRequestId.get -> string?
 PubSoft.Edge.EdgeClientExtensions
 PubSoft.Edge.EdgeRpcException
 PubSoft.Edge.EdgeRpcException.Code.get -> string!
-PubSoft.Edge.EdgeRpcException.EdgeRpcException(string! code, string! message, string! method) -> void
 PubSoft.Edge.EdgeRpcException.Method.get -> string!
 static PubSoft.Edge.EdgeClientExtensions.AddEdgeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! secretKey, System.TimeSpan? timeout = null, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Edge.EdgeClientExtensions.AddEdgeClientWithSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! sessionKey, System.TimeSpan? timeout = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
