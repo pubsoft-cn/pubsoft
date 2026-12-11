@@ -2,7 +2,7 @@
 purpose: 安全与信任边界分析——库强制 vs 宿主责任
 audience: 集成宿主、审计、评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft 安全与信任边界分析
@@ -74,7 +74,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | `PubSoft.Edge.Client` / `PubSoft.Edge.Core` / `PubSoft.Edge`：`EdgeClient` 构造函数、`EdgeAuthScheme.None/Md5`、`EnablePseudoPaths`、`TimestampToleranceSeconds`、OpenAPI 选项 | 一个客户端构造函数默认 `None`；handler scheme 默认按包 README 为 HMAC + session。MD5 与 `None` 仍作为公开兼容/匿名 scheme。伪路径默认关闭；OpenAPI 默认仅 Development，Swagger UI 使用可配置 CDN 资源。 | 客户端显式选择 scheme；`None` 只用于有意公开的 handler，MD5 只用于遗留互通。生产环境管控方法目录与文档，评审 CDN 策略，不向最终用户返回 `subMessage` 诊断。 |
 | `PubSoft.Messaging.Mqtt`：`MqttOutboxOptions`、`MqttInboxOptions` | 公共选项含 broker URI、client identity、username/password、QoS、持久会话、topic/filter 与载荷上限。README 要求 MQTT 5 提供 Inbox 去重元数据；MQTT 3.1.1 会静默丢失去重标识。 | 使用 `mqtts://` 与 broker ACL，凭据取自 secret provider，按需按服务/租户约束 topic 权限，并测试重连、重复投递、离线队列与 broker 版本行为。Outbox 仍是 at-least-once；幂等依然必需。 |
 | `PubSoft.Cryptography`：`IEncryptionKeyRing`、`AesGcmEncryptor`、`CredentialEncryptionService`、`Sm4.EncryptEcb/DecryptEcb`；审计捕获选项 | AES-GCM 使用宿主 key ring；底层 SM4 ECB API 公开且标注仅兼容用途，因 ECB 泄露分组模式。审计的 value/actor/IP/UA 捕获可配且可能含敏感数据。 | 密钥保管/轮换不入源码库；新存储优先认证加密；ECB 限于强制遗留协议。最小化捕获数据、掩码 secret，并执行审计访问与留存控制。 |
-| `PubSoft.Tokens`：`MachineTokenOptions`、`MachineTokenCredential`、`TokenCredential`、`TokenRequestOptions`、`HttpTokenProvider`、`TokenDelegatingHandler` | 支持本地 HS256 机器令牌与可配置 URL/method/body/headers 及 JSON token/expiry 路径的 HTTP 取令牌。缺失所选凭据/令牌 fail closed；无凭据时请求原样通过。401 重放显式 opt-in 且最多重试一次，但会缓冲请求体；token 响应无包级大小上限。 | 签名密钥与端点凭据取自 secret manager，使用 HTTPS 与可信端点 URL，隔离缓存凭据键，并在宿主/传输边界限制 token 响应与重放体大小。仅对语义幂等且体有界的操作 opt-in 401 重放。 |
+| `PubSoft.Tokens`：`MachineTokenOptions`、`MachineTokenCredential`、`TokenCredential`、`TokenRequestOptions`、`HttpTokenProvider`、`TokenDelegatingHandler` | 支持本地 HS256 机器令牌与可配置 URL/method/body/headers 及 JSON token/expiry 路径的 HTTP 取令牌。缺失所选凭据/令牌 fail closed；无凭据时请求原样通过。401 重放显式 opt-in 且最多重试一次，但会缓冲请求体；token 响应有界为硬编码 64 KiB（不可配置）。 | 签名密钥与端点凭据取自 secret manager，使用 HTTPS 与可信端点 URL，隔离缓存凭据键，并在宿主/传输边界限制 token 响应与重放体大小。仅对语义幂等且体有界的操作 opt-in 401 重放。 |
 | `PubSoft.Authentication.OAuthProviders`：`OAuthAuthorizeUrlRequest`、`IOAuthProvider`、`IOAuthProviderRegistry`、`IOAuthChannelConfigProvider` | 公开流程输入含 `State`、`CodeChallenge`、`RedirectUri`、provider/channel/app 选择器与 scope。provider 返回厂商身份数据；宿主配置提供凭据与 redirect URI。 | 生成一次性 state/nonce 并绑定到 user-agent 事务，支持处使用 PKCE，精确 allowlist redirect URI，并授权 provider/channel/app 选择。回调校验、账号绑定、会话/令牌签发与身份到账号映射归宿主。 |
 | `PubSoft.MultiTenancy`：`ITenantAppService`、`CreateTenantInput`、`UpdateTenantInput`、`Tenant` | 管理面只是框架无关的契约/模型；无持久化实现、租户解析器或管理员授权。tenant code 经模型 API 保持稳定；生命周期/删除语义由宿主定义。 | 将 create/list/update/delete 按管理面保护，校验租户生命周期与标识唯一性，绝不把调用方提供的 tenant ID 当作切换作用域的授权。 |
 | `PubSoft.Auditing` / `PubSoft.AspNetCore` / `PubSoft.EntityFrameworkCore`：`AuditChangeCollectorOptions`、`AuditScopeOptions`、`AuditMiddlewareOptions`、`AddPubSoftAuditChangeCapture`、留存清理 | 属性值、actor、client IP 与 UA 捕获可配；有值上限与敏感属性掩码。审计与留存 API 不确立谁可读/导出/删除记录或清理何时运行。 | 最小化并掩码采集数据，校验脱敏配置，限制审计访问/导出，设定留存/删除策略，并以最小权限操作身份调度清理。client IP 与 actor 值视为需要可信中间件/身份来源的声明。 |
@@ -123,7 +123,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | [PubSoft.Scheduling](../src/platform/PubSoft.Scheduling/PublicAPI.Unshipped.txt) | 按域分析：任务编写、权限与运行边界归宿主。 |
 | [PubSoft.Scheduling.EntityFrameworkCore](../src/platform/PubSoft.Scheduling.EntityFrameworkCore/PublicAPI.Unshipped.txt) | 按域分析：持久化任务配置与授权是宿主责任。 |
 | [PubSoft.Scheduling.Http](../src/platform/PubSoft.Scheduling.Http/PublicAPI.Unshipped.txt) | 已分析：SSRF 控制、重定向、代理/私网开关与任务供给的凭据。 |
-| [PubSoft.Tokens](../src/platform/PubSoft.Tokens/PublicAPI.Unshipped.txt) | 已分析：机器令牌签名密钥、HTTP 令牌端点、缓存标识与 opt-in 重放；token 响应大小包内不设上限。 |
+| [PubSoft.Tokens](../src/platform/PubSoft.Tokens/PublicAPI.Unshipped.txt) | 已分析：机器令牌签名密钥、HTTP 令牌端点、缓存标识与 opt-in 重放；token 响应有界为硬编码 64 KiB。 |
 | [PubSoft.Authentication](../src/security/PubSoft.Authentication/PublicAPI.Unshipped.txt) | 按域分析：认证抽象与 subject 解析；宿主身份生命周期在其之外。 |
 | [PubSoft.Authentication.Jwt](../src/security/PubSoft.Authentication.Jwt/PublicAPI.Unshipped.txt) | 已分析：签名算法与令牌声明；见 JWT 风险与部署清单。 |
 | [PubSoft.Authentication.Jwt.AspNetCore](../src/security/PubSoft.Authentication.Jwt.AspNetCore/PublicAPI.Unshipped.txt) | 已分析：bearer/Dual JWT 校验、JWKS 缓存与 DI 生命周期发现。 |
@@ -247,7 +247,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | 密码学误用（CWE-327/-329） | SM4 ECB（标注仅兼容）、CBC 迁移读取、`IEncryptionKeyRing`、PBKDF2 工作因子、HS256 secret | AES-GCM 信封是正轨；弱 key-ring 实现、低迭代数与 ECB/遗留复用皆宿主可控。 |
 | SSRF（CWE-918；API7） | `PubSoft.Scheduling.Http` 目标、`HttpTokenProvider` URL、`JwksUri`、通知 webhook URL、OAuth provider 端点 | Scheduled HTTP 是已加固路径；其余出方向 URL 属运维配置信任面——限制可编辑者。 |
 | 重放（CWE-294） | HMAC nonce 存储、JWT 有效期、Edge 时间戳容差、token 401 重试 | 原子共享 nonce 存储 + 偏移上界已覆盖；JWT `nbf/exp` 已强制；内存实现仅单进程。 |
-| DoS / 资源耗尽（CWE-400；API4） | 限流 identifier 容量、有界收集器/队列、PBKDF2 成本、Scheduled-HTTP 响应体、body-hash 缓冲 | 多数汇点有界且 fail closed。缺口：Scheduled-HTTP 无包级响应体上限；identifier 容量耗尽拒绝新 identifier（攻击者可饿死*新*客户端）；PBKDF2 成本与登录 DoS 权衡。 |
+| DoS / 资源耗尽（CWE-400；API4） | 限流 identifier 容量、有界收集器/队列、PBKDF2 成本、Scheduled-HTTP 响应体、body-hash 缓冲 | 多数汇点有界且 fail closed。缺口：Scheduled-HTTP 仅约束声明 Content-Length 的响应（默认 8 MiB）——chunked 响应逃过字节检查但永远不会被消费或缓冲，且 Edge 限流中间件为失败检查仍在内存缓冲每个完整响应；identifier 容量耗尽拒绝新 identifier（攻击者可饿死*新*客户端）；PBKDF2 成本与登录 DoS 权衡。 |
 | 反序列化 / 模式（CWE-502） | MQTT 载荷、Outbox/Inbox 载荷、token JSON 路径提取、Edge envelope、Redis 缓存 blob | MQTT/Edge 有载荷上界；库不做多态反序列化；宿主序列化器决定内容安全。 |
 | 信息泄露 / 日志泄漏（CWE-532） | `subMessage` 诊断、dev 异常细节、审计值捕获、correlation 头、`X-Fend-*` 处理 | 默认已脱敏；面向运维的诊断与审计捕获在触达终端用户/日志前需评审。 |
 | 并发 / TOCTOU（CWE-367/-362） | fencing token、nonce 原子性、在飞失败计数、`Lazy` JWKS provider（已移除）、`Change()` ambient 作用域 | 提供原子 Redis 脚本与 fencing；内存变体单进程；`async` 流上的作用域泄漏归宿主管理。 |
@@ -287,9 +287,9 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 |---|---|
 | PubSoft.AspNetCore | Development 下异常细节/堆栈泄露内部信息（dev 模式入生产即暴露）；correlation/client-ID 头仅验证后可信；`ExcludedPathPrefixes` 过宽静默免签路由；`DevelopmentOnly` 约定被误当授权；`IsEncrypted` 类元数据被误读为强制。 |
 | PubSoft.AspNetCore.Docs | 方法目录=全量路由表——`DevelopmentOnly` 被绕过或误配即暴露攻击面地图。 |
-| PubSoft.Edge | 伪路径 method 覆盖——任一代理改写路径则入签 method 与路由 method 分叉（规范化风险，已文档化）；非公开 handler 挂 `none`；新客户端用 MD5；`subMessage` 上游细节直达终端用户。 |
+| PubSoft.Edge | 伪路径 method 覆盖——任一代理改写路径则入签 method 与路由 method 分叉（规范化风险，已文档化）；非公开 handler 挂 `none`；新客户端用 MD5；`subMessage` 上游细节直达终端用户。限流已做反分区加固（无条件按 IP 聚合上限、clientId 基数约束、容量有界计数器与 overflow 桶），但仍是进程内语义——多副本部署需要网关层配额；失败限流为检查错误码仍在内存缓冲每个完整响应（在 handler/宿主层约束响应大小）。 |
 | PubSoft.Edge.Client | 构造函数默认 `None` → 跳过带密钥构造即静默无认证（客户端显式选 scheme）。 |
-| PubSoft.Edge.Core | envelope/载荷上界，以及代理规范化后网关与客户端签名规范化分叉（见 HMAC 边界注记）。 |
+| PubSoft.Edge.Core | envelope 大小在网关侧有界（`Edge:Gateway:MaxEnvelopeBytes`，默认 1 MiB，超限在解析前以 10413 拒绝）；残余：代理规范化后网关与客户端签名规范化分叉（见 HMAC 边界注记）。 |
 
 **`src/messaging/`**
 
@@ -311,8 +311,8 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | PubSoft.Outbound | tenant/profile 选择器无权限校验 → 跨租户调用；provider 凭据/日志脱敏归宿主；上游响应被隐式信任。 |
 | PubSoft.Resilience.Http | 总超时与业务期限错配；单次重试放大上游负载（预算评审）。 |
 | PubSoft.Scheduling / PubSoft.Scheduling.EntityFrameworkCore | 低可信任务编辑 → 任意周期副作用；持久化任务行经 DB 访问可篡改；cron/配置校验缺口（宿主编写控制）。 |
-| PubSoft.Scheduling.Http | 已覆盖：SSRF 控制、逐跳重定向校验、跨源丢凭据、代理/私网校验。残余：无包级响应体上限（内存）；任务供给头可能携 secret 到攻击者选定 URL（编写控制）；DNS 在解析与连接间变化由 pinning 缓解——核实解析器信任（DoH/hosts）。 |
-| PubSoft.Tokens | 可配置 token 端点 URL = 低可信配置下的凭据外泄目标——**现已强制**：非 loopback `http` 端点在 options 校验期拒绝，逐凭据 `AllowInsecureUrl` 为文档化豁免；token 响应无大小上限；401 重放缓冲请求体（内存）；HS256 机器令牌 secret 低于 256-bit 会削弱抗伪造（校验密钥材料）。 |
+| PubSoft.Scheduling.Http | 已覆盖：SSRF 控制、逐跳重定向校验、跨源丢凭据、代理/私网校验、声明长度响应上限（`MaxResponseBytes`，默认 8 MiB）——响应体从不缓冲，chunked 响应逃过字节检查也不会造成内存耗尽；残余：任务供给头可能携 secret 到攻击者选定 URL（编写控制）；DNS 在解析与连接间变化由 pinning 缓解——核实解析器信任（DoH/hosts）。 |
+| PubSoft.Tokens | 可配置 token 端点 URL = 低可信配置下的凭据外泄目标——**现已强制**：非 loopback `http` 端点在 options 校验期拒绝，逐凭据 `AllowInsecureUrl` 为文档化豁免；token 响应有界为 64 KiB（硬编码）；401 重放缓冲请求体（内存）；HS256 机器令牌 secret 低于 256-bit 会被 options 校验拒绝。 |
 
 **`src/security/`**
 
