@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Authentication.Jwt.AspNetCore
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft.Authentication.Jwt.AspNetCore
@@ -55,10 +55,10 @@ Registration also contributes startup diagnostics: `jwt-asymmetric-algorithms` r
 | Section | Keys | Behavior |
 |---|---|---|
 | `Jwt:` | `Issuer`, `Audience`, `SecretKey` | local HS256 bearer — issuer/audience/lifetime/key validated, algorithm pinned to HS256 |
-| `AuthServer:` | `Issuer`, `JwksUri`, `Audience`, `AllowUnvalidatedAudience`, `CacheMinutes`, `AllowInsecureJwksUri`, `AllowedAlgorithms` | remote-JWKS `AuthServerJwks` scheme — RS256 by default; ML-DSA algorithms only when explicitly listed |
+| `AuthServer:` | `Issuer`, `JwksUri`, `Audience`, `AllowUnvalidatedAudience`, `CacheMinutes`, `FetchTimeoutSeconds`, `FailureCacheSeconds`, `AllowInsecureJwksUri`, `AllowedAlgorithms` | remote-JWKS `AuthServerJwks` scheme — RS256 by default; ML-DSA algorithms only when explicitly listed |
 
 - `JwksUri` must be an absolute https URI without user info or a fragment; loopback hosts are permitted for development, other plaintext endpoints require `AllowInsecureJwksUri = true`. Query strings are preserved when a complete `.json` endpoint is configured or when `.well-known/jwks.json` is derived from a base URI. `CacheMinutes` must be positive. Both are validated at registration and fail startup.
-- Remote AuthServer JWKS responses are capped at 256 KiB and 64 keys before per-key validation; duplicate key ids fail closed. Caller cancellation is propagated rather than converted into a JWKS miss, and fetch-failure logs redact query/user-info/fragment material.
+- Remote AuthServer JWKS responses are capped at 256 KiB and 64 keys before per-key validation; duplicate key ids fail closed. Caller cancellation is propagated rather than converted into a JWKS miss, and fetch-failure logs redact query/user-info/fragment material. Fetches are single-flight (concurrent resolvers collapse into one outbound request), bounded by `FetchTimeoutSeconds` (default 10 s) so a hung endpoint cannot pin validation threads, and failed fetches are negative-cached for `FailureCacheSeconds` (default 30 s; 0 disables) — while the negative entry holds, resolution fails closed as "no keys" without re-hitting the endpoint once per presented token.
 - Token routing uses the signed JWT header `alg`: configured asymmetric AuthServer algorithms go to the remote-JWKS scheme; everything else remains on the local symmetric scheme. HS256 is never used as an asymmetric fallback.
 - Resolved keys live only for the JWKS set's `CacheMinutes` TTL — once the cached set expires and a `kid` is absent from JWKS, tokens signed by it are rejected. An empty JWKS response is cached for the TTL too, so removal responses hold and empty sets are not refetched per token.
 - `Audience` is required on `AuthServer:` and the scheme validates it exactly. The only escape hatch is the explicit dangerous opt-in `AuthServer:AllowUnvalidatedAudience = true`, which disables `aud` validation and also accepts tokens the issuer minted for other APIs.
@@ -96,7 +96,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`AllowedAlgorithms`, `AllowedAsymmetricAlgorithms`, `AllowInsecureJwksUri`, `AllowUnvalidatedAudience`, `Audience`, `BackchannelTimeout`, `CacheMinutes`, `CheckDenylist`, `ClientIdClaimType`, `ClockSkew`, `Issuer`, `JwksJson`, `JwksUri`, `MetadataAddress`, `NameClaimType`, `RequireHttpsMetadata`, `RoleClaimType`, `SecretKey`, `SymmetricKey`, `SymmetricKeyId`
+`AllowedAlgorithms`, `AllowedAsymmetricAlgorithms`, `AllowInsecureJwksUri`, `AllowUnvalidatedAudience`, `Audience`, `BackchannelTimeout`, `CacheMinutes`, `CheckDenylist`, `ClientIdClaimType`, `ClockSkew`, `FailureCacheSeconds`, `FetchTimeoutSeconds`, `Issuer`, `JwksJson`, `JwksUri`, `MetadataAddress`, `NameClaimType`, `RequireHttpsMetadata`, `RoleClaimType`, `SecretKey`, `SymmetricKey`, `SymmetricKeyId`
 
 <!-- pubsoft:api-surface:end -->
 

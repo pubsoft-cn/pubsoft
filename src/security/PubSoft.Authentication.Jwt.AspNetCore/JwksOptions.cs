@@ -31,6 +31,19 @@ public sealed class JwksOptions
     /// <summary>JWKS cache TTL.</summary>
     public int CacheMinutes { get; set; } = 15;
     /// <summary>
+    /// Timeout in seconds for each JWKS HTTP fetch (default 10). A slow or hung JWKS endpoint
+    /// must not tie up token-validation threads for the much longer default HttpClient timeout.
+    /// </summary>
+    public int FetchTimeoutSeconds { get; set; } = 10;
+    /// <summary>
+    /// Negative-cache TTL in seconds for failed JWKS fetches (default 30). While the negative
+    /// entry holds, key resolution fails closed without re-hitting the endpoint, so a JWKS
+    /// outage cannot be amplified into one outbound fetch per presented token. 0 disables
+    /// negative caching (every miss refetches). A genuine empty JWKS document is still cached
+    /// for the full <see cref="CacheMinutes"/> TTL.
+    /// </summary>
+    public int FailureCacheSeconds { get; set; } = 30;
+    /// <summary>
     /// Permits a non-https <see cref="JwksUri"/> outside loopback. Default false --
     /// a plaintext JWKS fetch lets an on-path attacker substitute signing keys.
     /// </summary>

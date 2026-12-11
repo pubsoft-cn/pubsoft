@@ -1,1 +1,5 @@
 #nullable enable
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FailureCacheSeconds.get -> int
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FailureCacheSeconds.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FetchTimeoutSeconds.get -> int
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FetchTimeoutSeconds.set -> void

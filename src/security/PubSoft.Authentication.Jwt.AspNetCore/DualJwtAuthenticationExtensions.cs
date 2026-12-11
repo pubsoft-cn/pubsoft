@@ -39,6 +39,8 @@ public static class DualJwtAuthenticationExtensions
                 options.Audience = bound.Audience;
                 options.AllowedAlgorithms = bound.AllowedAlgorithms;
                 options.CacheMinutes = bound.CacheMinutes;
+                options.FetchTimeoutSeconds = bound.FetchTimeoutSeconds;
+                options.FailureCacheSeconds = bound.FailureCacheSeconds;
                 options.AllowInsecureJwksUri = bound.AllowInsecureJwksUri;
                 options.AllowUnvalidatedAudience = bound.AllowUnvalidatedAudience;
             });
@@ -207,6 +209,10 @@ public static class DualJwtAuthenticationExtensions
             options.AllowedAlgorithms, nameof(options.AllowedAlgorithms));
         if (options.CacheMinutes <= 0)
             throw new InvalidOperationException("AuthServer:CacheMinutes must be a positive number of minutes.");
+        if (options.FetchTimeoutSeconds <= 0)
+            throw new InvalidOperationException("AuthServer:FetchTimeoutSeconds must be a positive number of seconds.");
+        if (options.FailureCacheSeconds < 0)
+            throw new InvalidOperationException("AuthServer:FailureCacheSeconds cannot be negative (0 disables negative caching).");
         if (!Uri.TryCreate(options.JwksUri, UriKind.Absolute, out var uri)
             || (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, System.StringComparison.Ordinal) && !IsLoopbackHost(uri.Host) && !options.AllowInsecureJwksUri))
             throw new InvalidOperationException(

@@ -17,6 +17,7 @@ public sealed class JwksKeyProvider
     private readonly IMemoryCache _cache;
     private readonly ILogger<JwksKeyProvider> _logger;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly SemaphoreSlim _fetchLock = new(1, 1);
 
     /// <summary>Creates the provider.</summary>
     public JwksKeyProvider(IOptions<JwksOptions> options, IMemoryCache cache,
@@ -63,47 +64,74 @@ public sealed class JwksKeyProvider
         const string cacheKey = "jwks_keys";
         if (_cache.TryGetValue(cacheKey, out SecurityKey[]? cached) && cached is not null)
             return cached;
+
+        // Single-flight: concurrent resolvers collapse into one outbound fetch instead of
+        // stampeding the JWKS endpoint together when the cache expires or the fetch fails.
+        await _fetchLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var httpClient = _httpClientFactory.CreateClient(nameof(JwksKeyProvider));
-            using var request = new HttpRequestMessage(HttpMethod.Get, JwksUriHelpers.Normalize(_options.JwksUri));
-            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > MaxDocumentBytes)
-                throw new InvalidOperationException($"JWKS responses must be at most {MaxDocumentBytes} bytes.");
+            if (_cache.TryGetValue(cacheKey, out cached) && cached is not null)
+                return cached;
 
-            var documentBytes = await ReadBoundedAsync(response.Content, MaxDocumentBytes, ct).ConfigureAwait(false);
-            var set = new JsonWebKeySet(Encoding.UTF8.GetString(documentBytes));
-            if (set.Keys.Count > MaxKeysPerDocument)
-                throw new InvalidOperationException($"JWKS documents must contain at most {MaxKeysPerDocument} keys.");
-            if (set.Keys.GroupBy(key => key.Kid, StringComparer.Ordinal).Any(group => group.Skip(1).Any()))
-                throw new InvalidOperationException("JWKS key ids must be unique.");
-
-            var keys = new List<SecurityKey>();
-            foreach (var jwk in set.Keys)
+            try
             {
-                var algorithm = JwtAsymmetricAlgorithmPolicy.GetEffectiveAlgorithm(jwk);
-                if (!JwtAsymmetricAlgorithmPolicy.ContainsExact(_options.AllowedAlgorithms, algorithm))
-                    continue;
-                if (!JwtAsymmetricAlgorithmPolicy.TryNormalizePublicJwk(jwk, out var normalized))
-                    throw new ArgumentException("JWKS contains private, symmetric, or malformed public key material.");
-                JwtSigning.ValidatePublicJwk(normalized);
-                keys.Add(normalized);
+                // The caller's cancellation is honored, but the fetch is additionally bounded
+                // by FetchTimeoutSeconds - the resolver bridge passes CancellationToken.None,
+                // and a hung endpoint must not pin validation threads for the client default.
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(_options.FetchTimeoutSeconds));
+                var fetchCt = timeoutCts.Token;
+
+                var httpClient = _httpClientFactory.CreateClient(nameof(JwksKeyProvider));
+                using var request = new HttpRequestMessage(HttpMethod.Get, JwksUriHelpers.Normalize(_options.JwksUri));
+                using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, fetchCt).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                if (response.Content.Headers.ContentLength > MaxDocumentBytes)
+                    throw new InvalidOperationException($"JWKS responses must be at most {MaxDocumentBytes} bytes.");
+
+                var documentBytes = await ReadBoundedAsync(response.Content, MaxDocumentBytes, fetchCt).ConfigureAwait(false);
+                var set = new JsonWebKeySet(Encoding.UTF8.GetString(documentBytes));
+                if (set.Keys.Count > MaxKeysPerDocument)
+                    throw new InvalidOperationException($"JWKS documents must contain at most {MaxKeysPerDocument} keys.");
+                if (set.Keys.GroupBy(key => key.Kid, StringComparer.Ordinal).Any(group => group.Skip(1).Any()))
+                    throw new InvalidOperationException("JWKS key ids must be unique.");
+
+                var keys = new List<SecurityKey>();
+                foreach (var jwk in set.Keys)
+                {
+                    var algorithm = JwtAsymmetricAlgorithmPolicy.GetEffectiveAlgorithm(jwk);
+                    if (!JwtAsymmetricAlgorithmPolicy.ContainsExact(_options.AllowedAlgorithms, algorithm))
+                        continue;
+                    if (!JwtAsymmetricAlgorithmPolicy.TryNormalizePublicJwk(jwk, out var normalized))
+                        throw new ArgumentException("JWKS contains private, symmetric, or malformed public key material.");
+                    JwtSigning.ValidatePublicJwk(normalized);
+                    keys.Add(normalized);
+                }
+                var keyArray = keys.ToArray();
+                // Empty sets are cached too - a key-removal response must hold for the
+                // TTL, and caching avoids refetching once per token while JWKS is empty.
+                _cache.Set(cacheKey, keyArray, TimeSpan.FromMinutes(_options.CacheMinutes));
+                return keyArray;
             }
-            var keyArray = keys.ToArray();
-            // Empty sets are cached too - a key-removal response must hold for the
-            // TTL, and caching avoids refetching once per token while JWKS is empty.
-            _cache.Set(cacheKey, keyArray, TimeSpan.FromMinutes(_options.CacheMinutes));
-            return keyArray;
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // Caller cancellation says nothing about endpoint health - do not negative-cache it.
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "JWKS fetch failed from {Uri}", JwksUriHelpers.Redact(_options.JwksUri));
+                // Negative caching: failed fetches resolve as "no keys" (fail-closed, identical
+                // outcome to before) for a short TTL instead of re-hitting the endpoint once per
+                // presented token. A genuine empty JWKS is still cached for the full positive TTL.
+                if (_options.FailureCacheSeconds > 0)
+                    _cache.Set(cacheKey, Array.Empty<SecurityKey>(), TimeSpan.FromSeconds(_options.FailureCacheSeconds));
+                return null;
+            }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        finally
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "JWKS fetch failed from {Uri}", JwksUriHelpers.Redact(_options.JwksUri));
-            return null;
+            _fetchLock.Release();
         }
     }
 

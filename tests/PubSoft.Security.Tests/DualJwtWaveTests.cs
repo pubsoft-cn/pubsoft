@@ -506,6 +506,128 @@ public sealed class DualJwtWaveTests
         Assert.NotNull(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task FailedJwksFetchIsNegativeCachedInsteadOfRefetchingPerToken()
+    {
+        // Pre-fix: every presented token triggered a fresh outbound fetch while the JWKS
+        // endpoint was down - a outage amplifier. The failure now resolves as "no keys"
+        // (same fail-closed outcome) from a short negative cache entry.
+        var handler = new CountingThrowingHandler();
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var provider = NewKeyProvider(handler, cache);
+
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        Assert.Equal(1, handler.FetchCount);
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        Assert.Null(await provider.ResolveSigningKeyAsync("key2", TestContext.Current.CancellationToken));
+        Assert.Equal(1, handler.FetchCount);
+
+        // Once the negative entry expires (or is evicted) the endpoint is retried.
+        cache.Remove("jwks_keys");
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        Assert.Equal(2, handler.FetchCount);
+    }
+
+    [Fact]
+    public async Task NegativeCachingCanBeDisabledWithZeroFailureCacheSeconds()
+    {
+        var handler = new CountingThrowingHandler();
+        var provider = new JwksKeyProvider(
+            Options.Create(new JwksOptions
+            {
+                Issuer = Issuer,
+                JwksUri = "https://id.test/jwks.json",
+                FailureCacheSeconds = 0,
+            }),
+            new MemoryCache(new MemoryCacheOptions()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
+            new TestHttpClientFactory(handler));
+
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken));
+        Assert.Equal(2, handler.FetchCount);
+    }
+
+    [Fact]
+    public async Task ConcurrentResolversCollapseIntoSingleJwksFetch()
+    {
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new GatedHandler(gate, JwksJson("key1"));
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var provider = NewKeyProvider(handler, cache);
+
+        var pending = Enumerable.Range(0, 8)
+            .Select(_ => provider.ResolveSigningKeyAsync("key1", TestContext.Current.CancellationToken))
+            .ToArray();
+        // Let the first fetch get in flight, then release it - every concurrent resolver
+        // must be served by the single-flight result rather than stampeding the endpoint.
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        gate.TrySetResult(true);
+
+        var keys = await Task.WhenAll(pending);
+        Assert.All(keys, key => Assert.NotNull(key));
+        Assert.Equal(1, handler.FetchCount);
+    }
+
+    [Fact]
+    public async Task HungJwksEndpointTimesOutAndNegativeCaches()
+    {
+        // The resolver bridge passes CancellationToken.None, so the fetch timeout is the only
+        // bound protecting validation threads from a hung JWKS endpoint.
+        var handler = new CountingDelayedHandler();
+        var provider = new JwksKeyProvider(
+            Options.Create(new JwksOptions
+            {
+                Issuer = Issuer,
+                JwksUri = "https://id.test/jwks.json",
+                FetchTimeoutSeconds = 1,
+            }),
+            new MemoryCache(new MemoryCacheOptions()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<JwksKeyProvider>.Instance,
+            new TestHttpClientFactory(handler));
+
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", CancellationToken.None));
+        Assert.Equal(1, handler.FetchCount);
+        // The timeout failure is negative-cached - follow-up resolutions do not re-enter the fetch.
+        Assert.Null(await provider.ResolveSigningKeyAsync("key1", CancellationToken.None));
+        Assert.Equal(1, handler.FetchCount);
+    }
+
+    private sealed class CountingThrowingHandler : HttpMessageHandler
+    {
+        public int FetchCount;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref FetchCount);
+            throw new HttpRequestException("JWKS endpoint unavailable.");
+        }
+    }
+
+    private sealed class CountingDelayedHandler : HttpMessageHandler
+    {
+        public int FetchCount;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref FetchCount);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
+    private sealed class GatedHandler(TaskCompletionSource<bool> gate, string json) : HttpMessageHandler
+    {
+        public int FetchCount;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref FetchCount);
+            await gate.Task.WaitAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
     private static ServiceProvider BuildProvider(Dictionary<string, string?> values)
     {
         var effectiveValues = new Dictionary<string, string?>(values, StringComparer.Ordinal);

@@ -2,7 +2,7 @@
 purpose: PubSoft.Authentication.Jwt.AspNetCore 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft.Authentication.Jwt.AspNetCore
@@ -55,10 +55,10 @@ app.UseAuthorization();
 | 节 | 键 | 行为 |
 |---|---|---|
 | `Jwt:` | `Issuer`、`Audience`、`SecretKey` | 本地 HS256 bearer——issuer/audience/有效期/密钥全校验，算法固定 HS256 |
-| `AuthServer:` | `Issuer`、`JwksUri`、`Audience`、`AllowUnvalidatedAudience`、`CacheMinutes`、`AllowInsecureJwksUri`、`AllowedAlgorithms` | 远端 JWKS 的 `AuthServerJwks` scheme——默认 RS256；ML-DSA 只在显式列入白名单时启用 |
+| `AuthServer:` | `Issuer`、`JwksUri`、`Audience`、`AllowUnvalidatedAudience`、`CacheMinutes`、`FetchTimeoutSeconds`、`FailureCacheSeconds`、`AllowInsecureJwksUri`、`AllowedAlgorithms` | 远端 JWKS 的 `AuthServerJwks` scheme——默认 RS256；ML-DSA 只在显式列入白名单时启用 |
 
 - `JwksUri` 必须是绝对 https URI，且不得包含 user info 或 fragment；loopback 主机允许用于开发，其他明文端点须 `AllowInsecureJwksUri = true`。配置完整 `.json` 端点或从 base URI 派生 `.well-known/jwks.json` 时都会保留 query string。`CacheMinutes` 必须为正。两者在注册期校验，非法即启动失败。
-- 远端 AuthServer JWKS 响应在逐 key 校验前受 256 KiB 与 64 把 key 上限约束；重复 key id fail-closed。调用方取消会被传播而不是转换成 JWKS miss；抓取失败日志会脱敏 query/user-info/fragment。
+- 远端 AuthServer JWKS 响应在逐 key 校验前受 256 KiB 与 64 把 key 上限约束；重复 key id fail-closed。调用方取消会被传播而不是转换成 JWKS miss；抓取失败日志会脱敏 query/user-info/fragment。抓取为单飞模式（并发解析合并为一次出站请求），受 `FetchTimeoutSeconds`（默认 10 秒）约束——挂死端点不会一直占用验签线程；失败抓取按 `FailureCacheSeconds`（默认 30 秒，0 关闭）负缓存——负缓存生效期间解析以"无 key"fail-closed，不会逐 token 回源放大故障。
 - 分流使用已签名 JWT header 的 `alg`：命中配置的非对称 AuthServer 算法即进入远端 JWKS scheme，其余留在本地对称 scheme；HS256 绝不作为非对称路径回退。
 - 已解析 key 的有效期跟随 JWKS 集合的 `CacheMinutes` TTL——缓存集合过期后，JWKS 中已消失的 `kid` 签发的 token 会被拒绝。空 JWKS 响应同样按 TTL 缓存——移除响应保持生效，且空集合不会逐 token 回源。
 - `AuthServer:` 的 `Audience` 必填，scheme 精确校验。唯一例外是显式危险 opt-in `AuthServer:AllowUnvalidatedAudience = true`：它会关闭 `aud` 校验，同时也会接受 issuer 为其他 API 签发的 token。
