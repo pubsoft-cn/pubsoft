@@ -4,25 +4,26 @@
 <!-- Regenerate: dotnet run --project tools/coverage-audit -->
 <!-- Interface members are excluded — no implementation to cover; coverage accrues on concrete impls. -->
 
-member-level coverage: 2410/2952 = 81%
+member-level coverage: 2802/3676 = 76%
 
-## PubSoft.Analyzers (8 types + 90 members uncovered)
+## PubSoft.Analyzers (7 types + 100 members uncovered)
    DocLanguageAnalyzer
    DocNumbersAnalyzer
    DocPresenceAnalyzer
-   ForbiddenPatternsAnalyzer
    HotPathMaterializationAnalyzer
    LayoutDisciplineAnalyzer
    PerfDisciplineAnalyzer
    PerfDisciplineWave2Analyzer
 
-## PubSoft.EntityFrameworkCore (17 types + 49 members uncovered)
+## PubSoft.EntityFrameworkCore (19 types + 59 members uncovered)
+   DbContextOptionsBuilderDiagnosticsExtensions
    DbFirstConfigProvider`2
    EfCoreHealthCheck`1
    EfCorePermissionGrantManager`1
    EfCorePermissionGrantProvider`1
    EfCoreRepository`3
    EfCoreRoleDataScopeProvider`1
+   EfCoreTransactionCommitVerificationException
    IEfCoreRepository`2
    IPubSoftUnitOfWork`1
    PubSoftUnitOfWork`1
@@ -35,21 +36,25 @@ member-level coverage: 2410/2952 = 81%
    AuditRetentionCleanup`1
    EfCoreAuditSnapshotSink`1
 
-## PubSoft.Auditing (5 types + 38 members uncovered)
-   IAuditActorAccessor
-   IAuditChangeCollector
-   IAuditLogWriter
-   IAuditScope
-   IAuditSnapshotSink
-
-## PubSoft.Core (5 types + 32 members uncovered)
+## PubSoft.Core (7 types + 47 members uncovered)
+   RegistersServicesAttribute
+   RequiresServicesAttribute
    ApiResponse`1
    ISpecification`1
    Specification`1
    PagedResultDto`1
    Result`1
 
-## PubSoft.AspNetCore (10 types + 19 members uncovered)
+## PubSoft.Security (4 types + 47 members uncovered)
+   INonceStore
+   ITokenDenylist
+   RefreshTokenFamilyServiceCollectionExtensions
+   TokenDenylistServiceCollectionExtensions
+
+## PubSoft.AspNetCore (16 types + 32 members uncovered)
+   BinaryIntegrityException
+   BinaryIntegrityProbeServiceCollectionExtensions
+   ControllerActivationServiceCollectionExtensions
    IAppSecretResolver
    NonceStoreStartupDiagnostics
    PubSoftApplicationService
@@ -57,9 +62,69 @@ member-level coverage: 2410/2952 = 81%
    PubSoftControllerBase
    PermissionEndpointFilter
    PermissionEndpointFilterExtensions
+   ClientAssertionServiceCollectionExtensions
    ClientCredentialEndpointFilter
+   IClientAssertionVerifier
    IClientCredentialVerifier
    IClientSignatureVerifier
+   RemoteClientCredentialServiceCollectionExtensions
+
+## PubSoft.Auditing (5 types + 38 members uncovered)
+   IAuditActorAccessor
+   IAuditChangeCollector
+   IAuditLogWriter
+   IAuditScope
+   IAuditSnapshotSink
+
+## PubSoft.Scheduling (10 types + 31 members uncovered)
+   FencedWorkerHostedService
+   FencedWorkerServiceCollectionExtensions
+   IExecutorRegistry
+   IFencedExecutor
+   IJobExecutor
+   IResultProcessor
+   IResultProcessorRegistry
+   IStateStore
+   ScalarStringJsonConverter
+   SchedulerHostedService
+
+## PubSoft.Edge (8 types + 27 members uncovered)
+   EdgeHandlerBase`1
+   IEdgeSessionStore
+   EdgeSignKeyEntry
+   IEdgeHandler
+   IEdgeSchemePolicy
+   IEdgeSignKeyPoolStatus
+   IEdgeSignKeyProvider
+   RemoteEdgeSignKeyServiceCollectionExtensions
+
+## PubSoft.Security.EntityFrameworkCore (6 types + 29 members uncovered)
+   EfCoreRefreshTokenFamilyStore`1
+   EfCoreTokenDenylist`1
+   RefreshTokenFamilyStateRecord
+   SecurityEntityFrameworkCoreServiceCollectionExtensions
+   SecurityStateModelBuilderExtensions
+   TokenDenylistRecord
+
+## PubSoft.Authentication.OAuthProviders (4 types + 31 members uncovered)
+   IOAuthChannelConfigProvider
+   IOAuthProviderRegistry
+   IWeChatAccessTokenProvider
+   OAuthProviderBase
+
+## PubSoft.Messaging.Outbox (12 types + 20 members uncovered)
+   EfCoreInboxMessageProcessor`1
+   EfCoreOutboxPublisher`1
+   EfCoreOutboxStore`1
+   IInboxMessageProcessor
+   InboxRetentionCleanup`1
+   IOutboxDispatcher
+   IOutboxEventSerializer
+   IOutboxPublisher
+   IOutboxScopeProvider
+   IOutboxStore
+   IOutboxTenantScopeInitializer
+   OutboxBackgroundService
 
 ## PubSoft.Domain (11 types + 17 members uncovered)
    AuditedEntity`1
@@ -74,35 +139,42 @@ member-level coverage: 2410/2952 = 81%
    ISoftDelete
    IRoleDataScopeProvider
 
-## PubSoft.Authentication.OAuthProviders (4 types + 24 members uncovered)
-   IOAuthChannelConfigProvider
-   IOAuthProviderRegistry
-   IWeChatAccessTokenProvider
-   OAuthProviderBase
+## PubSoft.Tracing (2 types + 25 members uncovered)
+   PubSoftTracingServiceCollectionExtensions
+   SpanDoc
 
-## PubSoft.Messaging.Outbox (10 types + 13 members uncovered)
-   EfCoreInboxMessageProcessor`1
-   EfCoreOutboxPublisher`1
-   EfCoreOutboxStore`1
-   IInboxMessageProcessor
-   InboxRetentionCleanup`1
-   IOutboxDispatcher
-   IOutboxPublisher
-   IOutboxScopeProvider
-   IOutboxStore
-   OutboxBackgroundService
+## PubSoft.DependencyInjection (9 types + 16 members uncovered)
+   ConfigurationExtensions
+   DelegateValidateOptions`1
+   IScopedDependency
+   ISingletonDependency
+   ITransientDependency
+   OptionsBuilderValidationExtensions
+   StartupCheck
+   StartupValidationHostedService
+   StartupValidationServiceCollectionExtensions
 
-## PubSoft.Edge (5 types + 14 members uncovered)
-   EdgeHandlerBase`1
-   IEdgeSessionStore
-   IEdgeHandler
-   IEdgeSchemePolicy
-   IEdgeSignKeyProvider
+## PubSoft.Logging (2 types + 22 members uncovered)
+   AsyncBackbone`1
+   ILogSink
 
 ## PubSoft.Authentication (3 types + 15 members uncovered)
    IPrincipalSnapshotAccessor
    IAuthenticatedSubjectAccessor
    ICurrentSubjectAccessor
+
+## PubSoft.Edge.Core (0 types + 18 members uncovered)
+
+## PubSoft.Outbound (1 types + 16 members uncovered)
+   IOutboundContractRegistry
+
+## PubSoft.Authentication.Jwt (6 types + 10 members uncovered)
+   IClientAssertionKeyProvider
+   IClientSigningKeyProvider
+   IJwtIssuerKeyRing
+   IJwtPublicSigningKeyMaterial
+   JwksClientAssertionKeyServiceCollectionExtensions
+   JwtIssuerKeyRingServiceCollectionExtensions
 
 ## PubSoft.Monitoring (2 types + 13 members uncovered)
    IProbeHealthCheck
@@ -125,27 +197,19 @@ member-level coverage: 2410/2952 = 81%
 ## PubSoft.Notifications (1 types + 10 members uncovered)
    INotificationChannel
 
-## PubSoft.Edge.Core (0 types + 8 members uncovered)
-
-## PubSoft.Scheduling (6 types + 1 members uncovered)
-   IExecutorRegistry
-   IJobExecutor
-   IResultProcessor
-   IResultProcessorRegistry
-   IStateStore
-   SchedulerHostedService
-
-## PubSoft.Logging (2 types + 5 members uncovered)
-   AsyncBackbone`1
-   ILogSink
-
 ## PubSoft.Scheduling.EntityFrameworkCore (1 types + 6 members uncovered)
    EfCoreStateStore`1
 
+## PubSoft.Auditing.Outbox (1 types + 6 members uncovered)
+   OutboxAuditSnapshotSink`1
+
 ## PubSoft.Testing (0 types + 7 members uncovered)
 
-## PubSoft.Auditing.Outbox (1 types + 5 members uncovered)
-   OutboxAuditSnapshotSink`1
+## PubSoft.Monitoring.Scheduling (0 types + 6 members uncovered)
+
+## PubSoft.Security.Redis (2 types + 4 members uncovered)
+   RedisRefreshTokenFamilyStoreServiceCollectionExtensions
+   RedisTokenDenylistServiceCollectionExtensions
 
 ## PubSoft.Cryptography (1 types + 4 members uncovered)
    IEncryptionKeyRing
@@ -153,13 +217,11 @@ member-level coverage: 2410/2952 = 81%
 ## PubSoft.Mapping (1 types + 4 members uncovered)
    MappingBuilder`2
 
+## PubSoft.Resilience (1 types + 4 members uncovered)
+   CircuitBreakerLease
+
 ## PubSoft.MultiTenancy (1 types + 3 members uncovered)
    ITenantAppService
-
-## PubSoft.DependencyInjection (3 types + 1 members uncovered)
-   IScopedDependency
-   ISingletonDependency
-   ITransientDependency
 
 ## PubSoft.DocsSnippets (1 types + 3 members uncovered)
    DocOrder
@@ -172,31 +234,30 @@ member-level coverage: 2410/2952 = 81%
    IDomainEventDispatcher
    IDomainEventHandler`1
 
-## PubSoft.Monitoring.Scheduling (0 types + 4 members uncovered)
-
 ## PubSoft.Caching.Redis (1 types + 2 members uncovered)
-   IFencedLockHandle
+   CacheConfigurationServiceCollectionExtensions
 
-## PubSoft.Authentication.Jwt (1 types + 2 members uncovered)
-   IClientSigningKeyProvider
-
-## PubSoft.Security (1 types + 2 members uncovered)
-   INonceStore
-
-## PubSoft.Caching (2 types + 0 members uncovered)
+## PubSoft.Caching (3 types + 0 members uncovered)
    ICache
    IDistributedLock
+   IFencedLockHandle
+
+## PubSoft.Messaging.Amqp (1 types + 2 members uncovered)
+   AmqpOutboxServiceCollectionExtensions
+
+## PubSoft.Monitoring.OpenTelemetry (1 types + 2 members uncovered)
+   OpenTelemetryServiceCollectionExtensions
+
+## PubSoft.Edge.Client (0 types + 3 members uncovered)
 
 ## PubSoft.Identity (0 types + 2 members uncovered)
-
-## PubSoft.Resilience (0 types + 2 members uncovered)
 
 ## PubSoft.Messaging (2 types + 0 members uncovered)
    IMessageHandler`1
    IMessagePublisher
 
-## PubSoft.Outbound (1 types + 1 members uncovered)
-   IOutboundContractRegistry
+## PubSoft.Resilience.Http (1 types + 1 members uncovered)
+   SecureRedirectHttpClientBuilderExtensions
 
 ## PubSoft.Scheduling.Http (0 types + 2 members uncovered)
 
@@ -206,6 +267,4 @@ member-level coverage: 2410/2952 = 81%
 
 ## PubSoft.Tokens (1 types + 0 members uncovered)
    ITokenProvider
-
-## PubSoft.Edge.Client (0 types + 1 members uncovered)
 
