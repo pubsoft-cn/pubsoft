@@ -48,6 +48,15 @@ echo "== [5] tests =="
 # removes them even when the test command fails.
 bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln -c Release --no-restore
 
+echo "== [5.5] pack + packed-consumer gates (mirrors CI per-push hard gates) =="
+# CI runs these on every push; without a local mirror they degrade into CI-first
+# discovery (e.g. nuspec verification and package-validation API compat only fail
+# inside pack, never in build/test). The consumer scripts repack internally with
+# isolated caches - incremental, and the price of an honest mirror.
+dotnet pack PubSoft.sln --no-restore --configuration Release --nologo -v q
+bash scripts/verify-package-consumer.sh
+bash scripts/verify-aot-consumer.sh
+
 echo "== [6] doc drift (warn) =="
 dotnet run --project tools/PubSoft.DocsTool -c Release -- --check || echo "  (drift warnings — run: dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync)"
 
