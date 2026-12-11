@@ -2,7 +2,7 @@
 purpose: PubSoft.Cryptography 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-02
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft.Cryptography
@@ -47,6 +47,20 @@ AAD 从 `HasPubSoftEncryption` 写入的模型注解读，写入/迁移共用同
 `treatUndecryptableAsPlaintext` opt-in；更新按原值 compare-and-swap，并发写入者被跳过而非覆盖。
 请在维护窗口运行，先验证备份。
 
+## AesEncryptor — 单密钥工具（存量接口）
+
+`AesEncryptor` 是早于包封格式的静态 AES-256-GCM 工具——`base64(iv || tag || ciphertext)`，无 key id、无轮换元数据、无 context 绑定：
+
+```csharp
+var key = AesEncryptor.GenerateSecretKey();   // 256-bit 随机，base64——存入 secret manager
+var ciphertext = AesEncryptor.Encrypt(plaintext, key);
+var plaintext = AesEncryptor.Decrypt(ciphertext, key);
+```
+
+- 密钥字符串仅经**单轮 SHA-256 长度归一**——无盐、无工作因子。只能传 `GenerateSecretKey()` 这类高熵随机密钥；人工选取或低熵密钥可被离线暴力破解（一个密文样本即可）。派生方式因密文兼容性冻结，无法升级为 KDF。
+- 派生密钥字节在每次操作后清零；不可变的密钥字符串本身随宿主托管内存管理。
+- 新设计应优先使用 `AesGcmEncryptor`（信封 key id 支持轮换、caller context 作 AAD）。
+
 ## 旧凭据迁移
 
 `CredentialEncryptionService` 恒写 AEAD；仅当构造时显式提供旧密钥才能读旧 AES-CBC 格式。CBC 无完整性校验——被篡改的遗留密文会解出垃圾明文而不报错（仅 padding 损坏可检出）；迁移出的明文重新加密前按不可信输入对待。读取结果携带 `RequiresReEncryption` + `ReplacementCiphertext`——在宿主事务中持久化替代密文，服务不自行写存储。
@@ -64,7 +78,7 @@ Sm4.EncryptEcbHex(hexKey, plaintext);        // SM4-ECB + PKCS7 → 小写 hex
 Sm4.DecryptEcbHex(hexKey, cipherHex);
 ```
 
-SM4-ECB 仅用于**存量互通**（银联/政务类协议）——ECB 会泄露明文分组模式，自行设计的加密场景一律用 `AesEncryptor`/AES-GCM。`DecryptEcb` 全量校验填充，非法输入抛 `CryptographicException`。
+SM4-ECB 仅用于**存量互通**（银联/政务类协议）——ECB 会泄露明文分组模式，自行设计的加密场景一律用 AES-GCM 工具（新设计选 `AesGcmEncryptor`）。`DecryptEcb` 全量校验填充，非法输入抛 `CryptographicException`。
 
 ## ClientSigner — HMAC-SHA256 请求签名
 

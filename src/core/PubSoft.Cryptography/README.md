@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Cryptography
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-02
+last-reviewed: 2026-12-11
 ---
 
 # PubSoft.Cryptography
@@ -27,6 +27,20 @@ var plaintext = encryptor.Decrypt(ciphertext, context);
 - Mismatched context, tampered ciphertext/tag, malformed envelope, or non-32-byte key all fail closed
 - `IEncryptionKeyRing` is an integration contract — the built-in `ConfigEncryptionKeyRing` resolves `EncryptionKeyRingOptions` (`ActiveKeyId` + `Keys:{id}=base64`); production hosts should still implement the contract over a KMS/secret manager
 
+## AesEncryptor — single-key utility (legacy surface)
+
+`AesEncryptor` is a static AES-256-GCM helper predating the envelope format — `base64(iv || tag || ciphertext)`, no key id, no rotation metadata, no context binding:
+
+```csharp
+var key = AesEncryptor.GenerateSecretKey();   // 256-bit random, base64 — store in a secret manager
+var ciphertext = AesEncryptor.Encrypt(plaintext, key);
+var plaintext = AesEncryptor.Decrypt(ciphertext, key);
+```
+
+- The key string is **length-normalized with a single SHA-256 pass** — no salt, no work factor. Pass only high-entropy random keys such as `GenerateSecretKey()` output; a human-chosen or low-entropy key is brute-forceable offline from one ciphertext sample. The derivation is frozen for ciphertext compatibility and cannot gain a KDF.
+- Derived key bytes are zeroed after each operation; the immutable key string itself is host-managed memory.
+- New designs should prefer `AesGcmEncryptor` (envelope key ids for rotation, caller context as AAD).
+
 ## Legacy credential migration
 
 `CredentialEncryptionService` always writes AEAD and can read the old AES-CBC format only when constructed with the explicit legacy key. CBC carries no integrity check — a tampered legacy ciphertext decrypts to garbage plaintext without error (only padding corruption is detected); treat migrated plaintext as untrusted until re-encrypted. Read results carry `RequiresReEncryption` + `ReplacementCiphertext` — persist the replacement in the host's transaction; the service never writes storage itself.
@@ -44,7 +58,7 @@ Sm4.EncryptEcbHex(hexKey, plaintext);        // SM4-ECB + PKCS7 → lower hex
 Sm4.DecryptEcbHex(hexKey, cipherHex);
 ```
 
-SM4-ECB is provided for **interop only** (legacy CUP/government-style integrations) — ECB leaks plaintext block patterns; use `AesEncryptor`/AES-GCM for anything you design yourself. `DecryptEcb` validates the full padding and throws `CryptographicException` on malformed input.
+SM4-ECB is provided for **interop only** (legacy CUP/government-style integrations) — ECB leaks plaintext block patterns; use the AES-GCM utilities (`AesGcmEncryptor` for new designs) for anything you design yourself. `DecryptEcb` validates the full padding and throws `CryptographicException` on malformed input.
 
 ## ClientSigner — HMAC-SHA256 request signing
 

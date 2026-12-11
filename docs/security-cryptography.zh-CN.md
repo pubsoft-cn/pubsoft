@@ -2,7 +2,7 @@
 purpose: 安全与密码学清单及默认
 audience: 集成宿主与评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-11
 ---
 
 # 安全与密码学
@@ -16,6 +16,10 @@ last-reviewed: 2026-10-13
 - `PubSoft.Security` 提供密码哈希、PII 脱敏、HMAC 签名验证和有界进程内限流器。无包依赖。
 - `PubSoft.Cryptography` 提供 AES-GCM 加密和凭据 CBC 迁移读取器。无包依赖。
 - `PubSoft.AspNetCore` 提供请求中间件与安全响应头。依赖 `PubSoft.Security` 与 ASP.NET Core 共享框架，为可选包。
+
+## 单密钥工具（`AesEncryptor`）
+
+`AesEncryptor` 是静态 AES-256-GCM 工具（`base64(iv || tag || ciphertext)`），无 key id、轮换元数据与 context 绑定。密钥字符串仅经单轮 SHA-256 长度归一——无盐、无工作因子——因此只适用于高熵随机密钥（`GenerateSecretKey()` 输出，256 位）；低熵或人工选取的密钥可被离线暴力破解，且派生方式因密文兼容性冻结。派生密钥字节用后清零。新设计应使用下述 AEAD 包封。
 
 ## AEAD 包封格式
 

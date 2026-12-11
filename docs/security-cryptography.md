@@ -2,7 +2,7 @@
 purpose: security and cryptography inventory and defaults
 audience: integrating hosts and reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-11
 ---
 
 # Security and Cryptography
@@ -16,6 +16,10 @@ This document describes the current generic security packages. These APIs do not
 - `PubSoft.Security` contains password hashing, PII masking, HMAC signature validation, and a bounded in-process rate limiter. It has no package dependencies.
 - `PubSoft.Cryptography` contains AES-GCM encryption and the credential CBC migration reader. It has no package dependencies.
 - `PubSoft.AspNetCore` contains request middleware and security response headers. It depends on `PubSoft.Security` and the ASP.NET Core shared framework; it is optional.
+
+## Single-Key Utility (`AesEncryptor`)
+
+`AesEncryptor` is a static AES-256-GCM helper (`base64(iv || tag || ciphertext)`) without key ids, rotation metadata, or context binding. Its key string is length-normalized with a single SHA-256 pass — no salt, no work factor — so it is safe only for high-entropy random keys (`GenerateSecretKey()` output, 256 bits); low-entropy or human-chosen keys are brute-forceable offline, and the derivation is frozen for ciphertext compatibility. Derived key bytes are zeroed after use. New designs should use the AEAD envelope below.
 
 ## AEAD Envelope
 
