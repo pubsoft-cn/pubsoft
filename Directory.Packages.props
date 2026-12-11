@@ -3,10 +3,16 @@
     <!-- Central package management: every PackageReference is versionless in the
          csproj; all versions live here. Dependabot updates this file directly. -->
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Allows PackageVersion entries to elevate vulnerable transitive versions;
+         entries only affect packages explicitly pinned below. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <!-- Third-party dependencies -->
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <!-- CVE-2026-128145 (GHSA-jhxf-6qff-p2jg): transitive via Microsoft.IdentityModel.Tokens
+         8.25.0 (latest 8.x); no patched parent exists, so pin the transitive floor. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
     <!-- Keep at or below the pinned SDK's compiler (SDK 10.0.4xx ships Roslyn
