@@ -2,7 +2,7 @@
 purpose: Per-version upgrade friction notes for downstream consumers.
 audience: PubSoft consumers upgrading between versions.
 owner: PubSoft maintainers
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-12
 ---
 
 # Upgrade Notes
@@ -17,6 +17,17 @@ last-reviewed: 2026-12-09
 Consumers on `dev.*` need the internal feed in `packageSources` **and** a `packageSourceMapping` entry for `PubSoft.*`. A global `*` mapping to nuget.org silently filters the internal feed: restore then reports NU1102 "version not found" without saying the package was filtered by source mapping. Check the mapping before assuming the package was not published.
 
 Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet restore --no-cache` before debugging anything else.
+
+## 0.1.0-alpha.29
+
+- **Breaking: the fine-grained `EdgeErrorCodes` alias constants are deleted.** Twenty-two aliases collapsed onto the coarse wire values (`NonceReused`/`SessionKeyExpired`/`SignatureInvalid` were indistinguishably `"10401"`), so branching on them never worked. Wire payloads are unchanged - top-level `code` values are identical and `subCode` is additive. Migration: use the coarse constants (`BadRequest`/`Unauthorized`/...) for categories and branch programmatically on the new stable `EdgeSubCodes` vocabulary (`edge.session-invalid`, `edge.nonce-reused`, ...), client-side via `EdgeRpcException.SubCode`. The full per-code remediation table is in the Edge README.
+- **Breaking (direct construction only): `EdgeRpcException` constructor re-shaped** (CP0002-suppressed). Catch-only consumers are unaffected; direct constructions use the expanded optional-argument form carrying `subCode`/`subMessage`.
+- **Behavioral: edge rate limiting is anti-partitioned.** Per-IP aggregate ceilings now sit above per-client partitions - traffic that rotates many clientIds from one IP no longer multiplies quota, and over-capacity identity cardinality collapses into a shared overflow bucket. Legitimate hosts behind shared egress/NAT should review `PerIpPermitLimit`/`PerIpFailurePermitLimit` and the partition capacity options against their real client cardinality.
+- **Behavioral: edge envelopes are size-capped before parsing.** `EdgeGatewayOptions.MaxEnvelopeBytes` defaults to 1 MiB; oversized requests fail with `10413`/`edge.payload-too-large`. Raise the cap deliberately if you legitimately serve larger envelopes.
+- **Security behavior: remote edge sign-key and JWKS retrieval are bounded.** `RefreshOnMissTimeout` constrains the actual fetch; an initial registry outage now reports `Degraded` through `IEdgeSignKeyPoolStatus` - wire it into readiness if you have not. JWKS fetches are single-flight with failure negative-caching, so identity-provider outages degrade differently: expired entries serve stale-while-revalidate shaped by the existing lifetime rules rather than synchronously waiting per request.
+- **Behavioral: nonce presence is validated before signature verification.** A signed-scheme request missing its nonce now reports `edge.missing-nonce` instead of the misleading `edge.invalid-signature` the canonicalization mismatch produced. Top-level code stays `10401` either way.
+- **Security contract: `AesEncryptor` input must be high-entropy key material.** This was always the design contract and is now documented explicitly - single-round SHA-256 length-normalization is not a password KDF. If you pass human/memorable strings, migrate to `GenerateSecretKey()`-grade keys stored in secret management, or move to `AesGcmEncryptor` for new designs. Existing ciphertexts remain decryptable; the derivation is unchanged.
+- **Dependency floor: transitive `Microsoft.Bcl.Cryptography` is pinned to 10.0.16** (CVE-2026-128145) and the pin is promoted into the affected nuspecs, so consumers restore the patched version automatically. No action required; consumers central-pinning their own graph should keep the floor.
 
 ## 0.1.0-alpha.28
 

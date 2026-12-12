@@ -3,6 +3,34 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [0.1.0-alpha.29] — 2026-12-12
+
+### Breaking
+- **The misleading fine-grained `EdgeErrorCodes` alias constants are deleted.** Twenty-two constants (`MethodRequired`, `SignatureInvalid`, `NonceReused`, `SessionKeyExpired`, ...) collapsed onto the coarse wire values - `NonceReused`, `SessionKeyExpired` and `SignatureInvalid` were indistinguishably `"10401"` - so branching on them never actually distinguished anything. The names fabricated a granularity the wire did not carry. `EdgeErrorCodes` now holds exactly one constant per distinct coarse value, and programmatic detail travels in the new stable `EdgeSubCodes` vocabulary (below). Wire payloads are unchanged: top-level `code` values are identical and `subCode` is additive and omitted when null, so only source referencing the deleted aliases fails to compile. Branch on `EdgeSubCodes` - or `EdgeRpcException.SubCode` client-side - instead.
+- **`EdgeRpcException` constructor re-shaped** (suppressed as CP0002). The exception now captures the machine-readable detail layer: `SubCode`/`SubMessage` are read from the wire instead of dropped. Consumers only catching the exception are unaffected; direct constructions must use the expanded optional-argument form.
+
+### Security
+- **Edge pre-authentication resource boundaries.** Per-IP aggregate rate ceilings now sit above the per-client partitions so rotating forged clientIds cannot multiply quota; tracked-partition cardinality is bounded with an overflow collapse bucket, and the failure limiter applies the same anti-partitioning model. Request envelopes are size-capped (`MaxEnvelopeBytes`, default 1 MiB) before parsing - oversize fails with 10413 - and rate limiting and the gateway share a single parse instead of deserializing the body twice.
+- **Remote edge sign-key retrieval is genuinely bounded.** `RefreshOnMissTimeout` now constrains the actual fetch rather than only shaping the cache-miss path, and an initial registry outage surfaces as an observable `Degraded` status instead of a silent empty key pool.
+- **Remote AuthServer JWKS fetches are single-flight with negative caching.** Concurrent expiry no longer stampedes the identity provider, fetches obey `FetchTimeoutSeconds`, and failures are cached briefly so a down JWKS endpoint cannot turn every request into a synchronous remote wait.
+- **Transitive `Microsoft.Bcl.Cryptography` floored to 10.0.16** against CVE-2026-128145 (GHSA-jhxf-6qff-p2jg), a high-severity JSON/CBOR validation DoS in the 10.0.2 line entering through Microsoft.IdentityModel.Tokens; no patched parent exists, so central transitive pinning carries the floor into every affected nuspec and consumers restore the patched version as well.
+- **`AesEncryptor` zeroes derived key material after use**, and its entropy contract is now explicit: input must be high-entropy random key material - single-round SHA-256 length-normalization has no salt or work factor, so low-entropy passwords are offline-bruteforceable. New designs should use `AesGcmEncryptor`.
+- **Memory security-state stores sweep expired entries on a write cadence.** The nonce store, token denylist, and refresh-token family store previously reclaimed expired entries only lazily at the capacity ceiling; writes now amortize a full sweep at five-minute intervals with no background threads. Loud-failure semantics are preserved - a store genuinely full of live entries still throws rather than silently dropping revocations.
+
+### Added
+- **Machine-readable edge error sub-codes.** Every gateway error now carries a stable `subCode` from the new `EdgeSubCodes` vocabulary - lowercase dotted names in the reserved `edge.*` namespace - so clients can distinguish an expired session (re-login and retry) from a replayed nonce (a security signal), or total from failure rate limiting, without parsing human-readable messages. The model follows the open-platform `sub_code` convention and is documented in the Edge README with a per-code remediation table; business handlers are directed to maintain their own sub-code vocabulary as published API contract.
+- **`TestTimeProvider` controls timers.** `CreateTimer`/`Task.Delay(..., timeProvider)` can now be tested without wall-clock sleeps - timers fire synchronously as `Advance`/`SetUtcNow` passes their due time - and Edge session expiry validation plus the rate limiter accept a host-injected `TimeProvider` so tests and production share one clock.
+
+### Fixed
+- **Runtime correctness and concurrency wave.** Rate-limit accounting can no longer leak into detached buckets; audit client and actor facts are now captured late-bound; Snowflake sequence-exhaustion state is preserved; refresh-token family failure paths are retry-safe; Edge rate-limit queueing is bounded; and Edge session renewal can no longer resurrect revoked sessions.
+- **The nuspec verification gate accepts centrally pinned transitive elevations.** It predated transitive pinning and rejected every promoted pin as undeclared - silently breaking all packs since the CVE floor landed. Ungoverned nuspec dependencies and dropped declarations still fail the build.
+- **Repo audit gates honor their own contracts.** Test-path exclusions now apply in the forbidden-pattern analyzer without merging user-supplied regexes, and the documentation/coverage audit tools surface reflection failures instead of swallowing them.
+
+### Changed
+- **Integration tests run against an ephemeral compose lifecycle** (Redis/MySQL/AMQP/MQTT) in both local verification and CI, and tag releases are gated on the isolated AMQP chaos-recovery harness.
+- **The push-time gate now mirrors the per-push CI pack and packed-consumer steps.** Nuspec verification and package-validation API compat only execute inside pack, so without the mirror both failure classes were CI-first discoveries - this wave alone shipped two of them (the pinned-transitive nuspec rot, the intentional edge API removals).
+- **Forbidden-identifier scanning is pattern-free and committed**, with the pattern list injected through repository variables instead of committed content.
+
 ## [0.1.0-alpha.28] — 2026-12-09
 
 ### Breaking

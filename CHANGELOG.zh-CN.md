@@ -3,6 +3,34 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [0.1.0-alpha.29] — 2026-12-12
+
+### 破坏性变更
+- **误导性的细粒度 `EdgeErrorCodes` 别名常量全部删除。** 二十二个常量（`MethodRequired`、`SignatureInvalid`、`NonceReused`、`SessionKeyExpired` 等）坍缩在粗类线上值上——`NonceReused`、`SessionKeyExpired` 与 `SignatureInvalid` 不可区分地同为 `"10401"`——按它们分支从未真正区分过任何情形。常量名虚构了线上报文并不携带的细粒度。`EdgeErrorCodes` 现在每个 distinct 粗类值恰好一个常量，编程明细由新的稳定词表 `EdgeSubCodes` 承载（见下）。线上报文零变化：顶层 `code` 值不变，`subCode` 为纯增量且 null 时不序列化——只有引用了被删别名的源码会编译失败。请改用 `EdgeSubCodes`（客户端为 `EdgeRpcException.SubCode`）做分支。
+- **`EdgeRpcException` 构造器变更**（已注记 CP0002）。异常现在捕获机器可读明细层：`SubCode`/`SubMessage` 从线上报文读取而非丢弃。仅 catch 该异常的消费方不受影响；直接构造须使用扩展后的可选参数形式。
+
+### 安全
+- **Edge 预认证资源边界。** per-IP 聚合限流上限罩在 per-client 分区之上，轮换伪造 clientId 无法再放大配额；被追踪分区基数有界并带 overflow 坍缩桶，失败限流采用同一反分区模型。请求 envelope 解析前大小受限（`MaxEnvelopeBytes`，默认 1 MiB）——超限返回 10413——限流与网关复用单次解析结果，不再重复反序列化。
+- **远端 Edge 签名密钥拉取真正有界。** `RefreshOnMissTimeout` 现在约束真实 fetch 而非仅约束缓存 miss 路径形态；初始注册表故障以可观测的 `Degraded` 状态显形，不再是静默的空密钥池。
+- **远端 AuthServer JWKS 拉取单飞 + 负缓存。** 并发过期不再惊群身份提供方；fetch 受 `FetchTimeoutSeconds` 约束；失败结果短暂缓存，JWKS 端点宕机不会把每个请求变成同步远端等待。
+- **传递依赖 `Microsoft.Bcl.Cryptography` 钉版至 10.0.16**，修复 CVE-2026-128145（GHSA-jhxf-6qff-p2jg）——10.0.2 线的高危 JSON/CBOR 校验 DoS，经 Microsoft.IdentityModel.Tokens 传入；无已修复父包，故以中央传递钉版把下限带进每个受影响 nuspec，消费方同样还原到已修复版本。
+- **`AesEncryptor` 派生密钥材料用后清零**，entropy 契约显式化：输入必须是高熵随机密钥材料——单轮 SHA-256 长度归一无盐无工作因子，低熵口令可离线暴破。新设计应使用 `AesGcmEncryptor`。
+- **内存安全态存储按写入 cadence 清扫过期项。** nonce 存储、令牌 denylist 与 refresh-token 族存储此前仅在容量触顶时惰性回收；现在写入路径按五分钟间隔摊销全量清扫，无后台线程。响亮失败语义保留——真被活跃条目占满时仍然抛异常，撤销动作绝不会静默丢失。
+
+### 新增
+- **机器可读 Edge 错误 sub-code。** 每个网关错误现在携带来自新 `EdgeSubCodes` 词表的稳定 `subCode`——保留命名空间 `edge.*` 下的小写点分名——客户端由此可以区分会话过期（重新登录后重试）与 nonce 重放（安全信号）、总量限流与失败限流，无需解析人读文本。模型遵循开放平台 `sub_code` 约定，Edge README 附逐条处置表；业务 handler 应按已发布 API 契约维护自有 sub-code 词表。
+- **`TestTimeProvider` 控制定时器。** `CreateTimer`/`Task.Delay(..., timeProvider)` 无需墙钟睡眠即可测试——`Advance`/`SetUtcNow` 越过到期时间时定时器同步触发——Edge 会话过期校验与限流器接受宿主注入的 `TimeProvider`，测试与生产共享同一时钟。
+
+### 修复
+- **运行时正确性与并发波次。** 限流记账不再泄漏进游离桶；审计 client 与 actor 事实改为晚期绑定捕获；Snowflake 序列耗尽状态保留；refresh-token 族失败路径可安全重试；Edge 限流排队有界；Edge 会话续期不再能复活已撤销会话。
+- **nuspec 校验门接受中央钉版的传递提升。** 该校验先于钉版时代设计，把每个提升钉都误判为未声明——自 CVE 下限落地以来静默破坏了所有 pack。无中央治理的 nuspec 依赖与声明丢失仍然 fail。
+- **仓库审计门遵守自身契约。** 禁用模式分析器的测试路径排除生效且不再合并用户正则；文档/覆盖率审计工具的反射失败改为显形而非吞没。
+
+### 变更
+- **集成测试跑在临时编排生命周期上**（Redis/MySQL/AMQP/MQTT），本地验证与 CI 一致；tag 发布以隔离 AMQP chaos 恢复台架为门禁。
+- **push 门禁现在镜像 CI 每次 push 的 pack 与打包消费者步骤。** nuspec 校验与包验证 API compat 只在 pack 内执行，没有镜像时两类失败都是 CI-first 发现——仅本波次就踩中两次（钉版提升 nuspec 腐败、有意 Edge API 删除）。
+- **内部标识扫描 pattern-free 化并入库**，模式清单改经仓库变量注入而非提交在案。
+
 ## [0.1.0-alpha.28] — 2026-12-09
 
 ### 破坏性变更

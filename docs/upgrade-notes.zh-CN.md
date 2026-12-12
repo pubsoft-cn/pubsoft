@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-12
 ---
 
 # 升级说明
@@ -17,6 +17,17 @@ last-reviewed: 2026-12-09
 消费 `dev.*` 需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
+
+## 0.1.0-alpha.29
+
+- **破坏性：细粒度 `EdgeErrorCodes` 别名常量全部删除。** 二十二个别名坍缩在粗类线上值上（`NonceReused`/`SessionKeyExpired`/`SignatureInvalid` 不可区分地同为 `"10401"`），按它们分支从未有效。线上报文零变化——顶层 `code` 值不变，`subCode` 为纯增量。迁移：类别用粗类常量（`BadRequest`/`Unauthorized` 等），编程分支改用新的稳定 `EdgeSubCodes` 词表（`edge.session-invalid`、`edge.nonce-reused` 等），客户端经 `EdgeRpcException.SubCode` 获取。逐条处置表见 Edge README。
+- **破坏性（仅直接构造）：`EdgeRpcException` 构造器变更**（已注记 CP0002）。仅 catch 的消费方不受影响；直接构造改用携带 `subCode`/`subMessage` 的扩展可选参数形式。
+- **行为变化：Edge 限流反分区化。** per-IP 聚合上限罩在 per-client 分区之上——单 IP 轮换多 clientId 不再放大配额，超容量身份基数坍缩进共享 overflow 桶。共享出口/NAT 后的合法宿主应核对 `PerIpPermitLimit`/`PerIpFailurePermitLimit` 与分区容量选项是否匹配真实客户端基数。
+- **行为变化：Edge envelope 解析前大小受限。** `EdgeGatewayOptions.MaxEnvelopeBytes` 默认 1 MiB；超限请求返回 `10413`/`edge.payload-too-large`。确有更大信封场景请显式调高。
+- **安全行为：远端 Edge 签名密钥与 JWKS 拉取有界。** `RefreshOnMissTimeout` 约束真实 fetch；初始注册表故障经 `IEdgeSignKeyPoolStatus` 报告 `Degraded`——尚未接入 readiness 的宿主建议接入。JWKS 拉取单飞 + 失败负缓存，身份提供方故障时的降级形态变化：过期条目按既有生命周期规则服务，而非每请求同步等待。
+- **行为变化：nonce 存在性校验先于签名验证。** 签名方案缺失 nonce 的请求现在报告 `edge.missing-nonce`，不再报告规范化不匹配产生的误导性 `edge.invalid-signature`。顶层 code 均为 `10401` 不变。
+- **安全契约：`AesEncryptor` 输入必须是高熵密钥材料。** 这本来就是设计契约，现在显式文档化——单轮 SHA-256 长度归一不是口令 KDF。若你传入人工/可记忆字符串，请迁往 `GenerateSecretKey()` 级密钥并存入密钥管理；新设计用 `AesGcmEncryptor`。既有密文可正常解密，派生逻辑未变。
+- **依赖下限：传递依赖 `Microsoft.Bcl.Cryptography` 钉版 10.0.16**（CVE-2026-128145）并提升进受影响 nuspec，消费方自动还原到已修复版本。无需动作；自有中央钉版的消费方请保持该下限。
 
 ## 0.1.0-alpha.28
 
