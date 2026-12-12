@@ -26,6 +26,10 @@ PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Audience.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Audience.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CacheMinutes.get -> int
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CacheMinutes.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FailureCacheSeconds.get -> int
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FailureCacheSeconds.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FetchTimeoutSeconds.get -> int
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FetchTimeoutSeconds.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Issuer.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Issuer.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.JwksOptions() -> void

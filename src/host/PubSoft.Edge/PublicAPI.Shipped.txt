@@ -34,6 +34,8 @@ PubSoft.Edge.EdgeGatewayOptions
 PubSoft.Edge.EdgeGatewayOptions.EdgeGatewayOptions() -> void
 PubSoft.Edge.EdgeGatewayOptions.EnablePseudoPaths.get -> bool
 PubSoft.Edge.EdgeGatewayOptions.EnablePseudoPaths.set -> void
+PubSoft.Edge.EdgeGatewayOptions.MaxEnvelopeBytes.get -> int
+PubSoft.Edge.EdgeGatewayOptions.MaxEnvelopeBytes.set -> void
 PubSoft.Edge.EdgeGatewayOptions.TimestampToleranceSeconds.get -> int
 PubSoft.Edge.EdgeGatewayOptions.TimestampToleranceSeconds.set -> void
 PubSoft.Edge.EdgeHandlerBase<TParams>
@@ -72,6 +74,8 @@ PubSoft.Edge.EdgeRateLimitMiddleware.Dispose() -> void
 PubSoft.Edge.EdgeRateLimitMiddleware.EdgeRateLimitMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, string! path, Microsoft.Extensions.Options.IOptions<PubSoft.Edge.EdgeRateLimitOptions!>! options, Microsoft.Extensions.Logging.ILogger<PubSoft.Edge.EdgeRateLimitMiddleware!>! logger, Microsoft.Extensions.Options.IOptions<PubSoft.Edge.EdgeGatewayOptions!>? gatewayOptions = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Edge.EdgeRateLimitMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
 PubSoft.Edge.EdgeRateLimitOptions
+PubSoft.Edge.EdgeRateLimitOptions.ClientIdWindowSeconds.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.ClientIdWindowSeconds.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.ClientPermitLimit.get -> int
 PubSoft.Edge.EdgeRateLimitOptions.ClientPermitLimit.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.EdgeRateLimitOptions() -> void
@@ -85,12 +89,22 @@ PubSoft.Edge.EdgeRateLimitOptions.FailureWindowSeconds.get -> int
 PubSoft.Edge.EdgeRateLimitOptions.FailureWindowSeconds.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.HmacPermitLimit.get -> int
 PubSoft.Edge.EdgeRateLimitOptions.HmacPermitLimit.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.MaxClientIdsPerIp.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.MaxClientIdsPerIp.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.MaxPartitions.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.MaxPartitions.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.MaxTrackedIps.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.MaxTrackedIps.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.Md5PermitLimit.get -> int
 PubSoft.Edge.EdgeRateLimitOptions.Md5PermitLimit.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.NoneFailurePermitLimit.get -> int
 PubSoft.Edge.EdgeRateLimitOptions.NoneFailurePermitLimit.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.NonePermitLimit.get -> int
 PubSoft.Edge.EdgeRateLimitOptions.NonePermitLimit.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.PerIpFailurePermitLimit.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.PerIpFailurePermitLimit.set -> void
+PubSoft.Edge.EdgeRateLimitOptions.PerIpPermitLimit.get -> int
+PubSoft.Edge.EdgeRateLimitOptions.PerIpPermitLimit.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.QueueLimit.get -> int
 PubSoft.Edge.EdgeRateLimitOptions.QueueLimit.set -> void
 PubSoft.Edge.EdgeRateLimitOptions.SessionPermitLimit.get -> int
@@ -124,6 +138,7 @@ PubSoft.Edge.EdgeSession.UserId.init -> void
 PubSoft.Edge.EdgeSessionExtensions
 PubSoft.Edge.EdgeSessionManager
 PubSoft.Edge.EdgeSessionManager.CreateAsync(string! clientId, string! appId, string! token, string? userId = null, string? memberId = null, string? openId = null, string![]? roles = null, string? tenantId = null, System.TimeSpan? expiry = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+PubSoft.Edge.EdgeSessionManager.EdgeSessionManager(PubSoft.Edge.IEdgeSessionStore! store, System.TimeProvider! timeProvider, System.TimeSpan? defaultExpiry = null) -> void
 PubSoft.Edge.EdgeSessionManager.EdgeSessionManager(PubSoft.Edge.IEdgeSessionStore! store, System.TimeSpan? defaultExpiry = null) -> void
 PubSoft.Edge.EdgeSessionManager.RevokeAsync(string! sessionKey, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Edge.EdgeSessionManager.ValidateAsync(string! sessionKey, bool autoRenew = true, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Edge.EdgeSession?>!
@@ -164,6 +179,7 @@ PubSoft.Edge.InMemoryEdgeSessionStore
 PubSoft.Edge.InMemoryEdgeSessionStore.Dispose() -> void
 PubSoft.Edge.InMemoryEdgeSessionStore.GetAsync(string! sessionKey, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Edge.EdgeSession?>!
 PubSoft.Edge.InMemoryEdgeSessionStore.InMemoryEdgeSessionStore() -> void
+PubSoft.Edge.InMemoryEdgeSessionStore.InMemoryEdgeSessionStore(System.TimeProvider! timeProvider) -> void
 PubSoft.Edge.InMemoryEdgeSessionStore.RemoveAsync(string! sessionKey, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Edge.InMemoryEdgeSessionStore.RenewAsync(string! sessionKey, System.TimeSpan extendBy, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Edge.InMemoryEdgeSessionStore.SaveAsync(PubSoft.Edge.EdgeSession! session, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

@@ -1,2 +1,1 @@
 #nullable enable
-override PubSoft.Testing.TestTimeProvider.CreateTimer(System.Threading.TimerCallback! callback, object? state, System.TimeSpan dueTime, System.TimeSpan period) -> System.Threading.ITimer!

@@ -29,6 +29,7 @@ override PubSoft.Testing.FixedMemberScopeContext.ToString() -> string!
 override PubSoft.Testing.FixedTenantContext.Equals(object? obj) -> bool
 override PubSoft.Testing.FixedTenantContext.GetHashCode() -> int
 override PubSoft.Testing.FixedTenantContext.ToString() -> string!
+override PubSoft.Testing.TestTimeProvider.CreateTimer(System.Threading.TimerCallback! callback, object? state, System.TimeSpan dueTime, System.TimeSpan period) -> System.Threading.ITimer!
 override PubSoft.Testing.TestTimeProvider.GetUtcNow() -> System.DateTimeOffset
 static PubSoft.Testing.FixedMemberScopeContext.operator !=(PubSoft.Testing.FixedMemberScopeContext? left, PubSoft.Testing.FixedMemberScopeContext? right) -> bool
 static PubSoft.Testing.FixedMemberScopeContext.operator ==(PubSoft.Testing.FixedMemberScopeContext? left, PubSoft.Testing.FixedMemberScopeContext? right) -> bool
