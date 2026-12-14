@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.Authentication;
 using PubSoft.Authorization;
 using PubSoft.Domain;
+using PubSoft.Registration;
 
 namespace PubSoft.AspNetCore.Authorization;
 
@@ -62,6 +63,7 @@ public sealed class PermissionMvcAuthorizationFilter(
 public static class PermissionMvcAuthorizationExtensions
 {
     /// <summary>Registers the permission authorization filter globally.</summary>
+    [RequiresServices(typeof(IAuthenticatedSubjectAccessor), typeof(ITenantContext), typeof(PermissionAuthorizationService))]
     public static IMvcBuilder AddPubSoftPermissionAuthorization(this IMvcBuilder mvcBuilder)
     {
         ArgumentNullException.ThrowIfNull(mvcBuilder);
@@ -142,6 +144,7 @@ internal static class PermissionRequirementEvaluator
 public static class PermissionEndpointFilterExtensions
 {
     /// <summary>Attaches permission authorization to the endpoint.</summary>
+    [RequiresServices(typeof(IAuthenticatedSubjectAccessor), typeof(ITenantContext), typeof(PermissionAuthorizationService))]
     public static RouteHandlerBuilder AddPubSoftPermissionAuthorization(this RouteHandlerBuilder endpoint)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
@@ -149,6 +152,7 @@ public static class PermissionEndpointFilterExtensions
     }
 
     /// <summary>Attaches permission authorization to the route group.</summary>
+    [RequiresServices(typeof(IAuthenticatedSubjectAccessor), typeof(ITenantContext), typeof(PermissionAuthorizationService))]
     public static RouteGroupBuilder AddPubSoftPermissionAuthorization(this RouteGroupBuilder group)
     {
         ArgumentNullException.ThrowIfNull(group);

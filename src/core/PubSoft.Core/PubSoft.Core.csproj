@@ -7,4 +7,13 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Ship the consumer analyzer inside the nupkg so every consumer of any PubSoft package
+         gets the compile-time discipline checks (PUBSOFT039 and the DbContext/permission
+         rules) without installing anything: all packages depend on Core, and analyzer assets
+         flow transitively. Exactly one package embeds the dll - embedding it in several
+         packages would load the analyzer once per package path and duplicate every diagnostic. -->
+    <None Include="$(MSBuildThisFileDirectory)../../../tools/PubSoft.ConsumerAnalyzers/bin/$(Configuration)/netstandard2.0/PubSoft.ConsumerAnalyzers.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+  </ItemGroup>
 </Project>

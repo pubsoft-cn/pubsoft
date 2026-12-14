@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using PubSoft.Authentication;
 using PubSoft.Authorization;
 using PubSoft.Domain;
+using PubSoft.Registration;
 
 namespace PubSoft.AspNetCore.Authorization;
 
@@ -21,6 +22,7 @@ public static class PermissionAuthorizationServiceCollectionExtensions
     /// and <c>AddCurrentSubjectAccessor</c> register different interfaces; the permission
     /// filters depend on the former.
     /// </summary>
+    [RegistersServices(typeof(PermissionAuthorizationService))]
     public static IServiceCollection AddPubSoftPermissionAuthorization(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

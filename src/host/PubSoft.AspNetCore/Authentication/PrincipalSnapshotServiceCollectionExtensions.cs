@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.Authentication;
+using PubSoft.Registration;
 
 namespace PubSoft.AspNetCore.Authentication;
 
@@ -17,6 +18,7 @@ public static class PrincipalSnapshotServiceCollectionExtensions
     }
 
     /// <summary>Registers the authenticated-subject accessor bound to the claim dialect.</summary>
+    [RegistersServices(typeof(IAuthenticatedSubjectAccessor))]
     public static IServiceCollection AddAuthenticatedSubjectAccessor(
         this IServiceCollection services,
         string subjectClaimType,
@@ -36,6 +38,7 @@ public static class PrincipalSnapshotServiceCollectionExtensions
     /// <see cref="SubjectClaimDialect"/> -- the configurable-claim-names path for hosts whose
     /// token dialect names more than subject id and tenant.
     /// </summary>
+    [RegistersServices(typeof(ICurrentSubjectAccessor))]
     public static IServiceCollection AddCurrentSubjectAccessor(
         this IServiceCollection services,
         SubjectClaimDialect dialect,

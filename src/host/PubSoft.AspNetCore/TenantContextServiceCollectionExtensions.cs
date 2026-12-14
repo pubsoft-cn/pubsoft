@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Domain;
+using PubSoft.Registration;
 
 namespace PubSoft.AspNetCore;
 
@@ -9,6 +10,7 @@ namespace PubSoft.AspNetCore;
 public static class TenantContextServiceCollectionExtensions
 {
     /// <summary>Registers the HTTP-context tenant resolver.</summary>
+    [RegistersServices(typeof(ITenantContext))]
     public static IServiceCollection AddPubSoftTenantContext(
         this IServiceCollection services, Action<HttpContextTenantOptions>? configure = null)
     {
