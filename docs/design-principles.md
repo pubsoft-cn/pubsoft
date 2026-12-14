@@ -56,6 +56,16 @@ The library never touches credential stores, permission stores, user databases, 
 - Audit archival is export-before-delete; when the export targets the same DbContext the archive+delete commits atomically, otherwise it is at-least-once.
 - Retention, archival, and cleanup are explicit host-invoked primitives — nothing schedules itself.
 
+## Defense-Layer Hierarchy: Eliminate, Anticipate, Document
+
+Every misuse class is judged against three layers, in descending preference — the answer determines where its defense lives:
+
+1. **Can the misuse be made structurally impossible?** — type system, compile-time analyzers, framework-owned machinery where hand-rolled variance is the risk. If yes, build it: that is *elimination*. A discipline that depends on attention is a discipline that will be violated.
+2. **If not, can it fail loud at startup?** — startup validators and diagnostics. If yes, build it: that is *anticipation* — the failure surfaces in staging, not in production traffic.
+3. **If neither, documentation/skill is the last resort** — and it must be honestly marked as *semantic residue*: temporary debt awaiting the type system or runtime capabilities to catch up, not a permanent solution. Residue entries carry a reclamation note describing what capability would retire them.
+
+Consequences already enacted: `PUBSOFT039/063-066` compile-time analyzers (layer 1), startup validators for the permission chain and key material (layer 2), framework-owned middleware/endpoint gating where hosts previously hand-rolled (layer 1). Documentation-only traps in the skill trap-book are layer-3 residue under active reclamation.
+
 ## AOT Policy
 
 - **Leaf packages** (no EF Core / ASP.NET MVC / ABP dependencies): `IsAotCompatible`, IL warnings treated seriously, verified by the real `PublishAot` run in `tests/PubSoft.AotSmoke`.
