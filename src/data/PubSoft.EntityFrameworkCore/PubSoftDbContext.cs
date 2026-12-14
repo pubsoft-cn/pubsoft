@@ -149,6 +149,18 @@ public abstract class PubSoftDbContext : DbContext, IPubSoftSaveParticipant
             if (entry.State != EntityState.Deleted)
                 continue;
 
+            // Fail-closed purge detection: deleting an already soft-deleted row would otherwise
+            // convert to the same soft-delete UPDATE again - the physical row never dies while a
+            // success-looking count reaches the caller. Physical purges must bypass the pipeline
+            // explicitly; there is no legitimate re-soft-delete.
+            if (entry.Entity.IsDeleted)
+                throw new InvalidOperationException(
+                    $"Cannot delete {entry.Entity.GetType().Name}: the row is already soft-deleted, so this delete " +
+                    "would be a no-op UPDATE reporting false success. Physical purge requires bypassing the " +
+                    "SaveChanges pipeline: IgnoreQueryFilters().Where(...IsDeleted and explicit ownership " +
+                    "predicates...).ExecuteDeleteAsync() - note IgnoreQueryFilters also drops the tenant/member " +
+                    "filters, so ownership predicates must be restated in the Where.");
+
             entry.State = EntityState.Modified;
             entry.Entity.IsDeleted = true;
             entry.Entity.DeletionTime = deletedAt;

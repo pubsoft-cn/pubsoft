@@ -34,6 +34,10 @@ public static class AuditMiddlewareExtensions
         ArgumentNullException.ThrowIfNull(services);
         var options = new AuditMiddlewareOptions();
         configure?.Invoke(options);
+        // The configured instance is shared so a parameterless UsePubSoftAudit mount can
+        // inherit it - without the shared instance the explicit mount used to win with
+        // all-default options, silently discarding the configured capture flags.
+        services.TryAddSingleton(options);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStartupFilter>(
             new AuditPipelineStartupFilter(options)));
         return services;
@@ -52,12 +56,15 @@ public static class AuditMiddlewareExtensions
         this IApplicationBuilder app,
         AuditMiddlewareOptions? options = null)
     {
-        var effective = options ?? new AuditMiddlewareOptions();
+        // A parameterless explicit mount inherits the instance configured through
+        // AddPubSoftAudit when one is registered; passing an explicit instance always wins.
+        var inherited = options is null
+            ? app.ApplicationServices.GetService<AuditMiddlewareOptions>()
+            : null;
+        var effective = options ?? inherited ?? new AuditMiddlewareOptions();
         CheckAndWarn(app, effective);
         app.Properties[ExplicitMountPropertyKey] = true;
-        return options is null
-            ? app.UseMiddleware<AuditMiddleware>()
-            : app.UseMiddleware<AuditMiddleware>(options);
+        return app.UseMiddleware<AuditMiddleware>(effective);
     }
 
     internal static void CheckAndWarn(IApplicationBuilder app, AuditMiddlewareOptions options)

@@ -40,7 +40,7 @@ services.AddPubSoftRequestSaveChanges();
 
 中间件发现每个实现 `IPubSoftSaveParticipant` 的 DI 注册并在成功响应前各保存一次；`PubSoftDbContext` 与 `PubSoftUnitOfWork<T>` 实现该契约，`AddPubSoftSaveParticipant<T>`/`AddPubSoftRequestUnitOfWork<T>` 注册自定义 participant。经 scoped `PubSoftRequestSaveChanges` 注册的显式回调仍会执行。保存顺序执行、至多一次、仅对 <400 响应；多次保存非原子事务——后面的失败可能发生在前面成功保存之后。
 
-审计 finalize 同为 opt-in，需要宿主的 audit scope 与 sink 注册。可经 `AddPubSoftAudit` 自动挂载，或调 `UsePubSoftAudit` 显式控制顺序与选项——显式挂载优先于自动挂载实例（后者转为放行请求），因此传给 `UsePubSoftAudit` 的捕获标志才是真正生效的配置：
+审计 finalize 同为 opt-in，需要宿主的 audit scope 与 sink 注册。可经 `AddPubSoftAudit` 自动挂载，或调 `UsePubSoftAudit` 显式控制顺序——显式挂载优先于自动挂载实例（后者转为放行请求）。无参 `UsePubSoftAudit()` 继承 `AddPubSoftAudit` 配置的选项；仅当显式挂载确需不同捕获标志时才传显式 `AuditMiddlewareOptions`：
 
 ```csharp
 services.AddPubSoftAudit(options =>

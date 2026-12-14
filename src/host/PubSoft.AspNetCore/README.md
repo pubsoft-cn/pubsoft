@@ -49,7 +49,7 @@ One call wires service and middleware: `Add*` registers an `IStartupFilter` that
 
 The middleware discovers every DI registration implementing `IPubSoftSaveParticipant` and saves each once before a successful response starts; `PubSoftDbContext` and `PubSoftUnitOfWork<T>` implement the contract, and `AddPubSoftSaveParticipant<T>`/`AddPubSoftRequestUnitOfWork<T>` register custom participants. Explicit callbacks registered through the scoped `PubSoftRequestSaveChanges` service still run. Saves run sequentially and at most once, only for responses below 400. Multiple saves are not an atomic transaction; a later failure can follow an earlier successful save.
 
-Audit finalization is also opt-in and requires the host's audit scope and sink registrations. Auto-mount with `AddPubSoftAudit`, or call `UsePubSoftAudit` for explicit ordering and options — an explicit mount wins over the auto-mounted instance (which then passes requests through), so the capture flags you pass to `UsePubSoftAudit` are the ones that apply:
+Audit finalization is also opt-in and requires the host's audit scope and sink registrations. Auto-mount with `AddPubSoftAudit`, or call `UsePubSoftAudit` for explicit ordering — an explicit mount wins over the auto-mounted instance (which then passes requests through). A parameterless `UsePubSoftAudit()` inherits the options configured through `AddPubSoftAudit`; pass an explicit `AuditMiddlewareOptions` only when the explicit mount genuinely needs different capture flags:
 
 ```csharp
 services.AddPubSoftAudit(options =>

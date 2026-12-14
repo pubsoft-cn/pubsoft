@@ -8,6 +8,7 @@ public sealed class JwtPostureStartupDiagnostics : IStartupDiagnostics
 {
     private readonly string _audience;
     private readonly bool _usesSymmetricKey;
+    private readonly bool _symmetricKeyHasKeyId;
     private readonly string[] _allowedAsymmetricAlgorithms;
 
     /// <summary>Creates the provider over an immutable snapshot of the configured options.</summary>
@@ -16,6 +17,7 @@ public sealed class JwtPostureStartupDiagnostics : IStartupDiagnostics
         ArgumentNullException.ThrowIfNull(options);
         _audience = options.Audience;
         _usesSymmetricKey = options.SymmetricKey is { Length: > 0 };
+        _symmetricKeyHasKeyId = !string.IsNullOrWhiteSpace(options.SymmetricKeyId);
         _allowedAsymmetricAlgorithms = options.AllowedAsymmetricAlgorithms?.ToArray() ?? [];
     }
 
@@ -26,6 +28,14 @@ public sealed class JwtPostureStartupDiagnostics : IStartupDiagnostics
             yield return new StartupDiagnosticsEntry("jwt-audience",
                 StartupDiagnosticsStatus.Warning,
                 "JWT audience is empty - tokens without an aud claim may be accepted; configure the intended audience");
+
+        if (_usesSymmetricKey && !_symmetricKeyHasKeyId)
+            yield return new StartupDiagnosticsEntry("jwt-symmetric-key-id",
+                StartupDiagnosticsStatus.Warning,
+                "symmetric JWT key has no KeyId: validation pins keys by exact kid match (fail-closed), so any " +
+                "token whose header carries a kid is rejected with a silent 401 - signature valid, no log. Either " +
+                "issue tokens without a kid header, or set SymmetricKeyId and use the same kid at issuance; the " +
+                "pinned form is the rotation-ready posture.");
 
         if (!_usesSymmetricKey)
         {
