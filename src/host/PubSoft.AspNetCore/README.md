@@ -287,6 +287,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 | `UsePubSoftForwardedHeaders` |
 | `UsePubSoftGatewayRateLimiting` |
 | `UsePubSoftHmacValidation` |
+| `UsePubSoftMemberScope` |
 | `UsePubSoftModulesAsync` |
 | `UsePubSoftRateLimiting` |
 | `UsePubSoftRateLimitPolicies` |

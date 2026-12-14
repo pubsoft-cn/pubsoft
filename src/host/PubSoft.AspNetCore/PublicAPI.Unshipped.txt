@@ -1,3 +1,13 @@
 #nullable enable
+const PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.EnabledConfigurationKey = "PubSoft:DevEndpoints:Enabled" -> string!
 PubSoft.AspNetCore.Authorization.PermissionAuthorizationServiceCollectionExtensions
+PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions
+PubSoft.AspNetCore.MemberScopeMiddleware
+PubSoft.AspNetCore.MemberScopeMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context, PubSoft.Domain.IMemberScopeContext! memberScopeContext) -> System.Threading.Tasks.Task!
+PubSoft.AspNetCore.MemberScopeMiddleware.MemberScopeMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, string! claimType = "sub") -> void
+PubSoft.AspNetCore.MemberScopeMiddlewareExtensions
 static PubSoft.AspNetCore.Authorization.PermissionAuthorizationServiceCollectionExtensions.AddPubSoftPermissionAuthorization(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.DevelopmentEndpointsEnabled(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> bool
+static PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.MapDevelopmentOnlyGet(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern, System.Delegate! handler) -> void
+static PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.MapDevelopmentOnlyPost(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern, System.Delegate! handler) -> void
+static PubSoft.AspNetCore.MemberScopeMiddlewareExtensions.UsePubSoftMemberScope(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, string! claimType = "sub") -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
