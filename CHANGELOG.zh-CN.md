@@ -3,6 +3,24 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [0.1.0-alpha.30] — 2026-12-14
+
+### 破坏性变更
+- **重复软删除已删除行现在抛异常。** 此前的假成功 no-op UPDATE 让看似幂等的重试流程实际上毫无意义——第二次删除返回成功暗示了一次从未发生的状态迁移。确需重复应用删除的流程必须先检查删除状态。
+- **无参 `UsePubSoftAudit()` 现在继承 `AddPubSoftAudit` 的配置**，不再静默地以全默认标志取胜。看似无操作标记的显式挂载此前实际会重置捕获决策——宿主一边以为在审计一边什么都没记录是常见结局。显式传参的挂载行为不变。
+
+### 安全
+- **四处集成接缝的静默错配现在启动期响亮失败。** 审计持久化启动验证器拒绝未映射的审计实体与管道无法接收的 `ISaveChangesHook` 注册，并点名确切修法；规范的服务侧权限注册在启动期校验 accessor/租户/授予接线，而不是让它以首次请求 500 显形；JWT 启动诊断对缺少 `KeyId` 的对称密钥发出警告——半配置 kid 钉扎曾制造出签名有效却 401 的迷局；物理清除必须显式 `ExecuteDeleteAsync`，批量删除无法搭乘随手写宽的查询。
+- **编译期执法波嵌入发布的 nupkg。** 四类此前在运行期才显形——或永不显形——的误用现在成为消费方编译警告：DbContext 拦截器透传与基类调用纪律（PUBSOFT063/064）、审计实体映射覆盖（PUBSOFT065）、权限模块键一致性（PUBSOFT066）。分析器程序集随 Core/AspNetCore nupkg 分发，执法随 restore 到达，不依赖任何人阅读文档。
+
+### 新增
+- **`UsePubSoftMemberScope` 中间件从已认证 claim 建立 ambient member 作用域。** 各宿主手写的中间件——写入归属与读取过滤之间 claim 源漂移滋生静默跨租户混乱之处——被同源性铁律编译在内的框架组件取代。
+- **开发环境限定的 minimal 端点映射。** `MapDevelopmentOnlyGet`/`MapDevelopmentOnlyPost` 让 minimal-API 宿主获得 controller 早已拥有的结构门控：在 Development 环境之外、且未显式 `PubSoft:DevEndpoints:Enabled` 选择加入时路由根本不注册——部署到生产的 dev-token 端点不可能存在，而非仅仅不被鼓励。
+- **规范的服务侧权限注册**（`IServiceCollection` 上的 `AddPubSoftPermissionAuthorization`）一次调用装齐全链——端点过滤器的服务依赖不再可能只注册一半。
+
+### 变更
+- **Microsoft extensions 依赖组提升至 10.0.16**（dependabot 波次，中央钉版）。
+
 ## [0.1.0-alpha.29] — 2026-12-12
 
 ### 破坏性变更

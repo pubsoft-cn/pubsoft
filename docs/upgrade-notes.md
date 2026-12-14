@@ -2,7 +2,7 @@
 purpose: Per-version upgrade friction notes for downstream consumers.
 audience: PubSoft consumers upgrading between versions.
 owner: PubSoft maintainers
-last-reviewed: 2026-12-12
+last-reviewed: 2026-12-14
 ---
 
 # Upgrade Notes
@@ -17,6 +17,16 @@ last-reviewed: 2026-12-12
 Consumers on `dev.*` need the internal feed in `packageSources` **and** a `packageSourceMapping` entry for `PubSoft.*`. A global `*` mapping to nuget.org silently filters the internal feed: restore then reports NU1102 "version not found" without saying the package was filtered by source mapping. Check the mapping before assuming the package was not published.
 
 Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet restore --no-cache` before debugging anything else.
+
+## 0.1.0-alpha.30
+
+- **Breaking: re-soft-deleting an already-deleted row throws.** Flows relying on idempotent re-removal previously got a false-success no-op; they now fail loudly. If removal can legitimately be re-applied, check the deletion state first or catch the exception deliberately - do not blanket-swallow it, the throw is the guard working.
+- **Breaking behavioral: parameterless `UsePubSoftAudit()` inherits configured options.** Hosts that mounted audit explicitly with no arguments previously ran on all-default capture flags regardless of their `AddPubSoftAudit` configuration. If your capture behavior changes after upgrade, your explicit mount was silently misconfigured all along - pass the options you actually intend.
+- **Behavioral: startup validation may now fail hosts that were silently broken.** The audit persistence validator rejects unmapped audit entities and unreceivable `ISaveChangesHook` registrations; the canonical permission registration validates the accessor/tenant/grant chain at startup. A host failing to boot after upgrade was misconfigured before - it just never told you. Each failure message names the exact missing registration.
+- **Compile-time: embedded analyzers emit new warnings (PUBSOFT063-066).** The enforcement travels inside the nupkgs, so upgrading alone can surface warnings in consumer builds: DbContext interception discipline, audit mapping coverage, permission module keys. All are Warning severity and all describe real latent misconfiguration - prefer fixing over suppressing; where a suppression is genuinely correct, use the standard `#pragma`/`SuppressMessage` paths so the decision stays visible in review.
+- **JWT startup diagnostics warn on symmetric keys without `KeyId`.** Half-configured kid pinning previously produced valid-signature 401s that resisted diagnosis. Set `KeyId` explicitly or acknowledge the warning - silent ignore re-creates the trap.
+- **Additive adoption recommended: `UsePubSoftMemberScope` and `MapDevelopmentOnly*`.** If your host hand-rolls member-scope middleware, replace it - the framework middleware eliminates claim-source drift between write attribution and read filtering. If you map dev-token or diagnostic endpoints on minimal APIs, move them behind `MapDevelopmentOnlyGet`/`MapDevelopmentOnlyPost` so production deployments structurally cannot expose them. Grep your host for `/dev/` endpoints before shipping - anything ungated is a finding.
+- **Dependency floor: Microsoft extensions group is 10.0.16.** Central-pinning consumers should keep pace; no code changes required.
 
 ## 0.1.0-alpha.29
 

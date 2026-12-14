@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-12-12
+last-reviewed: 2026-12-14
 ---
 
 # 升级说明
@@ -17,6 +17,16 @@ last-reviewed: 2026-12-12
 消费 `dev.*` 需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
+
+## 0.1.0-alpha.30
+
+- **破坏性：重复软删除已删除行现在抛异常。** 依赖幂等重复删除的流程此前拿到的是假成功 no-op；现在响亮失败。确需重复删除时先检查删除状态或显式捕获——不要 blanket 吞掉，抛异常正是守卫在工作。
+- **行为破坏性：无参 `UsePubSoftAudit()` 继承已配置选项。** 无参显式挂载的宿主此前无论 `AddPubSoftAudit` 如何配置都跑在全默认捕获标志上。升级后捕获行为变化 = 你的显式挂载一直就是静默错配的——传入你真正意图的选项。
+- **行为性：启动验证现在可能让此前静默坏掉的宿主无法启动。** 审计持久化验证器拒绝未映射的审计实体与无法接收的 `ISaveChangesHook` 注册；规范权限注册在启动期校验 accessor/租户/授予链。升级后启动失败的宿主此前就是错配的——只是它从未告诉你。每条失败消息都点名缺失的确切注册。
+- **编译期：内嵌分析器产生新警告（PUBSOFT063-066）。** 执法随 nupkg 分发，仅升级即可在消费方编译中显形警告：DbContext 拦截纪律、审计映射覆盖、权限模块键。全部为 Warning 级别、全部描述真实的潜伏错配——优先修复而非抑制；确有正当抑制理由时走标准 `#pragma`/`SuppressMessage` 路径，让决定在 review 中可见。
+- **JWT 启动诊断对缺少 `KeyId` 的对称密钥发出警告。** 半配置 kid 钉扎此前制造签名有效却 401 的难查迷局。显式设置 `KeyId` 或明确确认该警告——静默无视等于重建陷阱。
+- **建议采纳的增量项：`UsePubSoftMemberScope` 与 `MapDevelopmentOnly*`。** 宿主若手写 member 作用域中间件请替换——框架中间件消灭写入归属与读取过滤之间的 claim 源漂移。若在 minimal API 上映射 dev-token 或诊断端点，迁到 `MapDevelopmentOnlyGet`/`MapDevelopmentOnlyPost` 之后，生产部署即结构性无法暴露它们。发布前 grep 一遍宿主中的 `/dev/` 端点——无门控即发现项。
+- **依赖下限：Microsoft extensions 组为 10.0.16。** 中央钉版的消费方请跟进；无需代码变更。
 
 ## 0.1.0-alpha.29
 

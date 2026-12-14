@@ -3,6 +3,24 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [0.1.0-alpha.30] — 2026-12-14
+
+### Breaking
+- **Re-soft-deleting an already-deleted row now throws.** The false-success no-op UPDATE made idempotent-looking retry flows silently meaningless - a second removal returning success implied a state transition that never happened. Flows that legitimately re-apply removal must check deletion state first.
+- **Parameterless `UsePubSoftAudit()` inherits the `AddPubSoftAudit` configuration** instead of silently winning with all-default flags. An explicit mount that appeared to be a no-op marker actually reset capture decisions - hosts auditing nothing while believing otherwise were the common outcome. Mounts passing explicit options are unchanged.
+
+### Security
+- **Silent misconfiguration now fails loudly at startup across four integration seams.** The audit persistence startup validator rejects unmapped audit entities and `ISaveChangesHook` registrations the pipeline cannot receive, naming the exact fix; the canonical services-side permission registration validates accessor/tenant/grant wiring at startup rather than surfacing it as a first-request 500; JWT startup diagnostics warn on a symmetric key without `KeyId` - the half-configured kid pinning that produced valid-signature 401s; physical purge requires explicit `ExecuteDeleteAsync` so bulk-delete cannot ride a casually broad query.
+- **Compile-time enforcement wave embedded in the shipping nupkgs.** Four misuse classes that previously surfaced at runtime - or never - are now consumer-build warnings: DbContext hook interception passthrough and base-call discipline (PUBSOFT063/064), audit entity mapping coverage (PUBSOFT065), and permission module key consistency (PUBSOFT066). The analyzer assemblies travel inside the Core/AspNetCore nupkgs, so enforcement arrives with restore and does not depend on anyone reading documentation.
+
+### Added
+- **`UsePubSoftMemberScope` middleware establishes the ambient member scope from the authenticated claim.** Hand-rolled per-host middleware - where claim-source drift between write-attribution and read-filtering breeds silent cross-tenant confusion - is replaced by a framework component with the same-source rule compiled in.
+- **Development-only minimal-endpoint mapping.** `MapDevelopmentOnlyGet`/`MapDevelopmentOnlyPost` give minimal-API hosts the structural gating controllers already had: outside the Development environment or an explicit `PubSoft:DevEndpoints:Enabled` opt-in the routes are never registered, so a deployed dev-token endpoint cannot exist rather than merely being discouraged.
+- **Canonical services-side permission registration** (`AddPubSoftPermissionAuthorization` on `IServiceCollection`) assembles the full chain in one call - the endpoint filter's service dependency can no longer be half-registered.
+
+### Changed
+- **Microsoft extensions dependency group raised to 10.0.16** across the central pins (dependabot wave).
+
 ## [0.1.0-alpha.29] — 2026-12-12
 
 ### Breaking
