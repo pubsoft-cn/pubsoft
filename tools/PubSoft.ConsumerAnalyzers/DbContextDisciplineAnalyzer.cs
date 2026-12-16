@@ -166,7 +166,11 @@ public sealed class DbContextDisciplineAnalyzer : DiagnosticAnalyzer
     {
         if (contextType is not INamedTypeSymbol named)
             return;
-        // Contexts defined in referenced assemblies have no syntax here - nothing to check.
+        // Contexts defined in referenced assemblies have no syntax here: absence of evidence
+        // is not evidence of absence. Reporting anyway misfires on the recommended complete-form
+        // architecture (context in Xxx.EntityFrameworkCore, registration in Xxx.Host) - stay silent.
+        if (named.DeclaringSyntaxReferences.Length == 0)
+            return;
         var overrides = EnumerateOnModelCreatingOverrides(named).ToArray();
         if (overrides.Length == 0)
         {

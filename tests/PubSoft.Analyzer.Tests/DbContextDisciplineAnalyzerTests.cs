@@ -93,6 +93,34 @@ public sealed class DbContextDisciplineAnalyzerTests
     private static ImmutableArray<Diagnostic> Ids(string code, string id)
         => Run(code).Where(d => d.Id == id).ToImmutableArray();
 
+    // Cross-assembly harness: the DbContext lives in a referenced assembly (the complete-form
+    // architecture — context in Xxx.EntityFrameworkCore, registration in Xxx.Host). The lib
+    // compilation embeds the stubs; the host compilation references the emitted lib in metadata
+    // only, so the context symbol arrives without any syntax references.
+    private static ImmutableArray<Diagnostic> RunCrossAssembly(string contextCode, string hostCode)
+    {
+        var libTrees = ImmutableArray.Create(
+            CSharpSyntaxTree.ParseText(Stubs, new CSharpParseOptions(LanguageVersion.Preview)),
+            CSharpSyntaxTree.ParseText(contextCode, new CSharpParseOptions(LanguageVersion.Preview)));
+        var libCompilation = CSharpCompilation.Create("ContextLib", libTrees, Refs,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var image = new MemoryStream();
+        var emit = libCompilation.Emit(image);
+        Assert.True(emit.Success, "context lib does not compile: " + string.Join("; ",
+            emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.GetMessage()).Take(5)));
+
+        var hostTrees = ImmutableArray.Create(
+            CSharpSyntaxTree.ParseText(hostCode, new CSharpParseOptions(LanguageVersion.Preview)));
+        var hostRefs = Refs.Add(MetadataReference.CreateFromImage(image.ToArray()));
+        var hostCompilation = CSharpCompilation.Create("Host", hostTrees, hostRefs,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        var errors = hostCompilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+        Assert.True(errors.Length == 0, "host snippet does not compile: " + string.Join("; ", errors.Select(e => e.GetMessage()).Take(5)));
+        return hostCompilation
+            .WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new PubSoft.ConsumerAnalyzers.DbContextDisciplineAnalyzer()))
+            .GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult();
+    }
+
     private const string UsingsAndCapture = """
         using Microsoft.EntityFrameworkCore;
         using Microsoft.Extensions.DependencyInjection;
@@ -319,6 +347,38 @@ public sealed class DbContextDisciplineAnalyzerTests
                 public AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : base(options, tenant) { }
             }
             """, "PUBSOFT065"));
+
+    [Fact]
+    public void PersistenceRegistered_ContextInReferencedAssembly_IsNotFlagged()
+    {
+        // Complete-form architecture: context lives in Xxx.EntityFrameworkCore with correct
+        // configuration; registration happens in Xxx.Host. The host compilation sees the context
+        // only as metadata - absence of syntax is not evidence of misconfiguration.
+        var diagnostics = RunCrossAssembly(
+            """
+            using Microsoft.EntityFrameworkCore;
+            using PubSoft.Domain;
+            using PubSoft.EntityFrameworkCore;
+            public class AppDb : PubSoftDbContext
+            {
+                public AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : base(options, tenant) { }
+                protected override void OnModelCreating(ModelBuilder modelBuilder)
+                {
+                    base.OnModelCreating(modelBuilder);
+                    modelBuilder.ConfigurePubSoftAuditPersistence();
+                }
+            }
+            """,
+            """
+            using Microsoft.Extensions.DependencyInjection;
+            using PubSoft.EntityFrameworkCore;
+            static class Wiring
+            {
+                static void Register(IServiceCollection services) => services.AddPubSoftEfCoreAuditPersistence<AppDb>();
+            }
+            """);
+        Assert.Empty(diagnostics.Where(d => d.Id == "PUBSOFT065"));
+    }
 
     [Fact]
     public void NoPersistenceRegistration_IsNotFlagged()
