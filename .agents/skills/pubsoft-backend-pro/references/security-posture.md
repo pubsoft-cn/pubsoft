@@ -25,6 +25,11 @@
 令牌在轮换窗口内必须用对应 kid 精确匹配——这是钉扎语义存在的全部理由。
 `TryAllIssuerSigningKeys` 类全开选项 = 放弃钉扎，只在明确无多密钥场景使用。
 
+**能力边界（alpha.30 实证）**：上述重叠窗口只对 JWKS/非对称路径成立。
+对称路径只有一个 `SymmetricKey`/`SymmetricKeyId`——**没有验证侧多 key 重叠能力**。
+HS256 轮换的现实选项：短令牌寿命 + 硬切换并接受旧令牌即时失效；
+或需要零停机轮换就改走 JWKS/非对称。规划密钥形态时先定这条，事后改道成本高。
+
 ## denylist 接线
 
 `CheckDenylist=true` 必须先注册 `ITokenDenylist`（`AddPubSoftMemoryTokenDenylist` 单实例 /
