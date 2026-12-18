@@ -40,6 +40,11 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_AspNetCore_Apply() => Assert.Equal("Apply", nameof(PubSoft.AspNetCore.DevelopmentOnlyControllerConvention.Apply));
     [Fact] public void PubSoft_AspNetCore_DevelopmentOnlyControllerConventionExtensions() => Assert.Equal("DevelopmentOnlyControllerConventionExtensions", nameof(PubSoft.AspNetCore.DevelopmentOnlyControllerConventionExtensions));
     [Fact] public void PubSoft_AspNetCore_AddPubSoftDevelopmentOnlyControllerConvention() => Assert.Equal("AddPubSoftDevelopmentOnlyControllerConvention", nameof(PubSoft.AspNetCore.DevelopmentOnlyControllerConventionExtensions.AddPubSoftDevelopmentOnlyControllerConvention));
+    [Fact] public void PubSoft_AspNetCore_DevelopmentOnlyEndpointRouteBuilderExtensions() => Assert.Equal("DevelopmentOnlyEndpointRouteBuilderExtensions", nameof(PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions));
+    [Fact] public void PubSoft_AspNetCore_DevelopmentEndpointsEnabled() => Assert.Equal("DevelopmentEndpointsEnabled", nameof(PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.DevelopmentEndpointsEnabled));
+    [Fact] public void PubSoft_AspNetCore_MapDevelopmentOnlyPost() => Assert.Equal("MapDevelopmentOnlyPost", nameof(PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.MapDevelopmentOnlyPost));
+    [Fact] public void PubSoft_AspNetCore_MapDevelopmentOnlyGet() => Assert.Equal("MapDevelopmentOnlyGet", nameof(PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.MapDevelopmentOnlyGet));
+    [Fact] public void PubSoft_AspNetCore_EnabledConfigurationKey() => Assert.Equal("EnabledConfigurationKey", nameof(PubSoft.AspNetCore.DevelopmentOnlyEndpointRouteBuilderExtensions.EnabledConfigurationKey));
     [Fact] public void PubSoft_AspNetCore_EncryptionDiagnosticsServiceCollectionExtensions() => Assert.Equal("EncryptionDiagnosticsServiceCollectionExtensions", nameof(PubSoft.AspNetCore.EncryptionDiagnosticsServiceCollectionExtensions));
     [Fact] public void PubSoft_AspNetCore_AddPubSoftEncryptionDiagnostics() => Assert.Equal("AddPubSoftEncryptionDiagnostics", nameof(PubSoft.AspNetCore.EncryptionDiagnosticsServiceCollectionExtensions.AddPubSoftEncryptionDiagnostics));
     [Fact] public void PubSoft_AspNetCore_EncryptionStartupDiagnostics() => Assert.Equal("EncryptionStartupDiagnostics", nameof(PubSoft.AspNetCore.EncryptionStartupDiagnostics));
@@ -124,6 +129,9 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_AspNetCore_IpNormalizer() => Assert.Equal("IpNormalizer", nameof(PubSoft.AspNetCore.IpNormalizer));
     [Fact] public void PubSoft_AspNetCore_Normalize() => Assert.Equal("Normalize", nameof(PubSoft.AspNetCore.IpNormalizer.Normalize));
     [Fact] public void PubSoft_AspNetCore_GetRemoteIp() => Assert.Equal("GetRemoteIp", nameof(PubSoft.AspNetCore.IpNormalizer.GetRemoteIp));
+    [Fact] public void PubSoft_AspNetCore_MemberScopeMiddleware() => Assert.Equal("MemberScopeMiddleware", nameof(PubSoft.AspNetCore.MemberScopeMiddleware));
+    [Fact] public void PubSoft_AspNetCore_MemberScopeMiddlewareExtensions() => Assert.Equal("MemberScopeMiddlewareExtensions", nameof(PubSoft.AspNetCore.MemberScopeMiddlewareExtensions));
+    [Fact] public void PubSoft_AspNetCore_UsePubSoftMemberScope() => Assert.Equal("UsePubSoftMemberScope", nameof(PubSoft.AspNetCore.MemberScopeMiddlewareExtensions.UsePubSoftMemberScope));
     [Fact] public void PubSoft_AspNetCore_NonceStoreStartupDiagnostics() => Assert.Equal("NonceStoreStartupDiagnostics", nameof(PubSoft.AspNetCore.NonceStoreStartupDiagnostics));
     [Fact] public void PubSoft_AspNetCore_ProxyDeploymentDiagnostics() => Assert.Equal("ProxyDeploymentDiagnostics", nameof(PubSoft.AspNetCore.ProxyDeploymentDiagnostics));
     [Fact] public void PubSoft_AspNetCore_HasUnprocessedForwardedHeaders() => Assert.Equal("HasUnprocessedForwardedHeaders", nameof(PubSoft.AspNetCore.ProxyDeploymentDiagnostics.HasUnprocessedForwardedHeaders));
@@ -199,11 +207,12 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_AspNetCore_Environment() => Assert.Equal("Environment", nameof(PubSoft.AspNetCore.WebModuleContext.Environment));
     [Fact] public void PubSoft_AspNetCore_WebModuleContextExtensions() => Assert.Equal("WebModuleContextExtensions", nameof(PubSoft.AspNetCore.WebModuleContextExtensions));
     [Fact] public void PubSoft_AspNetCore_GetAppBuilder() => Assert.Equal("GetAppBuilder", nameof(PubSoft.AspNetCore.WebModuleContextExtensions.GetAppBuilder));
+    [Fact] public void PubSoft_AspNetCore_PermissionAuthorizationServiceCollectionExtensions() => Assert.Equal("PermissionAuthorizationServiceCollectionExtensions", nameof(PubSoft.AspNetCore.Authorization.PermissionAuthorizationServiceCollectionExtensions));
+    [Fact] public void PubSoft_AspNetCore_AddPubSoftPermissionAuthorization() => Assert.Equal("AddPubSoftPermissionAuthorization", nameof(PubSoft.AspNetCore.Authorization.PermissionAuthorizationServiceCollectionExtensions.AddPubSoftPermissionAuthorization));
     [Fact] public void PubSoft_AspNetCore_PermissionEndpointFilter() => Assert.Equal("PermissionEndpointFilter", nameof(PubSoft.AspNetCore.Authorization.PermissionEndpointFilter));
     [Fact] public void PubSoft_AspNetCore_PermissionMvcAuthorizationFilter() => Assert.Equal("PermissionMvcAuthorizationFilter", nameof(PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter));
     [Fact] public void PubSoft_AspNetCore_OnAuthorizationAsync() => Assert.Equal("OnAuthorizationAsync", nameof(PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationFilter.OnAuthorizationAsync));
     [Fact] public void PubSoft_AspNetCore_PermissionMvcAuthorizationExtensions() => Assert.Equal("PermissionMvcAuthorizationExtensions", nameof(PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationExtensions));
-    [Fact] public void PubSoft_AspNetCore_AddPubSoftPermissionAuthorization() => Assert.Equal("AddPubSoftPermissionAuthorization", nameof(PubSoft.AspNetCore.Authorization.PermissionMvcAuthorizationExtensions.AddPubSoftPermissionAuthorization));
     [Fact] public void PubSoft_AspNetCore_PermissionEndpointFilterExtensions() => Assert.Equal("PermissionEndpointFilterExtensions", nameof(PubSoft.AspNetCore.Authorization.PermissionEndpointFilterExtensions));
     [Fact] public void PubSoft_AspNetCore_ClientAssertionOptions() => Assert.Equal("ClientAssertionOptions", nameof(PubSoft.AspNetCore.Authentication.ClientAssertionOptions));
     [Fact] public void PubSoft_AspNetCore_Audience() => Assert.Equal("Audience", nameof(PubSoft.AspNetCore.Authentication.ClientAssertionOptions.Audience));
