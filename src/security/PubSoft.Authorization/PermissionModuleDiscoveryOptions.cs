@@ -8,6 +8,11 @@ public sealed class PermissionModuleDiscoveryOptions
 {
     /// <summary>Custom module-key resolver; defaults to convention/attribute.</summary>
     public Func<ControllerActionDescriptor, string?>? ModuleKeyResolver { get; set; }
+    /// <summary>
+    /// Custom client-code resolver for custom module-key, pin, and route resolution. Requirement
+    /// attributes carry their own client code and therefore take precedence over this hook.
+    /// </summary>
+    public Func<ControllerActionDescriptor, string?>? ClientCodeResolver { get; set; }
     /// <summary>Display-name resolver.</summary>
     public Func<ControllerActionDescriptor, string?>? PinDisplayNameResolver { get; set; }
     /// <summary>Description resolver.</summary>

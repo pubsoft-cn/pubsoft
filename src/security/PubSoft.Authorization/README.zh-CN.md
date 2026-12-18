@@ -2,7 +2,7 @@
 purpose: PubSoft.Authorization 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-18
 ---
 
 # PubSoft.Authorization
@@ -41,6 +41,57 @@ var matches = catalog.GetByApiPath("GET", "/api/users");
 
 `PermissionModuleRegistry` 聚合模块 provider 并解析显示名/描述。`PermissionModuleAttribute`、`RequirePermissionAttribute`、`RequireCustomPermissionAttribute`、`RequireExtPermissionAttribute`、`PermissionExemptAttribute` 等元数据标注是框架无关的注解——本包不扫描程序集也不执行。要求类 attribute 在构造期拒绝空 flag 集，避免端点配置错误退化为 vacuous allow。
 
+## MVC 模块发现与注册
+
+`AddPermissionModuleDiscovery()` 扫描 MVC action descriptor。默认接线理解上游 attribute 协议：模块/client 维度优先来自 `RequirePermissionAttribute`、`RequireCustomPermissionAttribute`、`RequireExtPermissionAttribute`；无 requirement attribute 时由 `PermissionModuleAttribute` 提供模块 pin 与显示元数据；`RouteModuleMap` 作为最长分段前缀兜底。扫描到的标准 required 位会并入 `AvailableFlags`，custom 权限名进入 `CustomPermissions`；extension flag 值在 `DiscoveredPermissionModule` 上没有 catalog 承载面。宿主自有元数据仍可走 resolver 钩子；client 维度不在上游 attribute 中时，可用 `ClientCodeResolver` 覆盖 custom/pin/route 解析路径。
+
+```csharp
+services.AddPermissionModuleDiscovery(options =>
+{
+    options.RouteModuleMap["api/reports"] = "reports";
+});
+services.AddScoped<IPermissionModuleRegistrationSink, ReportPermissionModuleSink>();
+services.AddPermissionModuleAutoRegistration();
+```
+
+`DiscoveredPermissionModule.ClientCode` 携带 client 命名空间（空串 = legacy/default 命名空间，按 exact match 匹配，不是通配符）。auto-registrar 会创建 service scope，在作用域内解析 sink（因此支持依赖 scoped 仓储/DbContext 的实现），按 clientCode 分批，并按 DI 注册顺序扇出到全部 sink。注册失败——包括启用 auto-registration 却未注册任何 sink——默认中止启动，因为模块键空间缺失会让权限管理面静默退化。`SinkResolution = First` 仅为兼容原始单 sink 行为保留。
+
+`FailureMode` 是拓扑函数，不是一概而定的“非生产姿态”标签。只要登记位于正确性或可用性路径上，就应保留 `Fail`——嵌入组合宿主中的进程内 sink 通常如此；per-request grant-provider 拓扑也如此，因为 identity 不可达本身已经会让请求路径授权失败。只有当请求路径 enforcement 不读取登记面（例如 claims-carried token 拓扑）、宿主明确接受权限管理元数据陈旧或缺失、且登记失败具备监控告警与修复闭环时，`Warn` 才能作为刻意的长期生产姿态。无论何种拓扑，`Warn` 都意味着启动成功不再证明模块键空间已持久化。registrar 只在启动期运行一次；`Warn` 本身不带来最终一致性，宿主必须具备重启、重试或补偿登记路径。
+
+hosted service 默认按 DI 注册顺序逐个启动，除非宿主显式启用 **HostOptions.ServicesStartConcurrently**。嵌入 identity 拓扑中，如果 sink 依赖已建档 client 行，必须把 client 建档 hosted service 注册在 `AddPermissionModuleAutoRegistration()` 之前；否则 registrar 因建档尚未执行而 fail-closed 终止启动是正确行为。存在这种顺序依赖时不要启用 hosted service 并发启动。更强的宿主侧替代方案是 ensure-then-register sink：在 `RegisterAsync` 内用宿主自有的幂等事务边界建档或校验 client 行，从根上去掉 hosted-service 顺序依赖。
+
+client 感知 sink 实现 context 重载。legacy module-list 成员为二进制兼容继续留在接口中；实现时拒绝 client-scoped 行，并把 empty-namespace 行委托到 context 重载：
+
+```csharp
+public sealed class ReportPermissionModuleSink : IPermissionModuleRegistrationSink
+{
+    public Task RegisterAsync(
+        IReadOnlyList<DiscoveredPermissionModule> modules,
+        CancellationToken cancellationToken = default)
+    {
+        if (modules.Any(module => module.ClientCode.Length != 0))
+            throw new InvalidOperationException("Client-scoped modules require the context registration overload.");
+        return RegisterAsync(new PermissionModuleRegistrationContext { Modules = modules }, cancellationToken);
+    }
+
+    public Task RegisterAsync(
+        PermissionModuleRegistrationContext context,
+        CancellationToken cancellationToken = default)
+    {
+        // 在 context.ClientCode 命名空间内持久化 context.Modules。
+        return Task.CompletedTask;
+    }
+}
+```
+
+未覆盖 context 重载的 legacy-only sink 仍可通过默认接口适配接收 empty-client 批次；client-scoped 批次对该类 sink 会 fail closed，避免旧实现把 client-specific 模块静默写入错误命名空间。
+
+全 sink 扇出不是事务：某个 sink 失败不会回滚其他 sink 已完成的写入。如果多处写入属于同一逻辑操作，应在宿主侧封装成单个 composite sink，并由其持有事务边界。
+
+持久化事务、幂等规则、模块行所有权与 empty client 命名空间语义仍是宿主责任。provider 声明的模块即使遇到同 moduleKey 的 client-specific 发现结果，也仍保留在 empty 命名空间；merge/扇出语义由 sink 决定。若 sink 采用整表替换而非 upsert，必须正确理解 client-scoped 分批契约。
+
+`AddPubSoftPermissionDefinitionStartupCheck()` 在启动 scope 内强制解析一次 `PermissionDefinitionRegistry`。当其他启动路径尚未构造 registry 时使用——重复或非法定义会在宿主启动期爆炸，而不是首次使用时才暴露。
+
 ## Opt-In Minimal API 强制
 
 注册可信 subject accessor 与宿主提供的 grant/context 服务，然后对 route handler 或 route group 应用 `AddPubSoftPermissionAuthorization()`。只有带 `RequirePermissionAttribute`/`RequireCustomPermissionAttribute`/`RequireExtPermissionAttribute` 元数据的端点才被评估：
@@ -67,7 +118,7 @@ bool allowed = await evaluator.IsGrantedAsync(
     cancellationToken);
 ```
 
-`PermissionGrant` 快照一个模块的标准 flag、extension 位掩码与 custom 权限名。`IsGrantedAsync`/`IsCustomPermissionGrantedAsync`/`IsExtensionPermissionGrantedAsync` 都要求已声明的模块/权限与精确匹配的授权。授权只在精确 module + 精确可空 tenant scope 下合并；host 域授权不流入租户 scope，租户授权也不流入 host 域。标准要求须满足全部请求位；custom 名按序数比较；extension 要求每一位都须已声明且已授予。无效 subject/tenant ID 与未知或未声明权限返回 `false`；provider 异常传播，绝不视为允许。
+`PermissionGrant` 快照一个模块的标准 flag、extension 位掩码与 custom 权限名。`IsGrantedAsync`/`IsCustomPermissionGrantedAsync`/`IsExtensionPermissionGrantedAsync` 都要求已声明的模块/权限与精确匹配的授权。授权只在精确 client + module + 精确可空 tenant scope 下合并；host 域授权不流入租户 scope，租户授权也不流入 host 域。标准要求须满足全部请求位；custom 名按序数比较；extension 要求每一位都须已声明且已授予。无效 subject/tenant ID 与未知或未声明权限返回 `false`；provider 异常传播，绝不视为允许。
 
 **无隐式管理员 bypass**——provider 须按宿主显式的角色/subject 指派规则返回有效授权；调用方传入的 subject 与 tenant scope 须由可信认证/租户边界确立。
 
@@ -81,4 +132,4 @@ bool allowed = await evaluator.IsGrantedAsync(
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Authorization`: `AutoPermissionOptions` `IPermissionDefinitionProvider` `IPermissionGrantProvider` `IPermissionModuleProvider` `PermissionAuthorizationService` `PermissionDefinition` `PermissionDefinitionRegistry` `PermissionExemptAttribute` `PermissionFlags` `PermissionGrant` `PermissionModuleAttribute` `PermissionModuleRegistry` `PermissionRequirementDeriver` `RequireCustomPermissionAttribute` `RequireExtPermissionAttribute` `RequirePermissionAttribute`
+- `PubSoft.Authorization`: `AutoPermissionOptions` `DiscoveredPermissionModule` `IPermissionDefinitionProvider` `IPermissionGrantProvider` `IPermissionModuleProvider` `IPermissionModuleRegistrationSink` `PermissionAuthorizationService` `PermissionDefinition` `PermissionDefinitionRegistry` `PermissionDefinitionStartupCheckExtensions` `PermissionExemptAttribute` `PermissionFlags` `PermissionGrant` `PermissionModuleAttribute` `PermissionModuleAutoRegistrar` `PermissionModuleAutoRegistrationOptions` `PermissionModuleDiscovery` `PermissionModuleDiscoveryExtensions` `PermissionModuleDiscoveryOptions` `PermissionModuleRegistrationContext` `PermissionModuleRegistrationFailureMode` `PermissionModuleRegistrationSinkResolution` `PermissionModuleRegistry` `PermissionRequirementDeriver` `RequireCustomPermissionAttribute` `RequireExtPermissionAttribute` `RequirePermissionAttribute`

@@ -4,7 +4,7 @@ namespace PubSoft.Authorization;
 /// <summary>One grantable permission: module + flag, with optional discovery metadata.</summary>
 public sealed record PermissionDefinition
 {
-    /// <summary>Client/application code the definition belongs to (empty = all clients).</summary>
+    /// <summary>Client/application code the definition belongs to (empty = legacy/default client namespace).</summary>
     public string ClientCode { get; init; } = string.Empty;
     /// <summary>Module key the permission belongs to.</summary>
     public required string ModuleKey { get; init; }

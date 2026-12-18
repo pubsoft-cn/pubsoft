@@ -124,6 +124,16 @@ DbMigrator 必须引用 `Microsoft.EntityFrameworkCore.Design` 否则 `dotnet ef
 （`PubSoft.AspNetCore` README 的 MVC 段），不是 minimal API 的 group filter。
 Authorization 包 README 主标题是 minimal 路径，别走错门。
 
+**权限模块 auto-registration 的拓扑次序**：embedded identity 组合宿主中，若注册 sink
+依赖 client 建档行，client 建档 hosted service 必须先于 `AddPermissionModuleAutoRegistration()`
+注册——hosted service 默认按 DI 注册顺序逐个启动，顺序错时 registrar fail-closed 终止是
+正确行为；启用 `ServicesStartConcurrently` 后该顺序保证消失，存在此依赖时禁止开并发启动。
+更强替代是 ensure-then-register sink：在 `RegisterAsync` 内以宿主自有的幂等事务边界
+建档/校验 client 行，根除顺序依赖。
+`FailureMode` 是拓扑函数而不是"非生产"标签：进程内嵌入 sink 保持 `Fail`；只有请求路径
+enforcement 不读登记面的拓扑（如 claims-carried token）才可把 `Warn` 当长期生产姿态，
+且必须配套登记失败告警与重启/重试/补偿闭环（registrar 只随启动运行一次）。
+
 **PUBSOFT065 跨项目误报**：完整态结构（DbContext 在 EF 项目、注册在 Host）下，
 分析器对引用程序集内的 context 误报"未配置审计持久化"——这是已知误报。
 处理：最小范围 pragma 豁免 + 运行时验证审计行真实落库（用证据豁免，不是闭眼豁免）。
@@ -151,6 +161,8 @@ member 边界:
 □ UsePubSoftMemberScope 在认证之后、授权之前
 □ cache 与 distributed lock 同源（无劈叉）
 □ AddPubSoftControllerActivationCheck 已装配
+□ client 建档 hosted service 先于权限模块 auto-registration（嵌入 identity 拓扑）
+□ 权限登记 FailureMode 与拓扑匹配（Warn 仅用于 enforcement 不读登记面的形态）
 □ workerId 来自配置且多副本互异（0-31）
 □ 密钥无硬编码、非 dev 环境长度前置校验
 □ BinaryIntegrityProbe 在 build 后立即执行

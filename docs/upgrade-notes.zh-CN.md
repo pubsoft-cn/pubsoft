@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-12-14
+last-reviewed: 2026-12-18
 ---
 
 # 升级说明
@@ -17,6 +17,12 @@ last-reviewed: 2026-12-14
 消费 `dev.*` 需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
+
+## 未发布权限登记波次
+
+- **破坏性行为：权限模块 auto-registration 现在 fail-closed。** 调用 `AddPermissionModuleAutoRegistration()` 的宿主此前得到的是针对第一个已注册 sink 的 log-and-continue 登记。现在未注册 sink 或登记失败会终止启动，且按 DI 注册顺序调用全部已注册 sink。嵌入 identity 拓扑中，client 建档 hosted service 必须先于 auto-registration 注册（hosted service 按 DI 注册顺序启动，`HostOptions.ServicesStartConcurrently` 会消除该保证），或让 sink 在 `RegisterAsync` 内部自行确保 client 行。请求路径 enforcement 不读登记面的独立宿主（claims-carried token）可以显式 opt-in `FailureMode = Warn`——但必须配套监控与重启/重试/补偿闭环，因为 registrar 只在启动时运行一次。
+- **sink 实现方：client 范围批次在实现 context 重载前 fail-closed。** 旧式模块列表重载会经默认适配器继续收到空 client 批次，既有 sink 保持二进制兼容。启用 client 范围发现前必须重写 `RegisterAsync(PermissionModuleRegistrationContext, …)`；否则 client 范围批次会抛异常，而不是被持久化进错误的命名空间。
+- **行为变化：发现的 `AvailableFlags` 现在包含 requirement 位。** 仅经 `RequirePermission` 使用引用的 flag 会并入发现的模块键空间，不再从管理面上缺席。
 
 ## 0.1.0-alpha.30
 

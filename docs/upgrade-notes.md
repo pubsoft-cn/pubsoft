@@ -2,7 +2,7 @@
 purpose: Per-version upgrade friction notes for downstream consumers.
 audience: PubSoft consumers upgrading between versions.
 owner: PubSoft maintainers
-last-reviewed: 2026-12-14
+last-reviewed: 2026-12-18
 ---
 
 # Upgrade Notes
@@ -17,6 +17,12 @@ last-reviewed: 2026-12-14
 Consumers on `dev.*` need the internal feed in `packageSources` **and** a `packageSourceMapping` entry for `PubSoft.*`. A global `*` mapping to nuget.org silently filters the internal feed: restore then reports NU1102 "version not found" without saying the package was filtered by source mapping. Check the mapping before assuming the package was not published.
 
 Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet restore --no-cache` before debugging anything else.
+
+## unreleased permission registration wave
+
+- **Breaking behavioral: permission module auto-registration fails closed.** Hosts calling `AddPermissionModuleAutoRegistration()` previously got log-and-continue registration against the first registered sink. Startup now aborts when no sink is registered or registration fails, and every registered sink is invoked in dependency-injection order. In an embedded identity topology, register the client-provisioning hosted service before the auto-registration service (hosted services start in DI registration order, and `HostOptions.ServicesStartConcurrently` removes that guarantee), or make the sink ensure the client row inside `RegisterAsync`. Standalone hosts whose request-path enforcement does not read the registration surface (claims-carried tokens) may opt into `FailureMode = Warn` deliberately — with monitoring plus a restart/retry/reconciliation path, because the registrar runs once at startup.
+- **Sink implementers: client-scoped batches fail closed until the context overload is implemented.** The legacy module-list overload keeps receiving empty-client batches through the default adapter, so existing sinks remain binary compatible. Override `RegisterAsync(PermissionModuleRegistrationContext, …)` before enabling client-scoped discovery; otherwise client-scoped batches throw rather than being persisted into the wrong namespace.
+- **Behavioral: discovered `AvailableFlags` now include requirement bits.** Flags referenced only through `RequirePermission` usage merge into the discovered module keyspace instead of being absent from administration surfaces.
 
 ## 0.1.0-alpha.30
 

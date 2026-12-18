@@ -3,6 +3,14 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [Unreleased]
+
+### Breaking
+- **Permission module auto-registration is fail-closed by default.** `AddPermissionModuleAutoRegistration` now aborts host startup when no `IPermissionModuleRegistrationSink` is registered or registration fails, and invokes every registered sink in dependency-injection order rather than only the first. The previous log-and-continue single-sink behavior requires an explicit opt-in through `PermissionModuleAutoRegistrationOptions` (`FailureMode = Warn`, `SinkResolution = First`); `Warn` is a topology decision, valid only when request-path enforcement does not depend on the registration surface and failures are monitored with a restart/retry/reconciliation path.
+
+### Added
+- **Client-aware permission module discovery and registration.** Discovered modules carry `ClientCode` and are batched per exact client namespace into `PermissionModuleRegistrationContext`; a new default-implemented sink overload keeps legacy sinks binary compatible for empty-client batches while failing closed on client-scoped ones. `RequirePermission` requirement bits merge into discovered `AvailableFlags`, and `AddPubSoftPermissionDefinitionStartupCheck` validates the permission definition registry at startup instead of first use.
+
 ## [0.1.0-alpha.30] — 2026-12-14
 
 ### Breaking

@@ -28,7 +28,7 @@ public sealed class PermissionRole : Entity<long>, IMultiTenant
 
     /// <summary>Owning tenant; null for host-level rows.</summary>
     public long? TenantId { get; set; }
-    /// <summary>Client/application code the role applies to (empty = all clients).</summary>
+    /// <summary>Client/application code the role applies to (empty = legacy/default client namespace).</summary>
     public string ClientCode
     {
         get => _clientCode;

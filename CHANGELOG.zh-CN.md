@@ -3,6 +3,14 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [Unreleased]
+
+### 破坏性变更
+- **权限模块 auto-registration 默认 fail-closed。** `AddPermissionModuleAutoRegistration` 现在会在未注册 `IPermissionModuleRegistrationSink` 或登记失败时终止宿主启动，并按 DI 注册顺序调用全部已注册 sink，而不再只调第一个。此前的 log-and-continue 单 sink 行为需要显式 opt-in（`PermissionModuleAutoRegistrationOptions`：`FailureMode = Warn`、`SinkResolution = First`）；`Warn` 是拓扑决策，只在请求路径 enforcement 不依赖登记面、且失败有监控与重启/重试/补偿闭环时才成立。
+
+### 新增
+- **client 感知的权限模块发现与登记。** 发现的模块携带 `ClientCode`，按精确 client 命名空间分批为 `PermissionModuleRegistrationContext`；新的默认实现 sink 重载让旧式 sink 在空 client 批次上保持二进制兼容，同时对 client 范围批次 fail-closed。`RequirePermission` 的 requirement 位会并入发现的 `AvailableFlags`；`AddPubSoftPermissionDefinitionStartupCheck` 在启动期而非首次使用时校验权限定义注册表。
+
 ## [0.1.0-alpha.30] — 2026-12-14
 
 ### 破坏性变更

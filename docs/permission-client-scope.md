@@ -2,7 +2,7 @@
 purpose: permission client-scope semantics and enforcement
 audience: integrating hosts and reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-18
 ---
 
 # Permission Client Scope
@@ -12,6 +12,14 @@ last-reviewed: 2026-10-13
 `ClientCode` is an authorization namespace within a tenant. The empty string is the legacy/default namespace. Definitions, roles, subject-role assignments, EF grant resolution, and ASP.NET requirements must use the same exact client code. Role grants remain attached to a role ID, so their namespace is determined by the role.
 
 Non-empty client scopes require a provider implementing the client-aware `IPermissionGrantProvider.GetGrantsAsync` overload. The interface's compatibility implementation returns no grants for non-empty codes. The EF provider filters assignments and enabled roles by exact tenant and client code. `AssignSubjectRolesAsync(subjectId, tenantId, clientCode, roleIds)` only replaces assignments in that client; its legacy overload targets the empty client.
+
+Permission module discovery and registration use the same exact-namespace rule. `DiscoveredPermissionModule.ClientCode` and `PermissionModuleRegistrationContext.ClientCode` identify the namespace that a registration batch belongs to; the empty string is not a wildcard. Provider-declared modules remain in the empty namespace even when client-specific rows exist. Upsert, replacement, and any fan-out from the default namespace into concrete client registries are sink-owned decisions. Legacy registration sinks can consume empty-namespace batches through the compatibility adapter, but client-scoped batches fail closed until the sink implements the context overload.
+
+## Registration Topology and Startup Order
+
+Hosted services start sequentially in dependency-injection registration order unless `HostOptions.ServicesStartConcurrently` is enabled. In an embedded identity topology, a registration sink can depend on a client row created by another hosted service. Register that client-provisioning hosted service before `AddPermissionModuleAutoRegistration()`; otherwise fail-closed registration correctly aborts startup because its precondition has not run. Do not enable concurrent hosted-service startup for this dependency shape. A stronger host-owned alternative is an ensure-then-register sink that provisions or verifies the client row inside `RegisterAsync` with its own idempotent transaction boundary, removing the hosted-service ordering dependency entirely.
+
+`PermissionModuleAutoRegistrationOptions.FailureMode` is a topology function. `Fail` remains the default and the normal posture for process-local embedded sinks, where registration failure is a real host fault. It is also the natural posture when request-path enforcement uses a per-request grant provider backed by the same identity service: `Warn` does not create additional request-path availability because that service is already on the enforcement path. `Warn` can be a deliberate long-term production posture only in topologies where enforcement does not read the registration surface (for example claims-carried tokens), provided stale or missing administration metadata is accepted and registration failures are monitored and repaired. The registrar runs once during startup; `Warn` does not retry by itself, so that posture also needs a restart, retry, or reconciliation path.
 
 Permission requirements can carry a code explicitly, for example:
 
