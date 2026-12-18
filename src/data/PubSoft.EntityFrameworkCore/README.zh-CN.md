@@ -115,6 +115,39 @@ await cleanup.DeleteStartedBeforeAsync(TimeSpan.FromDays(90), tenantId: 7);
 
 `ArchiveStartedBeforeAsync` 增加 export-before-delete：每批**连同 EntityChanges** 加载，交给宿主 `exportAsync` 回调，导出成功才删除——导出失败该批保留。回调往**同一** DbContext 写历史行时归档+删除在一次 `SaveChanges` 原子提交；其他目的地（文件/对象存储）为 at-least-once。返回值只计删除的 audit-log 行数。
 
+库刻意不带调度器——节奏是宿主策略决策。生产接线是原语之上的薄宿主服务（集群安全形态用 `PubSoft.Scheduling` 作业）：
+
+```csharp
+// 每晚执行；节奏与窗口按宿主保留策略调整。
+services.AddHostedService<AuditRetentionWorker>();
+
+public sealed class AuditRetentionWorker(IServiceProvider services, ILogger<AuditRetentionWorker> logger)
+    : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await using var scope = services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var deleted = await new AuditRetentionCleanup<AppDbContext>(db)
+                    .DeleteStartedBeforeAsync(TimeSpan.FromDays(30), cancellationToken: stoppingToken);
+                if (deleted > 0) logger.LogInformation("audit retention swept {Count} rows", deleted);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning("audit retention sweep failed ({Type})", exception.GetType().Name);
+            }
+            await Task.Delay(TimeSpan.FromHours(24), stoppingToken);
+        }
+    }
+}
+```
+
+写入量要入容量规划：写密集端点每请求 +1 审计行 +N 变更行。保留节奏应在行到来**之前**就位，不是等表大了再补。
+
 ## 手动审计写入
 
 `AddPubSoftEfCoreAuditPersistence<T>` 同时注册 `IAuditLogWriter`（`PubSoft.Auditing`）用于 HTTP 请求 scope 外的业务语义审计：

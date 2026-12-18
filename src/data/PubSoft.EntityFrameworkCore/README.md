@@ -119,6 +119,39 @@ await cleanup.DeleteStartedBeforeAsync(TimeSpan.FromDays(90), tenantId: 7);
 
 `ArchiveStartedBeforeAsync` adds export-before-delete: each batch is loaded **with** its entity changes, handed to a host `exportAsync` callback, and deleted only after export succeeds — a failed export leaves the batch in place. When the callback writes history rows to the *same* DbContext, archive and delete commit atomically in one `SaveChanges`; for other destinations (file/object store) the semantics are at-least-once. The return value counts deleted audit-log rows only.
 
+The library deliberately ships no scheduler — cadence is a host policy decision. The production wiring is a thin hosted service over the primitive (or a `PubSoft.Scheduling` job for the cluster-safe form):
+
+```csharp
+// Runs nightly; adjust cadence and window per host retention policy.
+services.AddHostedService<AuditRetentionWorker>();
+
+public sealed class AuditRetentionWorker(IServiceProvider services, ILogger<AuditRetentionWorker> logger)
+    : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await using var scope = services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var deleted = await new AuditRetentionCleanup<AppDbContext>(db)
+                    .DeleteStartedBeforeAsync(TimeSpan.FromDays(30), cancellationToken: stoppingToken);
+                if (deleted > 0) logger.LogInformation("audit retention swept {Count} rows", deleted);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning("audit retention sweep failed ({Type})", exception.GetType().Name);
+            }
+            await Task.Delay(TimeSpan.FromHours(24), stoppingToken);
+        }
+    }
+}
+```
+
+Write volume matters: mutation-dense endpoints add one audit row plus N entity-change rows per request — capacity planning should carry that multiplier, and the retention cadence should be in place **before** the rows arrive, not after the table is already large.
+
 ## Manual Audit Writes
 
 `AddPubSoftEfCoreAuditPersistence<T>` also registers `IAuditLogWriter` (`PubSoft.Auditing`) for business-semantic audit entries outside an HTTP request scope:
@@ -176,7 +209,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Action`, `AuditLog`, `AuditLogId`, `AverageMs`, `Category`, `ChangedAt`, `ClientIp`, `Conflicts`, `Count`, `Detail`, `DurationMilliseconds`, `Enabled`, `EntityId`, `EntityType`, `ErrorCount`, `FailureCode`, `HelpLink`, `HResult`, `HttpMethod`, `IsAdministrator`, `MaxLatencySamplesPerTemplate`, `MaxMs`, `MaxQueryTemplates`, `Operation`, `P50Ms`, `P95Ms`, `P99Ms`, `PropertiesJson`, `QueryFingerprint`, `RequestPath`, `Rewritten`, `SampleRate`, `SkippedAmbiguous`, `SlowQueryCount`, `SlowQueryThreshold`, `Source`, `StartedAt`, `StatusCode`, `SubjectId`, `SubjectName`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TenantId`, `TopQueries`, `TotalErrors`, `TotalMs`, `TotalQueries`, `TraceId`, `UnsupportedEncryptedColumns`, `UserAgent`
+`Action`, `AuditLog`, `AuditLogId`, `AverageMs`, `Category`, `ChangedAt`, `ChangeKind`, `ClientIp`, `Conflicts`, `Count`, `Detail`, `DurationMilliseconds`, `Enabled`, `EntityId`, `EntityType`, `ErrorCount`, `FailureCode`, `HelpLink`, `HResult`, `HttpMethod`, `IncludeAllTenants`, `IncludeTotalCount`, `IsAdministrator`, `Keyword`, `KeywordMatch`, `MaxLatencySamplesPerTemplate`, `MaxMs`, `MaxQueryTemplates`, `Operation`, `P50Ms`, `P95Ms`, `P99Ms`, `PathPrefix`, `PropertiesJson`, `QueryFingerprint`, `RequestBody`, `RequestPath`, `ResponseBody`, `Rewritten`, `SampleRate`, `SkippedAmbiguous`, `SlowQueryCount`, `SlowQueryThreshold`, `Source`, `StartedAfter`, `StartedAt`, `StartedBefore`, `StatusCode`, `SubjectId`, `SubjectName`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TenantId`, `TopQueries`, `TotalErrors`, `TotalMs`, `TotalQueries`, `TraceId`, `UnsupportedEncryptedColumns`, `UserAgent`
 
 <!-- pubsoft:api-surface:end -->
 

@@ -24,6 +24,11 @@ last-reviewed: 2026-12-18
 - **sink 实现方：client 范围批次在实现 context 重载前 fail-closed。** 旧式模块列表重载会经默认适配器继续收到空 client 批次，既有 sink 保持二进制兼容。启用 client 范围发现前必须重写 `RegisterAsync(PermissionModuleRegistrationContext, …)`；否则 client 范围批次会抛异常，而不是被持久化进错误的命名空间。
 - **行为变化：发现的 `AvailableFlags` 现在包含 requirement 位。** 仅经 `RequirePermission` 使用引用的 flag 会并入发现的模块键空间，不再从管理面上缺席。
 
+## 未发布审计波次
+
+- **持久化审计 body 需要 schema 迁移。** `AuditLogRecord` 新增 `RequestBody`/`ResponseBody` `text` 列；经 `PubSoft.EntityFrameworkCore` 持久化审计行的宿主在启用捕获前需要 EF migration。捕获本身是 opt-in（`CaptureRequestBody`/`CaptureResponseBody` 默认关闭），仅升级包不会向审计库写入任何新数据。
+- **行为变化：无证据成功请求保持抑制，除非端点显式 opt-in。** 新的 `[AuditRowRequired]`/`RequireAuditRow()` 元数据面向证据不在 EF tracker 中的 RPC 风格操作；未声明的端点行为不变。
+
 ## 0.1.0-alpha.30
 
 - **破坏性：重复软删除已删除行现在抛异常。** 依赖幂等重复删除的流程此前拿到的是假成功 no-op；现在响亮失败。确需重复删除时先检查删除状态或显式捕获——不要 blanket 吞掉，抛异常正是守卫在工作。

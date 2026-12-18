@@ -47,6 +47,8 @@ public static class AuditPersistenceModelBuilderExtensions
         builder.Property(record => record.TargetName).HasMaxLength(512);
         builder.Property(record => record.TraceId).HasMaxLength(64);
         builder.Property(record => record.Detail).HasColumnType("text"); // utf8mb4 varchar cap is 16383 chars - text removes the ceiling; upstream truncation already bounds content
+        builder.Property(record => record.RequestBody).HasColumnType("text"); // capture-side cap (default 8192 chars + marker) already bounds content
+        builder.Property(record => record.ResponseBody).HasColumnType("text");
         builder.HasMany(record => record.EntityChanges)
             .WithOne(change => change.AuditLog)
             .HasForeignKey(change => change.AuditLogId)

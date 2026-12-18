@@ -3,6 +3,8 @@ using Xunit;
 namespace PubSoft.Core.Tests.Generated;
 public sealed class SurfaceContract
 {
+    [Fact] public void PubSoft_AspNetCore_AuditEndpointConventionExtensions() => Assert.Equal("AuditEndpointConventionExtensions", nameof(PubSoft.AspNetCore.AuditEndpointConventionExtensions));
+    [Fact] public void PubSoft_AspNetCore_RequireAuditRow() => Assert.Equal("RequireAuditRow", nameof(PubSoft.AspNetCore.AuditEndpointConventionExtensions.RequireAuditRow));
     [Fact] public void PubSoft_AspNetCore_AuditMiddleware() => Assert.Equal("AuditMiddleware", nameof(PubSoft.AspNetCore.AuditMiddleware));
     [Fact] public void PubSoft_AspNetCore_InvokeAsync() => Assert.Equal("InvokeAsync", nameof(PubSoft.AspNetCore.AuditMiddleware.InvokeAsync));
     [Fact] public void PubSoft_AspNetCore_AuditMiddlewareExtensions() => Assert.Equal("AuditMiddlewareExtensions", nameof(PubSoft.AspNetCore.AuditMiddlewareExtensions));
@@ -13,6 +15,13 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_AspNetCore_CaptureClientIp() => Assert.Equal("CaptureClientIp", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureClientIp));
     [Fact] public void PubSoft_AspNetCore_CaptureUserAgent() => Assert.Equal("CaptureUserAgent", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureUserAgent));
     [Fact] public void PubSoft_AspNetCore_CaptureActor() => Assert.Equal("CaptureActor", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureActor));
+    [Fact] public void PubSoft_AspNetCore_CaptureRequestBody() => Assert.Equal("CaptureRequestBody", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureRequestBody));
+    [Fact] public void PubSoft_AspNetCore_CaptureResponseBody() => Assert.Equal("CaptureResponseBody", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureResponseBody));
+    [Fact] public void PubSoft_AspNetCore_MaxCapturedBodyLength() => Assert.Equal("MaxCapturedBodyLength", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.MaxCapturedBodyLength));
+    [Fact] public void PubSoft_AspNetCore_SensitivePathPatterns() => Assert.Equal("SensitivePathPatterns", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.SensitivePathPatterns));
+    [Fact] public void PubSoft_AspNetCore_ExcludedPathPrefixes() => Assert.Equal("ExcludedPathPrefixes", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.ExcludedPathPrefixes));
+    [Fact] public void PubSoft_AspNetCore_SensitiveBodyFields() => Assert.Equal("SensitiveBodyFields", nameof(PubSoft.AspNetCore.AuditMiddlewareOptions.SensitiveBodyFields));
+    [Fact] public void PubSoft_AspNetCore_AuditRowRequiredAttribute() => Assert.Equal("AuditRowRequiredAttribute", nameof(PubSoft.AspNetCore.AuditRowRequiredAttribute));
     [Fact] public void PubSoft_AspNetCore_BinaryIntegrityProbe() => Assert.Equal("BinaryIntegrityProbe", nameof(PubSoft.AspNetCore.BinaryIntegrityProbe));
     [Fact] public void PubSoft_AspNetCore_Probe() => Assert.Equal("Probe", nameof(PubSoft.AspNetCore.BinaryIntegrityProbe.Probe));
     [Fact] public void PubSoft_AspNetCore_BinaryIntegrityException() => Assert.Equal("BinaryIntegrityException", nameof(PubSoft.AspNetCore.BinaryIntegrityException));
@@ -108,7 +117,6 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_AspNetCore_MapPubSoftHealthEndpoint() => Assert.Equal("MapPubSoftHealthEndpoint", nameof(PubSoft.AspNetCore.HealthEndpointRouteBuilderExtensions.MapPubSoftHealthEndpoint));
     [Fact] public void PubSoft_AspNetCore_DefaultPath() => Assert.Equal("DefaultPath", nameof(PubSoft.AspNetCore.HealthEndpointRouteBuilderExtensions.DefaultPath));
     [Fact] public void PubSoft_AspNetCore_HmacValidationOptions() => Assert.Equal("HmacValidationOptions", nameof(PubSoft.AspNetCore.HmacValidationOptions));
-    [Fact] public void PubSoft_AspNetCore_ExcludedPathPrefixes() => Assert.Equal("ExcludedPathPrefixes", nameof(PubSoft.AspNetCore.HmacValidationOptions.ExcludedPathPrefixes));
     [Fact] public void PubSoft_AspNetCore_RequireBodyHash() => Assert.Equal("RequireBodyHash", nameof(PubSoft.AspNetCore.HmacValidationOptions.RequireBodyHash));
     [Fact] public void PubSoft_AspNetCore_MaximumBodyBytes() => Assert.Equal("MaximumBodyBytes", nameof(PubSoft.AspNetCore.HmacValidationOptions.MaximumBodyBytes));
     [Fact] public void PubSoft_AspNetCore_AppIdHeader() => Assert.Equal("AppIdHeader", nameof(PubSoft.AspNetCore.HmacValidationOptions.AppIdHeader));

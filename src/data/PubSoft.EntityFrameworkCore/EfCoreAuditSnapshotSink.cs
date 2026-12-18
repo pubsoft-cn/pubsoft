@@ -41,7 +41,9 @@ public sealed class EfCoreAuditSnapshotSink<TDbContext>(
             TargetId = Truncate(snapshot.Business.TargetId, 256),
             TargetName = Truncate(snapshot.Business.TargetName, 512),
             Detail = Truncate(snapshot.Business.Detail, 16_384),
-            TraceId = Truncate(snapshot.Request.TraceId, 64)
+            TraceId = Truncate(snapshot.Request.TraceId, 64),
+            RequestBody = Truncate(snapshot.RequestBody, 16_384),
+            ResponseBody = Truncate(snapshot.ResponseBody, 16_384)
         };
 
         foreach (var change in snapshot.Changes)

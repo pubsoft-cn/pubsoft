@@ -52,6 +52,6 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Action`, `Actor`, `AuditGetRequests`, `Business`, `CaptureValues`, `Category`, `ChangedAt`, `Changes`, `ClientIp`, `Detail`, `DisplayName`, `Duration`, `Enabled`, `EntityId`, `EntityType`, `FailureCode`, `HttpMethod`, `IgnoredEntityTypes`, `IsAdministrator`, `MaxChangedPropertiesPerEntity`, `MaxChanges`, `MaxStringValueLength`, `Metrics`, `NewValue`, `OldValue`, `Properties`, `Request`, `RequestPath`, `SensitiveProperties`, `StartedAt`, `StatusCode`, `SubjectId`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TraceId`, `UserAgent`
+`Action`, `Actor`, `AuditGetRequests`, `Business`, `CaptureValues`, `Category`, `ChangedAt`, `Changes`, `ClientIp`, `Detail`, `DisplayName`, `Duration`, `Enabled`, `EntityId`, `EntityType`, `FailureCode`, `HttpMethod`, `IgnoredEntityTypes`, `IsAdministrator`, `MaxChangedPropertiesPerEntity`, `MaxChanges`, `MaxStringValueLength`, `Metrics`, `NewValue`, `OldValue`, `Properties`, `Request`, `RequestBody`, `RequestPath`, `ResponseBody`, `SensitiveProperties`, `StartedAt`, `StatusCode`, `SubjectId`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TraceId`, `UserAgent`
 
 <!-- pubsoft:api-surface:end -->

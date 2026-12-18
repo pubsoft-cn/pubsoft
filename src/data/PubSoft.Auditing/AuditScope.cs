@@ -14,6 +14,9 @@ public sealed class AuditScope : IAuditScope
     private AuditRequestContext? _request;
     private AuditBusinessContext _business = new();
     private string? _failureCode;
+    private string? _requestBody;
+    private string? _responseBody;
+    private bool _rowRequired;
     private AuditRequestSnapshot? _snapshot;
     private bool _initialized;
     private bool _finalizing;
@@ -90,6 +93,36 @@ public sealed class AuditScope : IAuditScope
     }
 
     /// <inheritdoc />
+    public void SetRequestBody(string? requestBody)
+    {
+        lock (_gate)
+        {
+            EnsureMutable();
+            _requestBody = requestBody;
+        }
+    }
+
+    /// <inheritdoc />
+    public void SetResponseBody(string? responseBody)
+    {
+        lock (_gate)
+        {
+            EnsureMutable();
+            _responseBody = responseBody;
+        }
+    }
+
+    /// <inheritdoc />
+    public void RequireRow()
+    {
+        lock (_gate)
+        {
+            EnsureMutable();
+            _rowRequired = true;
+        }
+    }
+
+    /// <inheritdoc />
     public void MarkFailure(string? failureCode = null)
     {
         if (failureCode is { Length: > MaximumFailureCodeLength }
@@ -119,7 +152,7 @@ public sealed class AuditScope : IAuditScope
 
             var changes = _collector.GetSnapshot();
             var finalSuccess = success && statusCode < 400 && _failureCode is null;
-            if (finalSuccess && changes.Count == 0 && !HasBusiness(_business)
+            if (finalSuccess && changes.Count == 0 && !HasBusiness(_business) && !_rowRequired
                 && (!_options.AuditGetRequests
                     || !string.Equals(_request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase)))
                 return null;
@@ -131,7 +164,11 @@ public sealed class AuditScope : IAuditScope
                 statusCode,
                 _failureCode ?? (statusCode >= 400 ? $"Http{statusCode}" : null),
                 MaxZero(_timeProvider.GetUtcNow() - _request.StartedAt),
-                new ReadOnlyCollection<AuditEntityChange>(changes.ToArray()));
+                new ReadOnlyCollection<AuditEntityChange>(changes.ToArray()))
+            {
+                RequestBody = _requestBody,
+                ResponseBody = _responseBody
+            };
             return _snapshot;
         }
     }

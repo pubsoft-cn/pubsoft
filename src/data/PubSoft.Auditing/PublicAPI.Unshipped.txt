@@ -1,1 +1,19 @@
 #nullable enable
+const PubSoft.Auditing.SensitiveDataRedactor.RedactedValue = "***" -> string!
+const PubSoft.Auditing.SensitiveDataRedactor.SuppressedBody = "[suppressed: sensitive path]" -> string!
+const PubSoft.Auditing.SensitiveDataRedactor.TruncationMarker = "...[truncated]" -> string!
+PubSoft.Auditing.AuditRequestSnapshot.RequestBody.get -> string?
+PubSoft.Auditing.AuditRequestSnapshot.RequestBody.init -> void
+PubSoft.Auditing.AuditRequestSnapshot.ResponseBody.get -> string?
+PubSoft.Auditing.AuditRequestSnapshot.ResponseBody.init -> void
+PubSoft.Auditing.AuditScope.RequireRow() -> void
+PubSoft.Auditing.AuditScope.SetRequestBody(string? requestBody) -> void
+PubSoft.Auditing.AuditScope.SetResponseBody(string? responseBody) -> void
+PubSoft.Auditing.IAuditScope.RequireRow() -> void
+PubSoft.Auditing.IAuditScope.SetRequestBody(string? requestBody) -> void
+PubSoft.Auditing.IAuditScope.SetResponseBody(string? responseBody) -> void
+PubSoft.Auditing.SensitiveDataRedactor
+static PubSoft.Auditing.SensitiveDataRedactor.DecodeUtf8(byte[]! bytes, int count) -> string!
+static PubSoft.Auditing.SensitiveDataRedactor.RedactJsonFields(string! body, System.Collections.Generic.IReadOnlyList<string!>? sensitiveFields = null) -> string!
+static PubSoft.Auditing.SensitiveDataRedactor.TruncateWithMarker(string! body, int maxLength) -> string!
+static readonly PubSoft.Auditing.SensitiveDataRedactor.DefaultSensitiveFields -> System.Collections.Generic.IReadOnlyList<string!>!

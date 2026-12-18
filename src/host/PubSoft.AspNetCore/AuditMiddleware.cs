@@ -55,6 +55,26 @@ public sealed class AuditMiddleware
             // request correlation id when no ambient Activity exists.
             Activity.Current?.TraceId.ToHexString() ?? context.TraceIdentifier));
 
+        // Excluded infrastructure paths still initialize the scope - endpoint helpers calling
+        // scope methods must not hit an uninitialized cliff - but capture nothing and never
+        // finalize: the probe noise is shed without a behavioral edge for misconfigured prefixes.
+        if (IsExcluded(context.Request.Path.Value))
+        {
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
+        await CaptureRequestBodyAsync(context, scope).ConfigureAwait(false);
+
+        AuditResponseTeeStream? tee = null;
+        Stream? originalResponseBody = null;
+        if (scope.IsEnabled && _options.CaptureResponseBody)
+        {
+            originalResponseBody = context.Response.Body;
+            tee = new AuditResponseTeeStream(originalResponseBody, AuditBodyCapture.ByteBudget(_options.MaxCapturedBodyLength) + 1);
+            context.Response.Body = tee;
+        }
+
         var success = false;
         try
         {
@@ -71,6 +91,12 @@ public sealed class AuditMiddleware
         {
             try
             {
+                // Endpoint metadata is only routable after the pipeline ran - read it here,
+                // at finalization time, where even a head-mounted instance sees the endpoint.
+                if (scope.IsEnabled
+                    && context.GetEndpoint()?.Metadata.GetMetadata<AuditRowRequiredAttribute>() is not null)
+                    scope.RequireRow();
+                ExtractResponseBody(context, scope, tee, originalResponseBody);
                 var snapshot = scope.Finalize(success, context.Response.StatusCode);
                 if (snapshot is not null)
                 {
@@ -93,6 +119,94 @@ public sealed class AuditMiddleware
                     "Audit finalization failed ({ExceptionType}).",
                     exception.GetType().Name);
             }
+        }
+    }
+
+    private bool IsExcluded(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return false;
+        foreach (var prefix in _options.ExcludedPathPrefixes)
+        {
+            if (prefix.Length > 0 && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    // Capture runs before the endpoint reads the body; buffering rewinds the stream so
+    // downstream model binding observes an untouched request. Every failure is swallowed:
+    // capture must never break the business request.
+    private async Task CaptureRequestBodyAsync(HttpContext context, IAuditScope scope)
+    {
+        if (!scope.IsEnabled || !_options.CaptureRequestBody)
+            return;
+        try
+        {
+            var request = context.Request;
+            var hasBody = request.ContentLength is > 0
+                || request.Headers.TransferEncoding.Count > 0;
+            if (!hasBody)
+                return;
+            if (AuditBodyCapture.IsSensitivePath(request.Path.Value, _options.SensitivePathPatterns))
+            {
+                scope.SetRequestBody(SensitiveDataRedactor.SuppressedBody);
+                return;
+            }
+            if (!AuditBodyCapture.IsTextualContentType(request.ContentType))
+                return;
+
+            request.EnableBuffering();
+            var budget = AuditBodyCapture.ByteBudget(_options.MaxCapturedBodyLength);
+            var buffer = new byte[budget + 1];
+            var read = 0;
+            while (read < buffer.Length)
+            {
+                var count = await request.Body.ReadAsync(
+                    buffer.AsMemory(read, buffer.Length - read), context.RequestAborted).ConfigureAwait(false);
+                if (count == 0)
+                    break;
+                read += count;
+            }
+            request.Body.Position = 0;
+            var overflow = read > budget;
+            var taken = Math.Min(read, budget);
+            var text = new System.Text.UTF8Encoding(false, false).GetString(buffer, 0, taken);
+            scope.SetRequestBody(AuditBodyCapture.ProcessCapturedText(
+                text, overflow, _options.MaxCapturedBodyLength, _options.SensitiveBodyFields));
+        }
+        catch // pubsoft:exempt PUBSOFT041 "capture is best-effort - a failed excerpt must never break the business request"
+        {
+        }
+    }
+
+    // Extraction and stream restoration run ahead of finalization: the scope must be fully
+    // dressed before it freezes, and post-middleware code must see the original response stream.
+    private void ExtractResponseBody(HttpContext context, IAuditScope scope, AuditResponseTeeStream? tee, Stream? originalBody)
+    {
+        if (tee is null || originalBody is null)
+            return;
+        try
+        {
+            context.Response.Body = originalBody;
+            if (tee.CapturedCount == 0)
+                return;
+            if (AuditBodyCapture.IsSensitivePath(context.Request.Path.Value, _options.SensitivePathPatterns))
+            {
+                scope.SetResponseBody(SensitiveDataRedactor.SuppressedBody);
+                return;
+            }
+            // Compressed bytes are unreadable without decoding the stream - skipped rather
+            // than stored as noise. Binary content types are not forensic excerpts either.
+            if (!string.IsNullOrEmpty(context.Response.Headers.ContentEncoding))
+                return;
+            if (!AuditBodyCapture.IsTextualContentType(context.Response.ContentType))
+                return;
+            scope.SetResponseBody(AuditBodyCapture.ProcessCapturedText(
+                tee.GetCapturedText(), tee.Overflowed, _options.MaxCapturedBodyLength, _options.SensitiveBodyFields));
+        }
+        catch // pubsoft:exempt PUBSOFT041 "capture is best-effort - a failed excerpt must never break the audit row"
+        {
         }
     }
 

@@ -66,6 +66,43 @@ Client IP 与 actor 会在管线回退、snapshot 写入前再次采集；因此
 
 IP/User-Agent/Actor 采集默认关闭——评审隐私、代理、身份与保留要求后再启用。actor 映射由宿主经 `IAuditActorAccessor` 提供；本适配器不解释 claims。审计 sink 失败记日志，不替换应用响应。每条 snapshot 同时携带 ambient W3C `Activity` 的 trace id（无 Activity 时回落请求关联 id）——无需 opt-in，它是审计行与分布式 trace、CDC 事件流 join 的关联键。
 
+### 请求/响应体捕获
+
+`CaptureRequestBody`/`CaptureResponseBody`（均默认关闭）把脱敏、限长后的body摘录写入审计行——这是"知道请求发生过"与"知道请求携带了什么"的分水岭。启用后以下纪律为固定行为、不可旁路：
+
+- **适格性**——仅捕获文本类内容：`application/json`（含 `+json` 媒体型）、`text/*`、或缺省 content type。二进制载荷与压缩响应（任何 `Content-Encoding`）跳过，不以乱码行入库。
+- **抑制**——命中 `SensitivePathPatterns` 的路径（login/token/credential 类端点）整体不贡献 body，审计行落抑制标记。登录应答携带会话凭证，泄露面与密码同级，故抑制为整路径级而非字段级。
+- **脱敏**——捕获的 JSON 入库前经字段级脱敏（`SensitiveBodyFields`，大小写不敏感，任意深度）。脱敏先于截断执行；不可解析的片段（mid-stream 截断的body）回落模式匹配脱敏——残缺 JSON 同样不漏凭证。非 JSON 文本原样落库：字段脱敏只对结构化内容有意义，其他形态下凭证端点的防线是路径抑制。
+- **边界**——摘录上限 `MaxCapturedBodyLength` 字符（默认 8192），超出追加截断标记。响应捕获用有界 tee 流：字节原样透传，内存占用不随响应大小增长，流式响应不受影响。
+
+捕获为 best-effort：摘录失败绝不破坏业务请求或审计行本身。中间件经缓冲读取请求体后倒回，下游模型绑定观察到的是未动过的流。
+
+### 哪些请求产生审计行
+
+并非每个请求都落行——抑制纪律是刻意的噪声控制：
+
+| 请求形态 | 落行? |
+| --- | --- |
+| 失败（异常、4xx/5xx） | 总是 |
+| 捕获到实体变更，或声明了 `SetBusiness` 语义 | 总是 |
+| 无证据成功，GET | 仅 `AuditGetRequests` 开启时 |
+| 无证据成功，非 GET | 从不——除非端点显式声明 |
+
+最后一行是 RPC 逃生门。抑制的前提是"非 GET 意味着变更意图"；RPC 风格宿主打破这个前提——`POST /export`、`POST /trigger-x` 是操作，其证据不在 EF 追踪器里。此类端点声明式获得覆盖：
+
+```csharp
+// controller action
+[AuditRowRequired]
+public async Task<IActionResult> Export() { ... }
+
+// minimal API
+app.MapPost("/api/search", Handler).RequireAuditRow();
+```
+
+`ExcludedPathPrefixes` 是噪声控制的另一端：命中前缀的路径不捕获、不落行——健康探针与指标抓取不是取证证据。被排除路径上 scope 仍会初始化，端点辅助代码调 scope 方法不会撞悬崖；即便如此，业务前缀的配置仍需审慎。
+
+审计行记录请求事实而非异常原文——`FailureCode` 是类别码（`Http500`），刻意不是堆栈。审计不是错误日志；经共享 `TraceId` 与链路追踪对接。查询走 `AuditLogQueryService`——记住租户 fail-closed 姿态：无 ambient 租户时跨租户读取需要显式 `IncludeAllTenants` opt-in。
+
 `UsePubSoftCorrelationId` 解析入站 `traceparent`（trace id **与**调用方 span id），在响应头回显，并向非 HTTP 流发布 ambient 兜底三元组。`CorrelationPropagationHandler` 出站 HTTP 盖 `00-{traceId}-{spanId}-{flags}`，取自 `Activity.Current`（ASP.NET server span）——下游 `psid` 始终指向本服务真实发出的 span；ambient 三元组只在无 W3C activity 时兜底。配合 `PubSoft.Tracing` 可持久化这些 id join 的 span doc。
 
 ## 签名客户端凭证

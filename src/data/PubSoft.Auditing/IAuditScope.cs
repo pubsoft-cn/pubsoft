@@ -21,6 +21,19 @@ public interface IAuditScope
         string? detail = null);
     /// <summary>Marks the scope as failed with an optional code.</summary>
     void MarkFailure(string? failureCode = null);
+    /// <summary>Attaches the captured request-body excerpt. The default no-op keeps custom
+    /// scope implementations source- and binary-compatible; implementations that ignore the
+    /// call simply produce rows without bodies - the pre-feature behavior.</summary>
+    void SetRequestBody(string? requestBody) { }
+    /// <summary>Attaches the captured response-body excerpt; see <see cref="SetRequestBody"/>.</summary>
+    void SetResponseBody(string? responseBody) { }
+    /// <summary>Requires this request to produce an audit row even when it would be suppressed
+    /// as evidence-free. The suppression discipline is deliberate: a successful request that
+    /// changed nothing and declared no business semantics is usually a read in disguise. RPC-style
+    /// hosts break that assumption - their POST endpoints are operations, not mutations - so
+    /// endpoints opt back into coverage declaratively. The default no-op keeps custom scope
+    /// implementations compatible.</summary>
+    void RequireRow() { }
     /// <summary>Freezes the scope into a snapshot; null when disabled.</summary>
     AuditRequestSnapshot? Finalize(bool success, int statusCode);
 }

@@ -24,6 +24,11 @@ Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet
 - **Sink implementers: client-scoped batches fail closed until the context overload is implemented.** The legacy module-list overload keeps receiving empty-client batches through the default adapter, so existing sinks remain binary compatible. Override `RegisterAsync(PermissionModuleRegistrationContext, …)` before enabling client-scoped discovery; otherwise client-scoped batches throw rather than being persisted into the wrong namespace.
 - **Behavioral: discovered `AvailableFlags` now include requirement bits.** Flags referenced only through `RequirePermission` usage merge into the discovered module keyspace instead of being absent from administration surfaces.
 
+## unreleased audit wave
+
+- **Schema migration required for persisted audit bodies.** `AuditLogRecord` gains `RequestBody`/`ResponseBody` `text` columns; hosts persisting audit rows through `PubSoft.EntityFrameworkCore` need an EF migration before enabling capture. Capture itself is opt-in (`CaptureRequestBody`/`CaptureResponseBody` default off), so upgrading alone never adds new data to the audit store.
+- **Behavioral: evidence-free successful requests stay suppressed unless the endpoint opts in.** The new `[AuditRowRequired]`/`RequireAuditRow()` metadata exists for RPC-style operations whose evidence does not live in the EF tracker; nothing changes for endpoints that do not declare it.
+
 ## 0.1.0-alpha.30
 
 - **Breaking: re-soft-deleting an already-deleted row throws.** Flows relying on idempotent re-removal previously got a false-success no-op; they now fail loudly. If removal can legitimately be re-applied, check the deletion state first or catch the exception deliberately - do not blanket-swallow it, the throw is the guard working.

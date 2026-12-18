@@ -1,1 +1,14 @@
 #nullable enable
+PubSoft.AspNetCore.AuditEndpointConventionExtensions
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureRequestBody.get -> bool
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureRequestBody.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureResponseBody.get -> bool
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureResponseBody.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.ExcludedPathPrefixes.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.AuditMiddlewareOptions.MaxCapturedBodyLength.get -> int
+PubSoft.AspNetCore.AuditMiddlewareOptions.MaxCapturedBodyLength.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.SensitiveBodyFields.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.AuditMiddlewareOptions.SensitivePathPatterns.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.AuditRowRequiredAttribute
+PubSoft.AspNetCore.AuditRowRequiredAttribute.AuditRowRequiredAttribute() -> void
+static PubSoft.AspNetCore.AuditEndpointConventionExtensions.RequireAuditRow<TBuilder>(this TBuilder builder) -> TBuilder

@@ -79,6 +79,43 @@ Every snapshot also carries the ambient W3C `Activity` trace id (falling back to
 
 IP, user-agent, and actor capture are disabled by default. Enable them only after reviewing privacy, proxy, identity, and retention requirements. The host supplies actor mapping through `IAuditActorAccessor`; this adapter does not interpret claims. Audit sink failures are logged and do not replace the application response.
 
+### Body capture
+
+`CaptureRequestBody`/`CaptureResponseBody` (both default off) attach redacted, length-capped body excerpts to the audit row — the difference between knowing a request happened and knowing what it carried. The discipline is fixed and non-optional once enabled:
+
+- **Eligibility** — only textual content is captured: `application/json` (including `+json` media types), `text/*`, or a missing content type. Binary payloads and compressed responses (any `Content-Encoding`) are skipped rather than stored as noise.
+- **Suppression** — paths matching `SensitivePathPatterns` (login/token/credential-shaped endpoints) never contribute bodies at all; the row stores the suppression marker instead. A login response carries session credentials whose leak surface equals a password, so suppression is wholesale rather than field-level.
+- **Redaction** — captured JSON passes through field-level redaction (`SensitiveBodyFields`, case-insensitive, any depth) before storage. Redaction runs before truncation, and unparseable fragments — a body cut mid-stream — fall back to pattern-based redaction so partial JSON cannot leak credentials either. Non-JSON text is stored verbatim: field redaction is only meaningful for structured content, and path suppression is the defense for endpoints exchanging credentials in other shapes.
+- **Bounds** — excerpts cap at `MaxCapturedBodyLength` characters (default 8192) with a truncation marker. Response capture uses a bounded tee stream: bytes pass through untouched, memory never grows with response size, and streaming responses are unaffected.
+
+Capture is best-effort: a failed excerpt never breaks the business request or the audit row. The middleware reads the request body through buffering and rewinds it, so downstream model binding observes an untouched stream.
+
+### Which requests produce rows
+
+Not every request becomes an audit row — the suppression discipline is deliberate noise control:
+
+| request shape | row? |
+| --- | --- |
+| failure (exception, 4xx/5xx) | always |
+| entity changes captured, or `SetBusiness` semantics declared | always |
+| success without evidence, GET | only when `AuditGetRequests` |
+| success without evidence, non-GET | never — unless the endpoint opts in |
+
+The last row is the RPC escape hatch. The suppression assumes non-GET implies mutation intent; RPC-style hosts break it — `POST /export`, `POST /trigger-x` are operations whose evidence does not live in the EF tracker. Such endpoints declare coverage declaratively:
+
+```csharp
+// controller action
+[AuditRowRequired]
+public async Task<IActionResult> Export() { ... }
+
+// minimal API
+app.MapPost("/api/search", Handler).RequireAuditRow();
+```
+
+`ExcludedPathPrefixes` is the noise-control counterpart: paths under any listed prefix bypass capture and never finalize a row — health probes and metrics scrapes are not forensic evidence. The scope still initializes on excluded paths, so endpoint helpers calling scope methods meet no behavioral cliff; configure business prefixes with care regardless.
+
+Audit rows record request facts, not exception messages — `FailureCode` is a category (`Http500`), deliberately not a stack trace. Audit is not an error log; pair with tracing through the shared `TraceId`. Query rows through `AuditLogQueryService` — remember the tenant fail-closed posture: without an ambient tenant, cross-tenant reads need the explicit `IncludeAllTenants` opt-in.
+
 ## HMAC Request Validation
 
 Register a secret resolver and HMAC validation, then place the middleware before protected endpoints:
@@ -297,7 +334,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`AllowAuthenticatedUser`, `AllowInsecureEndpoint`, `AppIdHeader`, `AppliesTo`, `ArgumentExceptionStatusCode`, `Audience`, `CacheMinutes`, `CallerTypeClaimType`, `CallerTypeMachine`, `CaptureActor`, `CaptureClientIp`, `CaptureUserAgent`, `ClaimNames`, `Claims`, `ClientAssertionHeader`, `ClientId`, `ClientIdClaimType`, `ClientIdHeader`, `ClientIdWindowSeconds`, `ClientSecretHeader`, `ClockSkew`, `Configuration`, `ConfigureRequest`, `ContentSecurityPolicy`, `ControllerContext`, `CorrelationHeaderName`, `CountFailuresOnly`, `DefaultMessage`, `DefaultStatusCode`, `DomainExceptionStatusCode`, `EchoResponseHeader`, `Enabled`, `EnableHstsInDevelopment`, `Endpoint`, `Environment`, `ExcludedPathPrefixes`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `ForwardedFor`, `ForwardedProto`, `ForwardLimit`, `HeaderName`, `HealthPathPrefixes`, `HealthPermitLimit`, `HealthWindowSeconds`, `HelpLink`, `HResult`, `IdentifierSelector`, `InboundHeaderNames`, `InnerHandler`, `InvalidOperationExceptionStatusCode`, `IsFailureResponse`, `KeyNotFoundStatusCode`, `Logger`, `LoginPathPrefixes`, `LoginPermitLimit`, `LoginWindowSeconds`, `MaxAssertionLifetime`, `MaxClientIdsPerIp`, `MaxIdentifiers`, `MaximumBodyBytes`, `MaxTrackedIps`, `MetadataProvider`, `Method`, `ModelBinderFactory`, `Nonce`, `NonceHeader`, `NotFoundPermitLimit`, `NotFoundRateLimitEnabled`, `NotFoundWindowSeconds`, `OAuthFailureLimit`, `OAuthPathPrefixes`, `OAuthPerIpPermitLimit`, `OAuthPermitLimit`, `OAuthWindowSeconds`, `ObjectValidator`, `PerEndpoint`, `PermissionsPolicy`, `PermitLimit`, `ProbeCiphertext`, `ProblemDetailsFactory`, `QueryString`, `QueueLimit`, `ReadBody`, `ReadHeader`, `RealIp`, `ReferrerPolicy`, `RequestsPerWindow`, `RequireBodyHash`, `ResponseHeaderName`, `ServiceProvider`, `Services`, `ShutdownToken`, `Signature`, `SignatureHeader`, `Source`, `StrictTransportSecurity`, `Success`, `TenantId`, `Timeout`, `Timestamp`, `TimestampHeader`, `TrustAnyProxy`, `TrustedNetworks`, `TrustedProxies`, `UnauthorizedAccessStatusCode`, `UnauthorizedMessage`, `ValidateAnonymousPermitLimit`, `ValidateFailureLimit`, `ValidatePathPrefixes`, `ValidatePerIpPermitLimit`, `ValidatePermitLimit`, `ValidateWindowSeconds`, `WindowSeconds`, `WindowSize`, `XContentTypeOptions`, `XFrameOptions`
+`AllowAuthenticatedUser`, `AllowInsecureEndpoint`, `AppIdHeader`, `AppliesTo`, `ArgumentExceptionStatusCode`, `Audience`, `CacheMinutes`, `CallerTypeClaimType`, `CallerTypeMachine`, `CaptureActor`, `CaptureClientIp`, `CaptureRequestBody`, `CaptureResponseBody`, `CaptureUserAgent`, `ClaimNames`, `Claims`, `ClientAssertionHeader`, `ClientId`, `ClientIdClaimType`, `ClientIdHeader`, `ClientIdWindowSeconds`, `ClientSecretHeader`, `ClockSkew`, `Configuration`, `ConfigureRequest`, `ContentSecurityPolicy`, `ControllerContext`, `CorrelationHeaderName`, `CountFailuresOnly`, `DefaultMessage`, `DefaultStatusCode`, `DomainExceptionStatusCode`, `EchoResponseHeader`, `Enabled`, `EnableHstsInDevelopment`, `Endpoint`, `Environment`, `ExcludedPathPrefixes`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `ForwardedFor`, `ForwardedProto`, `ForwardLimit`, `HeaderName`, `HealthPathPrefixes`, `HealthPermitLimit`, `HealthWindowSeconds`, `HelpLink`, `HResult`, `IdentifierSelector`, `InboundHeaderNames`, `InnerHandler`, `InvalidOperationExceptionStatusCode`, `IsFailureResponse`, `KeyNotFoundStatusCode`, `Logger`, `LoginPathPrefixes`, `LoginPermitLimit`, `LoginWindowSeconds`, `MaxAssertionLifetime`, `MaxCapturedBodyLength`, `MaxClientIdsPerIp`, `MaxIdentifiers`, `MaximumBodyBytes`, `MaxTrackedIps`, `MetadataProvider`, `Method`, `ModelBinderFactory`, `Nonce`, `NonceHeader`, `NotFoundPermitLimit`, `NotFoundRateLimitEnabled`, `NotFoundWindowSeconds`, `OAuthFailureLimit`, `OAuthPathPrefixes`, `OAuthPerIpPermitLimit`, `OAuthPermitLimit`, `OAuthWindowSeconds`, `ObjectValidator`, `PerEndpoint`, `PermissionsPolicy`, `PermitLimit`, `ProbeCiphertext`, `ProblemDetailsFactory`, `QueryString`, `QueueLimit`, `ReadBody`, `ReadHeader`, `RealIp`, `ReferrerPolicy`, `RequestsPerWindow`, `RequireBodyHash`, `ResponseHeaderName`, `ServiceProvider`, `Services`, `ShutdownToken`, `Signature`, `SignatureHeader`, `Source`, `StrictTransportSecurity`, `Success`, `TenantId`, `Timeout`, `Timestamp`, `TimestampHeader`, `TrustAnyProxy`, `TrustedNetworks`, `TrustedProxies`, `UnauthorizedAccessStatusCode`, `UnauthorizedMessage`, `ValidateAnonymousPermitLimit`, `ValidateFailureLimit`, `ValidatePathPrefixes`, `ValidatePerIpPermitLimit`, `ValidatePermitLimit`, `ValidateWindowSeconds`, `WindowSeconds`, `WindowSize`, `XContentTypeOptions`, `XFrameOptions`
 
 <!-- pubsoft:api-surface:end -->
 

@@ -47,6 +47,11 @@ public sealed class AuditLogRecord : IMultiTenant
     public string? Detail { get; set; }
     /// <summary>W3C trace id - join key into distributed tracing and CDC event streams.</summary>
     public string? TraceId { get; set; }
+    /// <summary>Captured request-body excerpt (redacted, capped) or suppression marker; null
+    /// when capture was disabled, absent, or non-textual.</summary>
+    public string? RequestBody { get; set; }
+    /// <summary>Captured response-body excerpt under the same discipline as <see cref="RequestBody"/>.</summary>
+    public string? ResponseBody { get; set; }
     /// <summary>Child entity-change rows.</summary>
     public ICollection<AuditEntityChangeRecord> EntityChanges { get; } = new List<AuditEntityChangeRecord>();
 }

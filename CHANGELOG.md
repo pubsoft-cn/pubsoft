@@ -10,6 +10,7 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ### Added
 - **Client-aware permission module discovery and registration.** Discovered modules carry `ClientCode` and are batched per exact client namespace into `PermissionModuleRegistrationContext`; a new default-implemented sink overload keeps legacy sinks binary compatible for empty-client batches while failing closed on client-scoped ones. `RequirePermission` requirement bits merge into discovered `AvailableFlags`, and `AddPubSoftPermissionDefinitionStartupCheck` validates the permission definition registry at startup instead of first use.
+- **Opt-in audit body capture, filtering, and evidence-row controls.** `AuditMiddlewareOptions` can capture redacted, length-capped textual request/response excerpts (off by default; sensitive paths store a suppression marker, sensitive JSON fields are masked, compressed or binary bodies are skipped) and can exclude infrastructure path prefixes entirely. Persistence stores the excerpts in new `text` columns; the new `AuditLogQueryFilter` object is the binary-stable query shape and adds change-kind, HTTP-method, and path-prefix filters. RPC-style endpoints declare `[AuditRowRequired]`/`RequireAuditRow()` so operations produce audit rows even when the EF tracker observed nothing.
 
 ## [0.1.0-alpha.30] — 2026-12-14
 

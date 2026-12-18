@@ -10,6 +10,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ### 新增
 - **client 感知的权限模块发现与登记。** 发现的模块携带 `ClientCode`，按精确 client 命名空间分批为 `PermissionModuleRegistrationContext`；新的默认实现 sink 重载让旧式 sink 在空 client 批次上保持二进制兼容，同时对 client 范围批次 fail-closed。`RequirePermission` 的 requirement 位会并入发现的 `AvailableFlags`；`AddPubSoftPermissionDefinitionStartupCheck` 在启动期而非首次使用时校验权限定义注册表。
+- **opt-in 审计 body 捕获、过滤与证据行控制。** `AuditMiddlewareOptions` 可捕获脱敏、限长的文本请求/响应摘录（默认关闭；敏感路径存抑制标记，敏感 JSON 字段掩码，压缩或二进制 body 跳过），并可整体排除基础设施路径前缀。持久化把摘录存入新的 `text` 列；新的 `AuditLogQueryFilter` 对象是二进制稳定的查询形状，新增 change-kind、HTTP method 与路径前缀过滤。RPC 风格端点用 `[AuditRowRequired]`/`RequireAuditRow()` 声明，即使 EF tracker 什么都没观察到也产出审计行。
 
 ## [0.1.0-alpha.30] — 2026-12-14
 
