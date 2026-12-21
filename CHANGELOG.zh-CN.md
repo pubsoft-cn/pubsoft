@@ -3,11 +3,12 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
-## [Unreleased]
+## [0.1.0-alpha.31] — 2026-12-21
 
 ### 破坏性变更
 - **权限模块 auto-registration 默认 fail-closed。** `AddPermissionModuleAutoRegistration` 现在会在未注册 `IPermissionModuleRegistrationSink` 或登记失败时终止宿主启动，并按 DI 注册顺序调用全部已注册 sink，而不再只调第一个。此前的 log-and-continue 单 sink 行为需要显式 opt-in（`PermissionModuleAutoRegistrationOptions`：`FailureMode = Warn`、`SinkResolution = First`）；`Warn` 是拓扑决策，只在请求路径 enforcement 不依赖登记面、且失败有监控与重启/重试/补偿闭环时才成立。
 - **Edge OpenAPI 默认路径带命名空间。** 文档默认迁至 `/edge/openapi.json`，Swagger UI 默认迁至 `/edge/docs`，不再占用 `/openapi.json` 与 `/docs`，从而可与 `PubSoft.AspNetCore.Docs` 及宿主自有 OpenAPI 面共存。显式配置 `Edge:OpenApi:DocumentPath`/`UiPath` 的宿主不受影响。
+- **持久化审计存储要求在本次升级部署前完成 schema 迁移。** `AuditLogRecord` 新增可空 `RequestBody`/`ResponseBody` 列，EF 无论捕获配置如何都会在每条 `INSERT` 中携带它们；未迁移的 `PubSoftAuditLogs` schema 会拒绝每一次审计写入，而业务请求照常成功。部署前请先执行宿主侧迁移——新增可空列与旧二进制向后兼容。
 
 ### 安全
 - **refresh-token 轮换不再把可重试客户端困在误报重用之后。** 服务先持久化仅存哈希的后继记录，再消费出示的 token；后继存储失败时原 token 仍可重试。已消费 token 的重放也会在任何新的后继写入前短路。剩余的有界残留与 exactly-once 崩溃边界已明确文档化。

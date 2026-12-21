@@ -31,6 +31,10 @@ jobs:
           languages: csharp
           # Manual build mode: the solution carries custom analyzer/build props that
           # autobuild cannot guess, and the exact build below is the same one CI runs.
+          # Expected warning, not a defect: the action cannot prepare an overlay-base
+          # database under manual mode and falls back to a full database — overlay
+          # incremental extraction only serves per-PR scans, and this workflow is a
+          # weekly full scan that wants the full database anyway.
           build-mode: manual
 
       - name: Build

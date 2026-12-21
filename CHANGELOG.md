@@ -3,11 +3,12 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
-## [Unreleased]
+## [0.1.0-alpha.31] — 2026-12-21
 
 ### Breaking
 - **Permission module auto-registration is fail-closed by default.** `AddPermissionModuleAutoRegistration` now aborts host startup when no `IPermissionModuleRegistrationSink` is registered or registration fails, and invokes every registered sink in dependency-injection order rather than only the first. The previous log-and-continue single-sink behavior requires an explicit opt-in through `PermissionModuleAutoRegistrationOptions` (`FailureMode = Warn`, `SinkResolution = First`); `Warn` is a topology decision, valid only when request-path enforcement does not depend on the registration surface and failures are monitored with a restart/retry/reconciliation path.
 - **Edge OpenAPI default paths are namespaced.** The document now defaults to `/edge/openapi.json` and Swagger UI to `/edge/docs` rather than `/openapi.json` and `/docs`, so Edge documentation can coexist with `PubSoft.AspNetCore.Docs` and host-owned OpenAPI surfaces. Explicit `Edge:OpenApi:DocumentPath`/`UiPath` configuration is unaffected.
+- **Persisted audit storage requires a schema migration ahead of this upgrade.** `AuditLogRecord` gains nullable `RequestBody`/`ResponseBody` columns that EF includes in every `INSERT` regardless of capture configuration, so an unmigrated `PubSoftAuditLogs` schema rejects every audit write while business requests continue normally. Apply the host-owned migration before deploying — adding nullable columns is backward compatible with the previous binary.
 
 ### Security
 - **Refresh-token rotation no longer strands retriable clients behind a false reuse detection.** The successor's hash-only record is persisted before the presented token is consumed, so a successor-store failure leaves the original token retryable; consumed-token replay is also short-circuited before another successor write. The remaining bounded residue and exactly-once crash boundary are documented explicitly.

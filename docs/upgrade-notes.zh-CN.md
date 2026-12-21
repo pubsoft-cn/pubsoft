@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-12-18
+last-reviewed: 2026-12-21
 ---
 
 # 升级说明
@@ -18,23 +18,23 @@ last-reviewed: 2026-12-18
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
 
-## 未发布权限登记波次
+## 0.1.0-alpha.31
 
 - **破坏性行为：权限模块 auto-registration 现在 fail-closed。** 调用 `AddPermissionModuleAutoRegistration()` 的宿主此前得到的是针对第一个已注册 sink 的 log-and-continue 登记。现在未注册 sink 或登记失败会终止启动，且按 DI 注册顺序调用全部已注册 sink。嵌入 identity 拓扑中，client 建档 hosted service 必须先于 auto-registration 注册（hosted service 按 DI 注册顺序启动，`HostOptions.ServicesStartConcurrently` 会消除该保证），或让 sink 在 `RegisterAsync` 内部自行确保 client 行。请求路径 enforcement 不读登记面的独立宿主（claims-carried token）可以显式 opt-in `FailureMode = Warn`——但必须配套监控与重启/重试/补偿闭环，因为 registrar 只在启动时运行一次。
 - **sink 实现方：client 范围批次在实现 context 重载前 fail-closed。** 旧式模块列表重载会经默认适配器继续收到空 client 批次，既有 sink 保持二进制兼容。启用 client 范围发现前必须重写 `RegisterAsync(PermissionModuleRegistrationContext, …)`；否则 client 范围批次会抛异常，而不是被持久化进错误的命名空间。
 - **行为变化：发现的 `AvailableFlags` 现在包含 requirement 位。** 仅经 `RequirePermission` 使用引用的 flag 会并入发现的模块键空间，不再从管理面上缺席。
 
-## 未发布审计波次
-
-- **持久化审计 body 需要 schema 迁移。** `AuditLogRecord` 新增 `RequestBody`/`ResponseBody` `text` 列；经 `PubSoft.EntityFrameworkCore` 持久化审计行的宿主在启用捕获前需要 EF migration。捕获本身是 opt-in（`CaptureRequestBody`/`CaptureResponseBody` 默认关闭），仅升级包不会向审计库写入任何新数据。
+- **schema 迁移对每个既有审计持久化消费方都是强制动作——与是否启用捕获无关。** `AuditLogRecord` 新增可空 `RequestBody`/`ResponseBody` `text` 列，而 EF 的 `INSERT` 语句无论捕获是否启用都会携带全部已映射列。对未迁移的 schema 部署升级不会破坏业务请求，但每条审计 INSERT 都会失败、审计行停止累积——唯一信号是每次请求一条 `Audit finalization failed` 警告。新增可空列与旧二进制向后兼容，安全顺序是：先执行宿主侧迁移，再部署升级包。捕获本身仍是 opt-in（`CaptureRequestBody`/`CaptureResponseBody` 默认关闭）：迁移只是加列，不会写入任何新数据。
 - **行为变化：无证据成功请求保持抑制，除非端点显式 opt-in。** 新的 `[AuditRowRequired]`/`RequireAuditRow()` 元数据面向证据不在 EF tracker 中的 RPC 风格操作；未声明的端点行为不变。
-
-## 未发布 API 文档波次
 
 - **行为变化：docs catalog 默认嵌入有界 CLR 类型 schema。** `schema`/`responseSchema` 载荷暴露 CLR 类型/属性/枚举名并带显式截断标记。非 Development 暴露应按此敏感度评审，或设 `IncludeTypeSchemas = false`；宿主自定义过滤器的 auth 标签诚实保持 `unknown`，除非经 `ApiDocsOptions.AuthDetector` 映射。
 - **破坏性行为：Edge OpenAPI 默认路径带命名空间。** 新宿主默认在 `/edge/openapi.json` 暴露文档、在 `/edge/docs` 暴露 Swagger UI，不再是 `/openapi.json` 与 `/docs`，以避免与 `PubSoft.AspNetCore.Docs` 及宿主自有 OpenAPI 面冲突。显式配置 `Edge:OpenApi:DocumentPath`/`UiPath` 的宿主不受影响；依赖旧默认值的反代规则与客户端文档书签需要更新。
 - **行为变化：Edge OpenAPI schema 改为诚实契约而非兼容猜测。** body 内凭证通过 `x-edge-auth` 描述，不再伪装成非法的 `apiKey in: body` security scheme；params `required` 现在只表示 serializer 层面的 wire 必现；输出 nullable 元数据；schema id 抗冲突；example 确定性化。抓取该文档的消费方应迁移到 `x-edge-methods`/`x-edge-auth`，不要依赖标准 security-scheme 推断。
 - **行为变化：`apigen.mjs` 严格限定 wire 参数。** 框架注入的 `Special`/`Services` 参数不再作为生成 client 的 query 输入出现。生成器只支持 `Query`/`Body`/`Path`；catalog 携带 `Header`、`Form`、`FormFile`、`Custom` 或语义含混的 `ModelBinding` 参数时会点名端点并失败，不再输出 wire 形状错误的 client。`{id:long}` 这类 ASP.NET route constraint 会从生成 client 的 wire path 中规范化移除；path 参数按 catalog 元数据推断类型并做 URL 编码。TypeScript 对象型 query 输入会递归序列化为 ASP.NET model-binding 键，而不是单个标量对象值。真实契约确为 query/body/path 的参数应显式标注；确需其他 binding 机制的端点仍需手写或扩展 client。`apihandoff.mjs` 同样从传输事实中省略非 wire 参数，同时保留真实 binding-source 标签。
+
+- **行为收紧：直接传入的 RSA bearer key 必须能导出有效公钥半部。** 此前直接传给 bearer 校验的 `RsaSecurityKey` 候选只要私钥导出抛异常即被接纳——视为纯公钥材料的证明。现在必须显式导出有效公钥半部；两半都不可导出的 provider key 会被拒绝，不再凭歧义证据放行。标准 JWKS/证书链校验不受影响；若你直接传 provider key，升级前先确认其公钥半部可导出。
+- **行为变化：结构化日志 context 中凭据形态 key 的值在所有 sink 渲染为 `***`。** 脱敏按规范化 key 生效（`password`、`secret`、`token`、API/sign/session key、`authorization`/`cookie`、验证码、ticket 及相关后缀）。读取这些 context 值的 dashboard、告警或 dev 工具不再取到原值；自由文本 message 不受影响。
+- **建议采纳：固定窗口 Edge 会话与新增安全指标。** session 生命周期必须受固定后端 token 生命周期约束的宿主，现在可以用一等公民注册（`AddEdgeInMemoryFixedWindowSession`/`AddEdgeFixedWindowSession<TStore>` 或 `SlidingRenewalEnabled = false`）替代私有 store 改造——滑动续期仍是默认，仅升级不改变任何行为。三个新指标值得接入告警：`pubsoft.security.redis.refresh_token.save_retry_exhausted`、`pubsoft.security.redis.refresh_token.subject_index_recovered_families` 与 `pubsoft.authentication.jwt.jwks.fetch_failures`。
 
 ## 0.1.0-alpha.30
 

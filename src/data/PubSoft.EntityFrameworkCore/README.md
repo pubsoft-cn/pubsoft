@@ -59,6 +59,8 @@ For durable EF storage, expose `DbSet<AuditLogRecord>` and `DbSet<AuditEntityCha
 
 `AuditLogRecord.TraceId` (`varchar(64)`, standalone index) stores the W3C trace id so audit rows join directly with distributed traces and CDC event streams by `trace_id`. Existing `PubSoftAuditLogs` deployments need one host-owned migration adding the column and its index.
 
+`AuditLogRecord.RequestBody`/`ResponseBody` (nullable `text`) store the opt-in body-capture excerpts. Because EF `INSERT` statements carry every mapped column whether or not capture is enabled, existing `PubSoftAuditLogs` deployments must apply one host-owned migration adding both columns before deploying the upgraded package — independent of capture intent. Against an unmigrated schema every audit insert fails while business requests continue; the only signal is the per-request `Audit finalization failed` warning. Adding nullable columns is backward compatible with the old binary, so migrate first, then deploy.
+
 Authenticated actor attribution is opt-in through `AuditMiddlewareOptions.CaptureActor` and a host-implemented `IAuditActorAccessor`; PubSoft does not infer claim names or administrator roles. Review that mapping and the identity retention policy per host. Do not place identity or administrator data in `Detail` as a workaround.
 
 The SQLite relational tests exercise context changes against one cached EF model, automatic tenant assignment, selective scope bypass, scope-safe repository lookup/write behavior, scoped registrations, unit-of-work saving, and soft-delete interception. This package does not provide a distributed tenant/member context, database provider, or cross-tenant authorization policy.

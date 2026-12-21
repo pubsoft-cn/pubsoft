@@ -2,7 +2,7 @@
 purpose: Per-version upgrade friction notes for downstream consumers.
 audience: PubSoft consumers upgrading between versions.
 owner: PubSoft maintainers
-last-reviewed: 2026-12-18
+last-reviewed: 2026-12-21
 ---
 
 # Upgrade Notes
@@ -18,23 +18,23 @@ Consumers on `dev.*` need the internal feed in `packageSources` **and** a `packa
 
 Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet restore --no-cache` before debugging anything else.
 
-## unreleased permission registration wave
+## 0.1.0-alpha.31
 
 - **Breaking behavioral: permission module auto-registration fails closed.** Hosts calling `AddPermissionModuleAutoRegistration()` previously got log-and-continue registration against the first registered sink. Startup now aborts when no sink is registered or registration fails, and every registered sink is invoked in dependency-injection order. In an embedded identity topology, register the client-provisioning hosted service before the auto-registration service (hosted services start in DI registration order, and `HostOptions.ServicesStartConcurrently` removes that guarantee), or make the sink ensure the client row inside `RegisterAsync`. Standalone hosts whose request-path enforcement does not read the registration surface (claims-carried tokens) may opt into `FailureMode = Warn` deliberately — with monitoring plus a restart/retry/reconciliation path, because the registrar runs once at startup.
 - **Sink implementers: client-scoped batches fail closed until the context overload is implemented.** The legacy module-list overload keeps receiving empty-client batches through the default adapter, so existing sinks remain binary compatible. Override `RegisterAsync(PermissionModuleRegistrationContext, …)` before enabling client-scoped discovery; otherwise client-scoped batches throw rather than being persisted into the wrong namespace.
 - **Behavioral: discovered `AvailableFlags` now include requirement bits.** Flags referenced only through `RequirePermission` usage merge into the discovered module keyspace instead of being absent from administration surfaces.
 
-## unreleased audit wave
-
-- **Schema migration required for persisted audit bodies.** `AuditLogRecord` gains `RequestBody`/`ResponseBody` `text` columns; hosts persisting audit rows through `PubSoft.EntityFrameworkCore` need an EF migration before enabling capture. Capture itself is opt-in (`CaptureRequestBody`/`CaptureResponseBody` default off), so upgrading alone never adds new data to the audit store.
+- **Schema migration is mandatory for every existing audit persistence consumer — independent of capture intent.** `AuditLogRecord` gains nullable `RequestBody`/`ResponseBody` `text` columns, and EF `INSERT` statements carry every mapped column whether or not capture is enabled. Deploying against an unmigrated schema does not break business requests, but every audit insert fails and rows stop accumulating — the only signal is one `Audit finalization failed` warning per request. Adding nullable columns is backward compatible with the old binary, so the safe order is: apply the host-owned migration first, then deploy the upgrade. Capture itself remains opt-in (`CaptureRequestBody`/`CaptureResponseBody` default off): migration adds the columns, never new data.
 - **Behavioral: evidence-free successful requests stay suppressed unless the endpoint opts in.** The new `[AuditRowRequired]`/`RequireAuditRow()` metadata exists for RPC-style operations whose evidence does not live in the EF tracker; nothing changes for endpoints that do not declare it.
-
-## unreleased API documentation wave
 
 - **Behavioral: the docs catalog embeds bounded CLR type schemas by default.** `schema`/`responseSchema` payloads expose CLR type/property/enum names with explicit truncation markers. Review non-development exposure with that sensitivity in mind, or set `IncludeTypeSchemas = false`; auth labels for host custom filters honestly remain `unknown` unless mapped through `ApiDocsOptions.AuthDetector`.
 - **Breaking behavioral: Edge OpenAPI paths are namespaced by default.** New hosts now expose the document at `/edge/openapi.json` and Swagger UI at `/edge/docs` instead of `/openapi.json` and `/docs`, avoiding collisions with `PubSoft.AspNetCore.Docs` and host-owned OpenAPI surfaces. Explicit `Edge:OpenApi:DocumentPath`/`UiPath` configuration is unaffected; update reverse-proxy rules and client documentation bookmarks that relied on the old defaults.
 - **Behavioral: Edge OpenAPI schemas are corrected rather than renderer-compatible guesses.** Credential-in-body is described through `x-edge-auth` instead of invalid `apiKey in: body` security schemes, params `required` now means serializer-required wire presence, nullable metadata is emitted, schema ids are collision-safe, and examples are deterministic. Consumers scraping the document should migrate to `x-edge-methods`/`x-edge-auth` rather than relying on standard security-scheme inference.
 - **Behavioral: `apigen.mjs` is strict about wire parameters.** Framework-injected `Special`/`Services` parameters no longer appear as generated query inputs. Generation supports only `Query`/`Body`/`Path`; catalogs carrying `Header`, `Form`, `FormFile`, `Custom`, or ambiguous `ModelBinding` parameters now fail with the offending endpoint instead of emitting a client with the wrong wire shape. ASP.NET route constraints such as `{id:long}` are normalized out of generated wire paths, with path arguments typed from catalog metadata and URL-encoded. TypeScript object-valued query inputs are recursively serialized into ASP.NET model-binding keys rather than one scalar object value. Mark query/body/path parameters explicitly where that is their real contract; endpoints needing other binding mechanisms still require a hand-written or extended client. `apihandoff.mjs` likewise omits non-wire parameters from transport facts while preserving genuine binding-source labels.
+
+- **Behavioral tightening: direct RSA bearer keys must export a valid public half.** `RsaSecurityKey` candidates passed directly to bearer validation were previously accepted whenever private-key export threw — treated as proof of public-only material. Screening now requires an explicit valid public-half export, so keys from providers that can export neither half are rejected instead of admitted on ambiguous evidence. Standard JWKS/certificate-chain validation is unaffected; if you pass provider keys directly, verify the public half exports before upgrading.
+- **Behavioral: structured log context values under credential-shaped keys now render as `***` in every sink.** The redaction applies to normalized keys (`password`, `secret`, `token`, API/sign/session keys, `authorization`/`cookie`, verification codes, tickets, and related suffixes). Dashboards, alerts, or dev tooling reading those context values no longer resolve them; free-form message text is unchanged.
+- **Adoption recommended: fixed-window Edge sessions and new security metrics.** Hosts whose backend token lifetime must bound session lifetime can now register fixed-window sessions first-class (`AddEdgeInMemoryFixedWindowSession`/`AddEdgeFixedWindowSession<TStore>` or `SlidingRenewalEnabled = false`) instead of private store surgery — sliding renewal remains the default, so upgrading alone changes nothing. Three new metrics are worth wiring into alerting: `pubsoft.security.redis.refresh_token.save_retry_exhausted`, `pubsoft.security.redis.refresh_token.subject_index_recovered_families`, and `pubsoft.authentication.jwt.jwks.fetch_failures`.
 
 ## 0.1.0-alpha.30
 
