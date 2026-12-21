@@ -2,7 +2,7 @@
 purpose: PubSoft.Edge 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-11
+last-reviewed: 2026-12-18
 ---
 
 # PubSoft.Edge
@@ -111,11 +111,14 @@ builder.Services.AddEdgeOpenApi(builder.Configuration); // Edge:OpenApi
 app.MapEdgeOpenApi("/rpc");
 ```
 
-- `GET /openapi.json`——OpenAPI 3.0.3：真实 envelope 端点 + 每方法一条伪路径 + `x-edge-methods` 目录
-- `GET /docs`——Swagger UI（CDN 资源，可用 `Edge:OpenApi:UiEnabled=false` 关闭）
+- `GET /edge/openapi.json`——OpenAPI 3.0.3：真实 envelope 端点 + 每方法一条伪路径 + `x-edge-methods` 目录
+- `GET /edge/docs`——Swagger UI（CDN 资源，可用 `Edge:OpenApi:UiEnabled=false` 关闭）
 - `EnablePseudoPaths`（默认关）——接受 `POST /rpc/{method}`，路径尾段覆盖 `envelope.method`；限流同样覆盖伪路径，文档只在开启时列出伪路径。`hmac`/`md5` 请求的签名串必须按**路径中的 method** 计算（网关在验签前覆盖 `envelope.method`）
 - 文档暴露完整方法目录——**默认仅 Development 环境映射**（`DevelopmentOnly`）；非 dev 需显式置 false 并自行按网络/鉴权管控
-- `/docs` 从 CDN 加载 Swagger UI（`SwaggerUiCssUrl`/`SwaggerUiBundleUrl`）——离线或高加固部署请自托管资源或 `UiEnabled=false`
+- Edge 凭证位于 JSON envelope body 内，标准 OpenAPI `securitySchemes` 无法诚实表达（apiKey 位置只允许 query/header/cookie）。文档因此使用 `x-edge-auth` 扩展与 `x-edge-methods` 里的逐方法 `schemes`，不伪装成标准 apiKey 位置。
+- params 的 `required` 表示 wire 上必须出现该 key。普通非空 CLR 属性不会自动 required，因为 `System.Text.Json` 接受其缺失并使用构造/默认值；只有显式 serializer-required 元数据才算。可空值类型/引用标注会输出为 OpenAPI `nullable` 元数据。
+- `/edge/docs` 从 CDN 加载 Swagger UI（`SwaggerUiCssUrl`/`SwaggerUiBundleUrl`）——离线或高加固部署请自托管资源或 `UiEnabled=false`
+- `/edge/*` 默认值有意带命名空间，可与 `PubSoft.AspNetCore.Docs`（`/docs` + `/docs/catalog`）以及宿主自身 OpenAPI 面共存。
 - `subMessage` 携带原始上游/传输层细节（如 `HttpRequestException.Message`，可能包含内部主机名）——定位为集成方诊断字段，不是 C 端文案；响应直达终端用户时请在 handler/宿主层抑制
 
 ## 配置
@@ -124,4 +127,4 @@ app.MapEdgeOpenApi("/rpc");
 - `Edge:Gateway:EnablePseudoPaths`——接受 `POST /rpc/{method}` 伪路径（默认 false）
 - `Edge:Gateway:MaxEnvelopeBytes`——请求 envelope 大小上限（默认 1 MiB），超限在解析前以 10413 拒绝，约束认证前 JSON 解析的内存/CPU；按最大合法 params 载荷调整
 - `Edge:RateLimit:*`——按 clientId/方案/IP 的限流 + 失败限流；`QueueLimit` 让有限数量的超额请求按 FIFO 顺序等待后续窗口，而不是立即拒绝。envelope 的 clientId/method 是**未认证输入**：`PerIpPermitLimit`/`PerIpFailurePermitLimit`（默认 2000/100）是无条件按 IP 聚合上限，约束任意 clientId/method 轮换的总量；`MaxClientIdsPerIp`（默认 32）限制单 IP 可声明的 clientId 基数，超额退化到共享 IP+scheme 桶；`MaxPartitions`（默认 50000）为计数器字典容量上限，容量耗尽时新分区共享单个 overflow 桶——内存在分布式轮换攻击下仍有界。按 IP 统计依赖可信代理由 `UseForwardedHeaders` 还原真实客户端 IP（置于限流之前），共享出口/NAT 场景需按部署调上限
-- `Edge:OpenApi:*`——文档/UI 路径、标题、clientId 示例
+- `Edge:OpenApi:*`——文档/UI 路径（默认 `/edge/openapi.json` + `/edge/docs`）、标题、clientId 示例

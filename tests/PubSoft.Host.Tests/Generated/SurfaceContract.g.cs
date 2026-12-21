@@ -509,6 +509,11 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_AspNetCore_Docs_RequireAuthorization() => Assert.Equal("RequireAuthorization", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.RequireAuthorization));
     [Fact] public void PubSoft_AspNetCore_Docs_DevelopmentOnly() => Assert.Equal("DevelopmentOnly", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.DevelopmentOnly));
     [Fact] public void PubSoft_AspNetCore_Docs_DetectAuthMetadata() => Assert.Equal("DetectAuthMetadata", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.DetectAuthMetadata));
+    [Fact] public void PubSoft_AspNetCore_Docs_AuthDetector() => Assert.Equal("AuthDetector", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.AuthDetector));
+    [Fact] public void PubSoft_AspNetCore_Docs_IncludeTypeSchemas() => Assert.Equal("IncludeTypeSchemas", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeTypeSchemas));
+    [Fact] public void PubSoft_AspNetCore_Docs_MaxSchemaDepth() => Assert.Equal("MaxSchemaDepth", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaDepth));
+    [Fact] public void PubSoft_AspNetCore_Docs_MaxSchemaProperties() => Assert.Equal("MaxSchemaProperties", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaProperties));
+    [Fact] public void PubSoft_AspNetCore_Docs_MaxSchemaNodes() => Assert.Equal("MaxSchemaNodes", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaNodes));
     [Fact] public void PubSoft_AspNetCore_Docs_IncludeNonActionEndpoints() => Assert.Equal("IncludeNonActionEndpoints", nameof(PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeNonActionEndpoints));
     [Fact] public void PubSoft_AspNetCore_Docs_ApiDocExtraEndpoint() => Assert.Equal("ApiDocExtraEndpoint", nameof(PubSoft.AspNetCore.Docs.ApiDocExtraEndpoint));
     [Fact] public void PubSoft_AspNetCore_Docs_Method() => Assert.Equal("Method", nameof(PubSoft.AspNetCore.Docs.ApiDocExtraEndpoint.Method));

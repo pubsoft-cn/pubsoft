@@ -6,8 +6,8 @@
  *   node apigen.mjs <catalog-url|catalog.json> [-o out] [--lang ts|cs] [--name Acme]
  *
  *   --lang ts (default) → TypeScript fetch client (default api-client.ts)
- *   --lang cs           → C# HttpClient class + source-gen JsonSerializerContext
- *                         (default ApiClient.cs, AOT-clean)
+ *   --lang cs           → C# HttpClient class (default ApiClient.cs); example-inferred
+ *                         response types use a source-gen JsonSerializerContext
  *
  * Type inference is example-driven: overlay `example` payloads define response types
  * precisely (far cleaner than OpenAPI schema guessing). Endpoints without an example
@@ -72,9 +72,15 @@ if (!catalog || !Array.isArray(catalog.groups)) {
 }
 
 // ---- naming ------------------------------------------------------------------
+function routeParameterName(token) {
+    return String(token).split(':')[0].replace(/^\*/, '').replace(/\?$/, '');
+}
+function wirePath(path) {
+    return String(path).replace(/\{([^}]+)\}/g, (_, token) => `{${routeParameterName(token)}}`);
+}
 const seen = new Map();
 function fnName(method, path) {
-    const segs = path.split('/').filter(s => s && s !== 'api' && !/^v\d+$/.test(s));
+    const segs = wirePath(path).split('/').filter(s => s && s !== 'api' && !/^v\d+$/.test(s));
     const parts = segs.map(s => s.replace(/[{}]/g, '').replace(/[^a-zA-Z0-9]+(.)/g, (_, c) => c.toUpperCase()));
     let name = method.toLowerCase() + parts.map(p => p[0]?.toUpperCase() + p.slice(1)).join('');
     name = name.replace(/[^a-zA-Z0-9]/g, '');
@@ -83,7 +89,7 @@ function fnName(method, path) {
 }
 // method prefix included — same path on different verbs must not collide on one type
 function ifaceName(method, path) {
-    const segs = path.split('/').filter(s => s && s !== 'api' && !/^v\d+$/.test(s));
+    const segs = wirePath(path).split('/').filter(s => s && s !== 'api' && !/^v\d+$/.test(s));
     return method[0].toUpperCase() + method.slice(1).toLowerCase()
         + segs.map(s => s.replace(/[{}]/g, '')).map(p => p[0]?.toUpperCase() + p.slice(1)).join('')
         + 'Response';
@@ -151,15 +157,33 @@ const retClr = t => t && !/^(IActionResult|ActionResult|IResult|ObjectResult|IAs
 
 // ---- endpoint iteration ---------------------------------------------------------
 const eps = [];
+const unsupportedWireParameters = [];
+const bindingSource = p => String(p.at || 'query').toLowerCase();
+const nonWireSources = new Set(['special', 'services']);
+const supportedWireSources = new Set(['query', 'body', 'path']);
 for (const g of catalog.groups) {
     for (const e of g.endpoints) {
         if (e.method === 'WS' || e.method === 'CONNECT') continue;
-        const pathParams = (e.path.match(/\{(\w+)\}/g) || []).map(s => s.slice(1, -1));
-        const queryParams = (e.parameters || []).filter(p =>
-            p.at && !/^(path|body)$/i.test(p.at) && p.name && !pathParams.includes(p.name));
-        const bodyParam = (e.parameters || []).find(p => p.at && /^body$/i.test(p.at));
-        eps.push({ e, name: fnName(e.method, e.path), retName: ifaceName(e.method, e.path), pathParams, queryParams, bodyParam });
+        const path = wirePath(e.path);
+        const pathParams = (path.match(/\{(\w+)\}/g) || []).map(s => s.slice(1, -1));
+        const parameters = e.parameters || [];
+        for (const p of parameters) {
+            const source = bindingSource(p);
+            if (!nonWireSources.has(source) && !supportedWireSources.has(source))
+                unsupportedWireParameters.push({ method: e.method, path: e.path, name: p.name, at: p.at });
+        }
+        const queryParams = parameters.filter(p =>
+            bindingSource(p) === 'query' && p.name && !pathParams.includes(p.name));
+        const bodyParam = parameters.find(p => bindingSource(p) === 'body');
+        eps.push({ e, path, name: fnName(e.method, e.path), retName: ifaceName(e.method, e.path), pathParams, queryParams, bodyParam });
     }
+}
+if (unsupportedWireParameters.length) {
+    console.error('apigen cannot generate a client for unsupported parameter binding sources:');
+    for (const p of unsupportedWireParameters)
+        console.error(`  ${p.method} ${p.path}: ${p.name} (at=${p.at})`);
+    console.error('Only Query, Body, and Path inputs are supported; Special/Services parameters are omitted as non-wire.');
+    process.exit(1);
 }
 const doc = e => [e.summary, e.note].filter(Boolean).join(' — ');
 
@@ -173,9 +197,20 @@ function emitTs() {
         `let token = '';`,
         `export const setToken = (t: string) => { token = t; };`,
         ``,
+        `function appendQuery(u: URL, key: string, value: any) {`,
+        `  if (value === undefined || value === null) return;`,
+        `  if (Array.isArray(value)) { value.forEach((item, index) => appendQuery(u, \`\${key}[\${index}]\`, item)); return; }`,
+        `  if (value instanceof Date) { u.searchParams.append(key, value.toISOString()); return; }`,
+        `  if (typeof value === 'object') {`,
+        `    for (const [childKey, childValue] of Object.entries(value)) appendQuery(u, \`\${key}.\${childKey}\`, childValue);`,
+        `    return;`,
+        `  }`,
+        `  u.searchParams.append(key, String(value));`,
+        `}`,
+        ``,
         `async function req<T>(method: string, path: string, query?: Record<string, any>, body?: any): Promise<T> {`,
         `  const u = new URL(BASE + path, location.origin);`,
-        `  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null) u.searchParams.set(k, String(v));`,
+        `  for (const [k, v] of Object.entries(query ?? {})) appendQuery(u, k, v);`,
         `  const res = await fetch(u.toString(), {`,
         `    method,`,
         `    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },`,
@@ -188,14 +223,17 @@ function emitTs() {
         ``,
         `export const api = {`
     ];
-    for (const { e, name, retName, pathParams, queryParams, bodyParam } of eps) {
+    for (const { e, path, name, retName, pathParams, queryParams, bodyParam } of eps) {
         const ret = e.example ? tsType(e.example, retName) : (retClr(e.returns) ? clr2ts(e.returns) : 'unknown');
-        const args = pathParams.map(p => `${p}: string`);
+        const args = pathParams.map(p => {
+            const meta = (e.parameters || []).find(param => param.name === p);
+            return `${p}: ${clr2ts(meta?.type ?? 'String')}`;
+        });
         if (queryParams.length)
             args.push(`query?: { ${queryParams.map(p => `${p.name}${p.required ? '' : '?'}: ${clr2ts(p.type)}`).join('; ')} }`);
         if (bodyParam) args.push(`body: unknown /* ${bodyParam.type} */`);
-        const safePath = String(e.path).replace(/[`$]/g, c => '\\' + c);
-        const pathExpr = '`' + safePath.replace(/\{(\w+)\}/g, (_, k) => `\${${k}}`) + '`';
+        const safePath = String(path).replace(/[`$]/g, c => '\\' + c);
+        const pathExpr = '`' + safePath.replace(/\{(\w+)\}/g, (_, k) => `\${encodeURIComponent(String(${k}))}`) + '`';
         lines.push(
             `${doc(e) ? `  /** ${doc(e).replace(/\*\//g, '* /')} */\n` : ''}` +
             `  ${name}: (${args.join(', ')}) => req<${ret}>('${e.method}', ${pathExpr}, ${queryParams.length ? 'query' : 'undefined'}, ${bodyParam ? 'body' : 'undefined'}),`
@@ -210,7 +248,7 @@ function emitCs() {
     const client = sdkName + 'Client', ctx = sdkName + 'JsonContext';
     const methods = [];
     for (const ep of eps) {
-        const { e, name, retName, pathParams, queryParams, bodyParam } = ep;
+        const { e, path, name, retName, pathParams, queryParams, bodyParam } = ep;
         let ret;
         if (e.example) { csType(e.example, retName); ret = retName; }
         else { const clr = retClr(e.returns); ret = clr && clr2cs(clr) !== 'object?' ? clr2cs(clr) : 'JsonElement?'; }
@@ -224,7 +262,7 @@ function emitCs() {
         if (bodyParam) args.push('object? body = null');
 
         // {param} → escaped interpolation
-        const pathExpr = '$"' + String(e.path).replace(/"/g, '\\"')
+        const pathExpr = '$"' + String(path).replace(/"/g, '\\"')
             .replace(/\{(\w+)\}/g, (_, k) => `{Uri.EscapeDataString(Convert.ToString(${k}, System.Globalization.CultureInfo.InvariantCulture)!)}`) + '"';
         const urlExpr = queryParams.length ? `${pathExpr} + Q(query)` : pathExpr;
 
@@ -245,6 +283,9 @@ function emitCs() {
         );
     }
     const ctxTypes = [...csTypes.keys()];
+    const serializerContext = ctxTypes.length
+        ? `${ctxTypes.map(t => `[JsonSerializable(typeof(${t}))]`).join('\n')}\npublic sealed partial class ${ctx} : JsonSerializerContext { }`
+        : '';
     return `// generated by pubsoft apigen from ${src} — do not edit
 // catalog: ${catalog.title || ''} @ ${catalog.generatedAt}
 #nullable enable
@@ -275,8 +316,7 @@ public sealed class ${client}
 ${methods.join('\n\n')}
 }
 
-${ctxTypes.map(t => `[JsonSerializable(typeof(${t}))]`).join('\n')}
-public sealed partial class ${ctx} : JsonSerializerContext { }
+${serializerContext}
 
 ${[...csTypes.values()].join('\n\n')}
 `;

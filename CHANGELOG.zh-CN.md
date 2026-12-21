@@ -7,10 +7,17 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ### 破坏性变更
 - **权限模块 auto-registration 默认 fail-closed。** `AddPermissionModuleAutoRegistration` 现在会在未注册 `IPermissionModuleRegistrationSink` 或登记失败时终止宿主启动，并按 DI 注册顺序调用全部已注册 sink，而不再只调第一个。此前的 log-and-continue 单 sink 行为需要显式 opt-in（`PermissionModuleAutoRegistrationOptions`：`FailureMode = Warn`、`SinkResolution = First`）；`Warn` 是拓扑决策，只在请求路径 enforcement 不依赖登记面、且失败有监控与重启/重试/补偿闭环时才成立。
+- **Edge OpenAPI 默认路径带命名空间。** 文档默认迁至 `/edge/openapi.json`，Swagger UI 默认迁至 `/edge/docs`，不再占用 `/openapi.json` 与 `/docs`，从而可与 `PubSoft.AspNetCore.Docs` 及宿主自有 OpenAPI 面共存。显式配置 `Edge:OpenApi:DocumentPath`/`UiPath` 的宿主不受影响。
 
 ### 新增
 - **client 感知的权限模块发现与登记。** 发现的模块携带 `ClientCode`，按精确 client 命名空间分批为 `PermissionModuleRegistrationContext`；新的默认实现 sink 重载让旧式 sink 在空 client 批次上保持二进制兼容，同时对 client 范围批次 fail-closed。`RequirePermission` 的 requirement 位会并入发现的 `AvailableFlags`；`AddPubSoftPermissionDefinitionStartupCheck` 在启动期而非首次使用时校验权限定义注册表。
 - **opt-in 审计 body 捕获、过滤与证据行控制。** `AuditMiddlewareOptions` 可捕获脱敏、限长的文本请求/响应摘录（默认关闭；敏感路径存抑制标记，敏感 JSON 字段掩码，压缩或二进制 body 跳过），并可整体排除基础设施路径前缀。持久化把摘录存入新的 `text` 列；新的 `AuditLogQueryFilter` 对象是二进制稳定的查询形状，新增 change-kind、HTTP method 与路径前缀过滤。RPC 风格端点用 `[AuditRowRequired]`/`RequireAuditRow()` 声明，即使 EF tracker 什么都没观察到也产出审计行。
+- **API docs catalog 的有界 CLR 类型 schema 与诚实 auth 标签。** 复杂参数与声明的响应类型携带预算化反射 schema（`schema`/`responseSchema` 含 kind、字段、枚举值、XML doc 与显式截断标记），嵌入页直接渲染；宿主经 `ApiDocsOptions.AuthDetector` 把自定义权限过滤器映射为诚实 auth 标签——unknown 保持 unknown，不做猜测。
+- **确定性多源 agent handoff 生成。** `apihandoff.mjs` 随 `PubSoft.AspNetCore.Docs` 分发到 `tools/apihandoff.mjs` 并暴露为 `$(PubSoftApiHandoffPath)`，可把 HTTP docs catalog 加可选 Edge OpenAPI 投影为 `api-facts.json`、`ui-handoff.json` 与可直接进 prompt 的 `api-handoff.md`。传输类型保持区分（`http` vs `edgeRpc`），结构类型去重，推断携带 confidence/evidence，unknown 保持显式而不让模型补造。
+
+### 变更
+- **Edge OpenAPI 现在描述真实契约。** body 内凭证使用 `x-edge-auth` 扩展，不再伪装成非法的 `apiKey in: body` security scheme；`required` 表示 serializer 层面的 wire 必现；输出 nullable 元数据；schema component id 在跨程序集同名冲突下保持唯一且符合 OpenAPI 组件键约束；生成的 example 确定性化。
+- **API client/handoff 生成识别 binding source。** `apigen.mjs` 不再把框架注入的 `Special`/`Services` 参数（如 `CancellationToken` 或方法注入服务）输出成 query 输入；仅支持 `Query`/`Body`/`Path` binding source，遇到其他来源会 fail-closed，而不是静默产出误导性 client。`{id:long}` 这类 ASP.NET route constraint 会从生成 client 的 wire path 中规范化移除；path 参数按 catalog 元数据推断类型并做 URL 编码。TypeScript 对象型 query 输入会递归序列化为 ASP.NET model-binding 键，而不是单个标量对象值。`apihandoff.mjs` 在 HTTP 传输事实中省略这些非 wire 参数，同时保留真实 binding-source 标签。
 
 ## [0.1.0-alpha.30] — 2026-12-14
 

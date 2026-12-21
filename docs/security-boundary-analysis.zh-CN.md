@@ -2,7 +2,7 @@
 purpose: 安全与信任边界分析——库强制 vs 宿主责任
 audience: 集成宿主、审计、评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-11
+last-reviewed: 2026-12-18
 ---
 
 # PubSoft 安全与信任边界分析
@@ -71,7 +71,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | `PubSoft.Security`：`HmacSignatureValidator`、`INonceStore`、`MemoryNonceStore`、`RateLimiter`；ASP.NET Core `HmacValidationOptions` | 签名输入含 method、path、query 与可选 body digest；豁免路径前缀与最大 body 可配。body 哈希默认开启（`RequireBodyHash`，默认 1 MiB，硬上限 16 MiB）。内存 nonce 存储默认上限十万条且进程内有效。 | 收窄旁路前缀、按请求语义要求 body digest、限制请求体、保护 secret 解析，并在多副本间使用原子共享 nonce 存储。确保每个入签字段与代理规范化及客户端 canonicalization 一致。 |
 | `PubSoft.Scheduling.Http`：`HttpExecutorOptions`、`HttpExecutorConfig`、`TokenRef` | 私网阻断默认开启；宿主 allowlist 默认空；重定向与系统代理默认关闭；不安全重试需 opt-in。options 校验拒绝 `UseSystemProxy` 与 `BlockPrivateNetworks` 组合。凭据与任意头可经任务配置提供。 | 限制可创建/编辑任务的主体；可行时设置显式宿主 allowlist；无书面豁免不启用私网目标、代理或不安全重试。安全的执行器无法授权任务作者，也无法保证连接路径之外的网络安全。 |
 | `PubSoft.Contracts` / `PubSoft.Outbound`：`ApiFieldAttribute.IsEncrypted`、`IOutboundSdk.ExecuteAsync(request, profileId, tenantId)` | `IsEncrypted` 是元数据而非密码学变换。Outbound 调用接受 tenant 与 profile 选择器，但其本身不做授权。 | 调用前强制 tenant/profile 授权，并在具体 provider 中保护凭据、传输、日志与重试。不要把元数据或必填参数当作强制手段。 |
-| `PubSoft.Edge.Client` / `PubSoft.Edge.Core` / `PubSoft.Edge`：`EdgeClient` 构造函数、`EdgeAuthScheme.None/Md5`、`EnablePseudoPaths`、`TimestampToleranceSeconds`、OpenAPI 选项 | 一个客户端构造函数默认 `None`；handler scheme 默认按包 README 为 HMAC + session。MD5 与 `None` 仍作为公开兼容/匿名 scheme。伪路径默认关闭；OpenAPI 默认仅 Development，Swagger UI 使用可配置 CDN 资源。 | 客户端显式选择 scheme；`None` 只用于有意公开的 handler，MD5 只用于遗留互通。生产环境管控方法目录与文档，评审 CDN 策略，不向最终用户返回 `subMessage` 诊断。 |
+| `PubSoft.Edge.Client` / `PubSoft.Edge.Core` / `PubSoft.Edge`：`EdgeClient` 构造函数、`EdgeAuthScheme.None/Md5`、`EnablePseudoPaths`、`TimestampToleranceSeconds`、OpenAPI 选项 | 一个客户端构造函数默认 `None`；handler scheme 默认按包 README 为 HMAC + session。MD5 与 `None` 仍作为公开兼容/匿名 scheme。伪路径默认关闭；OpenAPI 默认仅 Development、默认命名空间位于 `/edge/*`，body 内凭证经 `x-edge-auth` 扩展描述（这不是标准 OpenAPI apiKey 位置），Swagger UI 使用可配置 CDN 资源。 | 客户端显式选择 scheme；`None` 只用于有意公开的 handler，MD5 只用于遗留互通。生产环境管控方法目录与文档，评审 CDN 策略，不向最终用户返回 `subMessage` 诊断。 |
 | `PubSoft.Messaging.Mqtt`：`MqttOutboxOptions`、`MqttInboxOptions` | 公共选项含 broker URI、client identity、username/password、QoS、持久会话、topic/filter 与载荷上限。README 要求 MQTT 5 提供 Inbox 去重元数据；MQTT 3.1.1 会静默丢失去重标识。 | 使用 `mqtts://` 与 broker ACL，凭据取自 secret provider，按需按服务/租户约束 topic 权限，并测试重连、重复投递、离线队列与 broker 版本行为。Outbox 仍是 at-least-once；幂等依然必需。 |
 | `PubSoft.Cryptography`：`IEncryptionKeyRing`、`AesGcmEncryptor`、`CredentialEncryptionService`、`Sm4.EncryptEcb/DecryptEcb`；审计捕获选项 | AES-GCM 使用宿主 key ring；底层 SM4 ECB API 公开且标注仅兼容用途，因 ECB 泄露分组模式。审计的 value/actor/IP/UA 捕获可配且可能含敏感数据。 | 密钥保管/轮换不入源码库；新存储优先认证加密；ECB 限于强制遗留协议。最小化捕获数据、掩码 secret，并执行审计访问与留存控制。 |
 | `PubSoft.Tokens`：`MachineTokenOptions`、`MachineTokenCredential`、`TokenCredential`、`TokenRequestOptions`、`HttpTokenProvider`、`TokenDelegatingHandler` | 支持本地 HS256 机器令牌与可配置 URL/method/body/headers 及 JSON token/expiry 路径的 HTTP 取令牌。缺失所选凭据/令牌 fail closed；无凭据时请求原样通过。401 重放显式 opt-in 且最多重试一次，但会缓冲请求体；token 响应有界为硬编码 64 KiB（不可配置）。 | 签名密钥与端点凭据取自 secret manager，使用 HTTPS 与可信端点 URL，隔离缓存凭据键，并在宿主/传输边界限制 token 响应与重放体大小。仅对语义幂等且体有界的操作 opt-in 401 重放。 |
@@ -286,8 +286,8 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | 包 | 潜在点（前置条件 → 影响） |
 |---|---|
 | PubSoft.AspNetCore | Development 下异常细节/堆栈泄露内部信息（dev 模式入生产即暴露）；correlation/client-ID 头仅验证后可信；`ExcludedPathPrefixes` 过宽静默免签路由；`DevelopmentOnly` 约定被误当授权；`IsEncrypted` 类元数据被误读为强制。 |
-| PubSoft.AspNetCore.Docs | 方法目录=全量路由表——`DevelopmentOnly` 被绕过或误配即暴露攻击面地图。 |
-| PubSoft.Edge | 伪路径 method 覆盖——任一代理改写路径则入签 method 与路由 method 分叉（规范化风险，已文档化）；非公开 handler 挂 `none`；新客户端用 MD5；`subMessage` 上游细节直达终端用户。限流已做反分区加固（无条件按 IP 聚合上限、clientId 基数约束、容量有界计数器与 overflow 桶），但仍是进程内语义——多副本部署需要网关层配额；失败限流为检查错误码仍在内存缓冲每个完整响应（在 handler/宿主层约束响应大小）。 |
+| PubSoft.AspNetCore.Docs | 方法目录=全量路由表 + 有界 CLR 类型/属性 schema——`DevelopmentOnly` 被绕过或误配即暴露攻击面与数据形状地图。离线 `apihandoff` 制品携带同等路由/字段/枚举/业务词汇敏感度，未用 `--no-examples` 时还可能含 overlay example；喂外部 LLM 前必须评审/脱敏。 |
+| PubSoft.Edge | 伪路径 method 覆盖——任一代理改写路径则入签 method 与路由 method 分叉（规范化风险，已文档化）；非公开 handler 挂 `none`；新客户端用 MD5；dev-only 文档被显式带到非 Development 时暴露 OpenAPI 方法目录/params schema；`subMessage` 上游细节直达终端用户。限流已做反分区加固（无条件按 IP 聚合上限、clientId 基数约束、容量有界计数器与 overflow 桶），但仍是进程内语义——多副本部署需要网关层配额；失败限流为检查错误码仍在内存缓冲每个完整响应（在 handler/宿主层约束响应大小）。 |
 | PubSoft.Edge.Client | 构造函数默认 `None` → 跳过带密钥构造即静默无认证（客户端显式选 scheme）。 |
 | PubSoft.Edge.Core | envelope 大小在网关侧有界（`Edge:Gateway:MaxEnvelopeBytes`，默认 1 MiB，超限在解析前以 10413 拒绝）；残余：代理规范化后网关与客户端签名规范化分叉（见 HMAC 边界注记）。 |
 

@@ -39,3 +39,18 @@ for project in "${consumer_projects[@]}"; do
   NUGET_PACKAGES="$packages" dotnet restore "$project" --configfile "$nuget_config"
   NUGET_PACKAGES="$packages" dotnet run --project "$project" -c Release --no-restore
 done
+
+# The Docs package ships offline Node generators. The MSBuild smoke target already
+# asserts the buildTransitive paths exist; when Node is available in the verification
+# environment, also prove the packaged handoff entry point is syntactically valid and
+# executable. The richer behavioral fixture gate lives in scripts/verify-apihandoff.sh.
+if command -v node >/dev/null 2>&1; then
+  shopt -s nullglob
+  handoff_scripts=("$packages"/pubsoft.aspnetcore.docs/*/tools/apihandoff.mjs)
+  if [ "${#handoff_scripts[@]}" -eq 0 ]; then
+    echo "FAIL: packaged apihandoff.mjs not found in isolated NuGet cache" >&2
+    exit 1
+  fi
+  node --check "${handoff_scripts[0]}"
+  node "${handoff_scripts[0]}" --help >/dev/null
+fi

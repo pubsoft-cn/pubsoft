@@ -34,6 +34,12 @@
   .grp-title{color:#5cf;margin:24px 0 10px;font-size:15px;border-bottom:1px solid #1d2d44;padding-bottom:6px}
   .ep-returns{font-size:12px;color:#9db4d0;margin-top:6px}
   .ep-returns b{color:#3fd69c;font-family:monospace}
+  .schema-box{border-left:2px solid #1d3d5f;margin:8px 0 0 2px;padding:5px 0 5px 10px}
+  .schema-title{color:#5cf;font-size:11px;font-weight:600;margin-bottom:3px}
+  .schema-line{font-size:12px;color:#9db4d0;line-height:1.55}
+  .schema-line b{color:#dfe9f5;font-weight:500}
+  .schema-meta{color:#6f89a7;margin-left:7px;font-size:11px}
+  .schema-doc{color:#8ba6c4;margin-left:7px;font-size:11px}
 </style>
 </head>
 <body>
@@ -63,6 +69,51 @@ const download = (name, text, mime) => {
 };
 const safeName = s => String(s || 'api').replace(/[^\w\u4e00-\u9fa5.-]+/g, '_');
 
+const treeSchema = s => s && !['primitive', 'opaque'].includes(s.kind);
+const schemaNodeHtml = (s, name, depth) => {
+  if (!s) return '';
+  const meta = [];
+  if (s.required === true) meta.push('必填');
+  else if (s.required === false) meta.push('可选');
+  if (s.canWrite === false) meta.push('只读');
+  if (s.open) meta.push('开放类型');
+  if (s.jsonName) meta.push('json: ' + s.jsonName);
+  if (s.truncated) meta.push('截断: ' + (s.truncatedReason || 'limit'));
+  if (depth >= 12) meta.push('截断: display-limit');
+  let h = `<div class="schema-line" style="padding-left:${depth * 14}px">${name ? `<b>${esc(name)}</b>: ` : ''}` +
+    `<span class="mono">${esc(s.type || 'unknown')}${s.nullable ? '?' : ''}</span>` +
+    `${meta.length ? `<span class="schema-meta">${esc(meta.join(' · '))}</span>` : ''}` +
+    `${Array.isArray(s.enumValues) && s.enumValues.length ? `<span class="schema-meta">${s.enumValues.map(v => esc(v)).join(' | ')}</span>` : ''}` +
+    `${s.doc ? `<span class="schema-doc">${esc(s.doc)}</span>` : ''}</div>`;
+  if (depth < 12) {
+    if (s.key) h += schemaNodeHtml(s.key, 'key', depth + 1);
+    if (s.element) h += schemaNodeHtml(s.element, 'item', depth + 1);
+    if (Array.isArray(s.fields)) for (const f of s.fields) h += schemaNodeHtml(f, f.name, depth + 1);
+  }
+  return h;
+};
+const schemaBlockHtml = (title, schema) =>
+  `<div class="schema-box"><div class="schema-title">${esc(title)}</div>${schemaNodeHtml(schema, null, 0)}</div>`;
+const schemaText = (s, name, depth) => {
+  if (!s) return '';
+  const meta = [];
+  if (s.required === true) meta.push('required');
+  else if (s.required === false) meta.push('optional');
+  if (s.canWrite === false) meta.push('read-only');
+  if (s.jsonName) meta.push('json:' + s.jsonName);
+  if (s.truncated) meta.push('truncated:' + (s.truncatedReason || 'limit'));
+  if (depth >= 12) meta.push('truncated:display-limit');
+  const enumText = Array.isArray(s.enumValues) && s.enumValues.length ? ' = ' + s.enumValues.join(' | ') : '';
+  let out = `${'  '.repeat(depth)}- ${name ? name + ': ' : ''}\`${s.type || 'unknown'}${s.nullable ? '?' : ''}\`${enumText}` +
+    `${meta.length ? ' _' + meta.join('; ') + '_' : ''}${s.doc ? ' — ' + s.doc : ''}\n`;
+  if (depth < 12) {
+    if (s.key) out += schemaText(s.key, 'key', depth + 1);
+    if (s.element) out += schemaText(s.element, 'item', depth + 1);
+    if (Array.isArray(s.fields)) for (const f of s.fields) out += schemaText(f, f.name, depth + 1);
+  }
+  return out;
+};
+
 const toMd = d => {
   let md = `# ${d.title || 'API Docs'}\n\n> 生成于 ${d.generatedAt}\n\n`;
   for (const g of d.groups) {
@@ -73,12 +124,15 @@ const toMd = d => {
       if (e.note) md += `> ${e.note}\n\n`;
       md += `- 鉴权：**${e.auth === 'open' ? '开放' : e.auth.toUpperCase()}**\n`;
       if (e.returns) md += `- 返回：\`${e.returns}\`\n`;
+      if (treeSchema(e.responseSchema)) md += `\n返回结构：\n${schemaText(e.responseSchema, null, 0)}\n`;
       const ps = (e.parameters || []).filter(p => p.name && !p.name.startsWith('cancellation'));
       if (ps.length) {
         md += `\n| 参数 | 位置 | 类型 | 必填 | 说明 |\n|---|---|---|---|---|\n`;
         for (const p of ps)
           md += `| ${p.name} | ${p.at} | \`${p.type}\` | ${p.required ? '是' : ''} | ${String(p.doc || '').replace(/\|/g, '\\|')} |\n`;
       }
+      for (const p of ps)
+        if (treeSchema(p.schema)) md += `\n参数 ${p.name} 结构：\n${schemaText(p.schema, null, 0)}\n`;
       if (e.example) md += `\n\`\`\`json\n${JSON.stringify(e.example, null, 2)}\n\`\`\`\n`;
       md += '\n';
     }
@@ -115,8 +169,10 @@ fetch('{{CATALOG}}').then(r => r.json()).then(d => {
         ${e.summary ? `<div class="ep-note"><b style="color:#dfe9f5">${esc(e.summary)}</b></div>` : ''}
         ${e.note ? `<div class="ep-note">${esc(e.note)}</div>` : ''}
         ${e.returns ? `<div class="ep-returns">返回 <b>${esc(e.returns)}</b></div>` : ''}
+        ${treeSchema(e.responseSchema) ? schemaBlockHtml('返回结构', e.responseSchema) : ''}
         ${params.length ? `<table class="param-tbl"><tr><th>参数</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr>` +
           params.map(p => `<tr><td class="mono">${esc(p.name)}</td><td>${esc(p.at)}</td><td class="mono">${esc(p.type)}</td><td>${p.required ? '是' : ''}</td><td>${esc(p.doc || '')}</td></tr>`).join('') + '</table>' : ''}
+        ${params.map(p => treeSchema(p.schema) ? schemaBlockHtml('参数 ' + p.name, p.schema) : '').join('')}
         ${e.example ? `<div class="ep-example">${esc(JSON.stringify(e.example, null, 2))}</div>` : ''}
       </div>`;
     });

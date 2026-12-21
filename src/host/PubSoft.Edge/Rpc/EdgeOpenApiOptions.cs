@@ -13,13 +13,12 @@ public sealed class EdgeOpenApiOptions
 {
     /// <summary>Configuration section.</summary>
     public const string SectionName = "Edge:OpenApi";
-    private readonly TimeProvider _timeProvider = TimeProvider.System;
 
     /// <summary>Path of the OpenAPI JSON document.</summary>
-    public string DocumentPath { get; set; } = "/openapi.json";
+    public string DocumentPath { get; set; } = "/edge/openapi.json";
 
     /// <summary>Path of the Swagger UI page.</summary>
-    public string UiPath { get; set; } = "/docs";
+    public string UiPath { get; set; } = "/edge/docs";
 
     /// <summary>Whether to serve the Swagger UI page (loads assets from <see cref="SwaggerUiCssUrl"/>/<see cref="SwaggerUiBundleUrl"/>).</summary>
     public bool UiEnabled { get; set; } = true;

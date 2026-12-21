@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Absolute path inside the restored NuGet package; consumers can pass this to node
+         from custom targets without depending on NuGet cache layout details. -->
+    <PubSoftApiGenPath>$(MSBuildThisFileDirectory)..\tools\apigen.mjs</PubSoftApiGenPath>
+    <PubSoftApiHandoffPath>$(MSBuildThisFileDirectory)..\tools\apihandoff.mjs</PubSoftApiHandoffPath>
+  </PropertyGroup>
+</Project>

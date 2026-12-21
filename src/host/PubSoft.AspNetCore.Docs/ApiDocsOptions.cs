@@ -1,10 +1,11 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Routing;
 
 namespace PubSoft.AspNetCore.Docs;
 
 /// <summary>
 /// Options for the PubSoft API docs catalog. The catalog exposes the service's full
-/// route map -- an internal/dev surface: mapped only in Development unless
+/// route map and bounded type shapes -- an internal/dev surface: mapped only in Development unless
 /// <see cref="DevelopmentOnly"/> is disabled, and can be additionally gated with
 /// <see cref="RequireAuthorization"/>.
 /// </summary>
@@ -50,16 +51,52 @@ public sealed class ApiDocsOptions
 
     /// <summary>
     /// When true (default), <see cref="ApiDocsExtensions.MapPubSoftApiDocs"/> maps nothing
-    /// outside the Development environment -- the catalog exposes the full route map, so
-    /// production exposure must be an explicit opt-in.
+    /// outside the Development environment -- the catalog exposes the full route map and
+    /// type/property names, so production exposure must be an explicit opt-in.
     /// </summary>
     public bool DevelopmentOnly { get; set; } = true;
 
     /// <summary>
-    /// When true, endpoints are marked auth=required if their endpoint metadata
-    /// contains authorization requirements; overlay "auth" always wins.
+    /// When true, endpoints are marked auth=jwt if their endpoint metadata
+    /// contains authorization requirements; overlay "auth" always wins. The built-in
+    /// label is a compatibility label for "authorization detected", not proof that
+    /// the authentication scheme is JWT.
     /// </summary>
     public bool DetectAuthMetadata { get; set; } = true;
+
+    /// <summary>
+    /// Optional host-provided auth label detector. Return a label only when the host
+    /// knows the requirement for this endpoint (for example from a custom permission
+    /// filter); return null to defer to built-in metadata detection. Overlay "auth"
+    /// always wins. Detectors must not guess - unknown is the honest fallback.
+    /// </summary>
+    public Func<RouteEndpoint, string?>? AuthDetector { get; set; }
+
+    /// <summary>
+    /// When true (default), parameters and declared response types carry a bounded
+    /// CLR reflection schema so complex input DTOs are field-visible without hand-written
+    /// overlay examples. The schema is a documentation model, not a serializer-complete
+    /// OpenAPI schema.
+    /// </summary>
+    public bool IncludeTypeSchemas { get; set; } = true;
+
+    /// <summary>
+    /// Maximum nested object levels emitted for a type schema (root object = 1).
+    /// Values below 1 are clamped to 1; deeper objects are explicitly marked truncated.
+    /// </summary>
+    public int MaxSchemaDepth { get; set; } = 2;
+
+    /// <summary>
+    /// Maximum properties emitted per object node. Values below 1 are clamped to 1;
+    /// objects beyond the limit are explicitly marked truncated.
+    /// </summary>
+    public int MaxSchemaProperties { get; set; } = 32;
+
+    /// <summary>
+    /// Maximum schema nodes emitted per parameter/response root. Values below 1 are
+    /// clamped to 1; schemas beyond the budget are explicitly marked truncated.
+    /// </summary>
+    public int MaxSchemaNodes { get; set; } = 128;
 
     /// <summary>
     /// When false (default), only controller actions are catalogued -- catch-all

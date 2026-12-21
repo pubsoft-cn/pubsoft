@@ -9,4 +9,14 @@
     <PackageReference Include="PubSoft.AspNetCore.Docs" VersionOverride="0.1.0-*" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <Target Name="AssertPubSoftApiGeneratorsPackaged" AfterTargets="Build">
+    <Error Condition="'$(PubSoftApiGenPath)' == ''"
+           Text="PubSoft.AspNetCore.Docs did not publish PubSoftApiGenPath through buildTransitive props" />
+    <Error Condition="!Exists('$(PubSoftApiGenPath)')"
+           Text="apigen.mjs is missing from the PubSoft.AspNetCore.Docs package at '$(PubSoftApiGenPath)'" />
+    <Error Condition="'$(PubSoftApiHandoffPath)' == ''"
+           Text="PubSoft.AspNetCore.Docs did not publish PubSoftApiHandoffPath through buildTransitive props" />
+    <Error Condition="!Exists('$(PubSoftApiHandoffPath)')"
+           Text="apihandoff.mjs is missing from the PubSoft.AspNetCore.Docs package at '$(PubSoftApiHandoffPath)'" />
+  </Target>
 </Project>

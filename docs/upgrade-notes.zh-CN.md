@@ -29,6 +29,13 @@ last-reviewed: 2026-12-18
 - **持久化审计 body 需要 schema 迁移。** `AuditLogRecord` 新增 `RequestBody`/`ResponseBody` `text` 列；经 `PubSoft.EntityFrameworkCore` 持久化审计行的宿主在启用捕获前需要 EF migration。捕获本身是 opt-in（`CaptureRequestBody`/`CaptureResponseBody` 默认关闭），仅升级包不会向审计库写入任何新数据。
 - **行为变化：无证据成功请求保持抑制，除非端点显式 opt-in。** 新的 `[AuditRowRequired]`/`RequireAuditRow()` 元数据面向证据不在 EF tracker 中的 RPC 风格操作；未声明的端点行为不变。
 
+## 未发布 API 文档波次
+
+- **行为变化：docs catalog 默认嵌入有界 CLR 类型 schema。** `schema`/`responseSchema` 载荷暴露 CLR 类型/属性/枚举名并带显式截断标记。非 Development 暴露应按此敏感度评审，或设 `IncludeTypeSchemas = false`；宿主自定义过滤器的 auth 标签诚实保持 `unknown`，除非经 `ApiDocsOptions.AuthDetector` 映射。
+- **破坏性行为：Edge OpenAPI 默认路径带命名空间。** 新宿主默认在 `/edge/openapi.json` 暴露文档、在 `/edge/docs` 暴露 Swagger UI，不再是 `/openapi.json` 与 `/docs`，以避免与 `PubSoft.AspNetCore.Docs` 及宿主自有 OpenAPI 面冲突。显式配置 `Edge:OpenApi:DocumentPath`/`UiPath` 的宿主不受影响；依赖旧默认值的反代规则与客户端文档书签需要更新。
+- **行为变化：Edge OpenAPI schema 改为诚实契约而非兼容猜测。** body 内凭证通过 `x-edge-auth` 描述，不再伪装成非法的 `apiKey in: body` security scheme；params `required` 现在只表示 serializer 层面的 wire 必现；输出 nullable 元数据；schema id 抗冲突；example 确定性化。抓取该文档的消费方应迁移到 `x-edge-methods`/`x-edge-auth`，不要依赖标准 security-scheme 推断。
+- **行为变化：`apigen.mjs` 严格限定 wire 参数。** 框架注入的 `Special`/`Services` 参数不再作为生成 client 的 query 输入出现。生成器只支持 `Query`/`Body`/`Path`；catalog 携带 `Header`、`Form`、`FormFile`、`Custom` 或语义含混的 `ModelBinding` 参数时会点名端点并失败，不再输出 wire 形状错误的 client。`{id:long}` 这类 ASP.NET route constraint 会从生成 client 的 wire path 中规范化移除；path 参数按 catalog 元数据推断类型并做 URL 编码。TypeScript 对象型 query 输入会递归序列化为 ASP.NET model-binding 键，而不是单个标量对象值。真实契约确为 query/body/path 的参数应显式标注；确需其他 binding 机制的端点仍需手写或扩展 client。`apihandoff.mjs` 同样从传输事实中省略非 wire 参数，同时保留真实 binding-source 标签。
+
 ## 0.1.0-alpha.30
 
 - **破坏性：重复软删除已删除行现在抛异常。** 依赖幂等重复删除的流程此前拿到的是假成功 no-op；现在响亮失败。确需重复删除时先检查删除状态或显式捕获——不要 blanket 吞掉，抛异常正是守卫在工作。

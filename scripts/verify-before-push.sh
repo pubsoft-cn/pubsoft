@@ -25,6 +25,9 @@ else
   echo "  (skipped - docker unavailable locally; CI runs it)"
 fi
 
+echo "== [1.6] API generator script fixture gate =="
+bash scripts/verify-apihandoff.sh
+
 echo "== [2] format check =="
 dotnet format PubSoft.sln --verify-no-changes --no-restore
 

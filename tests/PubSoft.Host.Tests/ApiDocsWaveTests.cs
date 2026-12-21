@@ -22,6 +22,11 @@ public sealed class ApiDocsWaveTests
         Assert.True(o.DetectAuthMetadata);
         Assert.False(o.RequireAuthorization);
         Assert.False(o.IncludeNonActionEndpoints);
+        Assert.Null(o.AuthDetector);
+        Assert.True(o.IncludeTypeSchemas);
+        Assert.Equal(2, o.MaxSchemaDepth);
+        Assert.Equal(32, o.MaxSchemaProperties);
+        Assert.Equal(128, o.MaxSchemaNodes);
         Assert.Empty(o.ExtraEndpoints);
     }
 

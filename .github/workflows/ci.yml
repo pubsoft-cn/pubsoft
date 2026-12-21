@@ -58,6 +58,8 @@ jobs:
             </packageSources>
           </configuration>
           EOF
+      - name: Verify API generator scripts
+        run: bash scripts/verify-apihandoff.sh
       - name: Restore
         run: dotnet restore PubSoft.sln
       - name: Format check

@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -33,6 +35,7 @@ public static class EdgeOpenApiDocument
 
     private sealed class Builder(EdgeOpenApiOptions opts, EdgeGatewayOptions gwOpts, string gatewayPath)
     {
+        private const long ExampleTimestamp = 1735689600000L;
         private static readonly JsonNamingPolicy Camel = JsonNamingPolicy.CamelCase;
 
         private readonly JsonObject _schemas = new();
@@ -49,6 +52,7 @@ public static class EdgeOpenApiDocument
             RegisterSchema(typeof(EdgeRpcRequest), "EdgeRpcRequest");
             RegisterSchema(typeof(EdgeRpcResponse), "EdgeRpcResponse");
             AdjustEnvelopeSchema();
+            AdjustResponseSchema();
             var envelope = new JsonObject { ["$ref"] = "#/components/schemas/EdgeRpcRequest" };
             var response = new JsonObject { ["$ref"] = "#/components/schemas/EdgeRpcResponse" };
 
@@ -58,7 +62,7 @@ public static class EdgeOpenApiDocument
                 var handlerType = handler.GetType();
                 var method = handler.Method;
                 var schemes = SchemesOf(handler);
-                var summary = XmlSummary("T:" + handlerType.FullName, handlerType.Assembly);
+                var summary = XmlSummary("T:" + XmlTypeKey(handlerType), handlerType.Assembly);
 
                 var paramsType = ParamsTypeOf(handlerType);
                 var paramSchema = paramsType is null
@@ -104,27 +108,39 @@ public static class EdgeOpenApiDocument
                 ["components"] = new JsonObject
                 {
                     ["schemas"] = _schemas,
-                    ["securitySchemes"] = new JsonObject
-                    {
-                        ["edgeSession"] = new JsonObject
-                        {
-                            ["type"] = "apiKey",
-                            ["in"] = "body",
-                            ["name"] = "credential",
-                            ["description"] = "scheme=session - credential carries the sessionKey issued by a login method",
-                        },
-                        ["edgeSignature"] = new JsonObject
-                        {
-                            ["type"] = "apiKey",
-                            ["in"] = "body",
-                            ["name"] = "credential",
-                            ["description"] = "scheme=hmac/md5 - credential carries the canonical-string signature over method/timestamp/nonce/params",
-                        },
-                    },
                 },
+                ["x-edge-auth"] = EdgeAuthExtension(),
                 ["x-edge-methods"] = methods,
             };
         }
+
+        private static JsonObject EdgeAuthExtension()
+            => new()
+            {
+                ["credentialLocation"] = "body",
+                ["credentialField"] = "credential",
+                ["schemes"] = new JsonObject
+                {
+                    ["hmac"] = new JsonObject
+                    {
+                        ["description"] = "credential carries the canonical HMAC-SHA256 signature",
+                        ["canonicalPayload"] = "method\ntimestamp\nnonce\nrequestId\ncanonicalJson(params)",
+                    },
+                    ["session"] = new JsonObject
+                    {
+                        ["description"] = "credential carries the sessionKey issued by a login method",
+                    },
+                    ["none"] = new JsonObject
+                    {
+                        ["description"] = "intentionally anonymous; credential is unused",
+                    },
+                    ["md5"] = new JsonObject
+                    {
+                        ["description"] = "legacy compatibility only; credential carries the canonical MD5 signature",
+                        ["canonicalPayload"] = "method\ntimestamp\nnonce\nrequestId\ncanonicalJson(params)",
+                    },
+                },
+            };
 
         // ── path builders ──
 
@@ -224,7 +240,7 @@ public static class EdgeOpenApiDocument
             // Property-level examples - shown in the Schema tab and merged into generated samples.
             ((JsonObject)envelopeProps["clientId"]!)["example"] = opts.ClientIdExample ?? "demo-app";
             ((JsonObject)envelopeProps["scheme"]!)["example"] = Camel.ConvertName(PreferredScheme(schemes).ToString()); // pubsoft:exempt PUBSOFT027 "enum name render during one-time OpenAPI document generation"
-            ((JsonObject)envelopeProps["timestamp"]!)["example"] = TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds(); // pubsoft:exempt PUBSOFT040 "doc example value, not wall-clock logic"
+            ((JsonObject)envelopeProps["timestamp"]!)["example"] = ExampleTimestamp;
             return new JsonObject
             {
                 ["type"] = "object",
@@ -273,7 +289,7 @@ public static class EdgeOpenApiDocument
                 EdgeAuthScheme.Hmac or EdgeAuthScheme.Md5 => "<signature>",
                 _ => "",
             };
-            body["timestamp"] = TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds(); // pubsoft:exempt PUBSOFT040 "doc example value, not wall-clock logic"
+            body["timestamp"] = ExampleTimestamp;
             body["nonce"] = "docs";
             body["params"] = ExampleForSchema(paramSchema, new HashSet<string>(System.StringComparer.Ordinal));
             return body;
@@ -291,6 +307,8 @@ public static class EdgeOpenApiDocument
                     return new JsonObject();
                 return ExampleForSchema(target, visited);
             }
+            if (obj["allOf"] is JsonArray { Count: 1 } allOf)
+                return ExampleForSchema(allOf[0], visited);
             if (obj["default"] is { } d)
                 return d.DeepClone();
             if (obj["enum"] is JsonArray enums && enums.Count > 0)
@@ -331,6 +349,15 @@ public static class EdgeOpenApiDocument
                 ((JsonObject)props["clientId"]!)["example"] = example;
         }
 
+        private void AdjustResponseSchema()
+        {
+            var response = (JsonObject)_schemas["EdgeRpcResponse"]!;
+            // EdgeJsonOptions does not ignore null-valued data/requestId/traceId, while
+            // subCode/subMessage are explicitly WhenWritingNull. Required here means the
+            // key is always present in the serialized envelope, not that its value is non-null.
+            response["required"] = new JsonArray("ok", "code", "message", "data", "requestId", "traceId");
+        }
+
         // ── schema generation ──
 
         /// <summary>params schema -- inline empty object for parameterless params types, else a $ref.</summary>
@@ -356,6 +383,7 @@ public static class EdgeOpenApiDocument
                 return existing;
 
             var id = preferredId ?? SchemaId(type);
+            _usedIds.Add(id); // reserve explicit envelope ids too - params types may share their simple names
             _schemaIds[type] = id;
             _schemas[id] = new JsonObject(); // placeholder - recursive references resolve to this id
             _schemas[id] = BuildObjectSchema(type);
@@ -364,14 +392,35 @@ public static class EdgeOpenApiDocument
 
         private string SchemaId(Type type)
         {
-            var id = type.Name;
+            var id = ComponentKey(type.Name);
             if (_usedIds.Add(id))
                 return id;
-            // Name collision across namespaces - disambiguate with the full name.
-            id = type.FullName!.Replace('+', '_').Replace('.', '_');
-            _usedIds.Add(id);
-            return id;
+
+            // Name collision across namespaces - disambiguate with the full name, then
+            // assembly identity and finally an ordinal for same-full-name types from
+            // independently loaded assemblies. Component keys must match OpenAPI's
+            // ^[a-zA-Z0-9\.\-_]+$ restriction.
+            var full = ComponentKey((type.FullName ?? type.Name).Replace('+', '_'));
+            if (_usedIds.Add(full))
+                return full;
+            var assemblyHash = ShortHash(type.Assembly.FullName ?? type.Assembly.GetName().Name ?? "unknown");
+            var baseId = $"{full}_{assemblyHash}";
+            for (var suffix = 0; ; suffix++)
+            {
+                var candidate = suffix == 0 ? baseId : $"{baseId}_{suffix}";
+                if (_usedIds.Add(candidate))
+                    return candidate;
+            }
         }
+
+        private static string ComponentKey(string value)
+        {
+            var chars = value.Select(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_').ToArray();
+            return new string(chars);
+        }
+
+        private static string ShortHash(string value)
+            => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)))[..8].ToLowerInvariant();
 
         private JsonObject BuildObjectSchema(Type type)
         {
@@ -388,32 +437,44 @@ public static class EdgeOpenApiDocument
 
                 var name = p.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name
                     ?? Camel.ConvertName(p.Name);
-                var propSchema = TypeSchema(p.PropertyType);
-                var doc = XmlSummary($"P:{p.DeclaringType!.FullName}.{p.Name}", p.DeclaringType!.Assembly);
+                var nullable = Nullable.GetUnderlyingType(p.PropertyType) is not null
+                    || nullCtx.Create(p).ReadState == NullabilityState.Nullable;
+                var propSchema = TypeSchema(p.PropertyType, nullable);
+                var doc = XmlSummary($"P:{XmlTypeKey(p.DeclaringType!)}.{p.Name}", p.DeclaringType!.Assembly);
                 if (doc is not null)
                     propSchema["description"] = FirstLine(doc);
                 props[name] = propSchema;
 
-                var requiredAttr = p.GetCustomAttribute<JsonRequiredAttribute>() is not null;
-                var nullable = Nullable.GetUnderlyingType(p.PropertyType) is not null
-                    || nullCtx.Create(p).ReadState == NullabilityState.Nullable;
-                if (requiredAttr || !nullable)
+                // OpenAPI required means the key must be present on the wire. Plain
+                // non-nullable CLR properties still deserialize successfully when absent
+                // (value types default; reference types use the constructor/default), so
+                // only explicit serializer-required metadata is honest here.
+                if (IsWireRequired(p))
                     required.Add(name);
             }
 
             var schema = new JsonObject { ["type"] = "object", ["properties"] = props };
             if (required.Count > 0)
                 schema["required"] = required;
-            var typeDoc = XmlSummary("T:" + type.FullName, type.Assembly);
+            var typeDoc = XmlSummary("T:" + XmlTypeKey(type), type.Assembly);
             if (typeDoc is not null)
                 schema["description"] = typeDoc;
             return schema;
         }
 
-        private JsonObject TypeSchema(Type t)
+        private JsonObject TypeSchema(Type t, bool nullable = false)
         {
+            var isNullable = nullable;
             if (Nullable.GetUnderlyingType(t) is { } underlying)
-                return TypeSchema(underlying);
+            {
+                isNullable = true;
+                t = underlying;
+            }
+            return ApplyNullable(TypeSchemaCore(t), isNullable);
+        }
+
+        private JsonObject TypeSchemaCore(Type t)
+        {
             if (t == typeof(object) || t == typeof(JsonElement) || t == typeof(JsonElement?))
                 return new JsonObject(); // unconstrained - honest "any JSON"
             if (t == typeof(string))
@@ -452,6 +513,25 @@ public static class EdgeOpenApiDocument
                 return new JsonObject { ["type"] = "array", ["items"] = TypeSchema(elem) };
             return SchemaRefFor(t);
         }
+
+        private static JsonObject ApplyNullable(JsonObject schema, bool nullable)
+        {
+            if (!nullable || schema.Count == 0)
+                return schema;
+            if (schema["$ref"] is not null)
+                return new JsonObject
+                {
+                    ["nullable"] = true,
+                    ["allOf"] = new JsonArray(schema),
+                };
+            if (schema["type"] is not null)
+                schema["nullable"] = true;
+            return schema;
+        }
+
+        private static bool IsWireRequired(PropertyInfo property)
+            => property.GetCustomAttribute<JsonRequiredAttribute>() is not null
+               || property.CustomAttributes.Any(a => string.Equals(a.AttributeType.Name, "RequiredMemberAttribute", System.StringComparison.Ordinal));
 
         private static Type? ElementType(Type t)
         {
@@ -519,6 +599,8 @@ public static class EdgeOpenApiDocument
             var summary = member.Element("summary")?.Value.Trim();
             return string.IsNullOrWhiteSpace(summary) ? null : summary;
         }
+
+        private static string XmlTypeKey(Type type) => (type.FullName ?? type.Name).Replace('+', '.');
 
         private static string? FirstLine(string? s) => s?.Split('\n')[0].Trim();
 

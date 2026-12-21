@@ -5,11 +5,17 @@
     <RootNamespace>PubSoft.AspNetCore.Docs</RootNamespace>
     <PackageId>PubSoft.AspNetCore.Docs</PackageId>
     <Version>$(PubSoftPackageVersion)</Version>
-    <Description>Self-hosted API doc catalog generated from EndpointDataSource + XML comments, with a semantic overlay and an embedded docs page. Not an OpenAPI/codegen replacement.</Description>
-    <PackageTags>api;docs;catalog;openapi-alternative</PackageTags>
+    <Description>Self-hosted API doc catalog generated from EndpointDataSource + XML comments, with bounded type schemas, a semantic overlay, an embedded docs page, and packaged TS/C# client plus AI handoff generators. Not an OpenAPI replacement.</Description>
+    <PackageTags>api;docs;catalog;openapi-alternative;client-codegen</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <EmbeddedResource Include="Assets\docs.html" />
+    <None Include="../../../scripts/apigen.mjs" Link="tools/apigen.mjs" Pack="true"
+          PackagePath="tools/apigen.mjs" Visible="false" />
+    <None Include="../../../scripts/apihandoff.mjs" Link="tools/apihandoff.mjs" Pack="true"
+          PackagePath="tools/apihandoff.mjs" Visible="false" />
+    <None Include="buildTransitive/PubSoft.AspNetCore.Docs.props" Pack="true"
+          PackagePath="buildTransitive/PubSoft.AspNetCore.Docs.props" Visible="false" />
   </ItemGroup>
 </Project>

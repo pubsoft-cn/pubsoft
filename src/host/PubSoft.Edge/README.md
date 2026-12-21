@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Edge
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-11
+last-reviewed: 2026-12-18
 ---
 
 # PubSoft.Edge
@@ -111,11 +111,14 @@ builder.Services.AddEdgeOpenApi(builder.Configuration); // Edge:OpenApi
 app.MapEdgeOpenApi("/rpc");
 ```
 
-- `GET /openapi.json` — OpenAPI 3.0.3: real envelope endpoint + one pseudo-path per method + `x-edge-methods` catalog
-- `GET /docs` — Swagger UI (CDN assets, disable via `Edge:OpenApi:UiEnabled=false`)
+- `GET /edge/openapi.json` — OpenAPI 3.0.3: real envelope endpoint + one pseudo-path per method + `x-edge-methods` catalog
+- `GET /edge/docs` — Swagger UI (CDN assets, disable via `Edge:OpenApi:UiEnabled=false`)
 - `EnablePseudoPaths` (default off) — accepts `POST /rpc/{method}` where the path tail overrides `envelope.method`; rate limiting covers pseudo-paths, and the document only lists them when enabled. For `hmac`/`md5` requests the signature must be computed over the *path* method (the gateway overrides `envelope.method` before verifying).
 - The document exposes the full method catalog — mapped **only in Development** by default (`DevelopmentOnly`); set it false for non-dev exposure and gate by network/auth yourself
-- `/docs` loads Swagger UI from a CDN (`SwaggerUiCssUrl`/`SwaggerUiBundleUrl`) — self-host the assets or set `UiEnabled=false` for air-gapped or hardened deployments
+- Edge credentials live inside the JSON envelope body, which standard OpenAPI `securitySchemes` cannot represent (apiKey locations are only query/header/cookie). The document therefore uses the `x-edge-auth` extension plus per-method `schemes` in `x-edge-methods` instead of pretending this is a standard apiKey location.
+- Parameter `required` means the key is required on the wire. Plain non-nullable CLR properties are not automatically required because `System.Text.Json` accepts their absence and applies constructor/default values; explicit serializer-required metadata is required. Nullable value/reference annotations are emitted as OpenAPI `nullable` metadata.
+- `/edge/docs` loads Swagger UI from a CDN (`SwaggerUiCssUrl`/`SwaggerUiBundleUrl`) — self-host the assets or set `UiEnabled=false` for air-gapped or hardened deployments
+- The `/edge/*` defaults are deliberately namespaced so they can coexist with `PubSoft.AspNetCore.Docs` (`/docs` + `/docs/catalog`) and with a host's own OpenAPI surface.
 - `subMessage` carries raw upstream/transport detail (e.g. `HttpRequestException.Message`, which may include internal hostnames) — treat it as integrator-facing diagnostics, not C-end copy; suppress it at the handler/host layer if the response reaches end users
 
 ## Configuration
@@ -124,7 +127,7 @@ app.MapEdgeOpenApi("/rpc");
 - `Edge:Gateway:EnablePseudoPaths` — accept `POST /rpc/{method}` pseudo-paths (default false)
 - `Edge:Gateway:MaxEnvelopeBytes` — request envelope size cap (default 1 MiB); oversized envelopes are rejected with 10413 before parsing, bounding pre-authentication JSON parse memory/CPU — size it for the largest legitimate params payload
 - `Edge:RateLimit:*` — per-clientId/scheme/IP limits + failure limiting; `QueueLimit` holds a bounded number of excess requests in FIFO order for future windows instead of rejecting them immediately. Envelope clientId/method are **unauthenticated input**: `PerIpPermitLimit`/`PerIpFailurePermitLimit` (default 2000/100) are unconditional per-IP aggregate ceilings bounding the product of any clientId/method rotation; `MaxClientIdsPerIp` (default 32) bounds the distinct clientIds one IP may claim before falling back to shared IP+scheme buckets; `MaxPartitions` (default 50000) caps the counter dictionaries — at capacity unseen partitions share a single overflow bucket, so memory stays bounded even under distributed rotation. Per-IP accounting depends on `UseForwardedHeaders` restoring the real client IP ahead of the middleware when deployed behind a trusted proxy; tune the ceilings for shared-egress/NAT topologies
-- `Edge:OpenApi:*` — document/UI paths, title, clientId example
+- `Edge:OpenApi:*` — document/UI paths (default `/edge/openapi.json` + `/edge/docs`), title, clientId example
 
 ## API surface
 

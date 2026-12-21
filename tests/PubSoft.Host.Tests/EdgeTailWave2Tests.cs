@@ -39,8 +39,8 @@ public sealed class EdgeTailWave2Tests
     public void EdgeOpenApiOptionsDefaults()
     {
         var o = new EdgeOpenApiOptions();
-        Assert.Equal("/openapi.json", o.DocumentPath);
-        Assert.Equal("/docs", o.UiPath);
+        Assert.Equal("/edge/openapi.json", o.DocumentPath);
+        Assert.Equal("/edge/docs", o.UiPath);
         Assert.True(o.UiEnabled);
         Assert.Equal("Edge RPC", o.Title);
         Assert.NotNull(EdgeOpenApiOptions.SectionName);
