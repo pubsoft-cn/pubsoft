@@ -1,1 +1,6 @@
 #nullable enable
+PubSoft.AspNetCore.DevSurfaceGuard
+static PubSoft.AspNetCore.DevSurfaceGuard.Enforce(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, Microsoft.Extensions.Hosting.IHostEnvironment? environment, Microsoft.Extensions.Configuration.IConfiguration? configuration, Microsoft.Extensions.Logging.ILogger? logger = null) -> void
+static PubSoft.AspNetCore.DevSurfaceGuard.Enforce(System.Collections.Generic.IEnumerable<Microsoft.AspNetCore.Routing.EndpointDataSource!>! dataSources, Microsoft.Extensions.Hosting.IHostEnvironment? environment, Microsoft.Extensions.Configuration.IConfiguration? configuration, Microsoft.Extensions.Logging.ILogger? logger = null) -> void
+static PubSoft.AspNetCore.DevSurfaceGuard.FindDevSurfaceEndpoints(System.Collections.Generic.IEnumerable<Microsoft.AspNetCore.Routing.EndpointDataSource!>! dataSources) -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly PubSoft.AspNetCore.DevSurfaceGuard.DevSurfacePrefixes -> string![]!
