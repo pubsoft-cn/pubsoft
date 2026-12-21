@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="PubSoft logo" width="200">
+</p>
+
 # PubSoft
 
 [English](README.md) | **简体中文**
