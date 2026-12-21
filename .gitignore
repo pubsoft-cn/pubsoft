@@ -19,4 +19,9 @@ internal/llm-review/out/
 # Packaging artifacts — generated wb/nuget validation outputs
 dist/
 sbom/
-packaging/
+# packaging/ 源文件(persona/build/content)入仓; 仅忽略其运行残留
+packaging/**/dist/
+packaging/**/__pycache__/
+__pycache__/
+*.pyc
+.agents/skills/*/selfcheck-evidence/
