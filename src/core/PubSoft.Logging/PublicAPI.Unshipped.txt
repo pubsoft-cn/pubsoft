@@ -1,5 +1,1 @@
 #nullable enable
-const PubSoft.Logging.LogSensitiveData.RedactedValue = "***" -> string!
-PubSoft.Logging.LogSensitiveData
-static PubSoft.Logging.LogSensitiveData.IsSensitiveKey(string? key) -> bool
-static PubSoft.Logging.LogSensitiveData.RedactValue(string! key, object? value) -> object?

@@ -65,6 +65,7 @@ PubSoft.Logging.LogLevelOverride.Equals(PubSoft.Logging.LogLevelOverride? other)
 PubSoft.Logging.LogLevelOverride.LogLevelOverride(string! sourcePrefix, PubSoft.Logging.AppLogLevel minLevel) -> void
 PubSoft.Logging.LogLevelOverride.MinLevel.get -> PubSoft.Logging.AppLogLevel
 PubSoft.Logging.LogLevelOverride.SourcePrefix.get -> string!
+PubSoft.Logging.LogSensitiveData
 PubSoft.Logging.LogSinkQuarantineOptions
 PubSoft.Logging.LogSinkQuarantineOptions.FailureThreshold.get -> int
 PubSoft.Logging.LogSinkQuarantineOptions.FailureThreshold.set -> void
@@ -94,6 +95,7 @@ PubSoft.Logging.RollingFileLogSink
 PubSoft.Logging.RollingFileLogSink.RollingFileLogSink(string! directory, string! filePrefix = "app", long maxFileSizeBytes = 33554432, int? retainedFileCountLimit = 31, System.TimeSpan? retainedFileAgeLimit = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Logging.RollingFileLogSink.WriteBatchAsync(System.ReadOnlyMemory<PubSoft.Logging.LogEntry> entries, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 abstract PubSoft.Logging.AsyncBackbone<T>.ProcessBatchAsync(System.ReadOnlyMemory<T> batch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+const PubSoft.Logging.LogSensitiveData.RedactedValue = "***" -> string!
 override PubSoft.Logging.LogLevelOverride.Equals(object? obj) -> bool
 override PubSoft.Logging.LogLevelOverride.GetHashCode() -> int
 override PubSoft.Logging.LogLevelOverride.ToString() -> string!
@@ -111,6 +113,8 @@ static PubSoft.Logging.LogContext.PushProperties(System.Collections.Generic.IEnu
 static PubSoft.Logging.LogContext.PushProperty(string! key, object? value) -> System.IDisposable!
 static PubSoft.Logging.LogLevelOverride.operator !=(PubSoft.Logging.LogLevelOverride? left, PubSoft.Logging.LogLevelOverride? right) -> bool
 static PubSoft.Logging.LogLevelOverride.operator ==(PubSoft.Logging.LogLevelOverride? left, PubSoft.Logging.LogLevelOverride? right) -> bool
+static PubSoft.Logging.LogSensitiveData.IsSensitiveKey(string? key) -> bool
+static PubSoft.Logging.LogSensitiveData.RedactValue(string! key, object? value) -> object?
 static PubSoft.Logging.LogSinkState.operator !=(PubSoft.Logging.LogSinkState? left, PubSoft.Logging.LogSinkState? right) -> bool
 static PubSoft.Logging.LogSinkState.operator ==(PubSoft.Logging.LogSinkState? left, PubSoft.Logging.LogSinkState? right) -> bool
 static PubSoft.Logging.LoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogLevel minLevel = PubSoft.Logging.AppLogLevel.Info, bool enableJsonSink = false) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -10,6 +10,8 @@ PubSoft.Authorization.DiscoveredPermissionModule.ApiPaths.get -> System.Collecti
 PubSoft.Authorization.DiscoveredPermissionModule.ApiPaths.init -> void
 PubSoft.Authorization.DiscoveredPermissionModule.AvailableFlags.get -> byte
 PubSoft.Authorization.DiscoveredPermissionModule.AvailableFlags.init -> void
+PubSoft.Authorization.DiscoveredPermissionModule.ClientCode.get -> string!
+PubSoft.Authorization.DiscoveredPermissionModule.ClientCode.init -> void
 PubSoft.Authorization.DiscoveredPermissionModule.CustomPermissions.get -> System.Collections.Generic.List<string!>!
 PubSoft.Authorization.DiscoveredPermissionModule.CustomPermissions.init -> void
 PubSoft.Authorization.DiscoveredPermissionModule.Description.get -> string?
@@ -34,6 +36,7 @@ PubSoft.Authorization.IPermissionModuleProvider.GetDescription(string! moduleKey
 PubSoft.Authorization.IPermissionModuleProvider.GetDisplayName(string! moduleKey) -> string!
 PubSoft.Authorization.IPermissionModuleProvider.GetSortOrder(string! moduleKey) -> int?
 PubSoft.Authorization.IPermissionModuleRegistrationSink
+PubSoft.Authorization.IPermissionModuleRegistrationSink.RegisterAsync(PubSoft.Authorization.PermissionModuleRegistrationContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Authorization.IPermissionModuleRegistrationSink.RegisterAsync(System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.DiscoveredPermissionModule!>! modules, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Authorization.PermissionAuthorizationService
 PubSoft.Authorization.PermissionAuthorizationService.IsCustomPermissionGrantedAsync(long subjectId, long? tenantId, string! clientCode, string! moduleKey, string! permissionName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
@@ -72,6 +75,7 @@ PubSoft.Authorization.PermissionDefinitionRegistry.GetByFrontendRoute(string! ro
 PubSoft.Authorization.PermissionDefinitionRegistry.GetByModule(string! moduleKey) -> System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.PermissionDefinition!>!
 PubSoft.Authorization.PermissionDefinitionRegistry.GetByModule(string! moduleKey, string! clientCode) -> System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.PermissionDefinition!>!
 PubSoft.Authorization.PermissionDefinitionRegistry.PermissionDefinitionRegistry(System.Collections.Generic.IEnumerable<PubSoft.Authorization.IPermissionDefinitionProvider!>! providers) -> void
+PubSoft.Authorization.PermissionDefinitionStartupCheckExtensions
 PubSoft.Authorization.PermissionExemptAttribute
 PubSoft.Authorization.PermissionExemptAttribute.PermissionExemptAttribute() -> void
 PubSoft.Authorization.PermissionFlags
@@ -102,14 +106,23 @@ PubSoft.Authorization.PermissionModuleAttribute.PermissionModuleAttribute(string
 PubSoft.Authorization.PermissionModuleAttribute.SortOrder.get -> int
 PubSoft.Authorization.PermissionModuleAttribute.SortOrder.set -> void
 PubSoft.Authorization.PermissionModuleAutoRegistrar
+PubSoft.Authorization.PermissionModuleAutoRegistrar.PermissionModuleAutoRegistrar(PubSoft.Authorization.PermissionModuleDiscovery! discovery, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, Microsoft.Extensions.Options.IOptions<PubSoft.Authorization.PermissionModuleAutoRegistrationOptions!>! options, Microsoft.Extensions.Logging.ILogger<PubSoft.Authorization.PermissionModuleAutoRegistrar!>! logger) -> void
 PubSoft.Authorization.PermissionModuleAutoRegistrar.PermissionModuleAutoRegistrar(PubSoft.Authorization.PermissionModuleDiscovery! discovery, System.Collections.Generic.IEnumerable<PubSoft.Authorization.IPermissionModuleRegistrationSink!>! sinks, Microsoft.Extensions.Logging.ILogger<PubSoft.Authorization.PermissionModuleAutoRegistrar!>! logger) -> void
 PubSoft.Authorization.PermissionModuleAutoRegistrar.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 PubSoft.Authorization.PermissionModuleAutoRegistrar.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+PubSoft.Authorization.PermissionModuleAutoRegistrationOptions
+PubSoft.Authorization.PermissionModuleAutoRegistrationOptions.FailureMode.get -> PubSoft.Authorization.PermissionModuleRegistrationFailureMode
+PubSoft.Authorization.PermissionModuleAutoRegistrationOptions.FailureMode.set -> void
+PubSoft.Authorization.PermissionModuleAutoRegistrationOptions.PermissionModuleAutoRegistrationOptions() -> void
+PubSoft.Authorization.PermissionModuleAutoRegistrationOptions.SinkResolution.get -> PubSoft.Authorization.PermissionModuleRegistrationSinkResolution
+PubSoft.Authorization.PermissionModuleAutoRegistrationOptions.SinkResolution.set -> void
 PubSoft.Authorization.PermissionModuleDiscovery
 PubSoft.Authorization.PermissionModuleDiscovery.PermissionModuleDiscovery(Microsoft.AspNetCore.Mvc.Infrastructure.IActionDescriptorCollectionProvider! actions, System.Collections.Generic.IEnumerable<PubSoft.Authorization.IPermissionModuleProvider!>! providers, Microsoft.Extensions.Options.IOptions<PubSoft.Authorization.PermissionModuleDiscoveryOptions!>? options = null) -> void
 PubSoft.Authorization.PermissionModuleDiscovery.Scan() -> System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.DiscoveredPermissionModule!>!
 PubSoft.Authorization.PermissionModuleDiscoveryExtensions
 PubSoft.Authorization.PermissionModuleDiscoveryOptions
+PubSoft.Authorization.PermissionModuleDiscoveryOptions.ClientCodeResolver.get -> System.Func<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor!, string?>?
+PubSoft.Authorization.PermissionModuleDiscoveryOptions.ClientCodeResolver.set -> void
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.CustomPermissionsExtractor.get -> System.Func<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor!, System.Collections.Generic.IEnumerable<string!>!>?
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.CustomPermissionsExtractor.set -> void
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.ModuleKeyResolver.get -> System.Func<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor!, string?>?
@@ -124,6 +137,20 @@ PubSoft.Authorization.PermissionModuleDiscoveryOptions.PinDisplayNameResolver.se
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.PinSortOrderResolver.get -> System.Func<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor!, int?>?
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.PinSortOrderResolver.set -> void
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.RouteModuleMap.get -> System.Collections.Generic.Dictionary<string!, string!>!
+PubSoft.Authorization.PermissionModuleRegistrationContext
+PubSoft.Authorization.PermissionModuleRegistrationContext.<Clone>$() -> PubSoft.Authorization.PermissionModuleRegistrationContext!
+PubSoft.Authorization.PermissionModuleRegistrationContext.ClientCode.get -> string!
+PubSoft.Authorization.PermissionModuleRegistrationContext.ClientCode.init -> void
+PubSoft.Authorization.PermissionModuleRegistrationContext.Equals(PubSoft.Authorization.PermissionModuleRegistrationContext? other) -> bool
+PubSoft.Authorization.PermissionModuleRegistrationContext.Modules.get -> System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.DiscoveredPermissionModule!>!
+PubSoft.Authorization.PermissionModuleRegistrationContext.Modules.init -> void
+PubSoft.Authorization.PermissionModuleRegistrationContext.PermissionModuleRegistrationContext() -> void
+PubSoft.Authorization.PermissionModuleRegistrationFailureMode
+PubSoft.Authorization.PermissionModuleRegistrationFailureMode.Fail = 0 -> PubSoft.Authorization.PermissionModuleRegistrationFailureMode
+PubSoft.Authorization.PermissionModuleRegistrationFailureMode.Warn = 1 -> PubSoft.Authorization.PermissionModuleRegistrationFailureMode
+PubSoft.Authorization.PermissionModuleRegistrationSinkResolution
+PubSoft.Authorization.PermissionModuleRegistrationSinkResolution.All = 0 -> PubSoft.Authorization.PermissionModuleRegistrationSinkResolution
+PubSoft.Authorization.PermissionModuleRegistrationSinkResolution.First = 1 -> PubSoft.Authorization.PermissionModuleRegistrationSinkResolution
 PubSoft.Authorization.PermissionModuleRegistry
 PubSoft.Authorization.PermissionModuleRegistry.AllModules.get -> string![]!
 PubSoft.Authorization.PermissionModuleRegistry.GetDescription(string! moduleKey) -> string?
@@ -153,12 +180,19 @@ override PubSoft.Authorization.DiscoveredPermissionModule.ToString() -> string!
 override PubSoft.Authorization.PermissionDefinition.Equals(object? obj) -> bool
 override PubSoft.Authorization.PermissionDefinition.GetHashCode() -> int
 override PubSoft.Authorization.PermissionDefinition.ToString() -> string!
+override PubSoft.Authorization.PermissionModuleRegistrationContext.Equals(object? obj) -> bool
+override PubSoft.Authorization.PermissionModuleRegistrationContext.GetHashCode() -> int
+override PubSoft.Authorization.PermissionModuleRegistrationContext.ToString() -> string!
 static PubSoft.Authorization.DiscoveredPermissionModule.operator !=(PubSoft.Authorization.DiscoveredPermissionModule? left, PubSoft.Authorization.DiscoveredPermissionModule? right) -> bool
 static PubSoft.Authorization.DiscoveredPermissionModule.operator ==(PubSoft.Authorization.DiscoveredPermissionModule? left, PubSoft.Authorization.DiscoveredPermissionModule? right) -> bool
 static PubSoft.Authorization.PermissionDefinition.operator !=(PubSoft.Authorization.PermissionDefinition? left, PubSoft.Authorization.PermissionDefinition? right) -> bool
 static PubSoft.Authorization.PermissionDefinition.operator ==(PubSoft.Authorization.PermissionDefinition? left, PubSoft.Authorization.PermissionDefinition? right) -> bool
+static PubSoft.Authorization.PermissionDefinitionStartupCheckExtensions.AddPubSoftPermissionDefinitionStartupCheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Authorization.PermissionModuleDiscoveryExtensions.AddPermissionModuleAutoRegistration(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Authorization.PermissionModuleDiscoveryExtensions.AddPermissionModuleAutoRegistration(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authorization.PermissionModuleAutoRegistrationOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Authorization.PermissionModuleDiscoveryExtensions.AddPermissionModuleDiscovery(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authorization.PermissionModuleDiscoveryOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Authorization.PermissionModuleRegistrationContext.operator !=(PubSoft.Authorization.PermissionModuleRegistrationContext? left, PubSoft.Authorization.PermissionModuleRegistrationContext? right) -> bool
+static PubSoft.Authorization.PermissionModuleRegistrationContext.operator ==(PubSoft.Authorization.PermissionModuleRegistrationContext? left, PubSoft.Authorization.PermissionModuleRegistrationContext? right) -> bool
 static PubSoft.Authorization.PermissionRequirementDeriver.DeriveFlags(string? httpMethod, string? actionName) -> PubSoft.Authorization.PermissionFlags
 static PubSoft.Authorization.PermissionRequirementDeriver.ResolveModuleKey(string? controllerName, string? routeTemplate, string? pinnedModuleKey, PubSoft.Authorization.PermissionModuleRegistry? registry, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? routeModuleMap = null) -> string?
 static PubSoft.Authorization.PermissionRequirementDeriver.ToSnakeCase(string! name) -> string!

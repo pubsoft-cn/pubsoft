@@ -1,4 +1,5 @@
 #nullable enable
+PubSoft.AspNetCore.AuditEndpointConventionExtensions
 PubSoft.AspNetCore.AuditMiddleware
 PubSoft.AspNetCore.AuditMiddleware.AuditMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, PubSoft.AspNetCore.AuditMiddlewareOptions? options = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.AspNetCore.AuditMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
@@ -9,8 +10,19 @@ PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureActor.get -> bool
 PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureActor.set -> void
 PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureClientIp.get -> bool
 PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureClientIp.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureRequestBody.get -> bool
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureRequestBody.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureResponseBody.get -> bool
+PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureResponseBody.set -> void
 PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureUserAgent.get -> bool
 PubSoft.AspNetCore.AuditMiddlewareOptions.CaptureUserAgent.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.ExcludedPathPrefixes.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.AuditMiddlewareOptions.MaxCapturedBodyLength.get -> int
+PubSoft.AspNetCore.AuditMiddlewareOptions.MaxCapturedBodyLength.set -> void
+PubSoft.AspNetCore.AuditMiddlewareOptions.SensitiveBodyFields.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.AuditMiddlewareOptions.SensitivePathPatterns.get -> System.Collections.Generic.IList<string!>!
+PubSoft.AspNetCore.AuditRowRequiredAttribute
+PubSoft.AspNetCore.AuditRowRequiredAttribute.AuditRowRequiredAttribute() -> void
 PubSoft.AspNetCore.Auditing.AuditActorServiceCollectionExtensions
 PubSoft.AspNetCore.Authentication.ClientAssertionOptions
 PubSoft.AspNetCore.Authentication.ClientAssertionOptions.Audience.get -> string?
@@ -410,6 +422,7 @@ const PubSoft.AspNetCore.StartupDiagnosticsRouteBuilderExtensions.DefaultPath = 
 override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.Equals(object? obj) -> bool
 override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.GetHashCode() -> int
 override PubSoft.AspNetCore.Authentication.ClientSignatureRequest.ToString() -> string!
+static PubSoft.AspNetCore.AuditEndpointConventionExtensions.RequireAuditRow<TBuilder>(this TBuilder builder) -> TBuilder
 static PubSoft.AspNetCore.AuditMiddlewareExtensions.AddPubSoftAudit(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.AuditMiddlewareOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.AspNetCore.AuditMiddlewareExtensions.UsePubSoftAudit(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, PubSoft.AspNetCore.AuditMiddlewareOptions? options = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static PubSoft.AspNetCore.Auditing.AuditActorServiceCollectionExtensions.AddCurrentSubjectAuditActor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

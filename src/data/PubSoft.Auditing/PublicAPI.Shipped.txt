@@ -134,6 +134,10 @@ PubSoft.Auditing.AuditRequestSnapshot.FailureCode.get -> string?
 PubSoft.Auditing.AuditRequestSnapshot.FailureCode.init -> void
 PubSoft.Auditing.AuditRequestSnapshot.Request.get -> PubSoft.Auditing.AuditRequestContext!
 PubSoft.Auditing.AuditRequestSnapshot.Request.init -> void
+PubSoft.Auditing.AuditRequestSnapshot.RequestBody.get -> string?
+PubSoft.Auditing.AuditRequestSnapshot.RequestBody.init -> void
+PubSoft.Auditing.AuditRequestSnapshot.ResponseBody.get -> string?
+PubSoft.Auditing.AuditRequestSnapshot.ResponseBody.init -> void
 PubSoft.Auditing.AuditRequestSnapshot.StatusCode.get -> int
 PubSoft.Auditing.AuditRequestSnapshot.StatusCode.init -> void
 PubSoft.Auditing.AuditRequestSnapshot.Success.get -> bool
@@ -145,7 +149,10 @@ PubSoft.Auditing.AuditScope.Initialize(PubSoft.Auditing.AuditRequestContext! req
 PubSoft.Auditing.AuditScope.IsEnabled.get -> bool
 PubSoft.Auditing.AuditScope.IsFinalizing.get -> bool
 PubSoft.Auditing.AuditScope.MarkFailure(string? failureCode = null) -> void
+PubSoft.Auditing.AuditScope.RequireRow() -> void
 PubSoft.Auditing.AuditScope.SetBusiness(string? category = null, string? action = null, string? targetType = null, string? targetId = null, string? targetName = null, string? detail = null) -> void
+PubSoft.Auditing.AuditScope.SetRequestBody(string? requestBody) -> void
+PubSoft.Auditing.AuditScope.SetResponseBody(string? responseBody) -> void
 PubSoft.Auditing.AuditScopeOptions
 PubSoft.Auditing.AuditScopeOptions.AuditGetRequests.get -> bool
 PubSoft.Auditing.AuditScopeOptions.AuditGetRequests.set -> void
@@ -170,9 +177,16 @@ PubSoft.Auditing.IAuditScope.Initialize(PubSoft.Auditing.AuditRequestContext! re
 PubSoft.Auditing.IAuditScope.IsEnabled.get -> bool
 PubSoft.Auditing.IAuditScope.IsFinalizing.get -> bool
 PubSoft.Auditing.IAuditScope.MarkFailure(string? failureCode = null) -> void
+PubSoft.Auditing.IAuditScope.RequireRow() -> void
 PubSoft.Auditing.IAuditScope.SetBusiness(string? category = null, string? action = null, string? targetType = null, string? targetId = null, string? targetName = null, string? detail = null) -> void
+PubSoft.Auditing.IAuditScope.SetRequestBody(string? requestBody) -> void
+PubSoft.Auditing.IAuditScope.SetResponseBody(string? responseBody) -> void
 PubSoft.Auditing.IAuditSnapshotSink
 PubSoft.Auditing.IAuditSnapshotSink.WriteAsync(PubSoft.Auditing.AuditRequestSnapshot! snapshot, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+PubSoft.Auditing.SensitiveDataRedactor
+const PubSoft.Auditing.SensitiveDataRedactor.RedactedValue = "***" -> string!
+const PubSoft.Auditing.SensitiveDataRedactor.SuppressedBody = "[suppressed: sensitive path]" -> string!
+const PubSoft.Auditing.SensitiveDataRedactor.TruncationMarker = "...[truncated]" -> string!
 override PubSoft.Auditing.AuditActorContext.Equals(object? obj) -> bool
 override PubSoft.Auditing.AuditActorContext.GetHashCode() -> int
 override PubSoft.Auditing.AuditActorContext.ToString() -> string!
@@ -209,3 +223,7 @@ static PubSoft.Auditing.AuditRequestContext.operator ==(PubSoft.Auditing.AuditRe
 static PubSoft.Auditing.AuditRequestSnapshot.operator !=(PubSoft.Auditing.AuditRequestSnapshot? left, PubSoft.Auditing.AuditRequestSnapshot? right) -> bool
 static PubSoft.Auditing.AuditRequestSnapshot.operator ==(PubSoft.Auditing.AuditRequestSnapshot? left, PubSoft.Auditing.AuditRequestSnapshot? right) -> bool
 static PubSoft.Auditing.AuditValueSerializer.Serialize(object? value, int maxStringLength) -> System.Text.Json.JsonElement?
+static PubSoft.Auditing.SensitiveDataRedactor.DecodeUtf8(byte[]! bytes, int count) -> string!
+static PubSoft.Auditing.SensitiveDataRedactor.RedactJsonFields(string! body, System.Collections.Generic.IReadOnlyList<string!>? sensitiveFields = null) -> string!
+static PubSoft.Auditing.SensitiveDataRedactor.TruncateWithMarker(string! body, int maxLength) -> string!
+static readonly PubSoft.Auditing.SensitiveDataRedactor.DefaultSensitiveFields -> System.Collections.Generic.IReadOnlyList<string!>!

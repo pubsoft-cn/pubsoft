@@ -25,9 +25,21 @@ PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.Database.get -> int
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.Database.set -> void
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.KeyPrefix.get -> string!
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.KeyPrefix.set -> void
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.MaxRevocationScanKeys.get -> int
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.MaxRevocationScanKeys.set -> void
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.MaxSubjectLength.get -> int
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.MaxSubjectLength.set -> void
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.RedisRefreshTokenFamilyStoreOptions() -> void
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.RevocationScanFallbackEnabled.get -> bool
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.RevocationScanFallbackEnabled.set -> void
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.RevocationScanPageSize.get -> int
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.RevocationScanPageSize.set -> void
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveMaxAttempts.get -> int
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveMaxAttempts.set -> void
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryInitialDelay.get -> System.TimeSpan
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryInitialDelay.set -> void
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryMaxDelay.get -> System.TimeSpan
+PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryMaxDelay.set -> void
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreServiceCollectionExtensions
 PubSoft.Security.Redis.RedisTokenDenylist
 PubSoft.Security.Redis.RedisTokenDenylist.DenyAsync(PubSoft.Security.TokenDenyEntry! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask

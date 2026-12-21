@@ -22,6 +22,8 @@ PubSoft.AspNetCore.Docs.ApiDocsCatalogService.Invalidate() -> void
 PubSoft.AspNetCore.Docs.ApiDocsExtensions
 PubSoft.AspNetCore.Docs.ApiDocsOptions
 PubSoft.AspNetCore.Docs.ApiDocsOptions.ApiDocsOptions() -> void
+PubSoft.AspNetCore.Docs.ApiDocsOptions.AuthDetector.get -> System.Func<Microsoft.AspNetCore.Routing.RouteEndpoint!, string?>?
+PubSoft.AspNetCore.Docs.ApiDocsOptions.AuthDetector.set -> void
 PubSoft.AspNetCore.Docs.ApiDocsOptions.CatalogPath.get -> string!
 PubSoft.AspNetCore.Docs.ApiDocsOptions.CatalogPath.set -> void
 PubSoft.AspNetCore.Docs.ApiDocsOptions.DetectAuthMetadata.get -> bool
@@ -33,6 +35,14 @@ PubSoft.AspNetCore.Docs.ApiDocsOptions.GroupBy.get -> System.Func<string!, strin
 PubSoft.AspNetCore.Docs.ApiDocsOptions.GroupBy.set -> void
 PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeNonActionEndpoints.get -> bool
 PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeNonActionEndpoints.set -> void
+PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeTypeSchemas.get -> bool
+PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeTypeSchemas.set -> void
+PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaDepth.get -> int
+PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaDepth.set -> void
+PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaNodes.get -> int
+PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaNodes.set -> void
+PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaProperties.get -> int
+PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaProperties.set -> void
 PubSoft.AspNetCore.Docs.ApiDocsOptions.OverlayPath.get -> string?
 PubSoft.AspNetCore.Docs.ApiDocsOptions.OverlayPath.set -> void
 PubSoft.AspNetCore.Docs.ApiDocsOptions.PagePath.get -> string?

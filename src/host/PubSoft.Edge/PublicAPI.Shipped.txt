@@ -141,6 +141,8 @@ PubSoft.Edge.EdgeSessionManager.CreateAsync(string! clientId, string! appId, str
 PubSoft.Edge.EdgeSessionManager.EdgeSessionManager(PubSoft.Edge.IEdgeSessionStore! store, System.TimeProvider! timeProvider, System.TimeSpan? defaultExpiry = null) -> void
 PubSoft.Edge.EdgeSessionManager.EdgeSessionManager(PubSoft.Edge.IEdgeSessionStore! store, System.TimeSpan? defaultExpiry = null) -> void
 PubSoft.Edge.EdgeSessionManager.RevokeAsync(string! sessionKey, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Edge.EdgeSessionManager.SlidingRenewalEnabled.get -> bool
+PubSoft.Edge.EdgeSessionManager.SlidingRenewalEnabled.init -> void
 PubSoft.Edge.EdgeSessionManager.ValidateAsync(string! sessionKey, bool autoRenew = true, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Edge.EdgeSession?>!
 PubSoft.Edge.EdgeSignKeyEntry
 PubSoft.Edge.EdgeSignKeyEntry.<Clone>$() -> PubSoft.Edge.EdgeSignKeyEntry!
@@ -237,6 +239,8 @@ static PubSoft.Edge.EdgeRateLimitExtensions.AddEdgeRateLimiting(this Microsoft.E
 static PubSoft.Edge.EdgeRateLimitExtensions.UseEdgeRateLimiting(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, string! path) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static PubSoft.Edge.EdgeSession.operator !=(PubSoft.Edge.EdgeSession? left, PubSoft.Edge.EdgeSession? right) -> bool
 static PubSoft.Edge.EdgeSession.operator ==(PubSoft.Edge.EdgeSession? left, PubSoft.Edge.EdgeSession? right) -> bool
+static PubSoft.Edge.EdgeSessionExtensions.AddEdgeFixedWindowSession<TStore>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan fixedWindow) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Edge.EdgeSessionExtensions.AddEdgeInMemoryFixedWindowSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan fixedWindow) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Edge.EdgeSessionExtensions.AddEdgeInMemorySession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan? defaultExpiry = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Edge.EdgeSessionExtensions.AddEdgeSession<TStore>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan? defaultExpiry = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Edge.EdgeSessionManager.GenerateSessionKey(string! clientId, string! appId) -> string!

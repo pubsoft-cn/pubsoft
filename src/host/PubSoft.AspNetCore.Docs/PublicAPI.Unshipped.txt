@@ -1,11 +1,1 @@
 #nullable enable
-PubSoft.AspNetCore.Docs.ApiDocsOptions.AuthDetector.get -> System.Func<Microsoft.AspNetCore.Routing.RouteEndpoint!, string?>?
-PubSoft.AspNetCore.Docs.ApiDocsOptions.AuthDetector.set -> void
-PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeTypeSchemas.get -> bool
-PubSoft.AspNetCore.Docs.ApiDocsOptions.IncludeTypeSchemas.set -> void
-PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaDepth.get -> int
-PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaDepth.set -> void
-PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaNodes.get -> int
-PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaNodes.set -> void
-PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaProperties.get -> int
-PubSoft.AspNetCore.Docs.ApiDocsOptions.MaxSchemaProperties.set -> void
