@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Push PubSoft.* nupkgs to nuget.org. Never touches internal Hwd.* packages —
+# Push PubSoft.* nupkgs to nuget.org. Never touches any non-PubSoft packages —
 # the PubSoft.* glob is a hard guard, and --skip-duplicate makes re-runs safe.
 # Usage: NUGET_ORG_API_KEY="..." bash scripts/push-nuget-org.sh [pack_dir]
 set -euo pipefail

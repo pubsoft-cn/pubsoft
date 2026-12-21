@@ -63,8 +63,8 @@ public sealed class MachineTokenAndEfHealthTests
         var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Jwt:Issuer"] = "Hwd",
-                ["Jwt:Audience"] = "Hwd",
+                ["Jwt:Issuer"] = "demo-issuer",
+                ["Jwt:Audience"] = "demo-audience",
                 ["Jwt:SecretKey"] = System.Convert.ToBase64String(new byte[48]),
                 ["Jwt:Credentials:svc:Claims:caller_type"] = "Machine"
             }).Build();
@@ -76,8 +76,8 @@ public sealed class MachineTokenAndEfHealthTests
         Assert.IsType<MachineTokenProvider>(tokenProvider);
         var token = await tokenProvider.GetTokenAsync("svc", TestContext.Current.CancellationToken);
         var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token);
-        Assert.Equal("Hwd", jwt.Issuer); // ordinal match with validator-side ValidIssuer
-        Assert.Equal("Hwd", jwt.Audiences.Single());
+        Assert.Equal("demo-issuer", jwt.Issuer); // ordinal match with validator-side ValidIssuer
+        Assert.Equal("demo-audience", jwt.Audiences.Single());
         Assert.Equal("Machine", jwt.Claims.Single(c => c.Type == "caller_type").Value);
     }
 

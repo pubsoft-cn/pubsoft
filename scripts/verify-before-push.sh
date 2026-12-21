@@ -8,10 +8,18 @@ echo "== [0] commit-content gate =="
 bash scripts/check-commit.sh
 
 echo "== [1] internal-identifier scan (if configured) =="
+# Auto-source the gitignored private pattern list — the documented .env mechanism
+# only protects if nothing requires remembering a manual export in every shell.
+if [ -f .env.pubsoft-scan ]; then
+  set -a; # shellcheck disable=SC1091
+  . ./.env.pubsoft-scan; set +a
+fi
 if [ -n "${PUBSOFT_FORBIDDEN_PATTERNS:-}" ] || [ -n "${PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS:-}" ]; then
   bash scripts/check-internal-identifiers.sh
 else
   echo "  (skipped — no forbidden-pattern variables set locally; CI runs it)"
+  echo "  HINT: copy docs/examples/pubsoft-forbidden-patterns.env.example to .env.pubsoft-scan"
+  echo "        and fill in the org-private list — it auto-loads on every verify run."
 fi
 
 echo "== [1.5] secret scan (gitleaks, mirrors CI step) =="
