@@ -4,10 +4,10 @@
 <!-- Regenerate: dotnet run --project tools/coverage-audit -->
 <!-- Interface members are excluded — no implementation to cover; coverage accrues on concrete impls. -->
 
-member-level coverage: 2802/3676 = 76%
-uncovered breakdown: 706 members + 168 types
+member-level coverage: 2909/3779 = 76%
+uncovered breakdown: 709 members + 161 types
 
-## PubSoft.Analyzers (107 uncovered)
+## PubSoft.Analyzers (105 uncovered)
    T:DocLanguageAnalyzer
    M:DocLanguageAnalyzer.Initialize
    M:DocLanguageAnalyzer..ctor
@@ -26,9 +26,7 @@ uncovered breakdown: 706 members + 168 types
    M:ForbiddenPatternsAnalyzer.Initialize
    M:ForbiddenPatternsAnalyzer.SupportedDiagnostics
    M:ForbiddenPatternsAnalyzer.DiagnosticId
-   T:HotPathMaterializationAnalyzer
    M:HotPathMaterializationAnalyzer.Initialize
-   M:HotPathMaterializationAnalyzer..ctor
    M:HotPathMaterializationAnalyzer.SupportedDiagnostics
    M:HotPathMaterializationAnalyzer.DiagnosticId
    T:LayoutDisciplineAnalyzer
@@ -116,7 +114,7 @@ uncovered breakdown: 706 members + 168 types
    M:ReviewHardeningWave3Analyzer.IgnoredTryParseId
    M:ReviewHardeningWave3Analyzer.DiscardedTaskId
 
-## PubSoft.EntityFrameworkCore (78 uncovered)
+## PubSoft.EntityFrameworkCore (96 uncovered)
    T:DbContextOptionsBuilderDiagnosticsExtensions
    M:DbContextOptionsBuilderDiagnosticsExtensions.UsePubSoftQueryDiagnostics
    T:DbFirstConfigProvider`2
@@ -182,10 +180,28 @@ uncovered breakdown: 706 members + 168 types
    T:IDataSeeder
    M:AuditKeywordMatch.value__
    M:AuditKeywordMatch.Substring
+   M:AuditLogQueryFilter.EntityType
+   M:AuditLogQueryFilter.SubjectId
+   M:AuditLogQueryFilter.Success
+   M:AuditLogQueryFilter.StartedAfter
+   M:AuditLogQueryFilter.StartedBefore
+   M:AuditLogQueryFilter.Category
+   M:AuditLogQueryFilter.Action
+   M:AuditLogQueryFilter.TargetType
+   M:AuditLogQueryFilter.TraceId
+   M:AuditLogQueryFilter.Keyword
+   M:AuditLogQueryFilter.Skip
+   M:AuditLogQueryFilter.Take
+   M:AuditLogQueryFilter.IncludeAllTenants
+   M:AuditLogQueryFilter.IncludeTotalCount
+   M:AuditLogQueryFilter.KeywordMatch
    T:AuditLogQueryService`1
+   M:AuditLogQueryService`1.GetListAsync
    M:AuditLogQueryService`1.GetListAsync
    M:AuditLogQueryService`1..ctor
    M:AuditLogQueryService`1.MaxSkip
+   M:AuditLogRecord.RequestBody
+   M:AuditLogRecord.ResponseBody
    T:AuditRetentionCleanup`1
    M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
    M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
@@ -252,110 +268,7 @@ uncovered breakdown: 706 members + 168 types
    M:Result`1.Value
    M:Result`1.Error
 
-## PubSoft.Security (51 uncovered)
-   M:HmacSignatureEncoding.value__
-   M:HmacTimestampUnit.value__
-   T:INonceStore
-   T:ITokenDenylist
-   M:RefreshConsumeResult.value__
-   M:RefreshRotationResult.ToString
-   M:RefreshRotationResult.GetHashCode
-   M:RefreshRotationResult.Equals
-   M:RefreshRotationResult.Equals
-   M:RefreshRotationResult.<Clone>$
-   M:RefreshRotationResult.Deconstruct
-   M:RefreshRotationResult..ctor
-   M:RefreshRotationResult.FamilyId
-   M:RefreshRotationVerdict.value__
-   M:RefreshTokenFamilyOptions.MaxTokenLength
-   M:RefreshTokenFamilyOptions.MaxSubjectLength
-   M:RefreshTokenFamilyRecord.ToString
-   M:RefreshTokenFamilyRecord.GetHashCode
-   M:RefreshTokenFamilyRecord.Equals
-   M:RefreshTokenFamilyRecord.Equals
-   M:RefreshTokenFamilyRecord.<Clone>$
-   M:RefreshTokenFamilyRecord.Deconstruct
-   M:RefreshTokenFamilyRecord.TokenHash
-   M:RefreshTokenFamilyRecord.Subject
-   M:RefreshTokenFamilyRecord.IssuedAt
-   M:RefreshTokenFamilyRecord.TokenExpiresAt
-   M:RefreshTokenFamilyRecord.FamilyExpiresAt
-   T:RefreshTokenFamilyServiceCollectionExtensions
-   M:RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftMemoryRefreshTokenFamily
-   M:RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftRefreshTokenFamilyService
-   M:RefreshTokenIssue.ToString
-   M:RefreshTokenIssue.GetHashCode
-   M:RefreshTokenIssue.Equals
-   M:RefreshTokenIssue.Equals
-   M:RefreshTokenIssue.<Clone>$
-   M:RefreshTokenIssue.Deconstruct
-   M:RefreshTokenIssue..ctor
-   M:RefreshTokenIssue.FamilyId
-   M:RefreshTokenIssue.ExpiresAt
-   M:TokenDenyEntry.ToString
-   M:TokenDenyEntry.GetHashCode
-   M:TokenDenyEntry.Equals
-   M:TokenDenyEntry.Equals
-   M:TokenDenyEntry.<Clone>$
-   M:TokenDenyEntry.Deconstruct
-   M:TokenDenyEntry.TokenId
-   M:TokenDenyEntry.Subject
-   M:TokenDenyEntry.ExpiresAt
-   M:TokenDenyEntry.Reason
-   T:TokenDenylistServiceCollectionExtensions
-   M:TokenDenylistServiceCollectionExtensions.AddPubSoftMemoryTokenDenylist
-
-## PubSoft.AspNetCore (48 uncovered)
-   M:AuditMiddlewareExtensions.AddPubSoftAudit
-   T:BinaryIntegrityException
-   M:BinaryIntegrityException..ctor
-   M:BinaryIntegrityException.Failures
-   T:BinaryIntegrityProbeServiceCollectionExtensions
-   M:BinaryIntegrityProbeServiceCollectionExtensions.ProbeBinaryIntegrity
-   T:ControllerActivationServiceCollectionExtensions
-   M:ControllerActivationServiceCollectionExtensions.AddPubSoftControllerActivationCheck
-   M:ExceptionHandlingMiddleware..ctor
-   T:IAppSecretResolver
-   T:NonceStoreStartupDiagnostics
-   M:NonceStoreStartupDiagnostics.Collect
-   M:NonceStoreStartupDiagnostics..ctor
-   T:PubSoftApplicationService
-   T:PubSoftController
-   T:PubSoftControllerBase
-   M:PubSoftRateLimitRejection..ctor
-   M:SecurityHeadersOptions.Enabled
-   M:StartupDiagnosticsRouteBuilderExtensions.DefaultPath
-   M:WebModuleContext..ctor
-   T:PermissionEndpointFilter
-   M:PermissionEndpointFilter.InvokeAsync
-   M:PermissionEndpointFilter..ctor
-   T:PermissionEndpointFilterExtensions
-   M:PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization
-   M:PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization
-   M:ClientAssertionOptions.MaxAssertionLifetime
-   M:ClientAssertionOptions.ClockSkew
-   T:ClientAssertionServiceCollectionExtensions
-   M:ClientAssertionServiceCollectionExtensions.AddPubSoftJwtClientAssertionVerifier
-   T:ClientCredentialEndpointFilter
-   M:ClientCredentialEndpointFilter.InvokeAsync
-   M:ClientCredentialEndpointFilter..ctor
-   M:ClientCredentialOptions.ClientAssertionHeader
-   M:ClientCredentialOptions.SignatureHeader
-   M:ClientCredentialOptions.TimestampHeader
-   M:ClientCredentialOptions.NonceHeader
-   M:ClientCredentialVerificationResult..ctor
-   M:ClientSignatureRequest.<Clone>$
-   M:ClientSignatureRequest..ctor
-   T:IClientAssertionVerifier
-   T:IClientCredentialVerifier
-   T:IClientSignatureVerifier
-   M:JwtClientAssertionVerifier..ctor
-   M:RemoteClientCredentialOptions.AllowInsecureEndpoint
-   T:RemoteClientCredentialServiceCollectionExtensions
-   M:RemoteClientCredentialServiceCollectionExtensions.AddPubSoftRemoteClientCredentialVerifier
-   M:RemoteClientCredentialVerifier..ctor
-
-## PubSoft.Auditing (43 uncovered)
+## PubSoft.Auditing (50 uncovered)
    M:AuditActorContext.<Clone>$
    M:AuditBusinessContext.ToString
    M:AuditBusinessContext.GetHashCode
@@ -394,11 +307,69 @@ uncovered breakdown: 706 members + 168 types
    M:AuditRequestSnapshot.Equals
    M:AuditRequestSnapshot.<Clone>$
    M:AuditRequestSnapshot.Deconstruct
+   M:AuditScope.SetRequestBody
+   M:AuditScope.SetResponseBody
+   M:AuditScope.RequireRow
    T:IAuditActorAccessor
    T:IAuditChangeCollector
    T:IAuditLogWriter
    T:IAuditScope
    T:IAuditSnapshotSink
+   M:SensitiveDataRedactor.TruncateWithMarker
+   M:SensitiveDataRedactor.DecodeUtf8
+   M:SensitiveDataRedactor.RedactedValue
+   M:SensitiveDataRedactor.DefaultSensitiveFields
+
+## PubSoft.Security (49 uncovered)
+   M:HmacSignatureEncoding.value__
+   M:HmacTimestampUnit.value__
+   T:INonceStore
+   T:ITokenDenylist
+   M:RefreshConsumeResult.value__
+   M:RefreshRotationResult.ToString
+   M:RefreshRotationResult.GetHashCode
+   M:RefreshRotationResult.Equals
+   M:RefreshRotationResult.Equals
+   M:RefreshRotationResult.<Clone>$
+   M:RefreshRotationResult.Deconstruct
+   M:RefreshRotationResult..ctor
+   M:RefreshRotationResult.FamilyId
+   M:RefreshRotationVerdict.value__
+   M:RefreshTokenFamilyOptions.MaxTokenLength
+   M:RefreshTokenFamilyOptions.MaxSubjectLength
+   M:RefreshTokenFamilyRecord.ToString
+   M:RefreshTokenFamilyRecord.GetHashCode
+   M:RefreshTokenFamilyRecord.Equals
+   M:RefreshTokenFamilyRecord.Equals
+   M:RefreshTokenFamilyRecord.<Clone>$
+   M:RefreshTokenFamilyRecord.Deconstruct
+   M:RefreshTokenFamilyRecord.IssuedAt
+   M:RefreshTokenFamilyRecord.TokenExpiresAt
+   M:RefreshTokenFamilyRecord.FamilyExpiresAt
+   T:RefreshTokenFamilyServiceCollectionExtensions
+   M:RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftMemoryRefreshTokenFamily
+   M:RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftRefreshTokenFamilyService
+   M:RefreshTokenIssue.ToString
+   M:RefreshTokenIssue.GetHashCode
+   M:RefreshTokenIssue.Equals
+   M:RefreshTokenIssue.Equals
+   M:RefreshTokenIssue.<Clone>$
+   M:RefreshTokenIssue.Deconstruct
+   M:RefreshTokenIssue..ctor
+   M:RefreshTokenIssue.FamilyId
+   M:RefreshTokenIssue.ExpiresAt
+   M:TokenDenyEntry.ToString
+   M:TokenDenyEntry.GetHashCode
+   M:TokenDenyEntry.Equals
+   M:TokenDenyEntry.Equals
+   M:TokenDenyEntry.<Clone>$
+   M:TokenDenyEntry.Deconstruct
+   M:TokenDenyEntry.TokenId
+   M:TokenDenyEntry.Subject
+   M:TokenDenyEntry.ExpiresAt
+   M:TokenDenyEntry.Reason
+   T:TokenDenylistServiceCollectionExtensions
+   M:TokenDenylistServiceCollectionExtensions.AddPubSoftMemoryTokenDenylist
 
 ## PubSoft.Scheduling (41 uncovered)
    M:FencedWorkContext.ToString
@@ -443,79 +414,43 @@ uncovered breakdown: 706 members + 168 types
    T:SchedulerHostedService
    M:SchedulerHostedService..ctor
 
-## PubSoft.Edge (35 uncovered)
-   M:EdgeContext.<Clone>$
-   T:EdgeHandlerBase`1
-   M:EdgeHandlerBase`1.ExecuteAsync
-   M:EdgeHandlerBase`1.Method
-   M:EdgeHandlerBase`1.Schemes
-   M:EdgeHandlerRegistry..ctor
-   M:EdgeRateLimitOptions.ClientIdWindowSeconds
-   M:EdgeRateLimitOptions.MaxTrackedIps
-   M:EdgeRateLimitOptions.SectionName
-   M:EdgeSession.ToString
-   M:EdgeSession.GetHashCode
-   M:EdgeSession.Equals
-   M:EdgeSession.Equals
-   M:EdgeSession.<Clone>$
-   T:IEdgeSessionStore
-   T:EdgeSignKeyEntry
-   M:EdgeSignKeyEntry.ToString
-   M:EdgeSignKeyEntry.GetHashCode
-   M:EdgeSignKeyEntry.Equals
-   M:EdgeSignKeyEntry.Equals
-   M:EdgeSignKeyEntry.<Clone>$
-   M:EdgeSignKeyEntry.Deconstruct
-   M:EdgeSignKeyEntry..ctor
-   M:EdgeSignKeyEntry.ClientId
-   M:EdgeSignKeyEntry.SecretKey
-   M:EdgeSignKeyEntry.Scheme
-   M:EdgeSignKeyPoolSource.value__
-   T:IEdgeHandler
-   T:IEdgeSchemePolicy
-   T:IEdgeSignKeyPoolStatus
-   T:IEdgeSignKeyProvider
-   M:RemoteEdgeSignKeyOptions.RefreshOnMiss
-   M:RemoteEdgeSignKeyProvider.ShowSignDebug
-   T:RemoteEdgeSignKeyServiceCollectionExtensions
-   M:RemoteEdgeSignKeyServiceCollectionExtensions.AddRemoteEdgeSignKeys
-
-## PubSoft.Security.EntityFrameworkCore (35 uncovered)
-   T:EfCoreRefreshTokenFamilyStore`1
-   M:EfCoreRefreshTokenFamilyStore`1.GetByHashAsync
-   M:EfCoreRefreshTokenFamilyStore`1.TryConsumeAsync
-   M:EfCoreRefreshTokenFamilyStore`1.RevokeFamilyAsync
-   M:EfCoreRefreshTokenFamilyStore`1.RevokeSubjectAsync
-   M:EfCoreRefreshTokenFamilyStore`1.PruneExpiredAsync
-   M:EfCoreRefreshTokenFamilyStore`1..ctor
-   T:EfCoreTokenDenylist`1
-   M:EfCoreTokenDenylist`1.DenyAsync
-   M:EfCoreTokenDenylist`1.IsDeniedAsync
-   M:EfCoreTokenDenylist`1.PruneExpiredAsync
-   M:EfCoreTokenDenylist`1..ctor
-   T:RefreshTokenFamilyStateRecord
-   M:RefreshTokenFamilyStateRecord..ctor
-   M:RefreshTokenFamilyStateRecord.Id
-   M:RefreshTokenFamilyStateRecord.TokenHash
-   M:RefreshTokenFamilyStateRecord.FamilyId
-   M:RefreshTokenFamilyStateRecord.Subject
-   M:RefreshTokenFamilyStateRecord.IssuedAt
-   M:RefreshTokenFamilyStateRecord.TokenExpiresAt
-   M:RefreshTokenFamilyStateRecord.FamilyExpiresAt
-   M:RefreshTokenFamilyStateRecord.Consumed
-   T:SecurityEntityFrameworkCoreServiceCollectionExtensions
-   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRefreshTokenFamilyStore
-   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreTokenDenylist
-   T:SecurityStateModelBuilderExtensions
-   M:SecurityStateModelBuilderExtensions.ConfigurePubSoftSecurityState
-   T:TokenDenylistRecord
-   M:TokenDenylistRecord..ctor
-   M:TokenDenylistRecord.Id
-   M:TokenDenylistRecord.TokenId
-   M:TokenDenylistRecord.Subject
-   M:TokenDenylistRecord.Reason
-   M:TokenDenylistRecord.DeniedAt
-   M:TokenDenylistRecord.ExpiresAt
+## PubSoft.AspNetCore (36 uncovered)
+   M:BinaryIntegrityException..ctor
+   M:ExceptionHandlingMiddleware..ctor
+   M:HmacValidationOptions.ExcludedPathPrefixes
+   T:IAppSecretResolver
+   T:NonceStoreStartupDiagnostics
+   M:NonceStoreStartupDiagnostics.Collect
+   M:NonceStoreStartupDiagnostics..ctor
+   T:PubSoftApplicationService
+   T:PubSoftController
+   T:PubSoftControllerBase
+   M:PubSoftRateLimitRejection..ctor
+   M:SecurityHeadersOptions.Enabled
+   M:StartupDiagnosticsRouteBuilderExtensions.DefaultPath
+   M:WebModuleContext..ctor
+   T:PermissionEndpointFilter
+   M:PermissionEndpointFilter.InvokeAsync
+   M:PermissionEndpointFilter..ctor
+   T:PermissionMvcAuthorizationExtensions
+   M:PermissionMvcAuthorizationExtensions.AddPubSoftPermissionAuthorization
+   T:PermissionEndpointFilterExtensions
+   M:PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization
+   M:PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization
+   T:ClientCredentialEndpointFilter
+   M:ClientCredentialEndpointFilter.InvokeAsync
+   M:ClientCredentialEndpointFilter..ctor
+   M:ClientCredentialOptions.SignatureHeader
+   M:ClientCredentialOptions.TimestampHeader
+   M:ClientCredentialOptions.NonceHeader
+   M:ClientCredentialVerificationResult..ctor
+   M:ClientSignatureRequest.<Clone>$
+   M:ClientSignatureRequest..ctor
+   T:IClientAssertionVerifier
+   T:IClientCredentialVerifier
+   T:IClientSignatureVerifier
+   M:JwtClientAssertionVerifier..ctor
+   M:RemoteClientCredentialVerifier..ctor
 
 ## PubSoft.Authentication.OAuthProviders (35 uncovered)
    M:AlipayOAuthException..ctor
@@ -588,6 +523,39 @@ uncovered breakdown: 706 members + 168 types
    M:OutboxWorkerStatus.<Clone>$
    M:OutboxWorkerStatus..ctor
 
+## PubSoft.Security.EntityFrameworkCore (31 uncovered)
+   T:EfCoreRefreshTokenFamilyStore`1
+   M:EfCoreRefreshTokenFamilyStore`1.PruneExpiredAsync
+   M:EfCoreRefreshTokenFamilyStore`1..ctor
+   T:EfCoreTokenDenylist`1
+   M:EfCoreTokenDenylist`1.DenyAsync
+   M:EfCoreTokenDenylist`1.IsDeniedAsync
+   M:EfCoreTokenDenylist`1.PruneExpiredAsync
+   M:EfCoreTokenDenylist`1..ctor
+   T:RefreshTokenFamilyStateRecord
+   M:RefreshTokenFamilyStateRecord..ctor
+   M:RefreshTokenFamilyStateRecord.Id
+   M:RefreshTokenFamilyStateRecord.TokenHash
+   M:RefreshTokenFamilyStateRecord.FamilyId
+   M:RefreshTokenFamilyStateRecord.Subject
+   M:RefreshTokenFamilyStateRecord.IssuedAt
+   M:RefreshTokenFamilyStateRecord.TokenExpiresAt
+   M:RefreshTokenFamilyStateRecord.FamilyExpiresAt
+   M:RefreshTokenFamilyStateRecord.Consumed
+   T:SecurityEntityFrameworkCoreServiceCollectionExtensions
+   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRefreshTokenFamilyStore
+   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreTokenDenylist
+   T:SecurityStateModelBuilderExtensions
+   M:SecurityStateModelBuilderExtensions.ConfigurePubSoftSecurityState
+   T:TokenDenylistRecord
+   M:TokenDenylistRecord..ctor
+   M:TokenDenylistRecord.Id
+   M:TokenDenylistRecord.TokenId
+   M:TokenDenylistRecord.Subject
+   M:TokenDenylistRecord.Reason
+   M:TokenDenylistRecord.DeniedAt
+   M:TokenDenylistRecord.ExpiresAt
+
 ## PubSoft.Domain (28 uncovered)
    T:AuditedEntity`1
    M:AuditedEntity`1.CreatorId
@@ -617,6 +585,36 @@ uncovered breakdown: 706 members + 168 types
    T:ISoftDelete
    M:LegacyIdMap..ctor
    T:IRoleDataScopeProvider
+
+## PubSoft.Edge (28 uncovered)
+   M:EdgeContext.<Clone>$
+   T:EdgeHandlerBase`1
+   M:EdgeHandlerBase`1.ExecuteAsync
+   M:EdgeHandlerBase`1.Method
+   M:EdgeHandlerBase`1.Schemes
+   M:EdgeHandlerRegistry..ctor
+   M:EdgeRateLimitOptions.SectionName
+   M:EdgeSession.ToString
+   M:EdgeSession.GetHashCode
+   M:EdgeSession.Equals
+   M:EdgeSession.Equals
+   M:EdgeSession.<Clone>$
+   T:IEdgeSessionStore
+   M:EdgeSessionExtensions.AddEdgeInMemoryFixedWindowSession
+   M:EdgeSessionExtensions.AddEdgeFixedWindowSession
+   M:EdgeSignKeyEntry.ToString
+   M:EdgeSignKeyEntry.GetHashCode
+   M:EdgeSignKeyEntry.Equals
+   M:EdgeSignKeyEntry.Equals
+   M:EdgeSignKeyEntry.<Clone>$
+   M:EdgeSignKeyEntry..ctor
+   M:EdgeSignKeyEntry.ClientId
+   M:EdgeSignKeyEntry.Scheme
+   M:EdgeSignKeyPoolSource.value__
+   T:IEdgeHandler
+   T:IEdgeSchemePolicy
+   T:IEdgeSignKeyPoolStatus
+   T:IEdgeSignKeyProvider
 
 ## PubSoft.Tracing (27 uncovered)
    M:PubSoftSpanExporter.DroppedCount
@@ -674,7 +672,7 @@ uncovered breakdown: 706 members + 168 types
    M:StartupValidationServiceCollectionExtensions.AddPubSoftStartupCheck
    M:StartupValidationServiceCollectionExtensions.AddPubSoftStartupValidation
 
-## PubSoft.Logging (24 uncovered)
+## PubSoft.Logging (25 uncovered)
    M:AppLogger.GetEffectiveMinLevel
    T:AsyncBackbone`1
    M:AsyncBackbone`1.TryPublish
@@ -690,6 +688,7 @@ uncovered breakdown: 706 members + 168 types
    M:LogLevelOverride.<Clone>$
    M:LogLevelOverride.SourcePrefix
    M:LogLevelOverride.MinLevel
+   M:LogSensitiveData.RedactValue
    M:LogSinkState.ToString
    M:LogSinkState.GetHashCode
    M:LogSinkState.Equals
@@ -699,6 +698,27 @@ uncovered breakdown: 706 members + 168 types
    M:LogSinkState.IsQuarantined
    M:LogSinkState.QuarantinedUntil
    M:LogSinkState.FailedBatches
+
+## PubSoft.Authorization (19 uncovered)
+   M:DiscoveredPermissionModule.<Clone>$
+   T:IPermissionDefinitionProvider
+   T:IPermissionGrantProvider
+   T:IPermissionModuleProvider
+   M:PermissionDefinition.ToString
+   M:PermissionDefinition.GetHashCode
+   M:PermissionDefinition.Equals
+   M:PermissionDefinition.Equals
+   M:PermissionDefinition.<Clone>$
+   T:PermissionDefinitionStartupCheckExtensions
+   M:PermissionDefinitionStartupCheckExtensions.AddPubSoftPermissionDefinitionStartupCheck
+   M:PermissionFlags.value__
+   M:PermissionModuleRegistrationFailureMode.value__
+   M:PermissionModuleRegistrationSinkResolution.value__
+   M:PermissionModuleRegistrationContext.ToString
+   M:PermissionModuleRegistrationContext.GetHashCode
+   M:PermissionModuleRegistrationContext.Equals
+   M:PermissionModuleRegistrationContext.Equals
+   M:PermissionModuleRegistrationContext.<Clone>$
 
 ## PubSoft.Authentication (18 uncovered)
    M:AuthenticatedSubject.<Clone>$
@@ -719,26 +739,6 @@ uncovered breakdown: 706 members + 168 types
    M:PrincipalClaim.<Clone>$
    M:PrincipalClaim.Deconstruct
    M:SubjectClaimDialect..ctor
-
-## PubSoft.Edge.Core (18 uncovered)
-   M:EdgeAuthScheme.value__
-   M:EdgeEnvelopeJsonContext.GetTypeInfo
-   M:EdgeEnvelopeJsonContext..ctor
-   M:EdgeEnvelopeJsonContext..ctor
-   M:EdgeEnvelopeJsonContext.Boolean
-   M:EdgeEnvelopeJsonContext.EdgeAuthScheme
-   M:EdgeEnvelopeJsonContext.EdgeRpcResponse
-   M:EdgeEnvelopeJsonContext.JsonElement
-   M:EdgeEnvelopeJsonContext.NullableJsonElement
-   M:EdgeEnvelopeJsonContext.Int64
-   M:EdgeEnvelopeJsonContext.String
-   M:EdgeRpcResponse.<Clone>$
-   M:EdgeRpcResponse..ctor
-   M:EdgeSignResult.ToString
-   M:EdgeSignResult.GetHashCode
-   M:EdgeSignResult.Equals
-   M:EdgeSignResult.Equals
-   M:EdgeSignResult.<Clone>$
 
 ## PubSoft.Outbound (17 uncovered)
    M:ExternalOutboundSdk..ctor
@@ -809,20 +809,6 @@ uncovered breakdown: 706 members + 168 types
    M:PascalCaseNamingPolicy..ctor
    M:SnakeCaseNamingPolicy..ctor
 
-## PubSoft.Authorization (12 uncovered)
-   M:DiscoveredPermissionModule.<Clone>$
-   T:IPermissionDefinitionProvider
-   T:IPermissionGrantProvider
-   T:IPermissionModuleProvider
-   T:IPermissionModuleRegistrationSink
-   M:PermissionDefinition.ToString
-   M:PermissionDefinition.GetHashCode
-   M:PermissionDefinition.Equals
-   M:PermissionDefinition.Equals
-   M:PermissionDefinition.<Clone>$
-   M:PermissionFlags.value__
-   M:PermissionModuleAutoRegistrar..ctor
-
 ## PubSoft.Notifications (11 uncovered)
    M:NotificationSeverity.value__
    M:NotificationResult.<Clone>$
@@ -835,6 +821,19 @@ uncovered breakdown: 706 members + 168 types
    M:NotificationDispatchReport.<Clone>$
    M:NotificationDispatchReport.Deconstruct
    M:TeamsWebhookOptions.AllowInsecureUrl
+
+## PubSoft.Edge.Core (11 uncovered)
+   M:EdgeAuthScheme.value__
+   M:EdgeEnvelopeJsonContext..ctor
+   M:EdgeEnvelopeJsonContext..ctor
+   M:EdgeEnvelopeJsonContext.EdgeAuthScheme
+   M:EdgeRpcResponse.<Clone>$
+   M:EdgeRpcResponse..ctor
+   M:EdgeSignResult.ToString
+   M:EdgeSignResult.GetHashCode
+   M:EdgeSignResult.Equals
+   M:EdgeSignResult.Equals
+   M:EdgeSignResult.<Clone>$
 
 ## PubSoft.Scheduling.EntityFrameworkCore (7 uncovered)
    T:EfCoreStateStore`1
@@ -871,14 +870,6 @@ uncovered breakdown: 706 members + 168 types
    M:JobHealthState.value__
    M:PendingAlertOptions.RetryInterval
 
-## PubSoft.Security.Redis (6 uncovered)
-   M:RedisRefreshTokenFamilyStore.RevokeFamilyAsync
-   T:RedisRefreshTokenFamilyStoreServiceCollectionExtensions
-   M:RedisRefreshTokenFamilyStoreServiceCollectionExtensions.AddPubSoftRedisRefreshTokenFamilyStore
-   M:RedisTokenDenylistOptions.Database
-   T:RedisTokenDenylistServiceCollectionExtensions
-   M:RedisTokenDenylistServiceCollectionExtensions.AddPubSoftRedisTokenDenylist
-
 ## PubSoft.Cryptography (5 uncovered)
    M:DecryptedCredential.<Clone>$
    M:DecryptedCredential..ctor
@@ -899,6 +890,13 @@ uncovered breakdown: 706 members + 168 types
    M:CircuitBreakerMode.ConsecutiveFailures
    M:LoadBalanceStrategy.value__
    M:State.value__
+
+## PubSoft.Security.Redis (5 uncovered)
+   T:RedisRefreshTokenFamilyStoreServiceCollectionExtensions
+   M:RedisRefreshTokenFamilyStoreServiceCollectionExtensions.AddPubSoftRedisRefreshTokenFamilyStore
+   M:RedisTokenDenylistOptions.Database
+   T:RedisTokenDenylistServiceCollectionExtensions
+   M:RedisTokenDenylistServiceCollectionExtensions.AddPubSoftRedisTokenDenylist
 
 ## PubSoft.MultiTenancy (4 uncovered)
    T:ITenantAppService
@@ -944,11 +942,6 @@ uncovered breakdown: 706 members + 168 types
    M:OpenTelemetryServiceCollectionExtensions.AddPubSoftOpenTelemetry
    M:PubSoftOpenTelemetryOptions..ctor
 
-## PubSoft.Edge.Client (3 uncovered)
-   M:EdgeRpcException..ctor
-   M:EdgeRpcException.SubCode
-   M:EdgeRpcException.SubMessage
-
 ## PubSoft.Identity (2 uncovered)
    M:IdentityUserLogin..ctor
    M:IdentityUserLogin.ExtJson
@@ -974,4 +967,7 @@ uncovered breakdown: 706 members + 168 types
 
 ## PubSoft.Tokens (1 uncovered)
    T:ITokenProvider
+
+## PubSoft.Edge.Client (1 uncovered)
+   M:EdgeRpcException..ctor
 

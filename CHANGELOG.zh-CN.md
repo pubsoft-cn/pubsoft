@@ -17,6 +17,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ### 新增
 - **JWKS 抓取失败可观测指标。** bearer 侧 JWKS provider 在每次端点抓取失败时递增 `pubsoft.authentication.jwt.jwks.fetch_failures`（meter `PubSoft.Authentication.Jwt.AspNetCore`），端点健康告警不再需要仅凭解析结果区分失败与真实空 key 集。
+- **GitHub release 附逐包 CycloneDX SBOM。** 发布流水线现在为每个已发布包生成一份机器可读 CycloneDX 文档（工具版本钉死、数量与打包产物对齐校验）并附到 GitHub release，为下游采用方提供现成的组件文档以支撑供应链尽职调查（EU CRA Annex I）。
 - **固定窗口 Edge 会话。** `AddEdgeInMemoryFixedWindowSession`、`AddEdgeFixedWindowSession<TStore>` 与 `EdgeSessionManager.SlidingRenewalEnabled` 允许宿主在 session 生命周期必须受固定后端 token 生命周期约束时关闭滑动续期；既有滑动续期注册保持源码/二进制兼容。
 - **client 感知的权限模块发现与登记。** 发现的模块携带 `ClientCode`，按精确 client 命名空间分批为 `PermissionModuleRegistrationContext`；新的默认实现 sink 重载让旧式 sink 在空 client 批次上保持二进制兼容，同时对 client 范围批次 fail-closed。`RequirePermission` 的 requirement 位会并入发现的 `AvailableFlags`；`AddPubSoftPermissionDefinitionStartupCheck` 在启动期而非首次使用时校验权限定义注册表。
 - **opt-in 审计 body 捕获、过滤与证据行控制。** `AuditMiddlewareOptions` 可捕获脱敏、限长的文本请求/响应摘录（默认关闭；敏感路径存抑制标记，敏感 JSON 字段掩码，压缩或二进制 body 跳过），并可整体排除基础设施路径前缀。持久化把摘录存入新的 `text` 列；新的 `AuditLogQueryFilter` 对象是二进制稳定的查询形状，新增 change-kind、HTTP method 与路径前缀过滤。RPC 风格端点用 `[AuditRowRequired]`/`RequireAuditRow()` 声明，即使 EF tracker 什么都没观察到也产出审计行。
@@ -26,6 +27,10 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 ### 变更
 - **Edge OpenAPI 现在描述真实契约。** body 内凭证使用 `x-edge-auth` 扩展，不再伪装成非法的 `apiKey in: body` security scheme；`required` 表示 serializer 层面的 wire 必现；输出 nullable 元数据；schema component id 在跨程序集同名冲突下保持唯一且符合 OpenAPI 组件键约束；生成的 example 确定性化。
 - **API client/handoff 生成识别 binding source。** `apigen.mjs` 不再把框架注入的 `Special`/`Services` 参数（如 `CancellationToken` 或方法注入服务）输出成 query 输入；仅支持 `Query`/`Body`/`Path` binding source，遇到其他来源会 fail-closed，而不是静默产出误导性 client。`{id:long}` 这类 ASP.NET route constraint 会从生成 client 的 wire path 中规范化移除；path 参数按 catalog 元数据推断类型并做 URL 编码。TypeScript 对象型 query 输入会递归序列化为 ASP.NET model-binding 键，而不是单个标量对象值。`apihandoff.mjs` 在 HTTP 传输事实中省略这些非 wire 参数，同时保留真实 binding-source 标签。
+- **覆盖率治理纳入分支与单包维度。** 共享覆盖率门禁现在以保守口径并集 Cobertura 分支数据，要求全局行/分支覆盖达到 70%/60%，并对安全关键包施加 65% 行覆盖下限。CI 同时镜像本地 commit/content governance 脚本，包文档检查不再只存在于 pre-push。
+
+### 修复
+- **PUBSOFT003 不再对同一次 materialization 双重报告。** `Array.AsReadOnly(...Where(...).ToArray())` 与嵌套 local function 只在使用点产生一个 diagnostic；分析器回归覆盖补齐 lookup 类型阳性、constructor 快照、豁免、additional-file 禁用模式扫描与 Windows 测试路径排除。
 
 ## [0.1.0-alpha.30] — 2026-12-14
 
@@ -62,6 +67,11 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 ### 新增
 - **机器可读 Edge 错误 sub-code。** 每个网关错误现在携带来自新 `EdgeSubCodes` 词表的稳定 `subCode`——保留命名空间 `edge.*` 下的小写点分名——客户端由此可以区分会话过期（重新登录后重试）与 nonce 重放（安全信号）、总量限流与失败限流，无需解析人读文本。模型遵循开放平台 `sub_code` 约定，Edge README 附逐条处置表；业务 handler 应按已发布 API 契约维护自有 sub-code 词表。
 - **`TestTimeProvider` 控制定时器。** `CreateTimer`/`Task.Delay(..., timeProvider)` 无需墙钟睡眠即可测试——`Advance`/`SetUtcNow` 越过到期时间时定时器同步触发——Edge 会话过期校验与限流器接受宿主注入的 `TimeProvider`，测试与生产共享同一时钟。
+
+### 修复
+- **运行时正确性与并发波次。** 限流记账不再泄漏进游离桶；审计 client 与 actor 事实改为晚期绑定捕获；Snowflake 序列耗尽状态保留；refresh-token 族失败路径可安全重试；Edge 限流排队有界；Edge 会话续期不再能复活已撤销会话。
+- **nuspec 校验门接受中央钉版的传递提升。** 该校验先于钉版时代设计，把每个提升钉都误判为未声明——自 CVE 下限落地以来静默破坏了所有 pack。无中央治理的 nuspec 依赖与声明丢失仍然 fail。
+- **仓库审计门遵守自身契约。** 禁用模式分析器的测试路径排除生效且不再合并用户正则；文档/覆盖率审计工具的反射失败改为显形而非吞没。
 
 ### 变更
 - **集成测试跑在临时编排生命周期上**（Redis/MySQL/AMQP/MQTT），本地验证与 CI 一致；tag 发布以隔离 AMQP chaos 恢复台架为门禁。
@@ -112,6 +122,12 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **RateLimiter 现在是真正的滑动窗口限流器。** 此前实现按标识符固定窗口重置，与契约宣称的滑动窗口矛盾。现在使用标准加权近似 `previous_window * (1 - elapsed/window) + current_window`，且只有当前请求仍放得下加权配额才放行——无需保存逐请求时间戳即可阻止窗口边界双倍突发。拒绝响应的 `ResetTime` 报告按衰减精确解算的最早可准入时刻（帧内计数单独撑爆配额时跨 rollover 求解）——429 `Retry-After` 因此精确，不再是保守的帧边界。
 - **`AddPubSoftRequestSaveChanges` 现在自行挂载中间件。** 单次注册经 `IStartupFilter` 同时接好服务与管线——`Configure` 里忘记 `Use*` 不再静默失效。`UsePubSoftRequestSaveChanges` 保留为显式排序路径；两条路径都挂是安全的——每请求只执行一次。
 
+### 修复
+- **AMQP 连接恢复委托给客户端 automatic recovery。** `AmqpOutboxDispatcher` 不再用手写重连与 RabbitMQ 恢复循环竞争：连接断开期间 publish 快速失败，outbox 重试复用同一 channel 实例——恢复完成后实例自愈，已记录的 exchange 拓扑一并重建。唯一保留的手动重建是 channel 在连接健康时独立死亡（automatic recovery 永远不会恢复）；连接恢复事件避免把 socket 已开放但 channel 仍在恢复的窗口误判为独立死亡，被替换与半成品资源一律显式释放，automatic/topology recovery 显式固定开启。
+- **AMQP 收件恢复委托给客户端自动恢复。** `AmqpInboxSubscriber` 不再在 channel 断开时整体拆除重建连接：连接级丢失由客户端原地自愈——含拓扑与消费者订阅，重投递在同一 channel 实例上恢复。手写退避循环现在只覆盖初次订阅建立，以及自动恢复永远不会修复的唯一情形——连接健康时独立死亡的 channel，其在同一连接上重建。连接恢复事件避免把 socket 已开放但 channel 仍在恢复的窗口误判为 channel 独立死亡；替换消费者先提交再释放旧 channel，清理失败不会拆除存活订阅。初次建立在退避重试前会回滚释放半成品 channel/connection 资源。channel 健康时被 broker 取消的消费者（队列被删除、管理端取消）现在原地重新订阅——`DeclareTopology` 开启时一并重建队列——不再静默空转；优雅停机路径也真正执行消费者取消步骤。
+- **空权限要求在构造期失败。** `RequirePermissionAttribute` 拒绝 `PermissionFlags.None` 与未定义 flag 位，不再构造出 vacuous pass 或永不可授权的要求。
+- **EF denylist 契约与幂等行为对齐。** 同一 token id 的重复吊销明确为 upsert，与 memory/Redis 实现一致——吊销已经成功后的重试不再失败。
+
 ### 新增
 - **`AddPubSoftAudit` 自动挂载审计中间件**（同一单行模型），`AuditMiddlewareOptions` 经注册重载传入。`AuditMiddleware` 同时加了双挂载防护——Add+Use 每请求只写一行。
 - **`Use*` 侧配对检查 fail-loud。** 挂载 request save-changes 或审计中间件而服务未注册时，启动期告警并点名缺失类型——不再静默退化为 no-op；alpha.26 的审计侧检查已沉淀为共享管线基础设施（`PipelineRegistrationGuard`）。
@@ -133,6 +149,22 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **Edge 签名请求现在强制单次 nonce。** Hmac/Md5 请求必须携带 `nonce`；签名时间窗内重放同一 nonce 将被拒绝（`10401`）。宿主必须注册 `INonceStore`（如 `MemoryNonceStore` 或分布式实现）——未注册存储时签名验证 fail-closed。
 - **成员作用域写入在未绑定成员时 fail-closed。** 成员作用域激活但无当前成员时，持久化实体一律拒绝——即便其 `MemberId` 为 null；此前 `null == null` 判等会静默通过守卫并产生幽灵行。
 - **`EfCoreAuditSnapshotSink<TDbContext>` 构造函数变更**（已按 CP0002 显式抑制）。审计持久化改为经隔离上下文实例写入，不再使用请求作用域上下文：保存审计记录不再可能意外提交失败请求遗留的跟踪变更。
+
+### 修复
+- **RabbitMQ 4.3+ 毒消息投递现在可收敛。** AMQP 订阅者重投路径由 `basic.nack` 改为 `basic.reject`——RabbitMQ 4.3 起 `nack(requeue)` 不再计入 quorum 队列 delivery-limit，毒消息在配置 `x-delivery-limit` 下仍可无限重投；`reject` 在全部支持版本上计数。新增 `AmqpInboxOptions.QueueType`/`DeliveryLimit`/`DeadLetterExchange`/`DeadLetterRoutingKey` 声明收敛拓扑。
+- **JWKS 单文档密钥数有界。** `JwksClientAssertionKeyOptions.MaxKeysPerDocument`（默认 64）在解析前 fail-closed——单份恶意 JWKS 不再能烧干 RSA 验证 CPU 或以数千 key 占满缓存条目。
+- **Redis fencing 在续租与错误下保持。** 续租现在同步延长有限保留期 fence 计数器 TTL（此前计数器可在持锁期间过期致下一 token 回退）；获取脚本先 INCR 再写租约，计数器污染不再留下无句柄租约；取消 `AcquireAsync` 会尽力释放 Redis 实际已取得的租约，不再任其等过期。
+- **缓存单飞等待响应调用方取消。** `MemoryCache.GetOrSetAsync` 取消即脱离等待但不杀共享 factory，登记生命周期严格跟随任务本身——取消的等待者不再能为同一 key 引发第二个 factory。
+- **客户端断言防重放覆盖完整接受窗口。** nonce 存储收到 `exp + ClockSkew`——skew 窗口内仍合法的 assertion 正常通过验证而非死在 nonce 步，jti 在整个窗口关闭前不可重放。
+- **OAuth 响应体流式限长。** 所有 provider 调用使用 `ResponseHeadersRead` 加分块字节上限——超限响应不再先整段缓冲才被检查。
+- **进行中通知抑制可诚实区分。** 在首次发送进行中就被抑制的重复调用现在报告 `suppressed-inflight` 而非 `suppressed`——按 `Success` 完成 outbox 式意图的调用方不再混淆"投递未知"与"已送达"。
+- **加密迁移诚实性三连修复。** 复合/无主键实体的加密列计入报告（`UnsupportedEncryptedColumns`）不再静默跳过；CAS 守卫按字节比较（排序规则等值不再能覆盖并发大小写变体写入还误报成功）；轮转密文生成时的活动密钥故障响亮中止迁移，不再被当成不可解密值吞没。
+- **调度器状态存储不再丢失并发写入。** 过期条目删除在两个实现中都改为条件/原子——内存存储按 pair 匹配移除、EF Core 存储用单条带谓词 `DELETE`——与过期观测并发写入的新值不再被误删。
+- **Inbox `ProcessedAt` 意为完成时刻。** 去重回执仍在 handler 运行前插入（准入令牌），但时间戳在同一事务内更新为完成时刻——保留窗口不再被 handler 时长静默缩短。
+- **有界响应读取落到实处。** `ReadAsStringBoundedAsync`/`ReadAsByteArrayBoundedAsync` 在读取过程中截流（声明长度预检+逐块累计）；已应用于 webhook 渠道、支付宝 token 响应、微信 token 端点——后者对空 token 也不再报告成功。
+- **权限授予读取使用单一一致快照**，并在内存中按序数复核 client code——数据库大小写不敏感排序规则不再能跨 client code 扩大授权。
+- **权限管理拒绝脏工作单元。** 授权管理器在共享上下文跟踪外部待提交变更时抛出异常，不再将其静默裹入权限事务。
+- **Outbox 租约归属在领取后复核。** 在原子租约更新与批次读取之间被其他 worker 重新认领的行将被排除，不再按他人租约处理。
 
 ### 新增
 - **面向 AOT/裁剪宿主的免反射快路径。** 领域事件：`DomainEventOptions.RegisteredHandlersOnly` 经 `AddPubSoftDomainEventHandler` 登记的编译期类型化 invoker 分发——含值类型事件、零 `MakeGenericType`。Outbound：`IOutboundContractRegistry.Register` 加 `OutboundContractFieldSet` 委托 getter 替代 attribute 扫描与 `GetValue`；`ApiContractMetadata.RequiredValidator` 替代 attribute 校验；`AddOutboundEngine()` 无扫描接线 DI。映射：`Map(source, mapper)`/`MapList(source, mapper)` 显式委托重载，`Convert<S,D>` converter 升级为完整映射路径；表达式编译默认路径已诚实标注 `RequiresDynamicCode`。逐 API 的 JIT-only↔AOT 路径对照见 `docs/aot-feasibility`。
@@ -167,6 +199,11 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ## [0.1.0-alpha.23] — 2026-11-26
 
+### 修复
+- 业务反馈的配置绑定与环境告警重发缺口闭合。
+- 全面缺陷评审的持久化与正确性缺口闭合。
+- RabbitMQ CI 节点以 rabbitmq 用户启动，prelaunch 后存活。
+
 ### 变更
 - CI：分层门禁、共享覆盖率门、AMQP 集成覆盖；pre-push 门禁对齐 CI 集成测试环境。
 
@@ -177,12 +214,21 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - AMQP inbox subscriber，补齐 AMQP 消费路径。
 - 可读的 scheduler 配置绑定与启动 lint。
 
+### 修复
+- HTTP 探针健康检查并行执行。
+- 配置解析与 HTTP 失败诊断上浮。
+- `AlertJsonContext` 字符串枚举告警规则反序列化。
+
 ## [0.1.0-alpha.21] — 2026-11-20
 
 ### 新增
 - W3C 关联传播与 `PubSoft.Tracing` span 导出器。
 - 审计行盖印环境 W3C trace id。
 - Native AOT consumer smoke 覆盖 `PubSoft.Tracing`。
+
+### 修复
+- 签名、日志与 JWKS 热路径分配裁剪。
+- 审计强化轮次：生命周期、边界、fencing 单调性、JWKS 严格边界、调用方-owned 密钥生命周期、可索引关键字。
 
 ### 安全
 - 传递依赖 `Logging.Abstractions` 经直接引用钉死。
@@ -197,10 +243,16 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - Edge 签名密钥池 readiness 状态面。
 - 启动校验检查，详细 options 错误与非空配置读取。
 
+### 修复
+- machine token 签名密钥校验按 UTF-8 字节长度计量。
+
 ## [0.1.0-alpha.19] — 2026-11-14
 
 ### 变更
 - 依赖维护波次：Microsoft 10.0.15 + StackExchange.Redis 3.4.35。
+
+### 修复
+- allow-list README 示例改用文档前缀替代私网段。
 
 ## [0.1.0-alpha.18] — 2026-11-14
 
@@ -213,6 +265,9 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 ### 变更
 - analyzer wave 2（PUBSOFT056-058）加 IDE0005/CA53xx 质量门。
 
+### 修复
+- HTTP 工厂客户端释放、导出类型守卫、序数字符串比较。
+
 ## [0.1.0-alpha.17] — 2026-11-11
 
 ### 新增
@@ -223,6 +278,9 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ### 安全
 - 审计波次：fail-closed 作用域删除与审计查询、migrator compare-and-swap、诊断隔离。
+
+### 修复
+- migrator 密钥集分页；审计捕获开关启动告警。
 
 ## [0.1.0-alpha.16] — 2026-11-10
 
@@ -238,6 +296,10 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ### 变更
 - 评审强化分析器 PUBSOFT045-054 + DocsTool 统一台账 CLI；文档治理清扫。
+
+### 修复
+- `Use*` 中间件 null-options 启动崩溃（PUBSOFT055）。
+- 外部评审轮：密钥校验、OAuth appid、限流竞态。
 
 ## [0.1.0-alpha.14] — 2026-11-14
 

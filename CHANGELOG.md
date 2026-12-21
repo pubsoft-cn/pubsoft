@@ -17,6 +17,7 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ### Added
 - **JWKS fetch-failure observability metric.** The bearer-side JWKS provider increments `pubsoft.authentication.jwt.jwks.fetch_failures` (meter `PubSoft.Authentication.Jwt.AspNetCore`) on every endpoint fetch failure, so endpoint-health alerting no longer has to distinguish failures from genuine empty key sets by resolution outcome alone.
+- **Per-package CycloneDX SBOMs on GitHub releases.** Release pipelines now generate one machine-readable CycloneDX document per shipped package (pinned tool version, count-matched against the packed artifacts) and attach them to the GitHub release, giving downstream consumers ready-made component documentation for supply-chain due diligence (EU CRA Annex I).
 - **Fixed-window Edge sessions.** `AddEdgeInMemoryFixedWindowSession`, `AddEdgeFixedWindowSession<TStore>`, and `EdgeSessionManager.SlidingRenewalEnabled` let hosts disable sliding renewal when session lifetime must remain bounded by a fixed backend token lifetime; existing sliding registrations remain source/binary compatible.
 - **Client-aware permission module discovery and registration.** Discovered modules carry `ClientCode` and are batched per exact client namespace into `PermissionModuleRegistrationContext`; a new default-implemented sink overload keeps legacy sinks binary compatible for empty-client batches while failing closed on client-scoped ones. `RequirePermission` requirement bits merge into discovered `AvailableFlags`, and `AddPubSoftPermissionDefinitionStartupCheck` validates the permission definition registry at startup instead of first use.
 - **Opt-in audit body capture, filtering, and evidence-row controls.** `AuditMiddlewareOptions` can capture redacted, length-capped textual request/response excerpts (off by default; sensitive paths store a suppression marker, sensitive JSON fields are masked, compressed or binary bodies are skipped) and can exclude infrastructure path prefixes entirely. Persistence stores the excerpts in new `text` columns; the new `AuditLogQueryFilter` object is the binary-stable query shape and adds change-kind, HTTP-method, and path-prefix filters. RPC-style endpoints declare `[AuditRowRequired]`/`RequireAuditRow()` so operations produce audit rows even when the EF tracker observed nothing.
@@ -26,6 +27,10 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 ### Changed
 - **Edge OpenAPI now describes the real contract.** Credential-in-body uses the `x-edge-auth` extension rather than invalid `apiKey in: body` security schemes; `required` means serializer-required wire presence; nullable metadata is emitted; schema component ids remain unique and OpenAPI-compatible across cross-assembly name collisions; generated examples are deterministic.
 - **API client/handoff generation is binding-source aware.** `apigen.mjs` no longer emits framework-injected `Special`/`Services` parameters (for example `CancellationToken` or method-injected services) as query inputs; it supports `Query`/`Body`/`Path` binding sources only and fails closed for others rather than silently producing misleading clients. ASP.NET route constraints such as `{id:long}` are normalized out of generated wire paths, with path arguments typed from catalog metadata and URL-encoded. TypeScript object-valued query inputs are recursively serialized into ASP.NET model-binding keys instead of one scalar object value. `apihandoff.mjs` omits those non-wire parameters from HTTP transport facts while retaining genuine binding-source labels.
+- **Coverage governance is branch- and package-aware.** The shared coverage gate now unions Cobertura branch data conservatively, requires global line/branch floors of 70%/60%, and applies a 65% line floor to security-critical packages. CI also mirrors the local commit/content-governance script instead of leaving package documentation checks pre-push-only.
+
+### Fixed
+- **PUBSOFT003 no longer double-reports one materialization.** `Array.AsReadOnly(...Where(...).ToArray())` and nested local functions produce one diagnostic at the use site; analyzer regression coverage now includes lookup-type positives, constructor snapshots, exemptions, additional-file forbidden-pattern scans, and Windows test-path exclusion.
 
 ## [0.1.0-alpha.30] — 2026-12-14
 
@@ -62,6 +67,11 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 ### Added
 - **Machine-readable edge error sub-codes.** Every gateway error now carries a stable `subCode` from the new `EdgeSubCodes` vocabulary - lowercase dotted names in the reserved `edge.*` namespace - so clients can distinguish an expired session (re-login and retry) from a replayed nonce (a security signal), or total from failure rate limiting, without parsing human-readable messages. The model follows the open-platform `sub_code` convention and is documented in the Edge README with a per-code remediation table; business handlers are directed to maintain their own sub-code vocabulary as published API contract.
 - **`TestTimeProvider` controls timers.** `CreateTimer`/`Task.Delay(..., timeProvider)` can now be tested without wall-clock sleeps - timers fire synchronously as `Advance`/`SetUtcNow` passes their due time - and Edge session expiry validation plus the rate limiter accept a host-injected `TimeProvider` so tests and production share one clock.
+
+### Fixed
+- **Runtime correctness and concurrency wave.** Rate-limit accounting can no longer leak into detached buckets; audit client and actor facts are now captured late-bound; Snowflake sequence-exhaustion state is preserved; refresh-token family failure paths are retry-safe; Edge rate-limit queueing is bounded; and Edge session renewal can no longer resurrect revoked sessions.
+- **The nuspec verification gate accepts centrally pinned transitive elevations.** It predated transitive pinning and rejected every promoted pin as undeclared - silently breaking all packs since the CVE floor landed. Ungoverned nuspec dependencies and dropped declarations still fail the build.
+- **Repo audit gates honor their own contracts.** Test-path exclusions now apply in the forbidden-pattern analyzer without merging user-supplied regexes, and the documentation/coverage audit tools surface reflection failures instead of swallowing them.
 
 ### Changed
 - **Integration tests run against an ephemeral compose lifecycle** (Redis/MySQL/AMQP/MQTT) in both local verification and CI, and tag releases are gated on the isolated AMQP chaos-recovery harness.
@@ -112,6 +122,12 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **RateLimiter is a real sliding-window limiter.** The implementation previously reset a fixed per-identifier window while the contract said sliding. It now uses the standard weighted approximation `previous_window * (1 - elapsed/window) + current_window` and admits a request only when that request still fits the weighted quota, preventing boundary double-bursts without storing per-request timestamps. Rejection `ResetTime` reports the exact decay-based earliest admission - solved across frame rollover when the in-frame count alone overfills the quota - so 429 `Retry-After` is precise rather than the conservative frame end.
 - **`AddPubSoftRequestSaveChanges` now mounts the middleware itself.** A single registration wires both service and pipeline through an `IStartupFilter`, so the feature can no longer be forgotten in `Configure` and silently no-op. `UsePubSoftRequestSaveChanges` remains for explicit ordering; mounting through both paths is safe - the middleware runs once per request.
 
+### Fixed
+- **AMQP connection recovery is delegated to the client's automatic recovery.** `AmqpOutboxDispatcher` no longer races the RabbitMQ recovery loop with handwritten reconnection: while the connection is down, publishes fail fast and the outbox retries against the same channel instance once recovery heals it, recorded exchange topology included. The only remaining manual rebuild is a channel that died independently on an open connection, which automatic recovery never restores; connection recovery events prevent the socket-open/channel-still-recovering window from being misclassified as independent death, replaced and partially created resources are always disposed, and automatic/topology recovery is pinned on explicitly.
+- **AMQP inbox recovery is delegated to the client's automatic recovery.** `AmqpInboxSubscriber` no longer tears down and rebuilds the whole connection when the channel drops: connection-level loss is healed in place by the client - topology and consumer subscription included, redeliveries resume on the same channel instance. The handwritten backoff loop now covers only initial subscription establishment and the one case recovery never restores, a channel dying independently on a healthy connection, which is rebuilt on the same connection. Connection recovery events prevent the socket-open/channel-still-recovering window from being misclassified as independent channel death; replacement consumers are committed before dead-channel disposal so cleanup failure cannot discard a live subscription. Initial establishment rolls back partially created channel/connection resources before the backoff retry. A consumer cancelled broker-side on a healthy channel (queue deleted, management cancel) is resubscribed in place - recreating the queue when `DeclareTopology` is on - instead of idling silently, and graceful shutdown now actually reaches the consumer-cancel step.
+- **Empty permission requirements fail at construction.** `RequirePermissionAttribute` rejects `PermissionFlags.None` and undefined flag bits instead of creating a requirement that either passes vacuously or can never be granted.
+- **EF denylist contract matches its idempotent behavior.** Repeated revocation of the same token id is documented as an upsert, consistent with the memory and Redis implementations; revocation retries do not fail after revocation has already won.
+
 ### Added
 - **`AddPubSoftAudit` auto-mounts the audit middleware** under the same single-call model, taking `AuditMiddlewareOptions` through the registration overload. `AuditMiddleware` also gained a double-mount guard so Add+Use write one row per request.
 - **Fail-loud pairing checks on `Use*`.** Mounting request save-changes or audit middleware without the registered services now logs a startup warning naming the missing types instead of silently degrading to a no-op - the audit-side check shipped in alpha.26 is now shared pipeline infrastructure (`PipelineRegistrationGuard`).
@@ -133,6 +149,22 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **Edge signed requests now enforce single-use nonces.** Hmac/Md5 requests must carry a `nonce`; replaying a nonce inside the signature window is rejected (`10401`). Hosts must register `INonceStore` (e.g. `MemoryNonceStore` or a distributed implementation) - signature verification fails closed when no store is registered.
 - **Member scope writes fail closed when no member is bound.** With member scoping active but no current member, persisted entities are rejected even when their `MemberId` is null - previously `null == null` silently passed the guard and emitted ghost rows.
 - **`EfCoreAuditSnapshotSink<TDbContext>` constructor changed** (suppressed as CP0002). Audit persistence now writes through an isolated context instance instead of the request-scoped one: saving an audit record can no longer commit foreign tracked changes left behind by a failing request.
+
+### Fixed
+- **RabbitMQ 4.3+ poison deliveries now converge.** The AMQP subscriber switched from `basic.nack` to `basic.reject` on the requeue path - starting with RabbitMQ 4.3, `nack(requeue)` no longer counts toward a quorum queue's delivery limit, so poison messages could redeliver unboundedly despite `x-delivery-limit`. `reject` counts on every supported broker version. New `AmqpInboxOptions.QueueType`/`DeliveryLimit`/`DeadLetterExchange`/`DeadLetterRoutingKey` declare the convergent topology.
+- **JWKS documents are bounded per client.** `JwksClientAssertionKeyOptions.MaxKeysPerDocument` (default 64) fails closed before parsing - a single hostile JWKS can no longer burn RSA-verification CPU or fill a cache slot with thousands of keys.
+- **Redis fencing survives renewal and errors.** Extending a lease now also extends a finite-retention fence counter TTL (previously the counter could expire mid-hold and the next token regressed); the acquire script increments the counter before writing the lease so a polluted counter can no longer strand an ownerless lease; cancelling `AcquireAsync` releases any lease Redis actually acquired instead of leaving it to expire.
+- **Cached single-flight waits honor caller cancellation.** `MemoryCache.GetOrSetAsync` detaches a cancelled caller without killing the shared factory, and the factory registration now lives exactly as long as the task - a cancelled waiter can no longer spawn a second factory for the same key.
+- **Client-assertion replay protection covers the full acceptance window.** The nonce store now receives `exp + ClockSkew` so a still-valid assertion inside the skew window is verified instead of dying at the nonce step, and the jti cannot replay until the whole window closes.
+- **OAuth response bodies are capped while streaming.** All provider calls use `ResponseHeadersRead` with a chunked byte cap - oversized responses no longer buffer fully before the limit is checked.
+- **In-flight notification suppression is honestly distinguishable.** Duplicates suppressed while the first send is still in flight now report `suppressed-inflight` instead of `suppressed` - completing outbox-style intents on `Success` no longer confuses "delivery unknown" with "already delivered".
+- **Encryption migration honesty triple-fix.** Composite/missing-primary-key entities with encrypted columns are reported (`UnsupportedEncryptedColumns`) instead of silently skipped; the compare-and-set guard compares bytes (collation-aware equality no longer overwrites concurrent case-variant writes while counting false success); an active-key failure during rotation-ciphertext production halts the migration loudly instead of being swallowed as an undecryptable value.
+- **Scheduler state stores no longer lose concurrent writes.** Expired-entry removal is conditional/atomic in both the in-memory store (pair-matched removal) and the EF Core store (single conditional `DELETE` statement) - a fresh value written concurrently with expiry observation is never deleted.
+- **Inbox `ProcessedAt` means completion.** The dedup receipt is still inserted before the handler runs (admission token), but the timestamp is updated to the completion time inside the same transaction - retention windows are no longer silently shortened by handler duration.
+- **Bounded response reads are real.** `ReadAsStringBoundedAsync`/`ReadAsByteArrayBoundedAsync` cap the stream while reading (declared-length pre-check plus per-chunk accounting); applied to webhook channels, the Alipay token response, and the WeChat token endpoint - which also no longer reports success for empty tokens.
+- **Permission grant reads use one consistent snapshot** and re-validate client codes ordinally in memory - case-insensitive database collations can no longer widen authorization across client codes.
+- **Permission administration refuses dirty units of work.** The grant manager throws when the shared context tracks foreign pending changes instead of silently committing them inside the permission transaction.
+- **Outbox lease ownership is verified after claiming.** Rows re-claimed by another worker between the atomic lease update and the batch read are excluded instead of being processed under a foreign lease.
 
 ### Added
 - **Reflection-free fast paths for AOT/trimmed hosts.** Domain events: `DomainEventOptions.RegisteredHandlersOnly` dispatches through compiled typed invokers registered via `AddPubSoftDomainEventHandler` - struct events included, no `MakeGenericType`. Outbound: `IOutboundContractRegistry.Register` plus `OutboundContractFieldSet` delegate getters replace attribute scanning and `GetValue`; `ApiContractMetadata.RequiredValidator` replaces attribute validation; `AddOutboundEngine()` wires DI without scanning. Mapping: `Map(source, mapper)`/`MapList(source, mapper)` explicit-delegate overloads, and `Convert<S,D>` converters now serve the full-mapping path; the expression-compiled defaults are honestly annotated `RequiresDynamicCode`. See `docs/aot-feasibility` for the per-API JIT-only vs AOT-path table.
@@ -167,6 +199,11 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ## [0.1.0-alpha.23] — 2026-11-26
 
+### Fixed
+- Configuration-binding and environment-alert resend gaps closed from business feedback.
+- Durability and correctness gaps closed from the full-surface defect review.
+- RabbitMQ CI node boots as the rabbitmq user so it survives prelaunch.
+
 ### Changed
 - CI: tiered gates, shared coverage gate, AMQP integration coverage; pre-push gate mirrors the CI integration-test environment.
 
@@ -177,12 +214,21 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - AMQP inbox subscriber completing the AMQP consume path.
 - Readable scheduler configuration binding with startup lint.
 
+### Fixed
+- HTTP probe health checks run in parallel.
+- Config parse and HTTP failure diagnostics surfaced.
+- String-enum alert rule deserialization in `AlertJsonContext`.
+
 ## [0.1.0-alpha.21] — 2026-11-20
 
 ### Added
 - W3C correlation propagation and `PubSoft.Tracing` span exporter.
 - Audit rows stamped with the ambient W3C trace id.
 - Native AOT consumer smoke covers `PubSoft.Tracing`.
+
+### Fixed
+- Hot-path allocations trimmed in signing, logging and JWKS paths.
+- Audit hardening rounds: lifecycle, bounds, fencing monotonicity, strict JWKS bounds, caller-owned key lifetime, indexable keyword.
 
 ### Security
 - Transitive `Logging.Abstractions` pinned via direct references.
@@ -197,10 +243,16 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - Edge sign-key pool status surface for readiness.
 - Startup validation checks with detailed options errors and non-empty config read.
 
+### Fixed
+- Machine token signing-key validation measures UTF-8 byte length.
+
 ## [0.1.0-alpha.19] — 2026-11-14
 
 ### Changed
 - Dependency servicing wave: Microsoft 10.0.15 + StackExchange.Redis 3.4.35.
+
+### Fixed
+- Allow-list README examples use documentation prefixes instead of private networks.
 
 ## [0.1.0-alpha.18] — 2026-11-14
 
@@ -213,6 +265,9 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 ### Changed
 - Analyzer wave 2 (PUBSOFT056-058) plus IDE0005/CA53xx quality gates.
 
+### Fixed
+- HTTP factory-client disposal, exported-types guard, ordinal string compare.
+
 ## [0.1.0-alpha.17] — 2026-11-11
 
 ### Added
@@ -223,6 +278,9 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ### Security
 - Audit wave: fail-closed scoped delete and audit query, migrator compare-and-swap, diagnostics isolation.
+
+### Fixed
+- Migrator keyset pagination; audit capture-flags startup warning.
 
 ## [0.1.0-alpha.16] — 2026-11-10
 
@@ -238,6 +296,10 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ### Changed
 - Review-hardening analyzers PUBSOFT045-054 + DocsTool unified ledger CLI; doc governance sweeps.
+
+### Fixed
+- `Use*` middleware null-options startup crash (PUBSOFT055).
+- External review round: key validation, OAuth appid, rate-limit races.
 
 ## [0.1.0-alpha.14] — 2026-11-14
 

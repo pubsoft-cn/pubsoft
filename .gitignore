@@ -10,6 +10,7 @@ coverage-results/
 coverage-report/
 internal/
 feed/
+feed-dev/
 .env
 .env.*
 
@@ -17,3 +18,5 @@ internal/llm-review/out/
 
 # Packaging artifacts — generated wb/nuget validation outputs
 dist/
+sbom/
+packaging/

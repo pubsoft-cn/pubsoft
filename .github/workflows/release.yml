@@ -83,6 +83,11 @@ jobs:
       - name: Verify package consumer smoke
         run: bash scripts/verify-package-consumer.sh feed
 
+      - name: Generate SBOMs
+        # One CycloneDX document per shipped package; attached to the GitHub release
+        # below so downstream consumers can run component due diligence (EU CRA).
+        run: bash scripts/generate-sbom.sh "${GITHUB_REF_NAME#v}"
+
       - name: NuGet trusted publishing login
         id: login
         uses: nuget/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
@@ -105,6 +110,7 @@ jobs:
             body="$body"$'\n\n'"$manifest"
           fi
           gh release create "$tag" --title "$tag" --notes "$body" --prerelease || echo "release already exists - skipping"
+          gh release upload "$tag" sbom/*.sbom.json --clobber
 
       - name: Push to internal feed (optional)
         env:

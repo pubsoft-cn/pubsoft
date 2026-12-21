@@ -91,7 +91,7 @@ services.AddSingleton<IOutboxEventSerializer>(
     }));
 ```
 
-The serializer must cover every event type published through the outbox. It intentionally serializes using the runtime event type; invalid/empty payloads and oversized serialized payloads still fail closed.
+The serializer must cover every event type published through the outbox. It intentionally serializes using the runtime event type; invalid/empty payloads and oversized serialized payloads still fail closed. Coverage gaps surface late: a resolver that misses an event type throws `InvalidOperationException` only when the first event of that type is published, and under JIT the same gap silently falls back to reflection — hiding the trimming defect until the trimmed/AOT publish reaches production. Validate the resolver at startup by serializing one instance of every published event type. Scope note: this package is EF Core-bound and intentionally not marked `IsAotCompatible`; the resolver seam serves trimmed deployments and custom `IOutboxStore`/publisher paths in Native AOT hosts. Custom serializers in Native AOT hosts should prefer the context-typed `JsonSerializer.Serialize(object, Type, JsonSerializerContext)`/`Deserialize` overloads — unlike the options-based siblings they carry no IL2026/IL3050 annotations, keeping the host publish warning-free; that exact runtime-typed roundtrip is verified under real Native AOT publish in the `PubSoft.AotSmoke` consumer.
 
 ## Tenant Scopes
 

@@ -90,7 +90,7 @@ services.AddSingleton<IOutboxEventSerializer>(
     }));
 ```
 
-serializer 必须覆盖所有经 outbox 发布的事件类型。实现刻意按运行时事件类型序列化；非法/空 payload 与超限序列化结果仍 fail-closed。
+serializer 必须覆盖所有经 outbox 发布的事件类型。实现刻意按运行时事件类型序列化；非法/空 payload 与超限序列化结果仍 fail-closed。覆盖缺口的暴露偏晚：resolver 缺少某事件类型时，要等到该类型首个事件发布才抛 `InvalidOperationException`；而 JIT 下同样的缺口会静默回落到反射序列化——把裁剪缺陷一直藏到裁剪/AOT 产物上生产。应在启动期用每种已发布事件类型各序列化一个实例来验证 resolver。范围说明：本包绑定 EF Core，有意不标记 `IsAotCompatible`；resolver seam 服务于裁剪部署以及 Native AOT 宿主中自定义 `IOutboxStore`/publisher 路径。Native AOT 宿主中的自定义 serializer 应优先使用 context 类型化重载 `JsonSerializer.Serialize(object, Type, JsonSerializerContext)`/`Deserialize`——与 options 系重载不同，它们不带 IL2026/IL3050 标注，可保持宿主发布零警告；该运行时类型序列化往返已在 `PubSoft.AotSmoke` 消费者中经真实 Native AOT 发布验证。
 
 ## 租户 Scope
 

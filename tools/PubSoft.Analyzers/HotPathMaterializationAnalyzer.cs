@@ -50,6 +50,12 @@ public sealed class HotPathMaterializationAnalyzer : DiagnosticAnalyzer
         return text.Length <= 60 ? text : text.Substring(0, 60);
     }
 
+    private static bool IsDirectAsReadOnlyArgument(InvocationExpressionSyntax invocation)
+        => invocation.Parent is ArgumentSyntax argument
+            && argument.Parent?.Parent is InvocationExpressionSyntax outer
+            && outer.Expression is MemberAccessExpressionSyntax outerMember
+            && outerMember.Name.Identifier.Text == "AsReadOnly";
+
     private static void AnalyzeMethod(SyntaxNodeAnalysisContext context)
     {
         var declaring = context.Node.FirstAncestorOrSelf<ClassDeclarationSyntax>();
@@ -62,6 +68,12 @@ public sealed class HotPathMaterializationAnalyzer : DiagnosticAnalyzer
 
         foreach (var invocation in context.Node.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
+            // Nested local functions are analyzed as their own syntax roots; counting them
+            // again in the outer method duplicates the diagnostic at the same location.
+            if (invocation.FirstAncestorOrSelf<LocalFunctionStatementSyntax>() is { } localFunction
+                && !ReferenceEquals(localFunction, context.Node))
+                continue;
+
             // Array.AsReadOnly(X.Where(...).ToArray()) — double alloc per call
             if (invocation.Expression is MemberAccessExpressionSyntax ma
                 && ma.Name.Identifier.Text == "AsReadOnly"
@@ -79,6 +91,7 @@ public sealed class HotPathMaterializationAnalyzer : DiagnosticAnalyzer
             // X.Where(...).ToArray() / .ToList() — materializing filter per call
             if (invocation.Expression is MemberAccessExpressionSyntax terminal
                 && (terminal.Name.Identifier.Text == "ToArray" || terminal.Name.Identifier.Text == "ToList")
+                && !IsDirectAsReadOnlyArgument(invocation)
                 && terminal.Expression.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>()
                     .Any(i => i.Expression is MemberAccessExpressionSyntax filter
                         && (filter.Name.Identifier.Text == "Where" || filter.Name.Identifier.Text == "Select")))

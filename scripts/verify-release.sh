@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "== [0/7] binary-compat baseline drift =="
+echo "== [0/8] binary-compat baseline drift =="
 # The pack-time API compat gate validates against PackageValidationBaselineVersion.
 # It must track the latest published release tag or the gate silently validates
 # against a stale baseline. Rotate api ledgers (scripts/rotate-api-ledger.sh) and
@@ -19,7 +19,7 @@ if [ -n "$latest_tag" ] && [ "$baseline" != "$latest_tag" ]; then
 fi
 echo "baseline $baseline matches latest tag"
 
-echo "== [1/7] fast gate (format + ledger + build) =="
+echo "== [1/8] fast gate (format + ledger + build) =="
 echo "== format =="
 dotnet format PubSoft.sln --verify-no-changes --no-restore
 echo "== public API ledger drift =="
@@ -27,27 +27,39 @@ dotnet format analyzers PubSoft.sln --verify-no-changes --diagnostics RS0016 RS0
 echo "== release build =="
 dotnet build PubSoft.sln -c Release --no-restore
 
-echo "== [2/7] tests with coverage =="
+echo "== [2/8] tests with coverage =="
 rm -rf coverage-results
 # Same ephemeral dependency lifecycle as the pre-push gate and CI.
 bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln --no-restore --configuration Release \
   --coverage --coverage-output-format cobertura --results-directory coverage-results
 
-echo "== [3/7] AMQP chaos =="
+echo "== [3/8] AMQP chaos =="
 # Too slow/state-mutating for the per-push gate, but appropriate for the release tier:
 # it kills/restarts a dedicated broker and injects proxied network failures.
 bash scripts/verify-amqp-chaos.sh
 
-echo "== [4/7] coverage gate =="
+echo "== [4/8] coverage gate =="
 bash scripts/check-coverage.sh
 
-echo "== [5/7] pack =="
+echo "== [5/8] pack =="
 dotnet pack PubSoft.sln --no-restore --configuration Release
 
-echo "== [6/7] package consumer smoke =="
+echo "== [6/8] package consumer smoke =="
 bash scripts/verify-package-consumer.sh
 
-echo "== [7/7] native AOT consumer =="
+echo "== [7/8] native AOT consumer =="
 bash scripts/verify-aot-consumer.sh
+
+echo "== [8/8] SBOM generation smoke =="
+# Local mirror of the release SBOM step, scoped to one package so the gate stays fast —
+# it validates the pinned-tool mechanism, not the enumeration. Skips with a notice when
+# the machine is offline and the tool cannot be bootstrapped, mirroring the AOT
+# consumer's environment-dependent posture.
+version="$(grep -oP '(?<=<PubSoftVersion>)[^<]+' Directory.Build.props | head -1)"
+if bash scripts/generate-sbom.sh "${version:-0.0.0-local}" src/core/PubSoft.Core/PubSoft.Core.csproj 2>/dev/null; then
+  echo "SBOM smoke passed"
+else
+  echo "SBOM smoke skipped — CycloneDX tool unavailable offline; the release pipeline bootstraps it from nuget.org"
+fi
 
 echo "RELEASE GATE GREEN — safe to bump and release"

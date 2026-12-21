@@ -96,6 +96,19 @@ var outboundResponse = await ExecuteAotOutboundAsync(
 if (outboundResponse is null || outboundProvider.Calls != 1)
     return Fail("outbound delegate required validation");
 
+// Runtime-typed serialization roundtrip — the statically clean System.Text.Json path a
+// Native AOT host's custom outbox event serializer relies on: the context-typed overloads
+// carry no IL2026/IL3050 annotations, unlike the options-based siblings the JIT-oriented
+// OutboxEventJsonSerializer uses. PubSoft.Messaging.Outbox itself is EF Core-bound and
+// intentionally not IsAotCompatible, so the host-contract pattern is proven here rather
+// than through the package type — and proven warning-free, because an AOT publish with
+// warnings is unverifiable by the platform's own contract.
+var outboxEvent = new SmokeOutboxEvent(42, "payload");
+var outboxJson = System.Text.Json.JsonSerializer.Serialize(outboxEvent, typeof(SmokeOutboxEvent), SmokeJsonContext.Default);
+if (System.Text.Json.JsonSerializer.Deserialize(outboxJson, typeof(SmokeOutboxEvent), SmokeJsonContext.Default)
+        is not SmokeOutboxEvent { Sequence: 42, Text: "payload" })
+    return Fail("runtime-typed event serialization");
+
 var signingKey = JwtSigning.CreateSymmetricKey("aot-smoke-key");
 var accessToken = JwtSigning.CreateAccessToken(
     signingKey,
@@ -191,6 +204,8 @@ public sealed class AotOutboundProvider : PubSoft.Contracts.IOutboundProvider
 
 public sealed record Ping(string Text);
 
+public sealed record SmokeOutboxEvent(int Sequence, string Text);
+
 public sealed class SmokeCoreModule : PubSoft.Modularity.IPubSoftModule
 {
     public void ConfigureServices(PubSoft.Modularity.ModuleContext context) { }
@@ -235,6 +250,7 @@ public sealed class PingHandler(Action onHandled) : IMessageHandler<Ping>
 }
 
 [JsonSerializable(typeof(Ping))]
+[JsonSerializable(typeof(SmokeOutboxEvent))]
 internal sealed partial class SmokeJsonContext : JsonSerializerContext;
 
 // Minimal fake so DI wiring for the OAuth providers resolves under AOT.

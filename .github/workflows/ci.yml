@@ -38,6 +38,10 @@ jobs:
       - name: Internal identifier scan
         # Pattern-free scanner committed in the repo; org-private regex lists arrive via env.
         run: bash scripts/check-internal-identifiers.sh
+      - name: Commit governance
+        # Mirrors the first local verify-before-push gate; package/docs governance runs even
+        # without a commit message, while the commit-type check self-skips outside a push context.
+        run: bash scripts/check-commit.sh
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
@@ -69,7 +73,7 @@ jobs:
       - name: Test (with coverage)
         # Starts docker-compose.test.yml dependencies only around test execution.
         run: bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln --no-restore --configuration Release --coverage --coverage-output-format cobertura --results-directory coverage-results
-      - name: Coverage gate (>=70% union line coverage)
+      - name: Coverage gate (union line/branch + critical packages)
         # Implementation shared with the local release gate — never diverge copies.
         run: bash scripts/check-coverage.sh
       - name: Coverage report (ReportGenerator)
