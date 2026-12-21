@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- PubSoft 宿主骨架包集 — 与 Program.cs/DomainAndInfra.cs 模板配套,复制改造勿从空文件起步。
+       版本单属性集中: 升版只改这里, 或命令行 -p:PubSoftVersion= / -p:EfCoreVersion= 覆盖。
+       EF 钉版必须与 PubSoft.EntityFrameworkCore 声明的依赖一致(preflight 第 3 节报告)——
+       不钉 = nearest-wins 静默抬升陷阱。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PubSoftVersion>0.1.0-alpha.31</PubSoftVersion>
+    <EfCoreVersion>10.0.16</EfCoreVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 装配模板命名空间 → 包映射(实证):
+         PubSoft.AspNetCore.*            ← PubSoft.AspNetCore (Authorization/Core/Domain 等核心件随传递依赖)
+         PubSoft.Authentication.Jwt.*    ← PubSoft.Authentication.Jwt.AspNetCore
+         PubSoft.EntityFrameworkCore.*   ← PubSoft.EntityFrameworkCore
+         Docs 交接棒(可选)               ← PubSoft.AspNetCore.Docs -->
+    <PackageReference Include="PubSoft.AspNetCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.AspNetCore.Docs" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Authentication.Jwt.AspNetCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.EntityFrameworkCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 框架命名空间预引(结构解: 注册代码零 using 负担)——机制原理与裁剪规则见
+         production-anatomy「csproj 装配矩阵」; 撞名处置见 cheatsheet T10 -->
+    <Using Include="PubSoft.Core" />
+    <Using Include="PubSoft.DependencyInjection" />
+    <Using Include="PubSoft.AspNetCore" />
+    <Using Include="PubSoft.Authentication.Jwt.AspNetCore" />
+    <Using Include="PubSoft.EntityFrameworkCore" />
+  </ItemGroup>
+</Project>

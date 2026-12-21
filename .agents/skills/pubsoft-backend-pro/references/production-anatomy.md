@@ -50,6 +50,38 @@ filter 管道、激活检查、按层测试都以此为基础。minimal API 平�
 不是错——但它不是生产形态的载体。判断标准：这个服务会有第二个副本吗？会就走完整态，
 骨架一步到位比分期改造便宜一个数量级。
 
+## csproj 装配矩阵（结构解不是文档解——using 摩擦的工业化消除）
+
+**正解是 csproj 预引，不是背命名空间表**。微软 2022 改规后明确禁止三方库占用
+`Microsoft.Extensions.DependencyInjection` 命名空间，但 SDK 官方的 `<Using Include>`
+机制效果等价且零侵入——把框架命名空间预引进项目，装配层写注册代码零 using 负担。
+模型默认预期（.NET 6+ 模板全部 ImplicitUsings）由此与框架供给对齐。
+
+```
+Host（装配层）:
+  <Project Sdk="Microsoft.NET.Sdk.Web">     ← Web SDK 隐式导入含 Microsoft.AspNetCore.Http
+                                              (StatusCodes 免费) + Microsoft.Extensions.DependencyInjection
+  <ImplicitUsings>enable</ImplicitUsings>    ← 全部项目必须开, System.Linq 等平台族摩擦归零
+  <ItemGroup>                                ← 框架装配命名空间预引(按实际引用包裁剪):
+    <Using Include="PubSoft.Core" />
+    <Using Include="PubSoft.DependencyInjection" />
+    <Using Include="PubSoft.AspNetCore" />
+    <Using Include="PubSoft.Authentication.Jwt.AspNetCore" />
+    <Using Include="PubSoft.EntityFrameworkCore" />
+    (按实际引用包增删——alpha.32/dev 起命名空间==包名, 无子空间条目)
+  </ItemGroup>
+
+Application / Domain / Contracts（非装配层）:
+  <Project Sdk="Microsoft.NET.Sdk">          ← 类库不碰 Web SDK
+  <ImplicitUsings>enable</ImplicitUsings>
+  <Using Include="PubSoft.Core" />           ← Result/Guard/DomainException 免费;
+                                               层内出现 EF/AspNet 命名空间需求=分层泄漏信号, 不是加 using
+```
+
+代价自知：预引扩大撞名面（`Result<>` 首当其冲）——撞名处置见 cheatsheet T10 三段式，
+是已文档化的低成本事件；相比每文件猜 using 的打地鼠，净值显著为正。
+（estate+clinic+Mac 三矿实证：using 族占交付侧编译错误六成以上，且全部可在装配时结构性消除）
+
 ## member 隔离适用边界（主体归属事实 vs 组织共享事实）
 
 `IMemberScoped` 的正确对象是**主体归属事实**——由某个 member 创建/拥有的记录
@@ -98,7 +130,7 @@ filter 管道、激活检查、按层测试都以此为基础。minimal API 平�
 | 3 | `UsePubSoftCorrelationId` | 一切下游日志挂 trace——必须在任何会写日志的件之前 |
 | 4 | `UseExceptionHandler` | 业务异常的形状化——在所有可能抛业务错的件之前 |
 | 5 | `UsePubSoftAudit` | 需在 correlation 之后（要 trace id）且在认证之前——**匿名与被拒请求也是审计对象** |
-| 6 | 网关限流 | 预认证资源防线——未认证流量必须被限流挡在认证开销之前。**alpha.30 内置限流是进程级滑动窗口**——多副本各自独立计数，N 副本×限额=实际放大 N 倍。集群配额须自研（Redis Lua fixed-window 类）或接入外部限流层；别让"每副本 300/min"变成集群 600/min 还自以为有防线 |
+| 6 | 网关限流 | 预认证资源防线——未认证流量必须被限流挡在认证开销之前。**内置限流（alpha.31 实证）是进程级滑动窗口**——多副本各自独立计数，N 副本×限额=实际放大 N 倍。集群配额须自研（Redis Lua fixed-window 类）或接入外部限流层；别让"每副本 300/min"变成集群 600/min 还自以为有防线 |
 | 7 | 认证 | 过了限流才值得验签 |
 | 8 | `UsePubSoftMemberScope` | **必须在认证之后**——claim 此刻才存在；在授权之前。**死陷阱**：只有注册 `AmbientMemberScopeContext` 才真正建立 scope——其他 `IMemberScopeContext` 实现下中间件**静默 no-op**（无警告无异常），表现为 member 行互相可见/写入全拒。装配后必须实测隔离生效，不依赖"没报错" |
 | 9 | 授权/端点 | 业务面 |
@@ -142,6 +174,19 @@ enforcement 不读登记面的拓扑（如 claims-carried token）才可把 `War
 下游异常行落库时响应尚未改写，可能是 `StatusCode=200 + FailureCode=RequestFailed`。
 取证读 FailureCode 列，不看 StatusCode——异常行以 FailureCode 为准。
 
+## 端点表面双层规范（成文法——此前是隐性惯例,代理摩擦实证后升格）
+
+| 层 | 位置 | 成员 | 性质 |
+|---|---|---|---|
+| **业务合同面** | `/api/**` 唯一前缀 | 全部 controller/业务端点 | api-facts 抽取它、handoff 校验它、客户端消费它——它**是**合同 |
+| **基础设施面** | 根级保留前缀 `/dev/*` `/docs/*` `/health*` | dev token/文档/健康检查 | **生产结构性缺席**（`MapDevelopmentOnly*` 非 Development 不映射），永不在 `/api` 下 |
+
+- dev 脚手架住进 `/api` = 污染合同表面视觉完整性，api-facts 与消费者认知都要额外分辨
+- 安全控制本体是结构性缺席不是路径隐蔽；但 hand-rolled `/dev/*` 端点绕开 helper 即失守——
+  框架提供 `DevSurfaceGuard` 环境探针兜底（非 Development 环境发现 `/dev/*` 端点即炸，
+  除非显式 opt-in `PubSoft:DevEndpoints:Enabled`），host 模板已接线
+- 演示/代理配置按双前缀类对待：前端代理须同时盖 `/api` 与 dev 前缀（单 `/api` 规则必漏）
+
 ## 生产自查清单（机器可验——交付前逐条 grep）
 
 ```
@@ -167,6 +212,7 @@ member 边界:
 □ 密钥无硬编码、非 dev 环境长度前置校验
 □ BinaryIntegrityProbe 在 build 后立即执行
 □ /dev/ 端点全部经 MapDevelopmentOnly*（生产无路由）
+□ 存在 /dev/* 端点 ⇒ Program.cs 有 DevSurfaceGuard.Enforce 调用（grep 双锚互证）
 □ ValidateOnBuild/ValidateScopes 仅 dev 开启
 ```
 

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PubSoft API 面反射探针：版本错位时一次性拿到真实签名，禁止臆测。
+       用法: 把本目录两个文件拷到空目录, dotnet run。
+       钉版只改一处: 命令行 -p:PubSoftVersion=<preflight 报告的实际可得版本> 覆盖,
+       或改下面 PubSoftVersion 默认值——三处 PackageReference 共享同一属性, 无分散钉版。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>ApiProbe</AssemblyName>
+    <PubSoftVersion>0.1.0-alpha.31</PubSoftVersion>
+    <EfCoreVersion>10.0.16</EfCoreVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PubSoft.AspNetCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.EntityFrameworkCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Authentication.Jwt.AspNetCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
+  </ItemGroup>
+</Project>
