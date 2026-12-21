@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Edge;
 using Xunit;
 
@@ -105,5 +106,41 @@ public sealed class EdgeSessionTests
         await manager.ValidateAsync(key, ct: TestContext.Current.CancellationToken);
         var after = (await store.GetAsync(key, TestContext.Current.CancellationToken))!.ExpiresAt;
         Assert.True(after > before);
+    }
+
+    [Fact]
+    public async Task Validate_WithSlidingRenewalDisabled_Should_Keep_Fixed_Window()
+    {
+        var store = new InMemoryEdgeSessionStore();
+        var manager = new EdgeSessionManager(store, TimeSpan.FromHours(1)) { SlidingRenewalEnabled = false };
+        var key = await manager.CreateAsync("c", "a", "t", expiry: TimeSpan.FromMinutes(10), ct: TestContext.Current.CancellationToken);
+        var before = (await store.GetAsync(key, TestContext.Current.CancellationToken))!.ExpiresAt;
+
+        Assert.NotNull(await manager.ValidateAsync(key, ct: TestContext.Current.CancellationToken));
+
+        var after = (await store.GetAsync(key, TestContext.Current.CancellationToken))!.ExpiresAt;
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public void SessionRegistration_Can_Disable_Sliding_Renewal()
+    {
+        using var provider = new ServiceCollection()
+            .AddEdgeInMemoryFixedWindowSession(TimeSpan.FromHours(2))
+            .BuildServiceProvider();
+
+        Assert.False(provider.GetRequiredService<EdgeSessionManager>().SlidingRenewalEnabled);
+    }
+
+    [Fact]
+    public void FixedWindowSessionRegistration_RejectsNonPositiveWindows_AndSlidingRemainsDefault()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection().AddEdgeInMemoryFixedWindowSession(TimeSpan.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection().AddEdgeFixedWindowSession<InMemoryEdgeSessionStore>(TimeSpan.FromSeconds(-1)));
+
+        using var provider = new ServiceCollection()
+            .AddEdgeInMemorySession(TimeSpan.FromHours(2))
+            .BuildServiceProvider();
+        Assert.True(provider.GetRequiredService<EdgeSessionManager>().SlidingRenewalEnabled);
     }
 }

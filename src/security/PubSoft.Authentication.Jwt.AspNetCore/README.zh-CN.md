@@ -44,7 +44,7 @@ app.UseAuthorization();
 
 ## 边界
 
-两类密钥源按 scheme 互斥：**非对称**（静态 JWKS 或 OIDC metadata——默认 RS256、`kid` 与算法精确匹配、拒绝 JWK 私钥/对称密钥参数与未定义扩展成员；ML-DSA AKP 密钥须显式配置 `AllowedAsymmetricAlgorithms`）与**对称**（`SymmetricKey`——仅 HS256、最小 256-bit、可选 `SymmetricKeyId` 强制校验共享密钥签发方）。两种模式均无算法回退。适配器只验证 token——subject 解析、租户解释与权限检查是独立宿主层。完整参考见 [PubSoft.Authentication.Jwt](../../security/PubSoft.Authentication.Jwt/README.zh-CN.md)。
+两类密钥源按 scheme 互斥：**非对称**（静态 JWKS 或 OIDC metadata——默认 RS256、`kid` 与算法精确匹配、拒绝 JWK 私钥/对称密钥参数与未定义扩展成员；ML-DSA AKP 密钥须显式配置 `AllowedAsymmetricAlgorithms`）与**对称**（`SymmetricKey`——仅 HS256、最小 256-bit、可选 `SymmetricKeyId` 强制校验共享密钥签发方）。两种模式均无算法回退。直接传入的 `RsaSecurityKey` 候选必须能导出有效公钥半部；可成功导出私钥字段的一律拒绝。由于 .NET 在私钥导出抛错时无法可靠区分"纯公钥对象"与"私钥不可导出的 provider key"，签发方/metadata 管道仍必须发布纯公钥材料，而不能只依赖这道防御性过滤。适配器只验证 token——subject 解析、租户解释与权限检查是独立宿主层。完整参考见 [PubSoft.Authentication.Jwt](../../security/PubSoft.Authentication.Jwt/README.zh-CN.md)。
 
 注册还会贡献 startup diagnostics：`jwt-asymmetric-algorithms` 记录精确非对称白名单；启用 ML-DSA 时，`jwt-mldsa-platform` 报告运行时 `MLDsa.IsSupported` 探测结果。Dual AuthServer 注册会贡献对应的 `jwt-authserver-algorithms` 与 `jwt-authserver-mldsa-platform` 条目；只有宿主显式选择 `AllowUnvalidatedAudience` 时，`jwt-authserver-audience` 才输出警告。平台条目为 rollout/rollback 验证提供正向证据；平台不支持的 ML-DSA 配置仍在注册期 fail-closed。
 
@@ -58,7 +58,7 @@ app.UseAuthorization();
 | `AuthServer:` | `Issuer`、`JwksUri`、`Audience`、`AllowUnvalidatedAudience`、`CacheMinutes`、`FetchTimeoutSeconds`、`FailureCacheSeconds`、`AllowInsecureJwksUri`、`AllowedAlgorithms` | 远端 JWKS 的 `AuthServerJwks` scheme——默认 RS256；ML-DSA 只在显式列入白名单时启用 |
 
 - `JwksUri` 必须是绝对 https URI，且不得包含 user info 或 fragment；loopback 主机允许用于开发，其他明文端点须 `AllowInsecureJwksUri = true`。配置完整 `.json` 端点或从 base URI 派生 `.well-known/jwks.json` 时都会保留 query string。`CacheMinutes` 必须为正。两者在注册期校验，非法即启动失败。
-- 远端 AuthServer JWKS 响应在逐 key 校验前受 256 KiB 与 64 把 key 上限约束；重复 key id fail-closed。调用方取消会被传播而不是转换成 JWKS miss；抓取失败日志会脱敏 query/user-info/fragment。抓取为单飞模式（并发解析合并为一次出站请求），受 `FetchTimeoutSeconds`（默认 10 秒）约束——挂死端点不会一直占用验签线程；失败抓取按 `FailureCacheSeconds`（默认 30 秒，0 关闭）负缓存——负缓存生效期间解析以"无 key"fail-closed，不会逐 token 回源放大故障。
+- 远端 AuthServer JWKS 响应在逐 key 校验前受 256 KiB 与 64 把 key 上限约束；重复 key id fail-closed。调用方取消会被传播而不是转换成 JWKS miss；抓取失败日志会脱敏 query/user-info/fragment。抓取为单飞模式（并发解析合并为一次出站请求），受 `FetchTimeoutSeconds`（默认 10 秒）约束——挂死端点不会一直占用验签线程；失败抓取按 `FailureCacheSeconds`（默认 30 秒，0 关闭）负缓存——负缓存生效期间解析以"无 key"fail-closed，不会逐 token 回源放大故障。抓取失败与真实空 key 集刻意以同样方式解析，因此端点健康告警应基于 `pubsoft.authentication.jwt.jwks.fetch_failures` 计数器（meter `PubSoft.Authentication.Jwt.AspNetCore`）或脱敏警告日志，而不是解析结果。
 - 分流使用已签名 JWT header 的 `alg`：命中配置的非对称 AuthServer 算法即进入远端 JWKS scheme，其余留在本地对称 scheme；HS256 绝不作为非对称路径回退。
 - 已解析 key 的有效期跟随 JWKS 集合的 `CacheMinutes` TTL——缓存集合过期后，JWKS 中已消失的 `kid` 签发的 token 会被拒绝。空 JWKS 响应同样按 TTL 缓存——移除响应保持生效，且空集合不会逐 token 回源。
 - `AuthServer:` 的 `Audience` 必填，scheme 精确校验。唯一例外是显式危险 opt-in `AuthServer:AllowUnvalidatedAudience = true`：它会关闭 `aud` 校验，同时也会接受 issuer 为其他 API 签发的 token。

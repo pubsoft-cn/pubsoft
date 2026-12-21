@@ -30,6 +30,50 @@ public sealed class LoggingTests
             ((IDictionary<string, object?>)entry.Context)["tenant"] = "changed");
     }
 
+    [Theory]
+    [InlineData("password")]
+    [InlineData("PasswordHash")]
+    [InlineData("client_secret")]
+    [InlineData("refresh-token")]
+    [InlineData("X-API-Key")]
+    [InlineData("signKey")]
+    [InlineData("sessionKey")]
+    [InlineData("sessionId")]
+    [InlineData("request.headers.authorization")]
+    [InlineData("cookie")]
+    [InlineData("smsCode")]
+    public void SensitiveKeyConventionRecognizesCredentialShapedKeys(string key)
+    {
+        Assert.True(LogSensitiveData.IsSensitiveKey(key));
+    }
+
+    [Theory]
+    [InlineData("tokenHash")]
+    [InlineData("apiKeyId")]
+    [InlineData("keyCount")]
+    [InlineData("tenant")]
+    public void SensitiveKeyConventionLeavesNonSecretMetadataVisible(string key)
+    {
+        Assert.False(LogSensitiveData.IsSensitiveKey(key));
+    }
+
+    [Fact]
+    public void LogEntryRedactsSensitiveContextValuesBeforeSnapshotting()
+    {
+        var context = new Dictionary<string, object?>
+        {
+            ["tenant"] = "north",
+            ["tokenHash"] = "hash-for-correlation",
+            ["refreshToken"] = "raw-secret-value"
+        };
+
+        var entry = new LogEntry(AppLogLevel.Info, "orders", "created", context: context);
+
+        Assert.Equal("north", entry.Context!["tenant"]);
+        Assert.Equal("hash-for-correlation", entry.Context["tokenHash"]);
+        Assert.Equal(LogSensitiveData.RedactedValue, entry.Context["refreshToken"]);
+    }
+
     [Fact]
     public void LogContextRestoresNestedScopesAndReturnsSnapshots()
     {
@@ -109,6 +153,27 @@ public sealed class LoggingTests
         Assert.Equal("north", entry.Context!["tenant"]);
         Assert.Equal(17, entry.Context["EventId"]);
         Assert.Equal("OrderCreated", entry.Context["EventName"]);
+    }
+
+    [Fact]
+    public async Task MelProviderRedactsCredentialShapedScopeValuesBeforeSinks()
+    {
+        var sink = new CollectingSink();
+        await using var appLogger = new AppLogger([sink], AppLogLevel.Trace);
+        using var provider = new AppLoggerProvider(appLogger);
+        var logger = provider.CreateLogger("orders.handler");
+
+        using (logger.BeginScope(new Dictionary<string, object?>
+        {
+            ["tenant"] = "north",
+            ["client_secret"] = "raw-secret-value"
+        }))
+            logger.LogInformation("created");
+        await appLogger.DrainAsync(TimeSpan.FromSeconds(5));
+
+        var entry = Assert.Single(sink.Entries);
+        Assert.Equal("north", entry.Context!["tenant"]);
+        Assert.Equal(LogSensitiveData.RedactedValue, entry.Context["client_secret"]);
     }
 
     private sealed class CollectingSink : ILogSink

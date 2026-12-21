@@ -44,7 +44,7 @@ Sinks receive batches sequentially. A sink failure does not prevent later sinks 
 
 A sink that keeps throwing is quarantined instead of retried on every batch: after `LogSinkQuarantineOptions.FailureThreshold` consecutive failed batches (default 3) the sink is paused for a doubling backoff (`InitialBackoff` 1 s up to `MaxBackoff` 30 s). When the pause expires, the next batch acts as the probe — success resets the sink to fully healthy, failure re-quarantines it with a longer pause. Quarantine is per sink; healthy sinks keep receiving every batch. `GetSinkStates()` exposes the diagnostics snapshot (per-sink consecutive failures, quarantine deadline, skipped/failed batch counts) with no entry payloads, so surfacing it to health or metrics cannot leak log content. Skipped batches are dropped, not buffered — quarantine bounds the cost of a broken sink, it does not make delivery reliable.
 
-The JSON sink writes one JSON object per line, including timestamp, level, source, message, optional exception and structured context fields. `enableJsonSink` writes to standard output. Avoid logging credentials, tokens, personal data, or unreviewed exception text; this package does not automatically redact fields.
+The JSON sink writes one JSON object per line, including timestamp, level, source, message, optional exception and structured context fields. `enableJsonSink` writes to standard output. Structured context is redacted centrally when the immutable `LogEntry` is created, so every sink receives the same snapshot: keys whose normalized form ends in a credential-shaped suffix such as `password`, `secret`, `token`, `api-key`, `sign-key`, `session-key`/`session-id`, `authorization`, `cookie`, `sms-code`, `verify-code`, `captcha`, or `ticket` are replaced with `***` (`LogSensitiveData.RedactedValue`). Separators and case are ignored, so `client_secret` and `X-API-Key` match. This is deliberately a key convention, not free-form text scanning: it cannot scrub secrets embedded in `message`/exception text, nested object graphs, or values stored under innocuous key names. Keep messages reviewed and use non-secret correlation hashes such as `tokenHash` where possible.
 
 ## MEL Scopes and Context
 
@@ -114,7 +114,7 @@ MEL categories flow through the bridge as log sources, so overrides apply unifor
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Logging`: `AppLogLevel` `AppLogger` `AppLoggerProvider` `AppVersion` `AsyncBackbone<T>` `ConsoleLogSink` `ILogSink` `JsonLogSink` `LogContext` `LogEntry` `LoggingServiceCollectionExtensions`
+- `PubSoft.Logging`: `AppLogLevel` `AppLogger` `AppLoggerProvider` `AppVersion` `AsyncBackbone<T>` `ConsoleLogSink` `ILogSink` `JsonLogSink` `LogContext` `LogEntry` `LogSensitiveData` `LoggingServiceCollectionExtensions`
 
 <!-- pubsoft:api-surface:start -->
 

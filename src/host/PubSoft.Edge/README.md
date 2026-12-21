@@ -81,6 +81,16 @@ Business handlers throw `EdgeException(code, message, subCode, subMessage)` — 
 
 `EdgeSessionManager` issues `{clientId}:{appId}:{guid}` keys; `IEdgeSessionStore` is the pluggable store (in-memory default — use a distributed store for multi-instance). Register a `TimeProvider` in DI to share one clock with session expiry validation and tests; otherwise both use `TimeProvider.System`.
 
+For backward compatibility, `AddEdgeInMemorySession`/`AddEdgeSession<TStore>` use sliding renewal: every successful validation extends the expiry by the configured window. If the session is backed by a fixed-lifetime backend token, prefer the fixed-window registrations instead:
+
+```csharp
+builder.Services.AddEdgeInMemoryFixedWindowSession(TimeSpan.FromHours(2));
+// or a distributed store:
+builder.Services.AddEdgeFixedWindowSession<MyDistributedEdgeSessionStore>(TimeSpan.FromHours(2));
+```
+
+Fixed-window validation never extends the original absolute expiry. The host must keep the backend token lifetime at least as long as the whole session window (or shorten the session window); otherwise a still-valid sessionKey can expose an already-expired backend credential. Manual `EdgeSessionManager` construction can express the same posture with `SlidingRenewalEnabled = false`. Multi-instance gateways must back either mode with a distributed `IEdgeSessionStore`; the in-memory store is process-local and does not survive restart. A sessionKey remains a bearer credential for its whole window: unlike refresh-token rotation there is no reuse detection, so keep it inside TLS, revoke it on logout or suspicion, and add host-side anomaly monitoring (parallel use, impossible network movement, unexpected client/app combinations) where the threat model requires it.
+
 ## Remote sign keys
 
 `AddRemoteEdgeSignKeys` registers a singleton `RemoteEdgeSignKeyProvider` implementing both `IEdgeSignKeyProvider` and `IEdgeSchemePolicy` — for hosts that hold edge sign keys in a remote credential registry instead of static configuration:
@@ -137,6 +147,6 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`ClientId`, `ClientIdExample`, `ClientIdWindowSeconds`, `ClientPermitLimit`, `Description`, `DevelopmentOnly`, `DocumentPath`, `Enabled`, `EnablePseudoPaths`, `ExpiresAt`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `FetchKeys`, `HelpLink`, `HmacPermitLimit`, `HResult`, `HttpContext`, `IsVerified`, `LastFetchSucceededUtc`, `LocalKeys`, `MaxClientIdsPerIp`, `MaxEnvelopeBytes`, `MaxPartitions`, `MaxTrackedIps`, `Md5PermitLimit`, `MemberId`, `NoneFailurePermitLimit`, `NonePermitLimit`, `OpenId`, `PerIpFailurePermitLimit`, `PerIpPermitLimit`, `QueueLimit`, `RefreshInterval`, `RefreshOnMiss`, `RefreshOnMissTimeout`, `RequestId`, `Roles`, `Scheme`, `SecretKey`, `Session`, `SessionKey`, `SessionPermitLimit`, `Source`, `SwaggerUiBundleUrl`, `SwaggerUiCssUrl`, `TenantId`, `TimestampToleranceSeconds`, `Title`, `Token`, `UiEnabled`, `UiPath`, `UserId`, `Version`, `WindowSeconds`
+`ClientId`, `ClientIdExample`, `ClientIdWindowSeconds`, `ClientPermitLimit`, `Description`, `DevelopmentOnly`, `DocumentPath`, `Enabled`, `EnablePseudoPaths`, `ExpiresAt`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `FetchKeys`, `HelpLink`, `HmacPermitLimit`, `HResult`, `HttpContext`, `IsVerified`, `LastFetchSucceededUtc`, `LocalKeys`, `MaxClientIdsPerIp`, `MaxEnvelopeBytes`, `MaxPartitions`, `MaxTrackedIps`, `Md5PermitLimit`, `MemberId`, `NoneFailurePermitLimit`, `NonePermitLimit`, `OpenId`, `PerIpFailurePermitLimit`, `PerIpPermitLimit`, `QueueLimit`, `RefreshInterval`, `RefreshOnMiss`, `RefreshOnMissTimeout`, `RequestId`, `Roles`, `Scheme`, `SecretKey`, `Session`, `SessionKey`, `SessionPermitLimit`, `SlidingRenewalEnabled`, `Source`, `SwaggerUiBundleUrl`, `SwaggerUiCssUrl`, `TenantId`, `TimestampToleranceSeconds`, `Title`, `Token`, `UiEnabled`, `UiPath`, `UserId`, `Version`, `WindowSeconds`
 
 <!-- pubsoft:api-surface:end -->

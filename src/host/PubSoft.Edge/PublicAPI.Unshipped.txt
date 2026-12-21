@@ -1,1 +1,5 @@
 #nullable enable
+PubSoft.Edge.EdgeSessionManager.SlidingRenewalEnabled.get -> bool
+PubSoft.Edge.EdgeSessionManager.SlidingRenewalEnabled.init -> void
+static PubSoft.Edge.EdgeSessionExtensions.AddEdgeFixedWindowSession<TStore>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan fixedWindow) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Edge.EdgeSessionExtensions.AddEdgeInMemoryFixedWindowSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan fixedWindow) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

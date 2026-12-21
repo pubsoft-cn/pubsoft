@@ -196,8 +196,7 @@ public static class JwtBearerAuthenticationExtensions
         try
         {
             var parameters = rsaKey.Rsa?.ExportParameters(true) ?? rsaKey.Parameters;
-            return parameters.Modulus is { Length: > 0 }
-                && parameters.Exponent is { Length: > 0 }
+            return HasValidPublicRsaMaterial(parameters)
                 && parameters.D is null
                 && parameters.P is null
                 && parameters.Q is null
@@ -205,11 +204,26 @@ public static class JwtBearerAuthenticationExtensions
                 && parameters.DQ is null
                 && parameters.InverseQ is null;
         }
-        catch (CryptographicException)
+        catch (CryptographicException) when (rsaKey.Rsa is not null)
         {
-            return true;
+            // ExportParameters(true) throws both for a genuine public-only key and for
+            // provider errors/non-exportable private keys; .NET exposes no reliable
+            // has-private-key bit to separate those cases. Do not treat the exception
+            // itself as proof of public material: require an explicit public-half export.
+            try
+            {
+                return HasValidPublicRsaMaterial(rsaKey.Rsa.ExportParameters(false));
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
         }
     }
+
+    private static bool HasValidPublicRsaMaterial(RSAParameters parameters)
+        => parameters.Modulus is { Length: > 0 }
+            && parameters.Exponent is { Length: > 0 };
 
     private static void ValidateCommonOptions(PubSoftJwtBearerOptions options)
     {

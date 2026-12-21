@@ -163,6 +163,12 @@ public sealed class EdgeSessionManager
         _defaultExpiry = defaultExpiry ?? TimeSpan.FromHours(2);
     }
 
+    /// <summary>
+    /// Whether successful validation may slide the expiry forward. Disable it at construction for
+    /// fixed-window sessions whose lifetime must remain bounded by the backend token lifetime.
+    /// </summary>
+    public bool SlidingRenewalEnabled { get; init; } = true;
+
     /// <summary>Creates a session after login; returns the sessionKey for the caller.</summary>
     public async Task<string> CreateAsync(
         string clientId,
@@ -195,7 +201,7 @@ public sealed class EdgeSessionManager
         return sessionKey;
     }
 
-    /// <summary>Validates a sessionKey; sliding renewal on success.</summary>
+    /// <summary>Validates a sessionKey; renews it only when both the caller and manager allow sliding renewal.</summary>
     public async Task<EdgeSession?> ValidateAsync(string sessionKey, bool autoRenew = true, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(sessionKey))
@@ -205,7 +211,7 @@ public sealed class EdgeSessionManager
         if (session is null || IsExpired(session))
             return null;
 
-        if (autoRenew)
+        if (autoRenew && SlidingRenewalEnabled)
             await _store.RenewAsync(sessionKey, _defaultExpiry, ct).ConfigureAwait(false);
 
         return session;
@@ -234,25 +240,61 @@ public static class EdgeSessionExtensions
 {
     /// <summary>Registers the in-memory session store (single-instance deployments).</summary>
     public static IServiceCollection AddEdgeInMemorySession(this IServiceCollection services, TimeSpan? defaultExpiry = null)
+        => RegisterInMemorySession(services, defaultExpiry, slidingRenewalEnabled: true);
+
+    /// <summary>
+    /// Registers the in-memory session store as a fixed window: validation never extends the absolute expiry.
+    /// The backend token lifetime must cover the whole <paramref name="fixedWindow"/>.
+    /// </summary>
+    public static IServiceCollection AddEdgeInMemoryFixedWindowSession(this IServiceCollection services, TimeSpan fixedWindow)
+    {
+        if (fixedWindow <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(fixedWindow), fixedWindow, "Fixed session window must be positive.");
+        return RegisterInMemorySession(services, fixedWindow, slidingRenewalEnabled: false);
+    }
+
+    /// <summary>Registers a custom session store (e.g. a distributed cache-backed implementation).</summary>
+    public static IServiceCollection AddEdgeSession<TStore>(this IServiceCollection services, TimeSpan? defaultExpiry = null)
+        where TStore : class, IEdgeSessionStore
+        => RegisterSession<TStore>(services, defaultExpiry, slidingRenewalEnabled: true);
+
+    /// <summary>
+    /// Registers a custom session store as a fixed window: validation never extends the absolute expiry.
+    /// The backend token lifetime must cover the whole <paramref name="fixedWindow"/>.
+    /// </summary>
+    public static IServiceCollection AddEdgeFixedWindowSession<TStore>(this IServiceCollection services, TimeSpan fixedWindow)
+        where TStore : class, IEdgeSessionStore
+    {
+        if (fixedWindow <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(fixedWindow), fixedWindow, "Fixed session window must be positive.");
+        return RegisterSession<TStore>(services, fixedWindow, slidingRenewalEnabled: false);
+    }
+
+    private static IServiceCollection RegisterInMemorySession(IServiceCollection services, TimeSpan? defaultExpiry, bool slidingRenewalEnabled)
     {
         services.AddSingleton<InMemoryEdgeSessionStore>();
         services.AddSingleton<IEdgeSessionStore>(sp => sp.GetRequiredService<InMemoryEdgeSessionStore>());
         services.AddSingleton(sp => new EdgeSessionManager(
             sp.GetRequiredService<IEdgeSessionStore>(),
             sp.GetService<TimeProvider>() ?? TimeProvider.System,
-            defaultExpiry));
+            defaultExpiry)
+        {
+            SlidingRenewalEnabled = slidingRenewalEnabled
+        });
         return services;
     }
 
-    /// <summary>Registers a custom session store (e.g. a distributed cache-backed implementation).</summary>
-    public static IServiceCollection AddEdgeSession<TStore>(this IServiceCollection services, TimeSpan? defaultExpiry = null)
+    private static IServiceCollection RegisterSession<TStore>(IServiceCollection services, TimeSpan? defaultExpiry, bool slidingRenewalEnabled)
         where TStore : class, IEdgeSessionStore
     {
         services.AddSingleton<IEdgeSessionStore, TStore>();
         services.AddSingleton(sp => new EdgeSessionManager(
             sp.GetRequiredService<IEdgeSessionStore>(),
             sp.GetService<TimeProvider>() ?? TimeProvider.System,
-            defaultExpiry));
+            defaultExpiry)
+        {
+            SlidingRenewalEnabled = slidingRenewalEnabled
+        });
         return services;
     }
 }

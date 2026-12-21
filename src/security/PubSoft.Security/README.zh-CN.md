@@ -36,7 +36,7 @@ PBKDF2-HMAC-SHA256，随机 16 字节盐、默认 600,000 迭代。`VerifyAndReh
 
 ## Refresh Token 族轮换
 
-`RefreshTokenFamilyService` 在族内轮换不透明 refresh token：每次出示的 token 被原子消费并签发后继，按 SHA-256 哈希键控——原始 token 不落库。出示已消费的 token 视为泄露信号，吊销**整个族**（`RefreshRotationVerdict.ReuseDetected`）；已吊销的族对后续任何轮换 fail-closed。族有独立于单 token `TokenLifetime` 的绝对期限 `FamilyMaxLifetime`；`RevokeSubjectAsync` 吊销某 subject 全部已知族（全端登出）。`AddPubSoftMemoryRefreshTokenFamily` 注册有界进程内 store——仅单实例；多实例部署须注册共享 `IRefreshTokenFamilyStore`（如 `PubSoft.Security.Redis`），且进程内状态不跨重启保留。
+`RefreshTokenFamilyService` 在族内轮换不透明 refresh token：每次出示的 token 被原子消费并签发后继，按 SHA-256 哈希键控——原始 token 不落库。服务先持久化仅存哈希的后继记录，再原子消费出示的 token；后继保存失败时原 token 仍可重试，而不会把这次重试误判成重用。出示已消费的 token 视为泄露信号，吊销**整个族**（`RefreshRotationVerdict.ReuseDetected`）；已吊销的族对后续任何轮换 fail-closed。如果 consume 随后报告重用/吊销，或进程在两次存储操作之间崩溃，可能留下未返回的后继记录直至过期；其原始 token 不可知，重用吊销仍会阻止它被使用，残留由 token TTL 约束。成功 consume 后的崩溃仍是分布式 exactly-once 边界——轮换按设计不可重放，因为原始后继 token 永不落库。族有独立于单 token `TokenLifetime` 的绝对期限 `FamilyMaxLifetime`；`RevokeSubjectAsync` 吊销某 subject 全部已知族（全端登出）。吊销标记自身也有边界：自定义 store 调用方必须让 `until` 截止时间不早于任何存活 token 的族过期时间，否则标记先过期后，被吊销族可能重新可用。`AddPubSoftMemoryRefreshTokenFamily` 注册有界进程内 store——仅单实例；多实例部署须注册共享 `IRefreshTokenFamilyStore`（如 `PubSoft.Security.Redis`），且进程内状态不跨重启保留。
 
 ## Token 吊销名单
 

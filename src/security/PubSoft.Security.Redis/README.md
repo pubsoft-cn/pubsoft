@@ -27,7 +27,13 @@ services.AddPubSoftRedisNonceStore(connection, options =>
 
 ## Refresh Token Families
 
-`AddPubSoftRedisRefreshTokenFamilyStore` registers the shared `IRefreshTokenFamilyStore` for multi-instance refresh-token rotation. Token records are hashes under `{KeyPrefix}{f:familyId}:tok:{sha256}`; the family revocation marker shares the `{f:familyId}` hash tag, so the consume script checks revocation and flips `used` in one atomic single-slot step — safe on Redis Cluster. A `tokptr:` lookup key resolves hash → familyId, and `sub:` sets index subject → familyIds for `RevokeSubjectAsync`. The same durability caveat applies as for nonces: acknowledged writes lost to Redis failover can resurrect a consumed token or drop a revocation marker — tune persistence/replication to the threat model. Pair with `AddPubSoftRefreshTokenFamilyService` in `PubSoft.Security`.
+`AddPubSoftRedisRefreshTokenFamilyStore` registers the shared `IRefreshTokenFamilyStore` for multi-instance refresh-token rotation. Token records are hashes under `{KeyPrefix}{f:familyId}:tok:{sha256}`; the family revocation marker shares the `{f:familyId}` hash tag, so the consume script checks revocation and flips `used` in one atomic single-slot step — safe on Redis Cluster. A `tokptr:` lookup key resolves hash → familyId, and `sub:` sets index subject → familyIds.
+
+A save spans cluster slots (`token record`, `tokptr`, `sub:`), so it cannot be one Redis Cluster transaction. Every step is idempotent; transient connection/timeout failures retry the whole save a bounded number of times (`SaveMaxAttempts`, exponential delay capped by `SaveRetryMaxDelay`) rather than assuming which step landed. Already-expired records are rejected before any write. Exhausted retries surface through the original exception and increment the `pubsoft.security.redis.refresh_token.save_retry_exhausted` metric.
+
+The `sub:` set is an accelerative index, not the revocation source of truth. `RevokeSubjectAsync` reads it and then reconciles token records with a bounded `SCAN` under the configured prefix, revoking the union of both views; families recovered only by the scan increment `pubsoft.security.redis.refresh_token.subject_index_recovered_families`. The scan is paging and concurrency bounded by `RevocationScanPageSize`/`MaxRevocationScanKeys`; exceeding the budget, finding a non-replica scan endpoint disconnected, or deriving a cluster topology without full slot coverage fails revocation loudly instead of silently revoking an incomplete set. Redis `SCAN` still walks the logical database internally, so the budget bounds matched token-record processing rather than total keyspace scan cost; keep the store in an isolated database/prefix when that operational cost matters. Cluster scans prefer the discovered topology over duplicate configured DNS endpoints so each primary is scanned once when StackExchange.Redis can distinguish it, and the topology must cover the complete cluster slot space before scanning starts. `RevocationScanFallbackEnabled=false` reverts to index-only revocation and is an explicit performance/security trade-off, not a recommended default. One residual race remains outside Redis's single-key atomicity: a brand-new issuance that completes after the scan/marker write for the same subject can miss that revocation wave. Closing that hard guarantee requires a subject revocation epoch/versioned token validation contract; deployments that need strict logout-before-new-login semantics must enforce that ordering in the host.
+
+The same durability caveat applies as for nonces: acknowledged writes lost to Redis failover can resurrect a consumed token or drop a revocation marker — tune persistence/replication to the threat model. Pair with `AddPubSoftRefreshTokenFamilyService` in `PubSoft.Security`.
 
 ## Token Denylist
 
@@ -61,7 +67,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Database`, `KeyPrefix`, `MaxNonceLength`, `MaxScopeLength`, `MaxSubjectLength`, `MaxTokenIdLength`
+`Database`, `KeyPrefix`, `MaxNonceLength`, `MaxRevocationScanKeys`, `MaxScopeLength`, `MaxSubjectLength`, `MaxTokenIdLength`, `RevocationScanFallbackEnabled`, `RevocationScanPageSize`, `SaveMaxAttempts`, `SaveRetryInitialDelay`, `SaveRetryMaxDelay`
 
 <!-- pubsoft:api-surface:end -->
 

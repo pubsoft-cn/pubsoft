@@ -59,7 +59,7 @@ public readonly struct LogEntry
         HostName = TrimOrNull(hostName);
         Context = context is null
             ? null
-            : new ReadOnlyDictionary<string, object?>(new Dictionary<string, object?>(context, StringComparer.Ordinal));
+            : new ReadOnlyDictionary<string, object?>(CopyContext(context));
     }
     /// <summary>Emission time (UTC).</summary>
     public DateTimeOffset TimestampUtc { get; }
@@ -89,6 +89,14 @@ public readonly struct LogEntry
     public string? HostName { get; }
     /// <summary>Structured context properties.</summary>
     public IReadOnlyDictionary<string, object?>? Context { get; }
+
+    private static Dictionary<string, object?> CopyContext(IReadOnlyDictionary<string, object?> context)
+    {
+        var copy = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var pair in context)
+            copy.Add(pair.Key, LogSensitiveData.RedactValue(pair.Key, pair.Value));
+        return copy;
+    }
 
     private static string? TrimOrNull(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

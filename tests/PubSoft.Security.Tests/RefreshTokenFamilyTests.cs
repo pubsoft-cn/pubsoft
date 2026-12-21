@@ -69,6 +69,22 @@ public sealed class RefreshTokenFamilyTests
     }
 
     [Fact]
+    public async Task SaveFailureDuringRotateLeavesOriginalTokenRetryable()
+    {
+        var (service, store, clock) = Create();
+        var issue = await service.IssueAsync("subject-1", TestContext.Current.CancellationToken);
+        var flakyService = new RefreshTokenFamilyService(new FailNextSaveStore(store), null, clock);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            flakyService.RotateAsync(issue.Token, TestContext.Current.CancellationToken).AsTask());
+
+        var retry = await flakyService.RotateAsync(issue.Token, TestContext.Current.CancellationToken);
+        Assert.Equal(RefreshRotationVerdict.Rotated, retry.Verdict);
+        Assert.NotNull(retry.NewToken);
+        Assert.NotEqual(issue.Token, retry.NewToken);
+    }
+
+    [Fact]
     public async Task UnknownAndMalformedTokensFailClosed()
     {
         var (service, _, _) = Create();
@@ -253,4 +269,32 @@ public sealed class RefreshTokenFamilyTests
         => ((System.Collections.IDictionary)typeof(MemoryRefreshTokenFamilyStore)
             .GetField("_tokens", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .GetValue(store)!).Count;
+
+    private sealed class FailNextSaveStore(IRefreshTokenFamilyStore inner) : IRefreshTokenFamilyStore
+    {
+        private bool _failNextSave = true;
+
+        public ValueTask<RefreshTokenFamilyRecord?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+            => inner.GetByHashAsync(tokenHash, cancellationToken);
+
+        public ValueTask SaveAsync(RefreshTokenFamilyRecord record, CancellationToken cancellationToken = default)
+        {
+            if (_failNextSave)
+            {
+                _failNextSave = false;
+                throw new InvalidOperationException("Injected refresh-token save failure.");
+            }
+
+            return inner.SaveAsync(record, cancellationToken);
+        }
+
+        public ValueTask<RefreshConsumeResult> TryConsumeAsync(string tokenHash, CancellationToken cancellationToken = default)
+            => inner.TryConsumeAsync(tokenHash, cancellationToken);
+
+        public ValueTask RevokeFamilyAsync(string familyId, DateTimeOffset until, CancellationToken cancellationToken = default)
+            => inner.RevokeFamilyAsync(familyId, until, cancellationToken);
+
+        public ValueTask<int> RevokeSubjectAsync(string subject, DateTimeOffset until, CancellationToken cancellationToken = default)
+            => inner.RevokeSubjectAsync(subject, until, cancellationToken);
+    }
 }

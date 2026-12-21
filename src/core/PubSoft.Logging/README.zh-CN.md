@@ -43,7 +43,7 @@ sink 按批顺序接收。某 sink 失败不阻止后续 sink 收到该批；默
 
 持续抛异常的 sink 会被隔离（quarantine），而不是每批都重试：连续失败达到 `LogSinkQuarantineOptions.FailureThreshold`（默认 3）后，按倍增退避暂停（`InitialBackoff` 1 秒，上限 `MaxBackoff` 30 秒）。暂停期满后下一批即为探针——成功则完全恢复，失败则以更长暂停重新隔离。隔离按 sink 独立生效，健康 sink 不受影响。`GetSinkStates()` 暴露诊断快照（每个 sink 的连续失败数、隔离截止时间、跳过/失败批次数），不含任何日志内容，可安全接入 health/metrics。被跳过的批次直接丢弃、不缓冲——隔离只是约束故障 sink 的成本，不构成可靠投递。
 
-JSON sink 每行写一个 JSON 对象：时间戳、级别、source、消息、可选异常与结构化上下文字段。`enableJsonSink` 写标准输出。避免记录凭据、token、个人数据或未评审的异常文本——本包不自动脱敏。
+JSON sink 每行写一个 JSON 对象：时间戳、级别、source、消息、可选异常与结构化上下文字段。`enableJsonSink` 写标准输出。结构化上下文在创建不可变 `LogEntry` 时集中脱敏，因此所有 sink 收到同一快照：规范化后以凭据形态后缀结尾的 key——如 `password`、`secret`、`token`、`api-key`、`sign-key`、`session-key`/`session-id`、`authorization`、`cookie`、`sms-code`、`verify-code`、`captcha`、`ticket`——会替换为 `***`（`LogSensitiveData.RedactedValue`）。分隔符与大小写不参与判断，因此 `client_secret` 与 `X-API-Key` 都会命中。这刻意是 key 约定而非自由文本扫描：无法清除嵌入 `message`/异常文本、嵌套对象图，或放在无害 key 名下的秘密。message 仍需评审；可用 `tokenHash` 这类非秘密关联哈希替代原始凭据。
 
 ## MEL Scope 与上下文
 
@@ -113,7 +113,7 @@ MEL category 经桥接后即为日志源，覆盖规则对 `ILogger<T>` category
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Logging`: `AppLogLevel` `AppLogger` `AppLoggerProvider` `AppVersion` `AsyncBackbone<T>` `ConsoleLogSink` `ILogSink` `JsonLogSink` `LogContext` `LogEntry` `LoggingServiceCollectionExtensions`
+- `PubSoft.Logging`: `AppLogLevel` `AppLogger` `AppLoggerProvider` `AppVersion` `AsyncBackbone<T>` `ConsoleLogSink` `ILogSink` `JsonLogSink` `LogContext` `LogEntry` `LogSensitiveData` `LoggingServiceCollectionExtensions`
 
 ## 验证
 

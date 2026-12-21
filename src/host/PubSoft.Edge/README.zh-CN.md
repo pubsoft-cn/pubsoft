@@ -81,6 +81,16 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 
 `EdgeSessionManager` 签发 `{clientId}:{appId}:{guid}`；`IEdgeSessionStore` 可插拔（默认内存——多实例请接分布式存储）。在 DI 中注册 `TimeProvider` 可让会话过期校验与测试共用同一时钟；未注册时两者使用 `TimeProvider.System`。
 
+为兼容既有行为，`AddEdgeInMemorySession`/`AddEdgeSession<TStore>` 默认滑动续期：每次验证成功都把过期时间按配置窗口向后推。若会话背靠固定生命周期的后端 token，应改用固定窗口注册：
+
+```csharp
+builder.Services.AddEdgeInMemoryFixedWindowSession(TimeSpan.FromHours(2));
+// 或分布式 store：
+builder.Services.AddEdgeFixedWindowSession<MyDistributedEdgeSessionStore>(TimeSpan.FromHours(2));
+```
+
+固定窗口验证绝不延长原始绝对过期时间。宿主必须让后端 token 生命周期覆盖整个 session 窗口（或缩短 session 窗口）；否则仍然有效的 sessionKey 可能暴露一个已经过期的后端凭据。手工构造 `EdgeSessionManager` 时可用 `SlidingRenewalEnabled = false` 表达同一姿态。多实例网关无论选择哪种模式都必须接分布式 `IEdgeSessionStore`；内存 store 是进程本地状态且不跨重启保留。sessionKey 在整个窗口内仍是 bearer 凭据：与 refresh-token 轮换不同，它没有重用检测，因此必须只在 TLS 内携带，在登出或可疑时立即撤销；威胁模型需要时，宿主侧应补充异常监控（并行使用、不可能的网络位置迁移、异常 client/app 组合）。
+
 ## 远端签名密钥
 
 `AddRemoteEdgeSignKeys` 注册单例 `RemoteEdgeSignKeyProvider`（同时实现 `IEdgeSignKeyProvider` 与 `IEdgeSchemePolicy`）——适用于签名密钥托管在远端凭证注册表而非静态配置的场景：

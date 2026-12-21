@@ -26,7 +26,13 @@ services.AddPubSoftRedisNonceStore(connection, options =>
 
 ## Refresh Token 族轮换
 
-`AddPubSoftRedisRefreshTokenFamilyStore` 注册多实例 refresh-token 轮换的共享 `IRefreshTokenFamilyStore`。token 记录是 `{KeyPrefix}{f:familyId}:tok:{sha256}` 下的 hash；族吊销标记与其 token 共享 `{f:familyId}` hash tag，consume 脚本在同槽单步内完成"查吊销标记 + 置 used"——Redis Cluster 下安全。`tokptr:` 指针 key 解析 hash → familyId，`sub:` set 索引 subject → familyIds 供 `RevokeSubjectAsync`。与 nonce 相同的持久化边界：Redis 故障切换丢失已确认写，可能复活已消费 token 或丢失吊销标记——按威胁模型调持久化/复制配置。配合 `PubSoft.Security` 的 `AddPubSoftRefreshTokenFamilyService` 使用。
+`AddPubSoftRedisRefreshTokenFamilyStore` 注册多实例 refresh-token 轮换的共享 `IRefreshTokenFamilyStore`。token 记录是 `{KeyPrefix}{f:familyId}:tok:{sha256}` 下的 hash；族吊销标记与其 token 共享 `{f:familyId}` hash tag，consume 脚本在同槽单步内完成"查吊销标记 + 置 used"——Redis Cluster 下安全。`tokptr:` 指针 key 解析 hash → familyId，`sub:` set 索引 subject → familyIds。
+
+一次保存横跨 cluster slot（token 记录、`tokptr`、`sub:`），不可能是单条 Redis Cluster 事务。每一步都幂等；连接/超时类瞬时故障会有界重试整次保存（`SaveMaxAttempts`，指数退避上限 `SaveRetryMaxDelay`），而不是猜测哪一步已落盘。已过期记录在任何写入前拒绝。重试耗尽后保留原始异常，并增加 `pubsoft.security.redis.refresh_token.save_retry_exhausted` 指标。
+
+`sub:` set 是加速索引，不是吊销真相源。`RevokeSubjectAsync` 读取索引后，还会在配置前缀下按有界 `SCAN` 对 token 记录做对账，吊销两个视图的并集；仅靠扫描找回的族会增加 `pubsoft.security.redis.refresh_token.subject_index_recovered_families` 指标。扫描分页与并发由 `RevocationScanPageSize`/`MaxRevocationScanKeys` 约束；超出预算、任一非副本扫描端点断开、或 cluster 拓扑未覆盖全部 slot，都会响亮失败，而不是基于不完整 key 视图静默吊销。Redis `SCAN` 仍会在内部遍历整个逻辑库，因此该预算约束的是命中的 token 记录处理量而非全 keyspace 扫描成本；在意该运维成本时应把 store 放在独立 database/prefix。Cluster 扫描在 StackExchange.Redis 能区分拓扑时优先使用发现的拓扑，避免配置 DNS 端点与节点宣告地址重复导致同一 primary 被重复扫描；扫描开始前拓扑必须覆盖完整 cluster slot 空间。`RevocationScanFallbackEnabled=false` 会退回仅索引吊销——这是显式的性能/安全权衡，不是推荐默认值。Redis 单 key 原子性之外仍有一个残余竞态：同一 subject 的全新签发如果在扫描/吊销标记写入之后才完成，可能错过本轮吊销。要闭合该硬保证，需要 subject revocation epoch / 版本化 token 校验契约；要求严格"先登出、后新登录"语义的部署必须在宿主侧编排该顺序。
+
+与 nonce 相同的持久化边界：Redis 故障切换丢失已确认写，可能复活已消费 token 或丢失吊销标记——按威胁模型调持久化/复制配置。配合 `PubSoft.Security` 的 `AddPubSoftRefreshTokenFamilyService` 使用。
 
 ## Token 吊销名单
 

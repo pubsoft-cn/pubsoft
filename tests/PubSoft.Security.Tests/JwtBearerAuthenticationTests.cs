@@ -115,6 +115,45 @@ public sealed class JwtBearerAuthenticationTests
             "", jwt, "rsa-remote", bearer.TokenValidationParameters));
     }
 
+    [Fact]
+    public async Task RemoteRsaResolverValidatesThePublicHalfAndRejectsPrivateMaterial()
+    {
+        using var signingKey = JwtSigning.CreateRsaKey("metadata-key");
+        var services = new ServiceCollection();
+        services.AddAuthentication().AddPubSoftJwtBearer(options =>
+        {
+            options.Issuer = "https://issuer.example";
+            options.Audience = "api";
+            options.MetadataAddress = "https://issuer.example/.well-known/openid-configuration";
+        });
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+            options => options.BackchannelHttpHandler = new MetadataHandler(SerializeJwks(signingKey)));
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var bearer = serviceProvider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+        var resolver = bearer.TokenValidationParameters.IssuerSigningKeyResolver!;
+
+        using var privateRsa = RSA.Create(2048);
+        var publicParameters = privateRsa.ExportParameters(false);
+        using var publicOnlyRsa = RSA.Create();
+        publicOnlyRsa.ImportParameters(publicParameters);
+        using var brokenPublicExportRsa = new ExportProbeRsa(publicParameters, failPublicExport: true);
+        using var validPublicExportRsa = new ExportProbeRsa(publicParameters, failPublicExport: false);
+
+        bearer.TokenValidationParameters.IssuerSigningKeys = [new RsaSecurityKey(privateRsa) { KeyId = "rsa-private" }];
+        Assert.Empty(resolver("", null!, "rsa-private", bearer.TokenValidationParameters));
+
+        bearer.TokenValidationParameters.IssuerSigningKeys = [new RsaSecurityKey(publicOnlyRsa) { KeyId = "rsa-public" }];
+        Assert.Single(resolver("", null!, "rsa-public", bearer.TokenValidationParameters));
+
+        bearer.TokenValidationParameters.IssuerSigningKeys = [new RsaSecurityKey(brokenPublicExportRsa) { KeyId = "rsa-broken-public-export" }];
+        Assert.Empty(resolver("", null!, "rsa-broken-public-export", bearer.TokenValidationParameters));
+
+        bearer.TokenValidationParameters.IssuerSigningKeys = [new RsaSecurityKey(validPublicExportRsa) { KeyId = "rsa-export-probe" }];
+        Assert.Single(resolver("", null!, "rsa-export-probe", bearer.TokenValidationParameters));
+    }
+
     [MlDsaFact]
     public async Task RemoteMetadataValidatesExplicitlyAllowedMlDsaKey()
     {
@@ -416,6 +455,29 @@ public sealed class JwtBearerAuthenticationTests
 
     private static string SerializeJwks(IJwtPublicSigningKeyMaterial key) =>
         JsonSerializer.Serialize(JwtSigning.ExportJwks(key), JsonSerializerOptions.Web);
+
+    private sealed class ExportProbeRsa : RSA
+    {
+        private readonly RSAParameters _publicParameters;
+        private readonly bool _failPublicExport;
+
+        public ExportProbeRsa(RSAParameters publicParameters, bool failPublicExport)
+        {
+            _publicParameters = publicParameters;
+            _failPublicExport = failPublicExport;
+            KeySizeValue = publicParameters.Modulus!.Length * 8;
+        }
+
+        public override RSAParameters ExportParameters(bool includePrivateParameters)
+        {
+            if (includePrivateParameters || _failPublicExport)
+                throw new CryptographicException("Injected RSA export failure.");
+            return _publicParameters;
+        }
+
+        public override void ImportParameters(RSAParameters parameters)
+            => throw new NotSupportedException();
+    }
 
     private sealed class MetadataHandler(string jwks) : HttpMessageHandler
     {

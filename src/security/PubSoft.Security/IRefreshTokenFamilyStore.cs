@@ -11,7 +11,7 @@ public interface IRefreshTokenFamilyStore
     /// <param name="cancellationToken">Cancellation token.</param>
     ValueTask<RefreshTokenFamilyRecord?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken = default);
 
-    /// <summary>Persists a freshly issued token record.</summary>
+    /// <summary>Persists a freshly issued token record. Rotation may save the successor before consuming its predecessor, so implementations must not assume the opposite ordering.</summary>
     /// <param name="record">Record to persist.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     ValueTask SaveAsync(RefreshTokenFamilyRecord record, CancellationToken cancellationToken = default);
@@ -26,13 +26,13 @@ public interface IRefreshTokenFamilyStore
 
     /// <summary>Marks a family revoked until the given absolute deadline (marker lives no longer).</summary>
     /// <param name="familyId">Family to revoke.</param>
-    /// <param name="until">Absolute UTC bound for the revocation marker.</param>
+    /// <param name="until">Absolute UTC bound for the revocation marker; callers must keep it at or beyond the family expiry of every live token, or the family can become usable again when the marker expires first.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     ValueTask RevokeFamilyAsync(string familyId, DateTimeOffset until, CancellationToken cancellationToken = default);
 
     /// <summary>Revokes every known family of a subject; returns how many were revoked.</summary>
     /// <param name="subject">Subject whose families should be revoked.</param>
-    /// <param name="until">Absolute UTC bound for the revocation markers.</param>
+    /// <param name="until">Absolute UTC bound for the revocation markers; the same full-family-expiry coverage requirement applies.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     ValueTask<int> RevokeSubjectAsync(string subject, DateTimeOffset until, CancellationToken cancellationToken = default);
 }

@@ -60,6 +60,15 @@ public sealed class RefreshTokenFamilyService
             return new RefreshRotationResult(RefreshRotationVerdict.Unknown, null, null);
         if (record.TokenExpiresAt <= now || record.FamilyExpiresAt <= now)
             return new RefreshRotationResult(RefreshRotationVerdict.Expired, null, record.FamilyId);
+        if (record.Consumed)
+        {
+            await _store.RevokeFamilyAsync(record.FamilyId, record.FamilyExpiresAt, cancellationToken).ConfigureAwait(false);
+            return new RefreshRotationResult(RefreshRotationVerdict.ReuseDetected, null, record.FamilyId);
+        }
+
+        var expiresAt = Min(now + _options.TokenLifetime, record.FamilyExpiresAt);
+        var token = NewToken();
+        await _store.SaveAsync(new RefreshTokenFamilyRecord(Hash(token), record.FamilyId, record.Subject, now, expiresAt, record.FamilyExpiresAt, Consumed: false), cancellationToken).ConfigureAwait(false);
 
         var consume = await _store.TryConsumeAsync(record.TokenHash, cancellationToken).ConfigureAwait(false);
         switch (consume)
@@ -71,9 +80,6 @@ public sealed class RefreshTokenFamilyService
                 return new RefreshRotationResult(RefreshRotationVerdict.ReuseDetected, null, record.FamilyId);
         }
 
-        var expiresAt = Min(now + _options.TokenLifetime, record.FamilyExpiresAt);
-        var token = NewToken();
-        await _store.SaveAsync(new RefreshTokenFamilyRecord(Hash(token), record.FamilyId, record.Subject, now, expiresAt, record.FamilyExpiresAt, Consumed: false), cancellationToken).ConfigureAwait(false);
         return new RefreshRotationResult(RefreshRotationVerdict.Rotated, token, record.FamilyId);
     }
 

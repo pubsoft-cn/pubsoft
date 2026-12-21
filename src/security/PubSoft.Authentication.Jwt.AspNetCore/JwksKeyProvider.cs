@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using System.Text;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -12,6 +13,10 @@ public sealed class JwksKeyProvider
 {
     private const int MaxDocumentBytes = 256 * 1024;
     private const int MaxKeysPerDocument = 64;
+
+    private static readonly Meter MetricsMeter = new("PubSoft.Authentication.Jwt.AspNetCore");
+    private static readonly Counter<long> FetchFailures = MetricsMeter.CreateCounter<long>(
+        "pubsoft.authentication.jwt.jwks.fetch_failures", "fetches");
 
     private readonly JwksOptions _options;
     private readonly IMemoryCache _cache;
@@ -120,6 +125,10 @@ public sealed class JwksKeyProvider
             }
             catch (Exception ex)
             {
+                // Metric twin of the warning log: endpoint-health alerting can key on either
+                // signal. Fetch failures and genuine empty key sets intentionally resolve the
+                // same way (fail-closed "no keys"), so this counter is the distinguishing signal.
+                FetchFailures.Add(1);
                 _logger.LogWarning(ex, "JWKS fetch failed from {Uri}", JwksUriHelpers.Redact(_options.JwksUri));
                 // Negative caching: failed fetches resolve as "no keys" (fail-closed, identical
                 // outcome to before) for a short TTL instead of re-hitting the endpoint once per
