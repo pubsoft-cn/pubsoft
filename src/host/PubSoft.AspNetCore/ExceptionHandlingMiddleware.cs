@@ -57,7 +57,7 @@ public sealed class ExceptionHandlingMiddleware
             DomainException domainException =>
                 (domainException.StatusCode is >= 400 and <= 499
                     ? (HttpStatusCode)domainException.StatusCode
-                    : HttpStatusCode.BadRequest, "domain_error", domainException.Message),
+                    : HttpStatusCode.BadRequest, domainException.Code ?? "domain_error", domainException.Message),
             ArgumentException =>
                 (HttpStatusCode.BadRequest, "invalid_argument", "Invalid request."),
             UnauthorizedAccessException =>

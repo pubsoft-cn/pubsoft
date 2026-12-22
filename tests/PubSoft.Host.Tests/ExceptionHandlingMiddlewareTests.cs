@@ -45,6 +45,33 @@ public sealed class ExceptionHandlingMiddlewareTests
         Assert.Equal("Already registered.", document.RootElement.GetProperty("message").GetString());
     }
 
+    [Fact]
+    public async Task DomainExceptionMachineCodeSurfacesVerbatim()
+    {
+        var context = CreateContext();
+        var middleware = CreateMiddleware(
+            _ => throw new DomainException("Slot already taken.") { Code = "appointment_conflict", StatusCode = 409 },
+            Environments.Production);
+
+        await middleware.InvokeAsync(context);
+
+        using var document = await ReadResponseAsync(context);
+        Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
+        Assert.Equal("appointment_conflict", document.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task DomainExceptionWithoutCodeFallsBackToGenericError()
+    {
+        var context = CreateContext();
+        var middleware = CreateMiddleware(_ => throw new DomainException("Plain violation."), Environments.Production);
+
+        await middleware.InvokeAsync(context);
+
+        using var document = await ReadResponseAsync(context);
+        Assert.Equal("domain_error", document.RootElement.GetProperty("error").GetString());
+    }
+
     [Theory]
     [InlineData(true, StatusCodes.Status400BadRequest, "invalid_argument", "Invalid request.")]
     [InlineData(false, StatusCodes.Status401Unauthorized, "unauthorized", "Authentication required.")]

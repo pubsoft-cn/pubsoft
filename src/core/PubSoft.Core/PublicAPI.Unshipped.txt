@@ -1,1 +1,3 @@
 #nullable enable
+PubSoft.Core.DomainException.Code.get -> string?
+PubSoft.Core.DomainException.Code.init -> void

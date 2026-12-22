@@ -82,4 +82,11 @@ public sealed class DomainException : Exception
     /// outside the 4xx range are clamped to 400 -- domain errors never map to 5xx.
     /// </summary>
     public int StatusCode { get; init; } = 400;
+
+    /// <summary>
+    /// Optional machine-readable error code surfaced verbatim in the error response
+    /// (e.g. "appointment_conflict") so clients can branch on stable codes instead of
+    /// parsing messages. Null falls back to the handler's generic domain error code.
+    /// </summary>
+    public string? Code { get; init; }
 }

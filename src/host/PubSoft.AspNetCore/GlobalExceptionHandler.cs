@@ -10,6 +10,11 @@ namespace PubSoft.AspNetCore;
 /// <summary><see cref="IExceptionHandler"/> mapping exceptions to status-coded JSON responses.</summary>
 public sealed class GlobalExceptionHandler : IExceptionHandler
 {
+    private static readonly JsonSerializerOptions ErrorJsonOptions = new()
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
+
     private readonly GlobalExceptionHandlerOptions _options;
     private readonly ILogger<GlobalExceptionHandler> _logger;
 
@@ -30,12 +35,16 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
         httpContext.Response.StatusCode = statusCode;
         httpContext.Response.ContentType = "application/json; charset=utf-8";
-        await httpContext.Response.WriteAsync(JsonSerializer.Serialize(new
-        {
-            code = statusCode,
-            message,
-            traceId = httpContext.TraceIdentifier,
-        }), cancellationToken).ConfigureAwait(false);
+        var errorCode = exception is DomainException { Code: { } machineCode } ? machineCode : null;
+        await httpContext.Response.WriteAsync(JsonSerializer.Serialize(
+            new
+            {
+                code = statusCode,
+                message,
+                traceId = httpContext.TraceIdentifier,
+                errorCode,
+            },
+            ErrorJsonOptions), cancellationToken).ConfigureAwait(false);
         return true;
     }
 
@@ -46,7 +55,9 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 return (code, exception.Message);
         return exception switch
         {
-            DomainException => (_options.DomainExceptionStatusCode, exception.Message),
+            DomainException domainException => (domainException.StatusCode is >= 400 and <= 499
+                ? domainException.StatusCode
+                : _options.DomainExceptionStatusCode, exception.Message),
             ArgumentException => (_options.ArgumentExceptionStatusCode, exception.Message),
             InvalidOperationException => (_options.InvalidOperationExceptionStatusCode, exception.Message),
             UnauthorizedAccessException => (_options.UnauthorizedAccessStatusCode, _options.UnauthorizedMessage),
