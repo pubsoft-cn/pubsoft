@@ -18,6 +18,12 @@ last-reviewed: 2026-12-21
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
 
+## 0.1.0-alpha.32
+
+- **破坏性（编译期）：注册与管道扩展入口统一扁平化到包名命名空间。** DI 注册与管道扩展此前散居包根与子命名空间的混合形态（约 15% 不规则），迫使每个消费方逐包记忆例外。现在它们统一居住在精确的包名命名空间——例如 OAuth provider 注册从 `PubSoft.OAuth` 迁入 `PubSoft.Authentication.OAuthProviders`，ASP.NET 注册辅助直接落在 `PubSoft.AspNetCore`。实现类型保持内部组织不变，仅扩展入口迁移。迁移是机械动作：build 报告找不到扩展方法处，把引入 using 替换为所消费包的包名命名空间。逐类型移动全部记录在对应项目的 `CompatibilitySuppressions.xml` 中——它同时是二进制中间层的权威破坏移动清单。
+- **行为修复：逐异常状态码与机器可读错误码现在能穿透异常管道。** `DomainException` 新增可选 `Code` 属性，两条异常映射路径都同时 honor 它与逐异常 `StatusCode`。此前 `GlobalExceptionHandler` 静默丢弃异常级状态码，把所有域错误压平成单一形态——为压平形态实现过变通方案的消费方应重新评估；客户端现在可以按稳定的 `Code` 词表分支，不再解析消息文本。
+- **建议采用（纯新增）：`DevSurfaceGuard` 启动探针。** 绕开 `MapDevelopmentOnly*` 辅助手写 `/dev/*` 端点在生产环境结构性可达——静默脚手架泄漏事故类。在全部端点映射之后、`app.Run()` 之前接线 `DevSurfaceGuard.Enforce(app, app.Environment, builder.Configuration)`：非 Development 环境下 dev 面内任何端点使宿主启动即炸，除非经 `PubSoft:DevEndpoints:Enabled` 显式 opt-in；Development 下自报家门（信息级日志）；opt-in 环境发出 verify-intent 警告，使遗忘的 opt-in 不会伪装成决策。发布前 grep 宿主 `/dev/` 端点——凡未设防即是发现项。
+
 ## 0.1.0-alpha.31
 
 - **破坏性行为：权限模块 auto-registration 现在 fail-closed。** 调用 `AddPermissionModuleAutoRegistration()` 的宿主此前得到的是针对第一个已注册 sink 的 log-and-continue 登记。现在未注册 sink 或登记失败会终止启动，且按 DI 注册顺序调用全部已注册 sink。嵌入 identity 拓扑中，client 建档 hosted service 必须先于 auto-registration 注册（hosted service 按 DI 注册顺序启动，`HostOptions.ServicesStartConcurrently` 会消除该保证），或让 sink 在 `RegisterAsync` 内部自行确保 client 行。请求路径 enforcement 不读登记面的独立宿主（claims-carried token）可以显式 opt-in `FailureMode = Warn`——但必须配套监控与重启/重试/补偿闭环，因为 registrar 只在启动时运行一次。
