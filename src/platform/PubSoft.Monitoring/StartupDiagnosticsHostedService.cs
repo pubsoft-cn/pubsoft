@@ -48,7 +48,11 @@ public sealed class StartupDiagnosticsHostedService(
         {
             try
             {
-                return provider.Collect();
+                // Materialize inside the try: Collect() is typically a lazy iterator, so the
+                // provider body (and any service resolution it triggers) executes during
+                // enumeration -- returning the cold iterator here would leak those failures
+                // past the isolation boundary and crash startup, defeating the aggregation.
+                return provider.Collect().ToList();
             }
             catch (Exception ex)
             {
