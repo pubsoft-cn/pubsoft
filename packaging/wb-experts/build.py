@@ -25,7 +25,9 @@ required plugin.json fields, declared-skill presence.
 """
 import json
 import re
+import shutil
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -59,6 +61,10 @@ def plugin_json(name: str, desc_en: str, agent: str, display_en: str, display_zh
         "plugin": name,
         "tags": [{"en": t[0], "zh": t[1]} for t in tags],
         "quickPrompts": [{"en": p[0], "zh": p[1]} for p in prompts],
+        # 兼容性是数据不是版本体操(Helm appVersion 教训): 版本号答"第几版", 此字段答"配哪个框架"。
+        # 证词语义(WordPress tested-up-to 教训): 填的是实际验证基准不是意图目标——
+        # 与 preflight 运行时断言同源, 防止"声明兼容但从未验证"的静默撒谎。
+        "pubsoftBaseline": SKILL_BASELINE_FULL,
     }, ensure_ascii=False, indent=2)
 
 
@@ -166,13 +172,92 @@ def validate_zip(zpath: Path, kind: str) -> list[str]:
     return problems
 
 
+LITE_SKILL_SRC = ROOT / "packaging/wb-experts/content/lite-skill"
+PRO_SKILL_SRC = ROOT / ".agents/skills/pubsoft-backend-pro"
+
+
+def read_framework_version() -> str:
+    """框架单一来源: 根 Directory.Build.props 的 PubSoftVersion (如 0.1.0-alpha.32)。"""
+    text = (ROOT / "Directory.Build.props").read_text(encoding="utf-8")
+    m = re.search(r"<PubSoftVersion>([^<]+)</PubSoftVersion>", text)
+    if not m:
+        raise SystemExit("根 Directory.Build.props 缺 PubSoftVersion——版本单一来源缺失, 拒构建")
+    return m.group(1).strip()
+
+
+def read_skill_baseline() -> str:
+    """技能核对基准: preflight.py 的 SKILL_BASELINE (如 alpha.31)。"""
+    text = (PRO_SKILL_SRC / "scripts/preflight.py").read_text(encoding="utf-8")
+    m = re.search(r'SKILL_BASELINE\s*=\s*"([^"]+)"', text)
+    if not m:
+        raise SystemExit("preflight.py 缺 SKILL_BASELINE——技能基准单一来源缺失, 拒构建")
+    return m.group(1).strip()
+
+
+def baseline_gate() -> str:
+    """版本互锁门 (专家发布必咬最新框架): 技能基准 != 框架当前版本即拒构建。
+    过渡期显式 opt-in: --allow-stale-baseline (遗留痕迹在输出, 静默不可能)。"""
+    fw = read_framework_version()                      # 0.1.0-alpha.32
+    fw_alpha = fw.removeprefix("0.1.0-")               # alpha.32
+    baseline = read_skill_baseline()                   # alpha.31
+    if baseline != fw_alpha:
+        if "--allow-stale-baseline" in sys.argv:
+            print(f"!! 基线错位 opt-in: 技能基准 {baseline} < 框架 {fw_alpha} —— 此包不得发布, 仅过渡验证用")
+        else:
+            raise SystemExit(
+                f"基线错位拒构建: 技能基准 {baseline} != 框架版本 {fw_alpha}\n"
+                f"  不变量: 专家发布必咬最新框架(过时专家是静默误导源)。\n"
+                f"  对齐工序: ApiProbe 重测 → cheatsheet/陷阱簿对账 → 钻矩阵复跑 → 抬 preflight 基准。\n"
+                f"  过渡期确需出包: --allow-stale-baseline (输出带错位警告, 不得发布)")
+    return fw
+
+
+FRAMEWORK_VERSION = baseline_gate()
+SKILL_BASELINE_FULL = "0.1.0-" + read_skill_baseline()  # 证词完整形态: 0.1.0-alpha.31
+
 OUT.mkdir(parents=True, exist_ok=True)
 for stale in OUT.glob("*.zip"):
     stale.unlink()
 failures = []
 
-LITE_SKILL_SRC = ROOT / "packaging/wb-experts/content/lite-skill"
-PRO_SKILL_SRC = ROOT / ".agents/skills/pubsoft-backend-pro"
+
+# lite skill 同步集: 这些文件在 lite 中无任何有意裁剪(diff 全为单向漂移),
+# 打包时从 pro 复制——content/lite-skill/ 只手工维护 SKILL.md 与 wb 包装脚手架,
+# 漂移面结构性消除。references/production-anatomy.md 在列是引用闭合需要
+# (templates/Program.cs 注释引用它, 其自身无进一步引用, 自闭合)。
+LITE_SYNC_FROM_PRO = [
+    "scripts/preflight.py",
+    "tools/Program.cs",
+    "tools/ApiProbe.csproj",
+    "references/traps.md",
+    "references/philosophy.md",
+    "references/api-cheatsheet.md",
+    "references/production-anatomy.md",
+    "templates/Program.cs",
+    "templates/DomainAndInfra.cs",
+    "templates/verify_invariants.py",
+]
+
+
+def stage_lite_skill(staging: Path):
+    """组装 lite 打包暂存: 手工壳 + 从 pro 同步的内容文件, 缺源即 fail。"""
+    for f in sorted(LITE_SKILL_SRC.rglob("*")):
+        if f.is_file():
+            rel = f.relative_to(LITE_SKILL_SRC)
+            if str(rel) in LITE_SYNC_FROM_PRO:
+                raise SystemExit(
+                    f"lite-skill repo 残留已生成化的文件 {rel}——"
+                    "同步集内容只在 pro 维护, 请删除 lite 侧的冻结副本")
+            dest = staging / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, dest)
+    missing = [rel for rel in LITE_SYNC_FROM_PRO if not (PRO_SKILL_SRC / rel).exists()]
+    if missing:
+        raise SystemExit(f"pro 技能缺 lite 同步集源文件: {missing}")
+    for rel in LITE_SYNC_FROM_PRO:
+        dest = staging / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(PRO_SKILL_SRC / rel, dest)
 LITE_OVERLAY = {"name": "pubsoft-backend-lite", "display_name": "PubSoft后端顾问（精简版）",
                 "display_name_en": "PubSoft Backend Advisor", "author": "PubSoft Contributors"}
 PRO_OVERLAY = {"name": "pubsoft-backend-pro", "display_name": "PubSoft生产化（增强版）",
@@ -206,8 +291,11 @@ write_expert_zip(OUT / "pubsoft-pro-architect-expert.zip", "pubsoft-pro-architec
                  "pubsoft-backend-pro", PRO_SKILL_SRC, PRO_OVERLAY)
 
 # ── standalone lite skill (skill marketplace passive-trigger channel) ──
-write_skill_zip("pubsoft-backend-lite", LITE_SKILL_SRC, LITE_OVERLAY,
-                OUT / "pubsoft-backend-lite-skill.zip")
+with tempfile.TemporaryDirectory() as tmp:
+    lite_staging = Path(tmp) / "lite-skill"
+    stage_lite_skill(lite_staging)
+    write_skill_zip("pubsoft-backend-lite", lite_staging, LITE_OVERLAY,
+                    OUT / "pubsoft-backend-lite-skill.zip")
 
 print(f"{'artifact':<46} {'size':>8}  validation")
 for z in sorted(OUT.glob("*.zip")):

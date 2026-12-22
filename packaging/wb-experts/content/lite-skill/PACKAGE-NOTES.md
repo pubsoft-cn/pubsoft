@@ -24,3 +24,21 @@
 陷阱簿不是理论推测：每一条都真实消耗过盲测调试轮次，并经框架源码级根因核对。
 模板代码不是写出来的，是**跑出来的**——多用户 CRUD + 越权 403 + 跨用户隔离 + purge 精确性
 全部实测通过后才成为模板。
+
+---
+
+## 维护结构（lite 内容生成化, 2026-12-22 起）
+
+本目录只手工维护三件 shell 物：`SKILL.md`（lite 路由/定位/front matter）、`persona.md`、本文件。
+以下内容由 `build.py` 打包时**从 pro 技能同步生成**（源在 `.agents/skills/pubsoft-backend-pro/`，lite 侧禁止重建副本——build 检测到残留即 fail）：
+
+```
+scripts/preflight.py  tools/Program.cs  tools/ApiProbe.csproj
+references/traps.md  references/philosophy.md  references/api-cheatsheet.md
+references/production-anatomy.md  ← 引用闭合(templates/Program.cs 注释引用)
+templates/Program.cs  templates/DomainAndInfra.cs  templates/verify_invariants.py
+```
+
+背景：lite 曾是 pro 的冻结 fork，共享文件单向漂移两代（基准钉 alpha.30、ApiProbe 钉 alpha.29），
+而全部 diff 经核查无任何 lite 有意裁剪——纯漂移即应生成化，漂移面结构性消除。
+lite 的价值定位只剩 shell：SKILL.md 的轻量路由描述 + marketplace 被动触发通道身份。

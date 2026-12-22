@@ -68,9 +68,29 @@ bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln -c Release
 
 ## 打包
 
-- 版本集中 `src/Directory.Build.props`（`PubSoftVersion`）
+- 版本集中根 `Directory.Build.props`（`PubSoftVersion`；`src/` 下为 import 与打包验证基线）
 - 本地验证：`dotnet pack` → `/tmp/pack/` 或消费方 `localfeed/`（pack 时 `VerifyNuspecDependencies` 自检 nuspec 依赖 == 声明集，不一致即 fail）
 - 发布前跑 `tests/PubSoft.PackageConsumerSmoke` + `tests/PubSoft.SecurityConsumerSmoke`
+
+## 发布波（alpha 波与 wb 专家互锁）
+
+双向不变量：**框架发版不得甩开专家，专家发布必咬最新框架**。专家内容是框架 API 面的影子
+（traps/cheatsheet/模板全是版本函数），脱钩即静默漂移——lite 钉版事故实证。
+
+alpha 波顺序（前五步是发布门槛，不允许跳序）：
+
+1. 版本位抬升（根 props `PubSoftVersion`）+ `docs/upgrade-notes` 双语新章节——升级类任务的
+   两份必读之一，缺章节的版本不得发布
+2. `bash scripts/verify-release.sh` 重门全绿
+3. 人审提交 + push + 打 tag + nuget 发布
+4. **发布后**轮换 API ledger + 抬 `PackageValidationBaselineVersion`（`scripts/rotate-api-ledger.sh`）
+5. wb 专家对齐工序：ApiProbe 对 alpha 新版重测 → cheatsheet/陷阱簿对账 → 钻矩阵复跑 →
+   抬 preflight 基准断言
+6. 专家包构建上传市场——`packaging/wb-experts/build.py` 有基线互锁门（基准 != 框架版本拒构建），
+   对齐工序不完物理上出不了包；市场审核滞后允许，preflight 运行时错配警告是滞后窗口的诚实兜底
+
+`plugin.json` 的 `pubsoftBaseline` 是**证词**字段（实际验证基准），非意图声明——与 preflight
+同源单一来源。框架版本号不进专家版本号：两个维度两个字段（Helm appVersion 教训）。
 
 ## 密钥管理
 
