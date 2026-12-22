@@ -215,6 +215,7 @@ member 边界:
 □ workerId 来自配置且多副本互异（0-31）
 □ 密钥无硬编码、非 dev 环境长度前置校验
 □ BinaryIntegrityProbe 在 build 后立即执行
+□ 认证故事归属显式定态（集成账号面/外部 IdP/未定阻塞）——三态路由见 identity-surface.md；集成态则五验全过（acceptance.md 第五目）
 □ /dev/ 端点全部经 MapDevelopmentOnly*（生产无路由）
 □ 存在 /dev/* 端点 ⇒ Program.cs 有 DevSurfaceGuard.Enforce 调用（grep 双锚互证）
 □ ValidateOnBuild/ValidateScopes 仅 dev 开启

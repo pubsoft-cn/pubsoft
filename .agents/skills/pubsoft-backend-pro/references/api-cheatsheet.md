@@ -26,6 +26,15 @@ EdgeClient 住 `PubSoft.Edge`——消费旧包按此考古；dev/alpha.32+ 一�
 
 ## 编译错误归并纪律（打地鼠反模式解药——实证痛点：每轮只修第一屏错误）
 
+**骨架先行编译绿——大爆炸写作是 token 黑洞**（capab-v1 实证：盲写 64% 会话后
+首 build 75 错雪崩，一个漏引用放大成几十条下游错误）。正确序列：
+1. 建 sln+全部项目+**先接线全部 PackageReference/ProjectReference**——一个业务字不写
+2. 每层放一个最简文件（实体骨架/空服务/Program 最小装配）即首 build——**必须绿**
+3. 此后每写完一个内聚单元（一个聚合/一个服务/一个控制器）就 build——
+   错误永远是个位数，修复成本线性而非雪崩
+4. 引用错配的雪崩特征：CS0234(命名空间不存在,实则包没引)/CS0246 成片跨项目——
+   先查 csproj 引用拓扑再修 using，顺序反了白忙
+
 build 红后**先全量读错误再动手**：按错误码聚类，同因同修一次性灭一类——
 CS0103/CS0246/CS1061 批量出现八成是同一个 using 缺失，修一处十处同愈；
 不要错误列表第一屏修完就重 build，那是在用编译器当分页器。
@@ -77,10 +86,49 @@ services.AddAuthentication().AddPubSoftJwtBearer(o =>
 `ValidateLifetime=true` · `RequireExpirationTime=true` · `ClockSkew` 可配 ·
 `CheckDenylist=true` 时必须先注册 `ITokenDenylist`（`AddPubSoftMemoryTokenDenylist`/`Redis`）否则启动即抛。
 
+## 账号面装配（login/refresh/logout——组合层全源码核对，深度指南见 identity-surface.md）
+
+```csharp
+// ── DI：refresh 族两件都要(store 缺席时服务解析 fail-closed 爆炸) ──
+// using PubSoft.Security;  /  using PubSoft.Security.Redis;
+services.AddPubSoftRedisRefreshTokenFamilyStore(connectionMultiplexer);   // 多实例必须; 单实例可 AddPubSoftMemoryRefreshTokenFamily()
+services.AddPubSoftRefreshTokenFamilyService();                            // → RefreshTokenFamilyService
+
+// ── EF：用户实体映射(opt-in, 不自动建表, 迁移宿主生成) ──
+// using PubSoft.EntityFrameworkCore;
+modelBuilder.ConfigurePubSoftIdentityUsers();       // (TenantId, NormalizedUserName) 唯一索引+tenant/软删过滤器
+modelBuilder.ConfigurePubSoftIdentityUserLogins();  // (TenantId, LoginProvider, ProviderKey) 唯一索引+UserId 查询索引
+```
+
+```csharp
+// ── login 组合五部曲(宿主应用服务层) ──
+var verdict = PasswordHasher.VerifyAndRehash(password, user?.PasswordHash ?? dummyHash);
+//   static 类——Hash(pw, iterations=600_000) / Verify / VerifyAndRehash(透明升级) / NeedsRehash
+//   返回 readonly record struct PasswordVerificationResult(bool Succeeded, string? ReplacementHash)
+user.IsLockedOut(now);                                          // 锁定先查——宿主责任, 框架不强制
+user.RecordAccessFailure(maxFailedAttempts, lockoutDuration, now);   // 失败计数状态机
+user.ResetAccessFailures();                                     // 成功清零
+var access  = JwtSigning.CreateAccessToken(keyMaterial, issuer, audience, claims, ttl);  // ttl<=1天强制
+var refresh = await refreshFamily.IssueAsync(subject, ct);      // → RefreshTokenIssue
+
+// ── refresh 旋转：verdict 五态全处理 ──
+var r = await refreshFamily.RotateAsync(presentedToken, ct);
+//   RefreshRotationResult(Verdict, NewToken, FamilyId)——注意是 NewToken 不是 Token
+//   Verdict: Rotated / ReuseDetected(框架已自动灭族, 你只拒绝) / FamilyRevoked / Expired / Unknown
+
+// ── logout：双撤销 ──
+await refreshFamily.RevokeFamilyAsync(familyId, ct);     // 单设备
+await refreshFamily.RevokeSubjectAsync(subject, ct);     // 全设备→int 撤销数
+```
+
+**security stamp 缝**：`IdentityUser.SetPasswordHash/RemovePassword` 自动轮换 `SecurityStamp`，
+但 token 验证侧比对是**宿主责任**——stamp 进 access claim+验证管道比对，否则改密后旧 token 照用。
+Host 级用户(TenantId=null)唯一性受 provider NULL 索引语义影响——选定数据库后实测，别假设。
+
 ## 主体解析
 
 ```csharp
-// using PubSoft.AspNetCore.Authentication;
+// using PubSoft.AspNetCore;  // 扁平化后扩展恒居包根(alpha.32 起)
 services.AddAuthenticatedSubjectAccessor(
     subjectClaimType: "sub",               // token 中主体 id 的 claim 名
     trustedIssuer: issuer,
@@ -220,7 +268,7 @@ services.AddPubSoftAudit(o =>             // IStartupFilter 自动挂载, 无需
     o.CaptureUserAgent = true;
     o.CaptureActor = true;
 });
-// using PubSoft.AspNetCore.Auditing;
+// using PubSoft.AspNetCore;  // 扁平化后扩展恒居包根(alpha.32 起)
 services.AddCurrentSubjectAuditActor();   // 审计 actor 从已认证主体解析
 
 // 管道二 — 实体级 (ISaveChangesHook → AuditEntityChangeRecord):
@@ -244,6 +292,18 @@ SaveChanges 写入,与业务写入**非同事务**——设计理由源码落字
 须自建同事务审计——alpha.30 的 negative finding 在 alpha.31 源码级全面维持
 (复验日 2026-12-21,路径: AuditMiddleware.cs finalization catch / EfCoreAuditSnapshotSink
 隔离实例 / AuditScope._rowRequired 仅控行存在)。
+
+**实体级两个默认陷阱(alpha.32 源码复验)**:
+1. `CaptureValues` 默认 **false**——实体变更行只有属性名没有前后值。要值必须
+   `AddPubSoftAuditChangeCapture(o => o.CaptureValues = true)` 显式 opt-in。
+   "审计有行但看不到改了什么"不是 bug 是隐私默认。
+2. 敏感值脱敏双机制已内建——`SensitiveProperties` 默认集已覆盖 PasswordHash/
+   SecurityStamp/Token/Secret/ApiKey 等 24 个常见凭证名(框架 IdentityUser 的
+   PasswordHash 命中默认集,无需标注);自有敏感属性(身份证/银行卡/手机号按合规口径)
+   标 `[AuditSensitive]`(PubSoft.Auditing)即脱敏为 "[REDACTED]"。
+   **致命误操作**: `o.SensitiveProperties = new(){...}` 赋值式覆盖会清空默认集
+   ——正确姿势是 `o.SensitiveProperties.Add(...)`。ExtJson 类聚合列无法按字段
+   粒度脱敏——敏感数据进 ExtJson = 审计敞口,要么别放要么整列列名加入敏感集。
 
 ## 框架已有类型勿重造（重造=撞名+双份真相——clinic-v1a 实证 CS0104 ×13）
 
@@ -286,3 +346,31 @@ public readonly struct ResultError(string code, string message)   ← 也是值�
 - `IIdGenerator.NextId()`（`PubSoft.Core`）→ Snowflake long，实体配置 `ValueGenerated.Never()`
 - 金额统一 `decimal` + `HasPrecision(18, 2)`
 - 禁止 GUID 主键——聚簇索引随机页分裂 + 索引体积翻倍 + 审计放大，实测可达数据体积 90%
+
+## 对象映射（PubSoft.Mapping — entity↔DTO 日用件，勿引 AutoMapper 勿手写千行样板）
+
+```
+ObjectMapper.Map<Order, OrderDto>(order)          单件;null 源返回目标默认值
+ObjectMapper.MapList<Order, OrderDto>(orders)     列表;源只枚举一次,引用型 null 元素保留
+```
+- **同名自动映射**——外加 `Ms` 后缀双向互认（`CreatedAt`↔`CreatedAtMs`）。
+  除此之外**零扫描零发现**：名字对不上的必须显式注册，别指望魔法
+- 显式注册（启动时一次，勿与请求赛跑——重注册会替换已编译委托）：
+```csharp
+ObjectMapper.Register<Order, OrderDto>(m => m
+    .Map(d => d.DisplayName, s => s.Customer.Name)   // 嵌套取值的正路——mapper 不递归深拷
+    .Const(d => d.Currency, "CNY")
+    .Ignore(d => d.InternalNotes));
+```
+- 类型转换：`ObjectMapper.Convert<Money, string>(m => m.ToString())`——**进程级静态注册**。
+
+**正确性语义（自造/滥用必错点）**：
+1. **静态缓存=进程寿命**——转换器/映射表达式**禁止捕获 scoped 服务/租户/请求状态**，
+   捕获即跨请求复用+对象常驻进程（缓存委托持有捕获对象不释放）
+2. **`int`→`bool` 内建转换是反直觉的**：`0`→**true**，其他→false——DB 标志位场景
+   极易踩反，拿不准就显式表达式
+3. 数值/枚举转换**不做 checked 范围校验**——溢出静默截断；需要 fail-closed 的域校验
+   走显式转换器
+4. **AOT 注意**：隐式 `Map/MapList/Register` 标了 `RequiresDynamicCode`——Native AOT 目标
+   用显式委托重载否则分析器警告刷屏
+5. 不是深拷贝框架——嵌套对象不自动递归映射，要么显式表达式要么接受引用共享

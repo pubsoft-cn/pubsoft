@@ -89,6 +89,7 @@ export PATH="$HOME/.dotnet:$PATH"。镜像先验证再用——坏镜像比没�
 |---|---|
 | 活陷阱簿 T1-T8（症状/根因/正确姿势，集成前必读） | `references/traps.md` |
 | API 精确签名速查（源码核对版） | `references/api-cheatsheet.md` |
+| 账号面装配（认证故事三态路由/login/refresh/logout/stamp 接线/反模式） | `references/identity-surface.md` |
 | 装配骨架模板（**仅装配验证形态**——生产交付走完整态,见下行） | `templates/Program.cs` + `templates/DomainAndInfra.cs` + `templates/App.csproj`（包集实证配套） |
 | 拒绝面验收套件（按域参数化，改 CONFIG 约 10 行即跑） | `templates/verify_invariants.py` |
 | fail-closed 哲学（为什么别对抗守卫） | `references/philosophy.md` |
@@ -115,6 +116,10 @@ export PATH="$HOME/.dotnet:$PATH"。镜像先验证再用——坏镜像比没�
 | 多实例分布式状态（Redis 四件套 + 容量语义） | `references/distributed-state.md` |
 | JWT 生产姿态（JWKS/kid 轮换/诊断） | `references/security-posture.md` |
 | 运维语义（readiness/审计归档/outbox 幂等/容量监控） | `references/operations.md` |
+| 审计取证查错（查询服务/取证菜谱/就绪清单/TraceId 脊） | `references/audit-forensics.md` |
+| 日志与可观测（PubSoft.Logging/脱敏边界/启动诊断/OTel） | `references/logging-observability.md` |
+| 日用四件（缓存/领域事件/出站韧性/通知——正确性语义内建件） | `references/backend-essentials.md` |
+| 加密与凭证保护（落库机密/AAD绑定/密钥轮换/迁移/签名验签/国密互操作） | `references/cryptography.md` |
 | 版本波升级纪律（顺序/探针/manifest/锁文件） | `references/version-wave.md` |
 
 ### UI 渲染域（数据保真渲染专业度）
@@ -158,6 +163,8 @@ api-facts 四槽机械填充。营销页/落地页**不是**本技能目标形�
 - ❌ 权限缓存层 — 位权限求值是纳秒级按位与, 缓存即多余复杂度
 - ❌ GUID 主键 — Snowflake long 是唯一正确姿势（聚簇索引顺序插入 vs 随机页分裂）
 - ❌ member 隔离套到组织共享事实上 — 隔离语义=所有者可见性，台账/字典走角色×scope 权限
+- ❌ 交付物只有 dev/token 当认证故事 — dev 面是验收脚手架不是登录；账号体系归属（集成/外部IdP/未定）必须显式定态，见 references/identity-surface.md
+- ❌ 自写口令散列或免锁定登录 — PasswordHasher+锁定状态机是框架件，重造=安全事故预制
 
 ## 模式红线（单脑三模式，动笔前声明当前模式）
 

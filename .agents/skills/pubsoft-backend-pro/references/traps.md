@@ -143,3 +143,16 @@ scope 绑定要按角色定制,三处错位。**能强行表达不等于正确�
 判成败用 `result.IsOk`, Error 只在 IsOk=false 路径读(成功路径 Value/Error 访问 throw)。
 精确形状见 cheatsheet「Result / ResultError 精确形状」节——先看再写, 不猜。
 (Mac 开卷钻 deepseek 实证 27 例——本节即回填; 修复循环打地鼠形态见 cheatsheet 编译错误归并纪律)
+
+## T11. 实体审计行"空值"两形态——一个是隐私默认，一个是脱敏生效
+
+**症状 A**：审计行有属性名但前后值全空。
+**根因**：`CaptureValues` 默认 false（隐私最小化）——框架测试 `Assert.False(...CaptureValues)` 钉死。
+**姿势**：要值显式 `o.CaptureValues = true`；别以为是装配坏了去重造。
+
+**症状 B**：值的位置是 "[REDACTED]"。
+**根因**：不是 bug——敏感脱敏生效。`SensitiveProperties` 默认集覆盖 24 个凭证名
+（PasswordHash/SecurityStamp/Token/ApiKey…），或属性标了 `[AuditSensitive]`。
+**姿势**：自有敏感字段标 attribute 进保护；**别** `o.SensitiveProperties = new(){...}`
+赋值式覆盖——那会清空默认集把 PasswordHash 曝回明文，正确姿势 `.Add(...)`。
+ExtJson 聚合列无字段级脱敏——敏感数据别进 ExtJson，进了就把整列名加敏感集。
