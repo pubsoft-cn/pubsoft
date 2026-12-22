@@ -40,6 +40,7 @@
 | 矩阵行为探测 | 角色×操作矩阵 vs 活宿主实测拒绝面 | verify_invariants 矩阵模式扩展 |
 | 基础设施面缺席审计 | 生产形态宿主 `/dev/*` 必须 404/405——脚手架泄漏=事故 | verify_invariants 生产形态模式（或 DevSurfaceGuard 启动即炸，验而不测） |
 | 对比度实测 | WCAG AA fg/bg token 对 | 并入 check-prototype（token 模式） |
+| 令牌落地三验 | 换肤/设计系统对齐：精确匹配/className 覆盖/旧值残留 | `tools/check_tokens.py` |
 | 编译期/启动期 | 装配错配/守卫配置 | 框架自带（分析器+验证器），不在此列 |
 
 **承重墙标注**：打通交付（ui-rendering.md 第七节）中 handoff_diff 不是按需取用件——

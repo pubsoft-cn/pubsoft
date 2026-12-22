@@ -123,6 +123,8 @@ export PATH="$HOME/.dotnet:$PATH"。镜像先验证再用——坏镜像比没�
 |---|---|
 | UI 域全谱——两世界：需求承接界面（mock 渲染/pixel-spec）+ 打通交付（api-facts 真源/缝机械校验/React+Vite 参考栈），共享三模式纪律/反 slop/骨架三型槽位/权限三级表达/模式回流 | `references/ui-rendering.md` |
 | 渲染产物机械验收（mock 纪律 grep 级五验） | `tools/check-prototype.py` |
+| 表现层演进令牌三验（换肤零行为改变场景） | `tools/check_tokens.py` + ui-rendering.md 第八节 |
+| 默认设计系统（无项目设计输入时的 absorbed 基线：71 令牌含值/状态三重编码/组件分级/动效 5 阶/暗色覆写——禁止现场发明） | `references/design-system-default.md` |
 
 渲染只在以下任一命中时加载本域：高保真原型/管理台界面/前端页面生成、pixel-spec 产出、
 api-facts 四槽机械填充。营销页/落地页**不是**本技能目标形态——本域服务管理台与业务前端。

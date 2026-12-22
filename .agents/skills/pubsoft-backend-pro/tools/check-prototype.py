@@ -257,6 +257,26 @@ def check_weasel(text: str) -> dict:
     }
 
 
+# 选择即行为律（design-system-default 二·七）：camelCase selectedXxx 键带非空字符串字面初值
+# = 预制选中态。豁免场景（会话恢复）是动态加载不是硬编码字面量，故字面量命中即违例。
+PREFAB_SELECTED = re.compile(r"\bselected[A-Z][A-Za-z0-9]*\s*:\s*['\"][^'\"]")
+
+
+def check_prefab_selection(text: str) -> dict:
+    hits = []
+    for m in PREFAB_SELECTED.finditer(text):
+        line = text[:m.start()].count("\n") + 1
+        hits.append(f"{m.group(0)[:40]!r}@line{line}")
+    return {
+        "id": "SELECTION-PREFABRICATED",
+        "status": "FAIL" if hits else "PASS",
+        "measured": (f"预制选中态 {len(hits)} 处: {', '.join(hits[:6])}——选中态是用户意图镜像,"
+                     "初始态必须是未选择真空态（选择即行为律,二·七）"
+                     if hits else "无预制选中态——初始为真空态"),
+        "adjudication": "",
+    }
+
+
 def main() -> int:
     args = sys.argv[1:]
     if not args or args[0] in ("-h", "--help"):
@@ -293,7 +313,7 @@ def main() -> int:
     text, files = read_subject(subject)
     rows = [check_mock_concentration(text)]
     rows.extend(check_enum_coverage(text, enums))
-    rows.extend([check_role_switcher(text), check_matrix(text), check_weasel(text)])
+    rows.extend([check_role_switcher(text), check_matrix(text), check_weasel(text), check_prefab_selection(text)])
     rows.extend(check_contrast(text, contrast_specs))
 
     summary = {
