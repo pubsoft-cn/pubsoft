@@ -22,6 +22,19 @@ services.AddPubSoftCache(configuration);     // Caching:Provider = memory | redi
    分布式状态册同一论证（参考数据其实常常可容忍，但你要知道自己容忍了什么）
 4. `IDistributedLock` 在同一包——缓存击穿保护/调度抢锁走它，别用缓存键自造锁
 
+**共享 multiplexer 的懒注册纪律**（cache+nonce+denylist+refresh+lock 多用途共吃一连接时）：
+```csharp
+// ✅ 懒工厂——Connect 推迟到首次解析,Redis 挂了启动诊断能活着报告
+services.TryAddSingleton<IConnectionMultiplexer>(_ =>
+    ConnectionMultiplexer.Connect(configuration["Redis:ConnectionString"]!));
+services.AddPubSoftRedisCache();          // 无参重载=从 DI 解析 multiplexer
+services.AddPubSoftRedisNonceStore();     // 同族五件全有无参重载
+// ❌ Program.cs 里直接 ConnectionMultiplexer.Connect(...)——注册期即爆,
+//    启动死在诊断报告运行之前,死因零可见性（探针实证:exit 134 裸异常 vs 条目+启动存活）
+```
+多用途场景**不要**把 multiplexer 实例当参数喂扩展（那是单件/自带连接场景的口子）——
+无参重载族让解析全部懒化，这是启动诊断能覆盖 Redis 死亡类事故的结构前提。
+
 ## 二、领域事件（PubSoft.Events）
 
 ```csharp
