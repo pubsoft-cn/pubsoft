@@ -31,6 +31,46 @@ public sealed class LiftedInfraTests
     }
 
     [Fact]
+    public async Task GlobalExceptionHandler_DomainExceptionDeclaredStatusCodeWins()
+    {
+        var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
+        var ctx = new DefaultHttpContext();
+        ctx.Response.Body = new MemoryStream();
+
+        await handler.TryHandleAsync(ctx, new DomainException("conflict") { StatusCode = 409 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(409, ctx.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GlobalExceptionHandler_DomainExceptionMachineCodeEmittedWhenPresent()
+    {
+        var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
+        var ctx = new DefaultHttpContext();
+        ctx.Response.Body = new MemoryStream();
+
+        await handler.TryHandleAsync(ctx, new DomainException("taken") { Code = "slot_taken" }, TestContext.Current.CancellationToken);
+
+        ctx.Response.Body.Position = 0;
+        var body = await new StreamReader(ctx.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("\"errorCode\":\"slot_taken\"", body);
+    }
+
+    [Fact]
+    public async Task GlobalExceptionHandler_ErrorCodeFieldOmittedForNonDomainExceptions()
+    {
+        var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
+        var ctx = new DefaultHttpContext();
+        ctx.Response.Body = new MemoryStream();
+
+        await handler.TryHandleAsync(ctx, new Exception("boom"), TestContext.Current.CancellationToken);
+
+        ctx.Response.Body.Position = 0;
+        var body = await new StreamReader(ctx.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("errorCode", body);
+    }
+
+    [Fact]
     public async Task GlobalExceptionHandler_CustomMappingWinsOverDefaults()
     {
         var options = new GlobalExceptionHandlerOptions();

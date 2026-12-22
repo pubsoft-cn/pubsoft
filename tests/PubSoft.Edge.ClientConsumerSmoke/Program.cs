@@ -1,4 +1,4 @@
-using PubSoft.Edge;
+using PubSoft.Edge.Client;
 
 // Client SDK surface — envelope building + requestId propagation without a live server.
 var client = new EdgeClient(new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") }, "demo-app", "key");

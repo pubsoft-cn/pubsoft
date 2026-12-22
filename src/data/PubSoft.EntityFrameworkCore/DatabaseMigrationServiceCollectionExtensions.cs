@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.EntityFrameworkCore.Migrations;
 
-namespace PubSoft.EntityFrameworkCore.Migrations;
+namespace PubSoft.EntityFrameworkCore;
 
 
 /// <summary>Registration for database migration.</summary>

@@ -9,7 +9,7 @@ using PubSoft.Mapping;
 using PubSoft.Messaging;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Logging;
-using PubSoft.OAuth;
+using PubSoft.Authentication.OAuthProviders;
 
 // Exercises the AOT-compatible leaf packages end-to-end under a real native publish.
 // Serialization uses a source-generated context, matching the documented host contract.

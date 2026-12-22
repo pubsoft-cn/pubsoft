@@ -137,7 +137,7 @@ PubSoft.OAuth.OAuthProviderRegistry
 PubSoft.OAuth.OAuthProviderRegistry.GetAllProviders() -> System.Collections.Generic.IReadOnlyList<PubSoft.OAuth.IOAuthProvider!>!
 PubSoft.OAuth.OAuthProviderRegistry.GetProvider(string! provider) -> PubSoft.OAuth.IOAuthProvider?
 PubSoft.OAuth.OAuthProviderRegistry.OAuthProviderRegistry(System.Collections.Generic.IEnumerable<PubSoft.OAuth.IOAuthProvider!>! providers) -> void
-PubSoft.OAuth.OAuthProviderServiceCollectionExtensions
+PubSoft.Authentication.OAuthProviders.OAuthProviderServiceCollectionExtensions
 PubSoft.OAuth.OAuthUserInfoResult
 PubSoft.OAuth.OAuthUserInfoResult.AvatarUrl.get -> string?
 PubSoft.OAuth.OAuthUserInfoResult.AvatarUrl.set -> void
@@ -274,8 +274,8 @@ static PubSoft.OAuth.OAuthPhoneResult.Fail(string! message) -> PubSoft.OAuth.OAu
 static PubSoft.OAuth.OAuthProviderBase.GetInt(System.Text.Json.JsonElement elem, string! name, int defaultValue = 0) -> int
 static PubSoft.OAuth.OAuthProviderBase.GetString(System.Text.Json.JsonElement elem, string! name) -> string?
 static PubSoft.OAuth.OAuthProviderNames.IsKnown(string! provider) -> bool
-static PubSoft.OAuth.OAuthProviderServiceCollectionExtensions.AddPubSoftOAuthProviders(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Resilience.Http.HttpResilienceOptions!>? configureResilience = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.OAuth.OAuthProviderServiceCollectionExtensions.AddPubSoftOAuthProviders<TConfigProvider>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Resilience.Http.HttpResilienceOptions!>? configureResilience = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Authentication.OAuthProviders.OAuthProviderServiceCollectionExtensions.AddPubSoftOAuthProviders(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Resilience.Http.HttpResilienceOptions!>? configureResilience = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Authentication.OAuthProviders.OAuthProviderServiceCollectionExtensions.AddPubSoftOAuthProviders<TConfigProvider>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Resilience.Http.HttpResilienceOptions!>? configureResilience = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.OAuth.OAuthUserInfoResult.Fail(string! message) -> PubSoft.OAuth.OAuthUserInfoResult!
 static PubSoft.OAuth.WeChatAccessTokenResult.Fail(string! msg) -> PubSoft.OAuth.WeChatAccessTokenResult!
 static PubSoft.OAuth.WeChatAccessTokenResult.Ok(string! token) -> PubSoft.OAuth.WeChatAccessTokenResult!

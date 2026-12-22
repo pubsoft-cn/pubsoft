@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PubSoft.Authentication.OAuthProviders;
 using PubSoft.OAuth;
 
 var services = new ServiceCollection();

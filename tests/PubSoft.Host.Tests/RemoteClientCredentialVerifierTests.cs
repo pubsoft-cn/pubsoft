@@ -5,6 +5,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.AspNetCore.Authentication;
 using Xunit;
+using PubSoft.AspNetCore;
 
 namespace PubSoft.Core.Tests;
 

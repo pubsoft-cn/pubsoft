@@ -1,23 +1,23 @@
 #nullable enable
-PubSoft.Edge.EdgeClient
-PubSoft.Edge.EdgeClient.BuildRequest(string! method, System.Text.Json.JsonElement parameters) -> PubSoft.Edge.EdgeRpcRequest!
-PubSoft.Edge.EdgeClient.BuildRequest(string! method, object? parameters) -> PubSoft.Edge.EdgeRpcRequest!
-PubSoft.Edge.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.None, string! path = "/rpc") -> void
-PubSoft.Edge.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, string! secretKey, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac, string! path = "/rpc") -> void
-PubSoft.Edge.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, string! sessionKey) -> void
-PubSoft.Edge.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, string! sessionKey, string! path) -> void
-PubSoft.Edge.EdgeClient.GetSignPayload(string! method, object? parameters) -> string?
-PubSoft.Edge.EdgeClient.InvokeAsync<T>(string! method, System.Text.Json.JsonElement parameters, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! responseTypeInfo, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
-PubSoft.Edge.EdgeClient.InvokeAsync<T>(string! method, object? parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
-PubSoft.Edge.EdgeClient.InvokeVoidAsync(string! method, System.Text.Json.JsonElement parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-PubSoft.Edge.EdgeClient.InvokeVoidAsync(string! method, object? parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-PubSoft.Edge.EdgeClient.LastRequestId.get -> string?
-PubSoft.Edge.EdgeClientExtensions
-PubSoft.Edge.EdgeRpcException
-PubSoft.Edge.EdgeRpcException.Code.get -> string!
-PubSoft.Edge.EdgeRpcException.EdgeRpcException(string! code, string! message, string! method, string? subCode = null, string? subMessage = null) -> void
-PubSoft.Edge.EdgeRpcException.Method.get -> string!
-PubSoft.Edge.EdgeRpcException.SubCode.get -> string?
-PubSoft.Edge.EdgeRpcException.SubMessage.get -> string?
-static PubSoft.Edge.EdgeClientExtensions.AddEdgeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! secretKey, System.TimeSpan? timeout = null, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Edge.EdgeClientExtensions.AddEdgeClientWithSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! sessionKey, System.TimeSpan? timeout = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+PubSoft.Edge.Client.EdgeClient
+PubSoft.Edge.Client.EdgeClient.BuildRequest(string! method, System.Text.Json.JsonElement parameters) -> PubSoft.Edge.EdgeRpcRequest!
+PubSoft.Edge.Client.EdgeClient.BuildRequest(string! method, object? parameters) -> PubSoft.Edge.EdgeRpcRequest!
+PubSoft.Edge.Client.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.None, string! path = "/rpc") -> void
+PubSoft.Edge.Client.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, string! secretKey, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac, string! path = "/rpc") -> void
+PubSoft.Edge.Client.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, string! sessionKey) -> void
+PubSoft.Edge.Client.EdgeClient.EdgeClient(System.Net.Http.HttpClient! http, string! clientId, string! sessionKey, string! path) -> void
+PubSoft.Edge.Client.EdgeClient.GetSignPayload(string! method, object? parameters) -> string?
+PubSoft.Edge.Client.EdgeClient.InvokeAsync<T>(string! method, System.Text.Json.JsonElement parameters, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! responseTypeInfo, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+PubSoft.Edge.Client.EdgeClient.InvokeAsync<T>(string! method, object? parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+PubSoft.Edge.Client.EdgeClient.InvokeVoidAsync(string! method, System.Text.Json.JsonElement parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Edge.Client.EdgeClient.InvokeVoidAsync(string! method, object? parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Edge.Client.EdgeClient.LastRequestId.get -> string?
+PubSoft.Edge.Client.EdgeClientExtensions
+PubSoft.Edge.Client.EdgeRpcException
+PubSoft.Edge.Client.EdgeRpcException.Code.get -> string!
+PubSoft.Edge.Client.EdgeRpcException.EdgeRpcException(string! code, string! message, string! method, string? subCode = null, string? subMessage = null) -> void
+PubSoft.Edge.Client.EdgeRpcException.Method.get -> string!
+PubSoft.Edge.Client.EdgeRpcException.SubCode.get -> string?
+PubSoft.Edge.Client.EdgeRpcException.SubMessage.get -> string?
+static PubSoft.Edge.Client.EdgeClientExtensions.AddEdgeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! secretKey, System.TimeSpan? timeout = null, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Edge.Client.EdgeClientExtensions.AddEdgeClientWithSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! sessionKey, System.TimeSpan? timeout = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

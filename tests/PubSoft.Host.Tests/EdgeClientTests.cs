@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using PubSoft.Edge;
 using Xunit;
+using PubSoft.Edge.Client;
 
 namespace PubSoft.Core.Tests;
 

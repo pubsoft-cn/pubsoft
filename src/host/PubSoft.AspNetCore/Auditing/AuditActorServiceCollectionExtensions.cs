@@ -1,9 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.AspNetCore.Auditing;
 using PubSoft.Auditing;
 using PubSoft.Authentication;
 
-namespace PubSoft.AspNetCore.Auditing;
+namespace PubSoft.AspNetCore;
 
 /// <summary>Registration helpers for the audit-actor bridge.</summary>
 public static class AuditActorServiceCollectionExtensions

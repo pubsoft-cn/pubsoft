@@ -117,7 +117,7 @@ PubSoft.EntityFrameworkCore.Auditing.AuditLogRecord.TraceId.set -> void
 PubSoft.EntityFrameworkCore.Auditing.AuditLogRecord.UserAgent.get -> string?
 PubSoft.EntityFrameworkCore.Auditing.AuditLogRecord.UserAgent.set -> void
 PubSoft.EntityFrameworkCore.Auditing.AuditPersistenceModelBuilderExtensions
-PubSoft.EntityFrameworkCore.Auditing.AuditPersistenceServiceCollectionExtensions
+PubSoft.EntityFrameworkCore.AuditPersistenceServiceCollectionExtensions
 PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>
 PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.ArchiveStartedBeforeAsync(System.TimeSpan retention, System.Func<System.Collections.Generic.IReadOnlyList<PubSoft.EntityFrameworkCore.Auditing.AuditLogRecord!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! exportAsync, int batchSize = 500, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 PubSoft.EntityFrameworkCore.Auditing.AuditRetentionCleanup<TDbContext>.ArchiveStartedBeforeAsync(System.TimeSpan retention, long? tenantId, System.Func<System.Collections.Generic.IReadOnlyList<PubSoft.EntityFrameworkCore.Auditing.AuditLogRecord!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! exportAsync, int batchSize = 500, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
@@ -221,7 +221,7 @@ PubSoft.EntityFrameworkCore.LegacyIdMapModelBuilderExtensions
 PubSoft.EntityFrameworkCore.Migrations.DatabaseMigrationService
 PubSoft.EntityFrameworkCore.Migrations.DatabaseMigrationService.DatabaseMigrationService(System.Collections.Generic.IEnumerable<PubSoft.EntityFrameworkCore.Migrations.IDatabaseSchemaMigrator!>! schemaMigrators, System.Collections.Generic.IEnumerable<PubSoft.EntityFrameworkCore.Migrations.IDataSeeder!>! dataSeeders, Microsoft.Extensions.Logging.ILogger<PubSoft.EntityFrameworkCore.Migrations.DatabaseMigrationService!>? logger = null) -> void
 PubSoft.EntityFrameworkCore.Migrations.DatabaseMigrationService.RunAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-PubSoft.EntityFrameworkCore.Migrations.DatabaseMigrationServiceCollectionExtensions
+PubSoft.EntityFrameworkCore.DatabaseMigrationServiceCollectionExtensions
 PubSoft.EntityFrameworkCore.Migrations.EfCoreDatabaseSchemaMigrator<TDbContext>
 PubSoft.EntityFrameworkCore.Migrations.EfCoreDatabaseSchemaMigrator<TDbContext>.EfCoreDatabaseSchemaMigrator(TDbContext! dbContext, Microsoft.Extensions.Logging.ILogger<PubSoft.EntityFrameworkCore.Migrations.EfCoreDatabaseSchemaMigrator<TDbContext!>!>? logger = null) -> void
 PubSoft.EntityFrameworkCore.Migrations.EfCoreDatabaseSchemaMigrator<TDbContext>.MigrateAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -306,7 +306,7 @@ readonly PubSoft.EntityFrameworkCore.DbFirstConfigProvider<TEntity, TInfo>.Confi
 readonly PubSoft.EntityFrameworkCore.DbFirstConfigProvider<TEntity, TInfo>.Logger -> Microsoft.Extensions.Logging.ILogger?
 readonly PubSoft.EntityFrameworkCore.DbFirstConfigProvider<TEntity, TInfo>.ServiceProvider -> System.IServiceProvider!
 static PubSoft.EntityFrameworkCore.Auditing.AuditPersistenceModelBuilderExtensions.ConfigurePubSoftAuditPersistence(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!
-static PubSoft.EntityFrameworkCore.Auditing.AuditPersistenceServiceCollectionExtensions.AddPubSoftEfCoreAuditPersistence<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.EntityFrameworkCore.AuditPersistenceServiceCollectionExtensions.AddPubSoftEfCoreAuditPersistence<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.EntityFrameworkCore.DbContextOptionsBuilderDiagnosticsExtensions.UsePubSoftQueryDiagnostics(this Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! builder, System.IServiceProvider! serviceProvider) -> Microsoft.EntityFrameworkCore.DbContextOptionsBuilder!
 static PubSoft.EntityFrameworkCore.DbQueryDiagnosticsServiceCollectionExtensions.AddPubSoftDbQueryDiagnostics(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.EntityFrameworkCore.DbQueryDiagnosticsOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.EntityFrameworkCore.DiagnosticSnapshot.operator !=(PubSoft.EntityFrameworkCore.DiagnosticSnapshot? left, PubSoft.EntityFrameworkCore.DiagnosticSnapshot? right) -> bool
@@ -330,8 +330,8 @@ static PubSoft.EntityFrameworkCore.EncryptionModelBuilderExtensions.HasPubSoftEn
 static PubSoft.EntityFrameworkCore.IdentityModelBuilderExtensions.ConfigurePubSoftIdentityUserLogins(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder, string! tableName = "pubsoft_identity_user_login") -> Microsoft.EntityFrameworkCore.ModelBuilder!
 static PubSoft.EntityFrameworkCore.IdentityModelBuilderExtensions.ConfigurePubSoftIdentityUsers(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder, string! tableName = "pubsoft_identity_user") -> Microsoft.EntityFrameworkCore.ModelBuilder!
 static PubSoft.EntityFrameworkCore.LegacyIdMapModelBuilderExtensions.ConfigurePubSoftLegacyIdMaps(this Microsoft.EntityFrameworkCore.ModelBuilder! builder) -> Microsoft.EntityFrameworkCore.ModelBuilder!
-static PubSoft.EntityFrameworkCore.Migrations.DatabaseMigrationServiceCollectionExtensions.AddPubSoftDatabaseMigrationService(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.EntityFrameworkCore.Migrations.DatabaseMigrationServiceCollectionExtensions.AddPubSoftEfCoreMigration<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.EntityFrameworkCore.DatabaseMigrationServiceCollectionExtensions.AddPubSoftDatabaseMigrationService(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.EntityFrameworkCore.DatabaseMigrationServiceCollectionExtensions.AddPubSoftEfCoreMigration<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.EntityFrameworkCore.PermissionGrantModelBuilderExtensions.ConfigurePubSoftPermissionGrants(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!
 static PubSoft.EntityFrameworkCore.QuerySnapshot.operator !=(PubSoft.EntityFrameworkCore.QuerySnapshot? left, PubSoft.EntityFrameworkCore.QuerySnapshot? right) -> bool
 static PubSoft.EntityFrameworkCore.QuerySnapshot.operator ==(PubSoft.EntityFrameworkCore.QuerySnapshot? left, PubSoft.EntityFrameworkCore.QuerySnapshot? right) -> bool

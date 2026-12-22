@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace PubSoft.Edge;
+namespace PubSoft.Edge.Client;
 
 /// <summary>
 /// Edge RPC client -- used by callers, supports all credential schemes.

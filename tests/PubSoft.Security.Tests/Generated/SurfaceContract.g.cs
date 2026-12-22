@@ -334,8 +334,8 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_Authentication_OAuthProviders_OAuthProviderRegistry() => Assert.Equal("OAuthProviderRegistry", nameof(PubSoft.OAuth.OAuthProviderRegistry));
     [Fact] public void PubSoft_Authentication_OAuthProviders_GetProvider() => Assert.Equal("GetProvider", nameof(PubSoft.OAuth.OAuthProviderRegistry.GetProvider));
     [Fact] public void PubSoft_Authentication_OAuthProviders_GetAllProviders() => Assert.Equal("GetAllProviders", nameof(PubSoft.OAuth.OAuthProviderRegistry.GetAllProviders));
-    [Fact] public void PubSoft_Authentication_OAuthProviders_OAuthProviderServiceCollectionExtensions() => Assert.Equal("OAuthProviderServiceCollectionExtensions", nameof(PubSoft.OAuth.OAuthProviderServiceCollectionExtensions));
-    [Fact] public void PubSoft_Authentication_OAuthProviders_AddPubSoftOAuthProviders() => Assert.Equal("AddPubSoftOAuthProviders", nameof(PubSoft.OAuth.OAuthProviderServiceCollectionExtensions.AddPubSoftOAuthProviders));
+    [Fact] public void PubSoft_Authentication_OAuthProviders_OAuthProviderServiceCollectionExtensions() => Assert.Equal("OAuthProviderServiceCollectionExtensions", nameof(PubSoft.Authentication.OAuthProviders.OAuthProviderServiceCollectionExtensions));
+    [Fact] public void PubSoft_Authentication_OAuthProviders_AddPubSoftOAuthProviders() => Assert.Equal("AddPubSoftOAuthProviders", nameof(PubSoft.Authentication.OAuthProviders.OAuthProviderServiceCollectionExtensions.AddPubSoftOAuthProviders));
     [Fact] public void PubSoft_Authentication_OAuthProviders_OAuthUserInfoResult() => Assert.Equal("OAuthUserInfoResult", nameof(PubSoft.OAuth.OAuthUserInfoResult));
     [Fact] public void PubSoft_Authentication_OAuthProviders_Email() => Assert.Equal("Email", nameof(PubSoft.OAuth.OAuthUserInfoResult.Email));
     [Fact] public void PubSoft_Authentication_OAuthProviders_Gender() => Assert.Equal("Gender", nameof(PubSoft.OAuth.OAuthUserInfoResult.Gender));

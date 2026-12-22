@@ -1,7 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.AspNetCore.Authentication;
 
-namespace PubSoft.AspNetCore.Authentication;
+namespace PubSoft.AspNetCore;
 
 
 /// <summary>Remote client-credential verifier registration.</summary>

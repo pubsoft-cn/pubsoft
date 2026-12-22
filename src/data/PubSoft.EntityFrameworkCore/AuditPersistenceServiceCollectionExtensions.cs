@@ -3,9 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PubSoft.Auditing;
+using PubSoft.EntityFrameworkCore.Auditing;
 using PubSoft.Registration;
 
-namespace PubSoft.EntityFrameworkCore.Auditing;
+namespace PubSoft.EntityFrameworkCore;
 
 
 /// <summary>Registration for EF audit persistence.</summary>

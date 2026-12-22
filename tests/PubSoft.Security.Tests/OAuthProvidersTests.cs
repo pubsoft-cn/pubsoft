@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.OAuth;
 using Xunit;
+using PubSoft.Authentication.OAuthProviders;
 
 namespace PubSoft.Core.Tests;
 
