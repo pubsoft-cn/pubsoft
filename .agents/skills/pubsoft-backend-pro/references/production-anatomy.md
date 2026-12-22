@@ -191,6 +191,10 @@ enforcement 不读登记面的拓扑（如 claims-carried token）才可把 `War
 
 ```
 骨架:
+□ Xxx.sln 存在于仓库根——`dotnet build Xxx.sln -c Release` 一条命令全绿才是完工锚;
+  逐 csproj 编译绿不算完工——无 sln = 无单一验收入口, CI/消费者/交接方全失锚
+  (d3b 实证: 8 项目全对但无 sln, 验收断言找不到入口判 FAIL——对而无口=未完工)
+  建制: dotnet new sln -n Xxx && dotnet sln add src/**/*.csproj host/**/*.csproj
 □ 解决方案多项目分层,依赖方向无反向引用
 □ 控制器薄委托——HttpApi 无 EF 直接查询/业务判断
 □ DbMigrator 独立可部署,不驻留宿主

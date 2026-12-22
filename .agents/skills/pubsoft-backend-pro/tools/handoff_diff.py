@@ -33,6 +33,8 @@ JS_KEYWORDS = {
     "null", "undefined", "type", "key", "id", "index", "length", "name", "value", "data",
     "method", "headers", "body", "mode", "cache", "then", "catch", "map", "filter", "forEach",
     "class", "style", "href", "src", "alt", "rel", "html", "text", "label", "for", "role",
+    # UI 本地标识符（非 API 字段）——clinic-v1c 钻实证: TypeScript 参数标注被误判为 schema key
+    "values", "token",
 }
 
 
@@ -53,10 +55,16 @@ def canon(path: str) -> str:
 def extract_facts(facts_path: str) -> tuple[set[str], dict[str, set[str]], dict]:
     d = json.load(open(facts_path, encoding="utf-8"))
     endpoints, schemas = set(), {}
+    schemas["parameters"] = set()
     for op in d.get("operations", []):
         http = op.get("http") or {}
         if http.get("path"):
             endpoints.add(canon(http["path"]))
+        # wire 参数名是合法 schema key——clinic-v1c 钻实证: UI 引用查询参数被误报 phantom
+        for parameter in ((op.get("input") or {}).get("parameters") or []):
+            wire = parameter.get("wireName")
+            if wire:
+                schemas["parameters"].add(wire)
     types = d.get("types") or {}
     if isinstance(types, dict):
         for tname, tdef in types.items():
