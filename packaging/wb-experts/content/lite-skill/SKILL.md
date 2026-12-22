@@ -44,7 +44,7 @@ python scripts/preflight.py
 一次回答四个决定所有后续写法的问题：dotnet 版本 / nuget.org 可达性与**实际可得版本** /
 该版本要钉的 EF Core 精确版本 / 平台摩擦预警（Windows/Git Bash 路径、进程管理、文件锁）。
 
-**版本错位是常态不是异常**——技能基准是 main（alpha.30 时代），nuget.org 可能更旧。
+**版本错位是常态不是异常**——技能基准跟踪最新 alpha 波，nuget.org 可得版本可能更旧。
 预检报错位时禁止臆测 API：把 `tools/` 里两个文件拷到空目录 `dotnet run`，
 反射 dump 真实签名（T2 纪律武器化）。所有与模板不符处以此为准并显式记录。
 

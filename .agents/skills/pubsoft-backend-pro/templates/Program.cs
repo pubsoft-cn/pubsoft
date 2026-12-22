@@ -138,9 +138,8 @@ api.MapPost("/items/purge", async (AppDbContext db, System.Security.Claims.Claim
 // ── dev 表面环境探针: 全部端点映射之后、Run 之前接线 (BinaryIntegrityProbe 同款传播形态)。
 // 手写 app.MapPost("/dev/...") 绕开 helper 时: 非 Development 启动即炸(除非显式 opt-in);
 // Development 下自报家门(dev 表面在场提醒) — 勿删, 它是"脚手架混进生产"事故类的最后闸门。
-// [版本门] DevSurfaceGuard 于 0.1.0-alpha.32+/dev 流引入。框架版本含它时必须接线(取消下行注释)——
 // 完整态交付手写 Program.cs 同样适用, 接线是装配责任不是模板遗产(见 production-anatomy)。
-// DevSurfaceGuard.Enforce(app, app.Environment, builder.Configuration);
+DevSurfaceGuard.Enforce(app, app.Environment, builder.Configuration);
 
 app.Run();
 

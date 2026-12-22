@@ -5,10 +5,11 @@
        或改下面 PubSoftVersion 默认值——三处 PackageReference 共享同一属性, 无分散钉版。 -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>disable</Nullable>
     <AssemblyName>ApiProbe</AssemblyName>
-    <PubSoftVersion>0.1.0-alpha.31</PubSoftVersion>
+    <PubSoftVersion>0.1.0-alpha.32</PubSoftVersion>
     <EfCoreVersion>10.0.16</EfCoreVersion>
   </PropertyGroup>
   <ItemGroup>

@@ -5,7 +5,7 @@ using System.Reflection;
 var assemblies = new[]
 {
     "PubSoft.AspNetCore", "PubSoft.EntityFrameworkCore", "PubSoft.Authentication.Jwt.AspNetCore",
-    "PubSoft.Authorization", "PubSoft.Domain", "PubSoft.Core"
+    "PubSoft.Authorization", "PubSoft.Domain", "PubSoft.Core", "PubSoft.DependencyInjection"
 };
 
 foreach (var name in assemblies)
