@@ -24,4 +24,20 @@ public static class RedisRefreshTokenFamilyStoreServiceCollectionExtensions
         services.TryAddSingleton<IRefreshTokenFamilyStore>(_ => new RedisRefreshTokenFamilyStore(connection, options));
         return services;
     }
+
+    /// <summary>
+    /// Registers the Redis <see cref="IRefreshTokenFamilyStore"/>, resolving the shared
+    /// <see cref="IConnectionMultiplexer"/> from the service provider at first use - resolution
+    /// stays lazy so startup diagnostics can report an unreachable server instead of crashing
+    /// before the report runs.
+    /// </summary>
+    public static IServiceCollection AddPubSoftRedisRefreshTokenFamilyStore(this IServiceCollection services, Action<RedisRefreshTokenFamilyStoreOptions>? configure = null)
+    {
+        var options = new RedisRefreshTokenFamilyStoreOptions();
+        configure?.Invoke(options);
+        options.Validate();
+        services.TryAddSingleton<IRefreshTokenFamilyStore>(sp => new RedisRefreshTokenFamilyStore(
+            RedisMultiplexerResolution.Resolve(sp, nameof(AddPubSoftRedisRefreshTokenFamilyStore)), options));
+        return services;
+    }
 }

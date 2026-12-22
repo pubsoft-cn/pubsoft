@@ -17,7 +17,7 @@ public sealed class NonceStoreWaveTests
     {
         var services = new ServiceCollection();
         // extension signature demands the multiplexer up front - fail-closed registration
-        Assert.Throws<ArgumentNullException>(() => services.AddPubSoftRedisNonceStore(null!));
+        Assert.Throws<ArgumentNullException>(() => services.AddPubSoftRedisNonceStore((StackExchange.Redis.IConnectionMultiplexer)null!));
     }
 
     [Fact]

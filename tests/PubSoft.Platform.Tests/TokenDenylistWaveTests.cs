@@ -16,8 +16,8 @@ public sealed class TokenDenylistWaveTests
     public void RegistrationRequiresMultiplexerAndValidOptions()
     {
         var services = new ServiceCollection();
-        Assert.Throws<ArgumentNullException>(() => services.AddPubSoftRedisTokenDenylist(null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddPubSoftRedisTokenDenylist(null!, o => o.KeyPrefix = string.Empty));
+        Assert.Throws<ArgumentNullException>(() => services.AddPubSoftRedisTokenDenylist((StackExchange.Redis.IConnectionMultiplexer)null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddPubSoftRedisTokenDenylist((StackExchange.Redis.IConnectionMultiplexer)null!, o => o.KeyPrefix = string.Empty));
         Assert.Throws<ArgumentOutOfRangeException>(() => services.AddPubSoftRedisTokenDenylist(null!, o => o.MaxTokenIdLength = 0));
     }
 

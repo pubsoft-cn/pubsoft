@@ -18,7 +18,7 @@ public sealed class RefreshTokenFamilyStoreWaveTests
     public void RegistrationRequiresMultiplexer()
     {
         var services = new ServiceCollection();
-        Assert.Throws<ArgumentNullException>(() => services.AddPubSoftRedisRefreshTokenFamilyStore(null!));
+        Assert.Throws<ArgumentNullException>(() => services.AddPubSoftRedisRefreshTokenFamilyStore((StackExchange.Redis.IConnectionMultiplexer)null!));
     }
 
     [Fact]

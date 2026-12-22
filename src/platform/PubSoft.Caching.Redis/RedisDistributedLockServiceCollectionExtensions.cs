@@ -25,4 +25,23 @@ public static class RedisDistributedLockServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<IDistributedLock>(new RedisDistributedLock(connection, options)));
         return services;
     }
+
+    /// <summary>
+    /// Registers a Redis-backed <see cref="IDistributedLock"/>, resolving the shared
+    /// <see cref="IConnectionMultiplexer"/> from the service provider at first use - resolution
+    /// stays lazy so startup diagnostics can report an unreachable server instead of crashing
+    /// before the report runs.
+    /// </summary>
+    public static IServiceCollection AddPubSoftRedisDistributedLock(
+        this IServiceCollection services,
+        Action<RedisDistributedLockOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        var options = new RedisDistributedLockOptions();
+        configure?.Invoke(options);
+        services.Replace(ServiceDescriptor.Singleton<IDistributedLock>(
+            sp => new RedisDistributedLock(RedisMultiplexerResolution.Resolve(sp, nameof(AddPubSoftRedisDistributedLock)), options)));
+        return services;
+    }
 }
