@@ -122,7 +122,10 @@ public sealed class SchedulingHttpTests
                 // Swallowed on purpose: the cancellation is delivered late, after the deadline.
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(400));
+            // Generous margin: the deadline must have fired before this throw surfaces even
+            // when timer callbacks starve under parallel test load - a narrow margin turns
+            // the attribution assertion into a wall-clock race and the test into a flake.
+            await Task.Delay(TimeSpan.FromMilliseconds(1500));
             throw new OperationCanceledException(cancellationToken);
         });
         var executor = CreateResilient(handler, new HttpExecutorOptions
