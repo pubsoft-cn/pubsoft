@@ -74,6 +74,8 @@ public class PingHandler : EdgeHandlerBase<PingParams>
 | `session` | sessionKey | 小程序/H5 登录后 |
 | `md5` | MD5 签名 | 无法用 HMAC 的遗留客户端 |
 
+`md5` 仅用于兼容且默认 fail-closed：只有 `IEdgeSchemePolicy` 把该客户端显式 pin 到 `EdgeAuthScheme.Md5` 时网关才接受；未配置或不约束 scheme 的策略不会启用它。
+
 **重放防护（必需）：** 签名请求（`hmac`/`md5`）必须携带唯一 `nonce`；网关通过 `INonceStore` 原子消费每个 nonce，签名时间窗内的重放一律拒绝。宿主须注册存储——单节点可用 `PubSoft.Security.MemoryNonceStore`，多节点网关须用分布式实现（如 Redis 支持）。未注册存储时签名验证 fail-closed。
 | `none` | — | 登录/公开端点 |
 
@@ -107,7 +109,7 @@ builder.Services.AddRemoteEdgeSignKeys(o =>
 - `FetchKeys`（必填）——拉取本服务的 `EdgeSignKeyEntry` 列表（`ClientId`/`SecretKey`/可选 `Scheme` 约束）。注册表调用通常需要调用方自身凭证（自域收窄），凭证在委托内提供——PubSoft 不绑定具体注册表 SDK。
 - 刷新：启动时一次，之后每 `RefreshInterval`（默认 5 分钟）。拉取失败或返回 null 时保留上次可用密钥池。冲突时注册表条目覆盖 `LocalKeys`。
 - 首次成功拉取前，密钥 miss 会触发一次同步拉取（上限 `RefreshOnMissTimeout`，默认 10 秒；可用 `RefreshOnMiss=false` 关闭）——避免冷启动拒绝。`RefreshOnMissTimeout` 约束**每次注册表拉取本身**（含后台刷新与等待 in-flight 刷新的时间）：超时即 fail-closed，超时委托被协作取消并放弃（迟到结果丢弃，由下一次计划刷新取代），因此卡死的注册表客户端不能无限期阻塞查找或锁死密钥轮换。注册表确实较慢的宿主应调大该值。
-- `Scheme` 映射到 `IEdgeSchemePolicy`（`hmac`/`md5`/`session`/`none`；未知值不约束方案）。未知 clientId 返回 null，网关 fail-closed。
+- `Scheme` 映射到 `IEdgeSchemePolicy`（`hmac`/`md5`/`session`/`none`；未知值不约束非 MD5 方案）。未知 clientId 返回 null，网关 fail-closed。`md5` 仅在显式 `md5` pin 时接受，绝不因策略缺失或不约束而放行。
 - 降级状态可观测：provider 同时实现 `IEdgeSignKeyPoolStatus`（`Source` = `LocalFallback`/`Remote`/`Degraded`、`LastFetchSucceededUtc`、`LastFetchError`）。`Degraded` 在**任何**拉取失败/超时后报告——包括首次拉取从未成功的初始注册表故障（`LocalFallback` 仅表示首个拉取结果未知前的启动态）——注册表持续故障时按设计继续服务上次可用池或本地兜底密钥。把状态接入 readiness，让降级显形而非只剩一条 warning 日志。
 - 注意：条目持明文对称密钥——这是第三方签名协议的密钥托管，不是服务间认证。密钥轮换在一个 `RefreshInterval` 内传播到验签方。
 

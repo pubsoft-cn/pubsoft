@@ -82,11 +82,11 @@ var hsParsed = JwtSigning.ValidateAccessToken(hsToken, issuer, audience, sym);
 // JwtSigning.ValidateAccessToken(hsToken, issuer, audience, keyA, keyB, keyC);
 ```
 
-`SymmetricSigningKeyMaterial` 要求至少 256-bit 密钥材料（`CreateSymmetricKey` 生成 256–1024-bit 随机密钥；`ImportSymmetricKey` 接受字节或文本）。签名算法由所选密钥材料固定——RSA 只收发 RS256，ML-DSA 只收发其精确 `ML-DSA-44/65/87` 算法，对称材料只收发 HS256——非对称端点不能被降级成 HS256 token，反之亦然。验证强制精确 issuer/audience/有效期/`kid`；无自动算法回退、无密钥轮换猜测。共享密钥的派生（master/client 密钥层级）归宿主职责。
+`SymmetricSigningKeyMaterial` 要求至少 256-bit 密钥材料（`CreateSymmetricKey` 生成 256–1024-bit 随机密钥；`ImportSymmetricKey` 接受字节或文本）。签名算法由所选密钥材料固定——RSA 只收发 RS256，ML-DSA 只收发其精确 `ML-DSA-44/65/87` 算法，对称材料只收发 HS256——非对称端点不能被降级成 HS256 token，反之亦然。验证强制精确 issuer/audience/有效期/`kid`；无自动算法回退、无密钥轮换猜测。`ValidateAccessToken` 暴露 scalar-claim Profile：payload 含重复 JSON object member 或物化出多值 claim type 时直接拒绝，不再静默折叠取值。共享密钥的派生（master/client 密钥层级）归宿主职责。
 
 ### Client Assertion
 
-`ClientAssertion.Sign` 按所供公钥密钥材料的精确算法签发 `private_key_jwt` 形态的非对称 JWT（RS256 或显式选择的 ML-DSA 参数集）（`iss`=`sub`=client id、绑定 audience、唯一 `jti`、寿命 ≤5 分钟），供调用方向校验 assertion 的服务认证。服务端经 `IClientAssertionKeyProvider` 按 clientId 解析**公钥**——注册表只存公钥，泄露也无法伪造 assertion。实现方返回不可变 `ClientAssertionPublicKey` 快照，内含严格校验的 RSA 或 AKP 公钥 JWK（拒绝私钥/对称密钥材料与未定义扩展成员）；verifier 每次验签自行物化并释放密钥对象，边界上无可 dispose 的共享状态。服务端 verifier 见 `PubSoft.AspNetCore`。
+`ClientAssertion.Sign` 按所供公钥密钥材料的精确算法签发 `private_key_jwt` 形态的非对称 JWT（RS256 或显式选择的 ML-DSA 参数集）（`iss`=`sub`=client id、绑定 audience、唯一 `jti`、寿命 ≤5 分钟），供调用方向校验 assertion 的服务认证。服务端经 `IClientAssertionKeyProvider` 按 clientId 解析**公钥**——注册表只存公钥，泄露也无法伪造 assertion。附加 assertion claim 是客户端自我断言且内置 verifier 不理解的认证输入——一律忽略，绝不复制进 machine principal 当作属性。实现方返回不可变 `ClientAssertionPublicKey` 快照，内含严格校验的 RSA 或 AKP 公钥 JWK（拒绝私钥/对称密钥材料与未定义扩展成员）；verifier 每次验签自行物化并释放密钥对象，边界上无可 dispose 的共享状态。服务端 verifier 见 `PubSoft.AspNetCore`。
 
 `AddPubSoftJwksClientAssertionKeyProvider` 是内置 `IClientAssertionKeyProvider` 实现：宿主注入 `FetchJwks` 委托按 clientId 返回 JWKS 文档（RFC 7517），RSA/AKP 验签公钥按 clientId 缓存（`CacheDuration` 默认 5 分钟），miss 负缓存（`MissCacheDuration` 默认 1 分钟），过期集合不复用——被轮换的公钥必须停止验签。`MaxDocumentBytes`（默认 256 KiB）在 JSON 解析前限制文档 UTF-8 字节数，随后 `MaxKeysPerDocument` 限制密钥导入数量；宿主还应在读取 registry 响应时限制 wire bytes，因为委托返回的是已物化字符串。缓存为不可变公钥参数快照、以私有副本下发（刷新不可能 dispose 使用中的密钥），并受 `MaxCacheEntries`（默认 1024）严格上限约束——写入与淘汰在同一门内进行，并发查找不会超限——探测大量唯一 clientId 不会无限占用内存。抓取/解析失败与真实空 key 集刻意呈现同一个 fail-closed 查找结果；由于 `FetchJwks` 拥有传输层，宿主必须在该委托内发出 registry 可用性日志/指标，而不能从 assertion 拒绝反推端点健康。
 

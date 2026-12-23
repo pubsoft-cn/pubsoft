@@ -3,6 +3,18 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [Unreleased]
+
+### Security
+- **Behavioral tightening: raw forwarding headers no longer influence client-IP partitioning.** `IpNormalizer.GetRemoteIp` and gateway rate-limit partitions now use only the canonical, proxy-processed `Connection.RemoteIpAddress`; spoofed `X-Forwarded-For`/`X-Real-IP` values cannot mint fresh per-IP buckets. Hosts must process forwarding headers through trusted-proxy middleware before IP consumers.
+- **Behavioral tightening: generic OAuth success requires a non-empty provider identity.** Code exchange and user-info results fail closed when an access token exists but the provider returns no `OpenId`; non-2xx provider JSON responses are never parsed as identity payloads.
+- **Scheduled HTTP egress blocks well-known NAT64 destinations.** `64:ff9b::/96` is treated as non-public transition space, closing the IPv4-in-NAT64 SSRF bypass path.
+- **Framework exception details are no longer echoed to clients.** `GlobalExceptionHandler` preserves intentionally user-safe `DomainException.Message`, but argument/invalid-operation/key-not-found/custom-mapped exceptions now return generic category messages; malformed Edge envelopes no longer echo `JsonException` parser details.
+- **Client-assertion extra claims no longer become machine-principal attributes.** The built-in verifier ignores self-asserted additional claims, and scalar JWT validation rejects duplicate JSON members or multi-valued claim types instead of silently keeping the first value.
+- **Edge MD5 requires explicit per-client opt-in.** Unpinned clients can no longer select the legacy `md5` scheme; only an `IEdgeSchemePolicy` pin to `md5` preserves legacy interoperability.
+- **Remote credential failures use a separate negative-cache TTL.** `CacheMinutes` now applies to positive results, while failures are capped by `NegativeCacheSeconds` (default 60 seconds; zero disables negative caching).
+- **PUBSOFT002 is non-exemptable.** Inline `pubsoft:exempt PUBSOFT002` comments no longer suppress forbidden-identifier findings.
+
 ## [0.1.0-alpha.31] — 2026-12-21
 
 ### Breaking

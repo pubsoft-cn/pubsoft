@@ -3,6 +3,18 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [Unreleased]
+
+### 安全
+- **行为收紧：原始转发头不再影响客户端 IP 分区。** `IpNormalizer.GetRemoteIp` 与 gateway 限流分区现在只使用 canonical、经可信代理处理后的 `Connection.RemoteIpAddress`；伪造的 `X-Forwarded-For`/`X-Real-IP` 不能再开出新的 per-IP 桶。宿主必须在 IP 消费方之前经 trusted-proxy middleware 处理转发头。
+- **行为收紧：generic OAuth 成功必须带非空 provider 身份。** access token 存在但 provider 未返回 `OpenId` 时，code exchange 与 user-info 均 fail closed；非 2xx 的 provider JSON 响应不再被当作身份载荷解析。
+- **Scheduled HTTP 出站阻断 well-known NAT64 目的地。** `64:ff9b::/96` 现在按非公网 transition space 处理，关闭 IPv4-in-NAT64 的 SSRF 绕过路径。
+- **框架异常细节不再回显给客户端。** `GlobalExceptionHandler` 保留有意面向用户的 `DomainException.Message`，但 argument/invalid-operation/key-not-found/custom-mapped 异常现在返回通用类别消息；畸形 Edge envelope 也不再回显 `JsonException` 解析细节。
+- **Client assertion 附加 claim 不再成为 machine-principal 属性。** 内置 verifier 忽略客户端自我断言的附加 claim；scalar JWT 验证拒绝重复 JSON member 或多值 claim type，不再静默保留第一个值。
+- **Edge MD5 必须显式按客户端 opt-in。** 未 pin 的客户端不能再选择遗留 `md5` scheme；只有 `IEdgeSchemePolicy` 显式 pin 到 `md5` 才保留遗留互通。
+- **远程凭据失败结果使用独立负缓存 TTL。** `CacheMinutes` 现在只作用于正结果；失败结果受 `NegativeCacheSeconds` 约束（默认 60 秒，置 0 禁用负缓存）。
+- **PUBSOFT002 不可豁免。** 行内 `pubsoft:exempt PUBSOFT002` 注释不再抑制 forbidden-identifier 命中。
+
 ## [0.1.0-alpha.31] — 2026-12-21
 
 ### 破坏性变更

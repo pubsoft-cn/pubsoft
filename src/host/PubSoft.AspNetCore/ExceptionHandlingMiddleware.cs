@@ -7,7 +7,7 @@ using PubSoft.Core;
 
 namespace PubSoft.AspNetCore;
 
-/// <summary>Maps unhandled exceptions to status-coded responses per <see cref="GlobalExceptionHandlerOptions"/>.</summary>
+/// <summary>Maps unhandled exceptions to status-coded responses with generic non-domain client text.</summary>
 public sealed class ExceptionHandlingMiddleware
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

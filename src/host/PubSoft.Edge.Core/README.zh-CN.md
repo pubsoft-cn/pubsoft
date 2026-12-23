@@ -42,7 +42,7 @@ Edge RPC 基础件：请求/响应信封、凭证方案、规范化签名与共�
 规范化签名串（换行分隔）：`method`、`timestamp`、`nonce`、`requestId`、`canonicalJson(params)`。
 
 - `hmac`：`Base64(HMAC-SHA256(payload, secretKey))`
-- `md5`：`HexLower(MD5(payload + secretKey))`——面向无法用 HMAC 的客户端的遗留方案
+- `md5`：`HexLower(MD5(payload + secretKey))`——面向无法用 HMAC 的客户端的遗留方案；PubSoft 网关侧要求显式按客户端 opt-in 才接受
 
 规范化 JSON：递归字典序排序、紧凑输出、剔除 `null`/`undefined`（0/false/"" 仍参与签名）。
 

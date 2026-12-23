@@ -99,6 +99,28 @@ public sealed class GatewayRateLimitingWaveTests
     }
 
     [Fact]
+    public async Task ForgedForwardedHeaderCannotBypassPerIpBucket()
+    {
+        using var provider = BuildProvider(new Dictionary<string, string?>
+        {
+            ["Gateway:RateLimit:ValidateAnonymousPermitLimit"] = "100",
+            ["Gateway:RateLimit:ValidatePermitLimit"] = "100",
+            ["Gateway:RateLimit:ValidatePerIpPermitLimit"] = "1",
+        });
+        var middleware = Middleware(provider, () => { });
+
+        var first = ValidateContext(clientId: null);
+        first.Request.Headers["X-Forwarded-For"] = "198.51.100.21";
+        await middleware.InvokeAsync(first);
+
+        var second = ValidateContext(clientId: null);
+        second.Request.Headers["X-Forwarded-For"] = "198.51.100.22";
+        await middleware.InvokeAsync(second);
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, second.Response.StatusCode);
+    }
+
+    [Fact]
     public void MalformedTrustedProxyFailsAtRegistration()
     {
         var config = BuildConfig(new Dictionary<string, string?>

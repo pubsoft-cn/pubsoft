@@ -14,6 +14,8 @@ PubSoft scans public source for organization-private identifiers with two layers
 - the compile-time `PUBSOFT002` analyzer over source and additional files;
 - `scripts/check-internal-identifiers.sh` over tracked files.
 
+`PUBSOFT002` findings are deliberately not suppressible with `pubsoft:exempt`: a match must be removed or neutralized because this compliance gate fails closed. Other analyzer families may keep documented per-line exemptions, but they do not apply to forbidden-identifier scanning.
+
 The actual token list is intentionally **not committed**. It is injected in CI from
 `PUBSOFT_FORBIDDEN_PATTERNS` and `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`.
 Both values are regular expressions; use `|` alternation for multiple tokens. Prefer

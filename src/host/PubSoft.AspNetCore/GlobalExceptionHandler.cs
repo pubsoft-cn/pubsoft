@@ -52,17 +52,26 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     {
         foreach (var (type, code) in _options.CustomMappings)
             if (type.IsInstanceOfType(exception))
-                return (code, exception.Message);
+                return (code, SafeMessage(code));
         return exception switch
         {
             DomainException domainException => (domainException.StatusCode is >= 400 and <= 499
                 ? domainException.StatusCode
                 : _options.DomainExceptionStatusCode, exception.Message),
-            ArgumentException => (_options.ArgumentExceptionStatusCode, exception.Message),
-            InvalidOperationException => (_options.InvalidOperationExceptionStatusCode, exception.Message),
+            ArgumentException => (_options.ArgumentExceptionStatusCode, SafeMessage(_options.ArgumentExceptionStatusCode)),
+            InvalidOperationException => (_options.InvalidOperationExceptionStatusCode, SafeMessage(_options.InvalidOperationExceptionStatusCode)),
             UnauthorizedAccessException => (_options.UnauthorizedAccessStatusCode, _options.UnauthorizedMessage),
-            KeyNotFoundException => (_options.KeyNotFoundStatusCode, exception.Message),
+            KeyNotFoundException => (_options.KeyNotFoundStatusCode, SafeMessage(_options.KeyNotFoundStatusCode)),
             _ => (_options.DefaultStatusCode, _options.DefaultMessage),
         };
+    }
+
+    private string SafeMessage(int statusCode)
+    {
+        if (statusCode == StatusCodes.Status401Unauthorized)
+            return _options.UnauthorizedMessage;
+        if (statusCode >= 500)
+            return _options.DefaultMessage;
+        return statusCode == StatusCodes.Status404NotFound ? "not found" : "invalid request";
     }
 }

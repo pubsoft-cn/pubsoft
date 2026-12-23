@@ -21,6 +21,11 @@ public sealed class EdgeGatewayTests
         public bool ShowSignDebug => true;
     }
 
+    private sealed class StaticSchemePolicy(EdgeAuthScheme? scheme) : IEdgeSchemePolicy
+    {
+        public EdgeAuthScheme? GetAllowedScheme(string clientId) => scheme;
+    }
+
     private sealed class EchoParams { public string? Text { get; set; } }
 
     private sealed class EchoHandler : EdgeHandlerBase<EchoParams>
@@ -112,6 +117,22 @@ public sealed class EdgeGatewayTests
     }
 
     [Fact]
+    public async Task EdgeMalformedEnvelopeDoesNotEchoJsonException()
+    {
+        using var host = await StartHostAsync();
+        var client = host.GetTestClient();
+        using var content = new StringContent("{\"clientId\":", System.Text.Encoding.UTF8, "application/json");
+
+        var httpResponse = await client.PostAsync("/rpc", content, TestContext.Current.CancellationToken);
+        httpResponse.EnsureSuccessStatusCode();
+        var resp = await httpResponse.Content.ReadFromJsonAsync<JsonElement>(EdgeJsonOptions.Default, TestContext.Current.CancellationToken);
+
+        Assert.False(resp.GetProperty("ok").GetBoolean());
+        Assert.Equal(EdgeSubCodes.MalformedEnvelope, resp.GetProperty("subCode").GetString());
+        Assert.Equal("malformed request envelope", resp.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task Gateway_Hmac_With_Invalid_Signature_Should_Return_10401()
     {
         using var host = await StartHostAsync();
@@ -125,11 +146,23 @@ public sealed class EdgeGatewayTests
     [Fact]
     public async Task Gateway_Md5_Should_Dispatch_To_Handler()
     {
-        using var host = await StartHostAsync();
+        using var host = await StartHostAsync(services =>
+            services.AddSingleton<IEdgeSchemePolicy>(new StaticSchemePolicy(EdgeAuthScheme.Md5)));
         var client = host.GetTestClient();
         var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Md5, "echo.test", new { text = "dev" }));
         Assert.True(resp.GetProperty("ok").GetBoolean());
         Assert.Equal("dev", resp.GetProperty("data").GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task Gateway_Md5_Without_Pinning()
+    {
+        using var host = await StartHostAsync();
+        var client = host.GetTestClient();
+        var resp = await PostAsync(client, SignedRequest(EdgeAuthScheme.Md5, "echo.test", new { text = "dev" }));
+        Assert.False(resp.GetProperty("ok").GetBoolean());
+        Assert.Equal("10401", resp.GetProperty("code").GetString());
+        Assert.Equal(EdgeSubCodes.SchemeNotAccepted, resp.GetProperty("subCode").GetString());
     }
 
     [Fact]

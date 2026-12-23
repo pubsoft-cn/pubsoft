@@ -29,10 +29,17 @@ public sealed class RemoteClientCredentialOptions
     public Action<HttpRequestMessage>? ConfigureRequest { get; set; }
 
     /// <summary>
-    /// Result cache minutes (0-60, default 0 = disabled). Positive and negative results share the
-    /// TTL -- enabling the cache also delays propagation of registry-side revocations and rotations.
+    /// Positive-result cache minutes (0-60, default 0 = disabled). Enabling the cache delays
+    /// propagation of registry-side revocations and rotations.
     /// </summary>
     public int CacheMinutes { get; set; }
+
+    /// <summary>
+    /// Negative-result cache cap in seconds (0-3600, default 60). When <see cref="CacheMinutes"/>
+    /// enables caching, failures use the smaller of this cap and the positive-result TTL; zero
+    /// disables negative-result caching while positive results remain cached.
+    /// </summary>
+    public int NegativeCacheSeconds { get; set; } = 60;
 
     internal void Validate()
     {
@@ -51,6 +58,8 @@ public sealed class RemoteClientCredentialOptions
             throw new ArgumentOutOfRangeException(nameof(Timeout), "Timeout must be positive and no longer than 15 seconds.");
         if (CacheMinutes < 0 || CacheMinutes > 60)
             throw new ArgumentOutOfRangeException(nameof(CacheMinutes), "CacheMinutes must be between 0 and 60.");
+        if (NegativeCacheSeconds < 0 || NegativeCacheSeconds > 3600)
+            throw new ArgumentOutOfRangeException(nameof(NegativeCacheSeconds), "NegativeCacheSeconds must be between 0 and 3600.");
     }
 
     private static bool IsLoopbackHost(string host)

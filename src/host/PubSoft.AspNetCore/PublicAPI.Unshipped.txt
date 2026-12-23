@@ -111,6 +111,8 @@ Microsoft.Extensions.DependencyInjection.TenantContextServiceCollectionExtension
 const Microsoft.AspNetCore.Builder.DevelopmentOnlyEndpointRouteBuilderExtensions.EnabledConfigurationKey = "PubSoft:DevEndpoints:Enabled" -> string!
 const Microsoft.AspNetCore.Builder.HealthEndpointRouteBuilderExtensions.DefaultPath = "/health" -> string!
 const Microsoft.AspNetCore.Builder.StartupDiagnosticsRouteBuilderExtensions.DefaultPath = "/startup-diagnostics" -> string!
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.NegativeCacheSeconds.get -> int
+PubSoft.AspNetCore.Authentication.RemoteClientCredentialOptions.NegativeCacheSeconds.set -> void
 static Microsoft.AspNetCore.Builder.CorrelationIdMiddlewareExtensions.UsePubSoftCorrelationId(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, PubSoft.AspNetCore.CorrelationIdOptions? options = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.DevelopmentOnlyEndpointRouteBuilderExtensions.DevelopmentEndpointsEnabled(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> bool
 static Microsoft.AspNetCore.Builder.DevelopmentOnlyEndpointRouteBuilderExtensions.MapDevelopmentOnlyGet(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern, System.Delegate! handler) -> void

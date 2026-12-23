@@ -42,7 +42,7 @@ Edge RPC primitives: request/response envelope, credential schemes, canonical si
 Canonical payload (newline-separated): `method`, `timestamp`, `nonce`, `requestId`, `canonicalJson(params)`.
 
 - `hmac`: `Base64(HMAC-SHA256(payload, secretKey))`
-- `md5`: `HexLower(MD5(payload + secretKey))` — legacy scheme for clients that cannot use HMAC
+- `md5`: `HexLower(MD5(payload + secretKey))` — legacy scheme for clients that cannot use HMAC; server-side acceptance requires explicit per-client opt-in in the PubSoft gateway
 
 Canonical JSON: recursive ordinal key sort, compact output, `null`/`undefined` excluded (0/false/"" still signed).
 

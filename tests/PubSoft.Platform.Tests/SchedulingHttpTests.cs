@@ -431,6 +431,7 @@ public sealed class SchedulingHttpTests
     [InlineData("ff02::1", true)]
     [InlineData("::ffff:10.0.0.1", true)]
     [InlineData("100::1", true)]           // discard-only
+    [InlineData("64:ff9b::10.0.0.1", true)]  // well-known NAT64 embeds IPv4 in low 32 bits
     [InlineData("64:ff9b:1::1", true)]     // v4v6 doc range
     [InlineData("2001:2::1", true)]        // benchmarking
     [InlineData("2001:4:112::1", true)]    // AS112

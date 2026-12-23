@@ -26,7 +26,7 @@ app.UsePubSoftSecurityHeaders(new SecurityHeadersOptions
 });
 ```
 
-异常中间件把 `DomainException` 与参数错误映射 400（`DomainException.StatusCode` 可声明其他 4xx，如冲突用 409——非 4xx 回退 400）、授权异常映射 401、意外错误在生产映射为通用 500。`DomainException`/参数类异常的 message 属于客户端契约：必须面向用户书写，禁止拼接 SQL、路径、字段内部细节、凭据或其他实现信息。不改写调用方取消或响应头已发出后的异常。开发环境响应可含异常细节/堆栈——勿对外暴露开发模式。安全头值拒绝 CR/LF。HSTS 默认仅对 HTTPS 请求输出；TLS 在可信代理终止时须在这些中间件之前配置 forwarded headers，开发环境勿盲开 HSTS。
+异常中间件把 `DomainException` 与参数错误映射 400（`DomainException.StatusCode` 可声明其他 4xx，如冲突用 409——非 4xx 回退 400）、授权异常映射 401、意外错误在生产映射为通用 500。只有 `DomainException.Message` 属于客户端契约：必须面向用户书写，禁止拼接 SQL、路径、字段内部细节、凭据或其他实现信息。框架异常 message 不是契约，会被替换为通用类别文本。不改写调用方取消或响应头已发出后的异常。开发环境响应可含异常细节/堆栈——勿对外暴露开发模式。安全头值拒绝 CR/LF。HSTS 默认仅对 HTTPS 请求输出；TLS 在可信代理终止时须在这些中间件之前配置 forwarded headers，开发环境勿盲开 HSTS。
 
 ## 请求收尾与审计
 
@@ -107,7 +107,7 @@ app.MapPost("/api/search", Handler).RequireAuditRow();
 
 ## 签名客户端凭证
 
-`ClientCredentialOptions.ClientAssertionHeader`（默认 `X-Client-Assertion`）存在时，评估走 bearer-assertion 模式——优先级高于签名与明文两种模式。注册的 `IClientAssertionVerifier` 收到 `(clientId, assertion)`；未注册时携带该头的请求一律 401 fail-closed。`AddPubSoftJwtClientAssertionVerifier` 接入内置 RS256 `private_key_jwt` 校验：`iss`=`sub`=client id、精确 `Audience`、寿命有界（≤15 分钟）、`jti` 经 `INonceStore` 防重放（默认进程内实现——多实例部署须注册共享 store）。客户端公钥经宿主的 `IClientAssertionKeyProvider` 解析；注册表只存公钥，泄露也无法伪造凭证。assertion 是 bearer 凭证——不绑请求体，必须 TLS。
+`ClientCredentialOptions.ClientAssertionHeader`（默认 `X-Client-Assertion`）存在时，评估走 bearer-assertion 模式——优先级高于签名与明文两种模式。注册的 `IClientAssertionVerifier` 收到 `(clientId, assertion)`；未注册时携带该头的请求一律 401 fail-closed。`AddPubSoftJwtClientAssertionVerifier` 接入内置 RS256 `private_key_jwt` 校验：`iss`=`sub`=client id、精确 `Audience`、寿命有界（≤15 分钟）、`jti` 经 `INonceStore` 防重放（默认进程内实现——多实例部署须注册共享 store）。客户端公钥经宿主的 `IClientAssertionKeyProvider` 解析；注册表只存公钥，泄露也无法伪造凭证。assertion 是 bearer 凭证——不绑请求体，必须 TLS。附加 assertion claim 是 verifier 不理解的认证输入——一律忽略，不会变成客户端自我断言的 machine-principal 属性。
 
 `ClientCredentialOptions.SignatureHeader`（默认 `X-Signature`）存在时，评估交给宿主注册的 `IClientSignatureVerifier`——委托收到 `ClientSignatureRequest`（clientId、signature、timestamp、nonce、method、path、query、body 流），签名协议完全由宿主定义。未注册 verifier 时签名请求一律 401 fail-closed；无签名头仍走明文 `IClientCredentialVerifier`（未注册则 403）。
 
@@ -170,7 +170,7 @@ app.UseForwardedHeaders(); // 配置可信代理/网络的 ForwardedHeadersOptio
 app.UsePubSoftRateLimiting();
 ```
 
-它不自行读 `X-Forwarded-For`——限流前须先为可信代理配置 forwarded-header 处理。缺 remote IP 与标识符容量耗尽均 fail closed。滑动窗口加权近似会让前一帧用量按比例衰减，而不是在边界突然归零形成突发窗口。限流器非集群配额；此适配器目前拒绝 user-ID 模式。
+它不自行读 `X-Forwarded-For`——限流前须先为可信代理配置 forwarded-header 处理。`IpNormalizer.GetRemoteIp` 遵守同一规则：只规范化已经处理过的 `Connection.RemoteIpAddress`，绝不自行解释原始转发头。缺 remote IP 与标识符容量耗尽均 fail closed。滑动窗口加权近似会让前一帧用量按比例衰减，而不是在边界突然归零形成突发窗口。限流器非集群配额；此适配器目前拒绝 user-ID 模式。
 
 按路由配额可注册一个或多个命名策略并换用策略中间件：
 
@@ -237,7 +237,7 @@ services.AddPubSoftRemoteClientCredentialVerifier(options =>
     options.Endpoint = new Uri("https://registry.example/validate-secret"));
 ```
 
-线上契约：`POST { "clientId", "clientSecret" }`；2xx 返回 `{ "success": true, "clientId", "tenantId"?, "claims"? }` 即验证通过。任何非 2xx、畸形载荷、超时（上限 15 秒）或传输错误一律 fail-closed。端点必须 https——loopback 明文仅限开发，其他明文须 `AllowInsecureEndpoint`。`CacheMinutes`（0–60，默认关）按凭证缓存正负结果；开启后注册表侧吊销/轮换的传播延迟等于该 TTL。secret 仍要上线送达远端——优先用签名/assertion 模式；本件用于把各服务收敛到单一凭证真相源。
+线上契约：`POST { "clientId", "clientSecret" }`；2xx 返回 `{ "success": true, "clientId", "tenantId"?, "claims"? }` 即验证通过。任何非 2xx、畸形载荷、超时（上限 15 秒）或传输错误一律 fail-closed。端点必须 https——loopback 明文仅限开发，其他明文须 `AllowInsecureEndpoint`。`CacheMinutes`（0–60，默认关）按凭证缓存正结果。开启后，失败结果取 `NegativeCacheSeconds`（0–3600，默认 60 秒）与正结果 TTL 的较小值；置 0 可在继续缓存正结果的同时禁用负结果缓存。启用任一缓存后，注册表侧吊销/轮换或故障恢复的传播延迟取决于对应 TTL。secret 仍要上线送达远端——优先用签名/assertion 模式；本件用于把各服务收敛到单一凭证真相源。
 
 ## 二进制完整性探针
 

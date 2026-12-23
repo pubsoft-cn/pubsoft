@@ -93,6 +93,8 @@ public abstract class OAuthProviderBase : IOAuthProvider
         if (nonRetryable)
             request.MarkNonRetryable();
         using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidDataException($"OAuth provider endpoint returned HTTP {(int)response.StatusCode} ({response.StatusCode}).");
         var text = await ReadBoundedStringAsync(response, ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();

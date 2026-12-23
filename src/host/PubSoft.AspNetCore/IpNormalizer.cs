@@ -1,6 +1,5 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Primitives;
 
 namespace PubSoft.AspNetCore;
 
@@ -19,28 +18,12 @@ public static class IpNormalizer
     }
 
     /// <summary>
-    /// Resolves the caller's IP honoring X-Forwarded-For (first hop) then X-Real-IP,
-    /// falling back to the connection remote address. Headers are only trusted when the
-    /// deployment front proxy is configured to set them -- untrusted deployments should
-    /// strip inbound XFF/Real-IP at the edge.
+    /// Resolves the canonical caller IP from <see cref="ConnectionInfo.RemoteIpAddress"/>.
+    /// Forwarded headers must be processed earlier by trusted-proxy middleware; this helper
+    /// never reads raw X-Forwarded-For/X-Real-IP input because untrusted clients can forge it.
     /// </summary>
     public static string GetRemoteIp(HttpContext? context)
-    {
-        if (context is null)
-            return string.Empty;
-
-        var xff = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(xff))
-        {
-            var normalized = Normalize(xff.Split(',')[0].Trim());
-            if (!string.IsNullOrEmpty(normalized))
-                return normalized;
-        }
-
-        var realIp = context.Request.Headers["X-Real-IP"].FirstOrDefault();
-        if (!StringValues.IsNullOrEmpty(realIp))
-            return Normalize(realIp);
-
-        return Normalize(context.Connection.RemoteIpAddress?.ToString());
-    }
+        => context is null
+            ? string.Empty
+            : Normalize(context.Connection.RemoteIpAddress?.ToString());
 }

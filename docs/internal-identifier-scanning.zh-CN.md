@@ -14,6 +14,8 @@ PubSoft 用两层机制扫描公开源码中的组织私有标识符：
 - 编译期 `PUBSOFT002` analyzer 扫描源码与 additional files；
 - `scripts/check-internal-identifiers.sh` 扫描 tracked files。
 
+`PUBSOFT002` 命中刻意不能用 `pubsoft:exempt` 抑制：匹配项必须移除或中性化，因为该合规门禁必须 fail closed。其他 analyzer 族仍可保留文档化的单行豁免，但该机制不适用于 forbidden-identifier 扫描。
+
 真实 token 清单**有意不进仓库**。CI 通过
 `PUBSOFT_FORBIDDEN_PATTERNS` 与 `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`
 注入。两个值都是正则表达式；多个 token 用 `|` alternation。优先使用转义后的字面量加简单

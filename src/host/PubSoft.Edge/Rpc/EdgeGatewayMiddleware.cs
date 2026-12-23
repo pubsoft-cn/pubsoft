@@ -85,9 +85,9 @@ public sealed class EdgeGatewayMiddleware
             {
                 request = JsonSerializer.Deserialize<EdgeRpcRequest>(bytes, EdgeJsonOptions.Default);
             }
-            catch (JsonException ex)
+            catch (JsonException)
             {
-                await WriteResponseAsync(context, null, EdgeError.BadRequest($"Request parsing failed: {ex.Message}", EdgeSubCodes.MalformedEnvelope)).ConfigureAwait(false);
+                await WriteResponseAsync(context, null, EdgeError.BadRequest("malformed request envelope", EdgeSubCodes.MalformedEnvelope)).ConfigureAwait(false);
                 return;
             }
         }
@@ -128,8 +128,16 @@ public sealed class EdgeGatewayMiddleware
         }
 
         // Per-client scheme pinning (registered clients cannot downgrade to a weaker scheme).
+        // MD5 is a legacy compatibility scheme and requires an explicit per-client pin even when
+        // other schemes remain unpinned; absence of policy must not silently enable it.
         var schemePolicy = context.RequestServices.GetService<IEdgeSchemePolicy>();
         var allowedScheme = schemePolicy?.GetAllowedScheme(request.ClientId);
+        if (request.Scheme == EdgeAuthScheme.Md5 && allowedScheme != EdgeAuthScheme.Md5)
+        {
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                "scheme=md5 requires an explicit per-client policy pin", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
+            return;
+        }
         if (allowedScheme.HasValue && request.Scheme != allowedScheme.Value)
         {
             await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,

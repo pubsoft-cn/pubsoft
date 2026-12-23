@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 
 namespace PubSoft.Authentication.Jwt;
@@ -216,7 +217,10 @@ public static class JwtSigning
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    /// <summary>Validates a token against key material, returning claims.</summary>
+    /// <summary>
+    /// Validates a token against key material, returning scalar claims. Duplicate JSON object members
+    /// and multi-valued claim types fail validation.
+    /// </summary>
     public static IReadOnlyDictionary<string, string> ValidateAccessToken(
         string token,
         string issuer,
@@ -235,7 +239,10 @@ public static class JwtSigning
         return ToClaimsDictionary(principal);
     }
 
-    /// <summary>Validates a token against a key set selected by an exact key id, returning claims.</summary>
+    /// <summary>
+    /// Validates a token against a key set selected by an exact key id, returning scalar claims. Duplicate
+    /// JSON object members and multi-valued claim types fail validation.
+    /// </summary>
     public static IReadOnlyDictionary<string, string> ValidateAccessToken(
         string token,
         string issuer,
@@ -564,12 +571,55 @@ public static class JwtSigning
             }
         };
         var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
-        return handler.ValidateToken(token, validationParameters, out _);
+        var principal = handler.ValidateToken(token, validationParameters, out _);
+        EnsureUniquePayloadClaimNames(token);
+        return principal;
     }
 
-    private static IReadOnlyDictionary<string, string> ToClaimsDictionary(ClaimsPrincipal principal) => principal.Claims
-        .GroupBy(claim => claim.Type)
-        .ToDictionary(group => group.Key, group => group.First().Value, StringComparer.Ordinal);
+    private static void EnsureUniquePayloadClaimNames(string token)
+    {
+        var segments = token.Split('.');
+        if (segments.Length != 3)
+            throw new SecurityTokenException("Malformed token.");
+
+        byte[] payloadBytes;
+        try
+        {
+            payloadBytes = Base64UrlEncoder.DecodeBytes(segments[1]);
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException)
+        {
+            throw new SecurityTokenException("Malformed token payload.", ex);
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(payloadBytes);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new SecurityTokenException("JWT payload must be a JSON object.");
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new SecurityTokenException("JWT payload contains a duplicate claim name.");
+            }
+        }
+        catch (JsonException ex)
+        {
+            throw new SecurityTokenException("Malformed token payload.", ex);
+        }
+    }
+
+    private static IReadOnlyDictionary<string, string> ToClaimsDictionary(ClaimsPrincipal principal)
+    {
+        var claims = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var claim in principal.Claims)
+        {
+            if (!claims.TryAdd(claim.Type, claim.Value))
+                throw new SecurityTokenException("A JWT claim type carries multiple values, but this validation profile requires scalar claims.");
+        }
+        return claims;
+    }
 
     private static void ValidateKeyId(string keyId)
     {

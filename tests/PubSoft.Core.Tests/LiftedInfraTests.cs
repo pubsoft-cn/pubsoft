@@ -97,6 +97,49 @@ public sealed class LiftedInfraTests
     }
 
     [Fact]
+    public async Task SecurityExceptionDetailsAreNotDisclosed()
+    {
+        var options = new GlobalExceptionHandlerOptions();
+        options.CustomMappings[typeof(IOException)] = 503;
+        var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance, options);
+
+        var argument = await InvokeAndReadBodyAsync(handler, new ArgumentException("secret input value: private-token"));
+        Assert.Equal(400, argument.StatusCode);
+        Assert.DoesNotContain("private-token", argument.Body);
+        Assert.Contains("invalid request", argument.Body);
+
+        var invalidOperation = await InvokeAndReadBodyAsync(handler, new InvalidOperationException("connection string password=private-token"));
+        Assert.Equal(400, invalidOperation.StatusCode);
+        Assert.DoesNotContain("private-token", invalidOperation.Body);
+        Assert.Contains("invalid request", invalidOperation.Body);
+
+        var keyNotFound = await InvokeAndReadBodyAsync(handler, new KeyNotFoundException("secret row private-token"));
+        Assert.Equal(404, keyNotFound.StatusCode);
+        Assert.DoesNotContain("private-token", keyNotFound.Body);
+        Assert.Contains("not found", keyNotFound.Body);
+
+        var customMapped = await InvokeAndReadBodyAsync(handler, new IOException("failed to read /etc/private-token"));
+        Assert.Equal(503, customMapped.StatusCode);
+        Assert.DoesNotContain("private-token", customMapped.Body);
+        Assert.Contains("server error", customMapped.Body);
+
+        var domain = await InvokeAndReadBodyAsync(handler, new DomainException("safe user-facing conflict"));
+        Assert.Contains("safe user-facing conflict", domain.Body);
+    }
+
+    private static async Task<(int StatusCode, string Body)> InvokeAndReadBodyAsync(
+        GlobalExceptionHandler handler, Exception exception)
+    {
+        var ctx = new DefaultHttpContext();
+        ctx.Response.Body = new MemoryStream();
+        var handled = await handler.TryHandleAsync(ctx, exception, TestContext.Current.CancellationToken);
+        Assert.True(handled);
+        ctx.Response.Body.Position = 0;
+        var body = await new StreamReader(ctx.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        return (ctx.Response.StatusCode, body);
+    }
+
+    [Fact]
     public async Task DbFirstConfigProvider_FallbackHitsWhenDbEmpty_ThenCaches()
     {
         var services = new ServiceCollection();

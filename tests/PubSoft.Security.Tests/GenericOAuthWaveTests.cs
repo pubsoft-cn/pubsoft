@@ -1,3 +1,4 @@
+using System.Net;
 using PubSoft.OAuth;
 using Xunit;
 
@@ -26,7 +27,14 @@ public sealed class GenericOAuthWaveTests
         }
     }
 
-    private static GitHubOAuthProvider P(Http2 http) =>
+    private sealed class StatusHttp(HttpStatusCode status, string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+            => Task.FromResult(new HttpResponseMessage(status)
+            { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+    }
+
+    private static GitHubOAuthProvider P(HttpMessageHandler http) =>
         new(new Cfg(new OAuthChannelConfig { AppId = "gh1", AppSecret = "s" }), new HttpClient(http));
 
     [Fact]
@@ -42,10 +50,39 @@ public sealed class GenericOAuthWaveTests
     [Fact]
     public async Task ExchangeCodePostsTokenEndpoint()
     {
-        var http = new Http2("""{"access_token":"tok","token_type":"bearer","scope":"read:user"}""");
+        var http = new Http2("""{"access_token":"tok","openid":"o1","token_type":"bearer","scope":"read:user"}""");
         var r = await P(http).ExchangeCodeAsync("gh1", "code1", ct: TestContext.Current.CancellationToken);
         Assert.True(r.Success);
         Assert.Contains("github.com/login/oauth/access_token", http.Urls[0]);
+    }
+
+    [Fact]
+    public async Task ExchangeCodeWithoutOpenIdFailsClosed()
+    {
+        var http = new Http2(
+            """{"access_token":"tok","token_type":"bearer"}""",
+            """{"login":"user1"}""");
+        var r = await P(http).ExchangeCodeAsync("gh1", "code1", ct: TestContext.Current.CancellationToken);
+        Assert.False(r.Success);
+        Assert.Equal("OAuth provider did not return an openid; refusing to authenticate an empty identity", r.Message);
+    }
+
+    [Fact]
+    public async Task GetUserInfoWithoutOpenIdFailsClosed()
+    {
+        var http = new Http2("""{"login":"user1"}""");
+        var r = await P(http).GetUserInfoAsync("gh1", "tok", TestContext.Current.CancellationToken);
+        Assert.False(r.Success);
+        Assert.Equal("OAuth provider did not return an openid; refusing to authenticate an empty identity", r.Message);
+    }
+
+    [Fact]
+    public async Task GetUserInfoNonSuccessStatusThrows()
+    {
+        var provider = P(new StatusHttp(HttpStatusCode.Unauthorized, """{"message":"bad credentials"}"""));
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(
+            () => provider.GetUserInfoAsync("gh1", "tok", TestContext.Current.CancellationToken));
+        Assert.Contains("401", ex.Message);
     }
 
     [Fact]

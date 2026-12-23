@@ -136,7 +136,7 @@ public static class EdgeOpenApiDocument
                     },
                     ["md5"] = new JsonObject
                     {
-                        ["description"] = "legacy compatibility only; credential carries the canonical MD5 signature",
+                        ["description"] = "legacy compatibility only and accepted solely for an explicit per-client pin; credential carries the canonical MD5 signature",
                         ["canonicalPayload"] = "method\ntimestamp\nnonce\nrequestId\ncanonicalJson(params)",
                     },
                 },
@@ -269,7 +269,7 @@ public static class EdgeOpenApiDocument
             EdgeAuthScheme.None => "scheme=none - send as-is",
             EdgeAuthScheme.Session => "scheme=session - put a sessionKey (from a login method) into credential",
             EdgeAuthScheme.Hmac => "scheme=hmac - credential = canonical HMAC-SHA256 signature",
-            EdgeAuthScheme.Md5 => "scheme=md5 - credential = canonical MD5 signature",
+            EdgeAuthScheme.Md5 => "scheme=md5 - legacy; explicit per-client pin required; credential = canonical MD5 signature",
             _ => s.ToString(), // pubsoft:exempt PUBSOFT027 "enum name render on non-hot path (doc-gen/startup/log line)"
         };
 

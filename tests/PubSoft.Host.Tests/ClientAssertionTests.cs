@@ -12,7 +12,7 @@ namespace PubSoft.Core.Tests;
 public sealed class ClientAssertionTests
 {
     [Fact]
-    public async Task SignedAssertionVerifiesAndPassesThroughExtraClaims()
+    public async Task SignedAssertionVerifies()
     {
         using var key = JwtSigning.CreateRsaKey("client-key-1");
         var publicKey = PublicMaterialOf(key);
@@ -23,6 +23,26 @@ public sealed class ClientAssertionTests
 
         Assert.True(result.Success);
         Assert.Equal("svc-caller", result.ClientId);
+    }
+
+    [Fact]
+    public async Task ClientAssertionCustomClaimsAreIgnored()
+    {
+        using var key = JwtSigning.CreateRsaKey("client-key-1");
+        var verifier = Verifier(new StubKeyProvider(PublicMaterialOf(key)));
+        var assertion = JwtSigning.CreateAccessToken(key, "svc-caller", "svc-target",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["sub"] = "svc-caller",
+                ["jti"] = Guid.NewGuid().ToString("N"),
+                ["role"] = "admin",
+                ["tenant_id"] = "999",
+            }, TimeSpan.FromMinutes(2));
+
+        var result = await verifier.VerifyAsync("svc-caller", assertion, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Null(result.Claims);
     }
 
     [Fact]

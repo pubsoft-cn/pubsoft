@@ -19,6 +19,6 @@ public sealed class GlobalExceptionHandlerOptions
     public string DefaultMessage { get; set; } = "server error";
     /// <summary>Client-facing unauthorized message.</summary>
     public string UnauthorizedMessage { get; set; } = "unauthorized";
-    /// <summary>Host-added exception-type mappings.</summary>
+    /// <summary>Host-added exception-type mappings. Mappings control status only; client-facing text remains generic.</summary>
     public Dictionary<Type, int> CustomMappings { get; } = new();
 }

@@ -20,6 +20,7 @@ internal static class HttpEgressGuard
         ([0xfe, 0x80], 10),                                   // fe80::/10 link-local
         ([0xff], 8),                                          // ff00::/8 multicast
         ([0x01, 0, 0, 0, 0, 0, 0, 0], 64),                    // 100::/64 discard-only
+        ([0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0], 96), // 64:ff9b::/96 well-known NAT64
         ([0, 0x64, 0xff, 0x9b, 0, 1], 48),                    // 64:ff9b:1::/48 v4v6 doc
         ([0x20, 0x01, 0, 0], 32),                             // 2001::/32 Teredo
         ([0x20, 0x01, 0, 0x02, 0, 0], 48),                    // 2001:2::/48 benchmarking

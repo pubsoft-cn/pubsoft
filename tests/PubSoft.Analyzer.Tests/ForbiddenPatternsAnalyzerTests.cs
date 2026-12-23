@@ -51,8 +51,8 @@ public sealed class ForbiddenPatternsAnalyzerTests
         => Assert.Empty(Run("// forbidden-token\nclass C { }", "C:\\repo\\tests\\Foo.cs", lenient: "forbidden-token"));
 
     [Fact]
-    public void ExemptionOnSameLine_SuppressesDiagnostic()
-        => Assert.Empty(Run("// forbidden-token pubsoft:exempt PUBSOFT002 \"documentation example\"\nclass C { }", "/repo/src/Foo.cs", strict: "forbidden-token"));
+    public void CannotSuppressSecretScan()
+        => Assert.Single(Run("// forbidden-token pubsoft:exempt PUBSOFT002 \"documentation example\"\nclass C { }", "/repo/src/Foo.cs", strict: "forbidden-token"));
 
     [Fact]
     public void NoConfiguredPatterns_IsNoOp()

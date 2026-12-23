@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.IdentityModel.Tokens.Jwt;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Security;
@@ -16,13 +15,12 @@ namespace PubSoft.AspNetCore.Authentication;
 /// <remarks>
 /// The assertion is a bearer credential -- it does not bind the request body, so TLS is required.
 /// Replay rejection is only as strong as the nonce store: use a shared implementation
-/// (e.g. Redis) for multi-instance deployments.
+/// (e.g. Redis) for multi-instance deployments. Additional assertion claims are authentication
+/// input the verifier does not understand, so they are ignored rather than copied into the machine
+/// principal as self-asserted authorization attributes.
 /// </remarks>
 public sealed class JwtClientAssertionVerifier : IClientAssertionVerifier
 {
-    private static readonly FrozenSet<string> s_registeredClaims =
-        new[] { "iss", "sub", "aud", "exp", "nbf", "iat", "jti" }.ToFrozenSet(StringComparer.Ordinal);
-
     private readonly IClientAssertionKeyProvider _keyProvider;
     private readonly ClientAssertionOptions _options;
     private readonly INonceStore _nonceStore;
@@ -93,11 +91,7 @@ public sealed class JwtClientAssertionVerifier : IClientAssertionVerifier
             if (!await _nonceStore.TryUseAsync($"client-assertion:{clientId}", jti, jtiExpiry, cancellationToken).ConfigureAwait(false))
                 return ClientCredentialVerificationResult.Fail();
 
-            var extraClaims = claims
-                .Where(pair => !s_registeredClaims.Contains(pair.Key))
-                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-            return ClientCredentialVerificationResult.Ok(
-                clientId, claims: extraClaims.Count > 0 ? extraClaims : null);
+            return ClientCredentialVerificationResult.Ok(clientId);
         }
         catch (Exception)
         {

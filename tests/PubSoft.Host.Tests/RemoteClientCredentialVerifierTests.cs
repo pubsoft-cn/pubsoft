@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
 using PubSoft.AspNetCore.Authentication;
 using Xunit;
 
@@ -112,6 +113,49 @@ public sealed class RemoteClientCredentialVerifierTests
     }
 
     [Fact]
+    public async Task RemoteCredentialFailureCacheIsShortLived()
+    {
+        var calls = 0;
+        using var cache = new CacheEntryProbe();
+        var options = DefaultOptions();
+        options.CacheMinutes = 5;
+
+        var failing = Verifier(_ => { calls++; return new HttpResponseMessage(HttpStatusCode.Unauthorized); }, options, cache);
+        await failing.VerifyAsync("c", "bad", TestContext.Current.CancellationToken);
+        Assert.Equal(TimeSpan.FromMinutes(1), cache.LastRelativeTtl);
+
+        var succeeding = Verifier(_ => { calls++; return Json(HttpStatusCode.OK, new { success = true, clientId = "c" }); }, options, cache);
+        await succeeding.VerifyAsync("c", "good", TestContext.Current.CancellationToken);
+        Assert.Equal(TimeSpan.FromMinutes(5), cache.LastRelativeTtl);
+    }
+
+    [Fact]
+    public async Task NegativeCacheCanBeDisabledIndependently()
+    {
+        var calls = 0;
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var options = DefaultOptions();
+        options.CacheMinutes = 5;
+        options.NegativeCacheSeconds = 0;
+
+        var verifier = Verifier(_ =>
+        {
+            calls++;
+            return calls <= 2
+                ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                : Json(HttpStatusCode.OK, new { success = true, clientId = "c" });
+        }, options, cache);
+
+        await verifier.VerifyAsync("c", "bad", TestContext.Current.CancellationToken);
+        await verifier.VerifyAsync("c", "bad", TestContext.Current.CancellationToken);
+        Assert.Equal(2, calls);
+
+        await verifier.VerifyAsync("c", "good", TestContext.Current.CancellationToken);
+        await verifier.VerifyAsync("c", "good", TestContext.Current.CancellationToken);
+        Assert.Equal(3, calls);
+    }
+
+    [Fact]
     public void OptionsValidateFailClosed()
     {
         Assert.Throws<ArgumentNullException>(() => Verifier(_ => throw new NotImplementedException(),
@@ -128,6 +172,10 @@ public sealed class RemoteClientCredentialVerifierTests
             new RemoteClientCredentialOptions { Endpoint = new Uri("https://r.example/v"), Timeout = TimeSpan.FromSeconds(16) }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Verifier(_ => throw new NotImplementedException(),
             new RemoteClientCredentialOptions { Endpoint = new Uri("https://r.example/v"), CacheMinutes = 61 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Verifier(_ => throw new NotImplementedException(),
+            new RemoteClientCredentialOptions { Endpoint = new Uri("https://r.example/v"), NegativeCacheSeconds = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Verifier(_ => throw new NotImplementedException(),
+            new RemoteClientCredentialOptions { Endpoint = new Uri("https://r.example/v"), NegativeCacheSeconds = 3601 }));
     }
 
     [Fact]
@@ -156,6 +204,40 @@ public sealed class RemoteClientCredentialVerifierTests
 
     private static HttpResponseMessage Json(HttpStatusCode status, object payload)
         => new(status) { Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json") };
+
+    private sealed class CacheEntryProbe : IMemoryCache
+    {
+        private readonly MemoryCache _inner = new(new MemoryCacheOptions());
+
+        public TimeSpan? LastRelativeTtl { get; private set; }
+
+        public ICacheEntry CreateEntry(object key) => new Entry(_inner.CreateEntry(key), this);
+        public void Remove(object key) => _inner.Remove(key);
+        public bool TryGetValue(object key, out object? value) => _inner.TryGetValue(key, out value);
+        public void Dispose() => _inner.Dispose();
+
+        private sealed class Entry(ICacheEntry inner, CacheEntryProbe owner) : ICacheEntry
+        {
+            public object Key => inner.Key;
+            public object? Value { get => inner.Value; set => inner.Value = value; }
+            public DateTimeOffset? AbsoluteExpiration { get => inner.AbsoluteExpiration; set => inner.AbsoluteExpiration = value; }
+            public TimeSpan? AbsoluteExpirationRelativeToNow
+            {
+                get => inner.AbsoluteExpirationRelativeToNow;
+                set
+                {
+                    inner.AbsoluteExpirationRelativeToNow = value;
+                    owner.LastRelativeTtl = value;
+                }
+            }
+            public TimeSpan? SlidingExpiration { get => inner.SlidingExpiration; set => inner.SlidingExpiration = value; }
+            public IList<IChangeToken> ExpirationTokens => inner.ExpirationTokens;
+            public IList<PostEvictionCallbackRegistration> PostEvictionCallbacks => inner.PostEvictionCallbacks;
+            public CacheItemPriority Priority { get => inner.Priority; set => inner.Priority = value; }
+            public long? Size { get => inner.Size; set => inner.Size = value; }
+            public void Dispose() => inner.Dispose();
+        }
+    }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {

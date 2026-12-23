@@ -74,6 +74,8 @@ Business handlers throw `EdgeException(code, message, subCode, subMessage)` — 
 | `session` | sessionKey | Mini-program/H5 after login |
 | `md5` | MD5 signature | Legacy clients unable to use HMAC |
 
+`md5` is compatibility-only and fail-closed by default: the gateway accepts it only when `IEdgeSchemePolicy` explicitly pins that client to `EdgeAuthScheme.Md5`. An absent or unconstrained policy does not enable it.
+
 **Replay protection (required):** signed requests (`hmac`/`md5`) must carry a unique `nonce`; the gateway atomically consumes each nonce through `INonceStore` and rejects replays inside the signature window. Register a store in the host - `PubSoft.Security.MemoryNonceStore` for single-node deployments or a distributed implementation (e.g. Redis-backed) for multi-node gateways. Without a registered store, signature verification fails closed.
 | `none` | — | Login/public endpoints |
 
@@ -107,7 +109,7 @@ builder.Services.AddRemoteEdgeSignKeys(o =>
 - `FetchKeys` (required) — pulls this service's `EdgeSignKeyEntry` bundle (`ClientId`/`SecretKey`/optional `Scheme` pin). The registry call typically authenticates the caller itself (self-scoped); supply that credential inside the delegate — PubSoft does not bind to a registry SDK.
 - Refresh: once at startup, then every `RefreshInterval` (default 5 min). A failed or null fetch keeps the last good pool. Registry entries win over `LocalKeys` on conflict.
 - Until the first successful fetch, a key miss triggers a synchronous pull (bounded by `RefreshOnMissTimeout`, default 10 s; disable via `RefreshOnMiss=false`) — prevents cold-start rejections. `RefreshOnMissTimeout` bounds **every registry fetch itself** (including background refreshes and the wait for an in-flight refresh): on timeout the lookup fails closed, the overrunning delegate is cooperatively cancelled and abandoned (its late result discarded in favor of the next scheduled refresh), so a wedged registry client can neither block lookups indefinitely nor wedge key rotation. Hosts with a legitimately slow registry should raise the value.
-- `Scheme` pins map to `IEdgeSchemePolicy` (`hmac`/`md5`/`session`/`none`; unknown values leave the scheme unconstrained). Unknown clientIds return null and the gateway fails closed.
+- `Scheme` pins map to `IEdgeSchemePolicy` (`hmac`/`md5`/`session`/`none`; unknown values leave non-MD5 schemes unconstrained). Unknown clientIds return null and the gateway fails closed. `md5` is accepted only for an explicit `md5` pin, never merely because the policy is absent or unconstrained.
 - Degradation is observable: the provider also implements `IEdgeSignKeyPoolStatus` (`Source` = `LocalFallback`/`Remote`/`Degraded`, `LastFetchSucceededUtc`, `LastFetchError`). `Degraded` is reported after **any** failed/timed-out fetch — including an initial registry outage where no remote bundle was ever loaded (`LocalFallback` is only the startup state before the first fetch outcome) — while a persistent outage keeps serving the last good pool or the local fallback keys by design. Wire the status into readiness checks to make the degraded state visible instead of relying on a warning log.
 - Note: entries hold plaintext symmetric keys — this is key *escrow* for third-party signing protocols, not service-to-service authentication. Key rotation propagates within one `RefreshInterval`.
 

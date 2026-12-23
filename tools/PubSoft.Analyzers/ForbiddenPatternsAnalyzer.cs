@@ -12,6 +12,7 @@ namespace PubSoft.Analyzers;
 ///   PUBSOFT_FORBIDDEN_PATTERNS                  → applies to every scanned file
 ///   PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS  → skipped under any tests/ path
 /// Unset = no-op (local builds); CI injects them so the build fails on any leak.
+/// Matches are deliberately non-exemptable through pubsoft:exempt.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ForbiddenPatternsAnalyzer : DiagnosticAnalyzer

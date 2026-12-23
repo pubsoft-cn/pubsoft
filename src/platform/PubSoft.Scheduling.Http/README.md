@@ -36,7 +36,8 @@ internal or cloud-metadata endpoints:
 
 - `HttpExecutorOptions.BlockPrivateNetworks` (default **true**) — refuses targets
   resolving to non-public addresses (RFC1918, loopback, link-local incl. cloud
-  metadata `169.254.x.x`, CGNAT, multicast, reserved/transition ranges). The check
+  metadata `169.254.x.x`, CGNAT, multicast, reserved/transition ranges incl.
+  well-known NAT64 `64:ff9b::/96`). The check
   runs **at connect time** via a `ConnectCallback` that resolves and pins the
   address itself, so DNS rebinding between validation and connect is closed.
 - `HttpExecutorOptions.AllowedHosts` (default empty = no allowlist) — exact hosts

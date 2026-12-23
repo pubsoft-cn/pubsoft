@@ -38,6 +38,44 @@ public sealed class JwtSigningTests
         Assert.Equal("user-42", claims[JwtRegisteredClaimNames.Sub]);
     }
 
+    [Fact]
+    public void DuplicateClaimTypeFailsClosed()
+    {
+        using var key = JwtSigning.CreateRsaKey("key-duplicate-claims");
+        var token = new JwtSecurityToken(
+            "issuer",
+            "api",
+            [
+                new System.Security.Claims.Claim("sub", "42"),
+                new System.Security.Claims.Claim("role", "reader"),
+                new System.Security.Claims.Claim("role", "admin"),
+            ],
+            DateTime.UtcNow.AddMinutes(-1),
+            DateTime.UtcNow.AddMinutes(5),
+            new SigningCredentials(key.SecurityKey, key.Algorithm));
+        token.Header[JwtHeaderParameterNames.Kid] = key.KeyId;
+        var compactToken = new JwtSecurityTokenHandler().WriteToken(token);
+
+        Assert.Throws<SecurityTokenException>(() => JwtSigning.ValidateAccessToken(compactToken, "issuer", "api", key));
+    }
+
+    [Fact]
+    public void DuplicateJsonMemberFailsClosed()
+    {
+        using var key = JwtSigning.CreateRsaKey("key-duplicate-json-member");
+        var header = Base64UrlEncoder.Encode(System.Text.Encoding.UTF8.GetBytes(
+            "{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":\"key-duplicate-json-member\"}"));
+        var expires = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds();
+        var payload = Base64UrlEncoder.Encode(System.Text.Encoding.UTF8.GetBytes(
+            "{\"iss\":\"issuer\",\"aud\":\"api\",\"sub\":\"42\",\"role\":\"reader\",\"role\":\"admin\",\"exp\":" + expires + "}"));
+        var signingInput = System.Text.Encoding.UTF8.GetBytes(header + "." + payload);
+        var signature = Base64UrlEncoder.Encode(key.Rsa.SignData(
+            signingInput, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        var compactToken = header + "." + payload + "." + signature;
+
+        Assert.Throws<SecurityTokenException>(() => JwtSigning.ValidateAccessToken(compactToken, "issuer", "api", key));
+    }
+
     [Theory]
     [InlineData("other-issuer", "api")]
     [InlineData("issuer", "other-api")]

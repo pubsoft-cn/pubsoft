@@ -52,7 +52,13 @@ public sealed class RemoteClientCredentialVerifier : IClientCredentialVerifier
 
         var result = await VerifyRemoteAsync(clientId, clientSecret, cancellationToken).ConfigureAwait(false);
         if (cacheKey is not null)
-            _cache!.Set(cacheKey, result, TimeSpan.FromMinutes(_options.CacheMinutes));
+        {
+            var ttl = result.Success
+                ? TimeSpan.FromMinutes(_options.CacheMinutes)
+                : TimeSpan.FromSeconds(Math.Min(_options.NegativeCacheSeconds, _options.CacheMinutes * 60));
+            if (ttl > TimeSpan.Zero)
+                _cache!.Set(cacheKey, result, ttl);
+        }
         return result;
     }
 

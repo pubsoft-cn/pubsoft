@@ -8,6 +8,7 @@ namespace PubSoft.OAuth;
 /// </summary>
 public abstract class GenericOAuthProvider : OAuthProviderBase
 {
+    private const string EmptyOpenIdMessage = "OAuth provider did not return an openid; refusing to authenticate an empty identity";
 
     /// <summary>Creates the provider over the host channel store.</summary>
     protected GenericOAuthProvider(
@@ -84,9 +85,14 @@ public abstract class GenericOAuthProvider : OAuthProviderBase
                 openId = userInfo.OpenId;
         }
 
+        var hasAccessToken = !string.IsNullOrWhiteSpace(accessToken);
+        var hasOpenId = !string.IsNullOrWhiteSpace(openId);
+        if (hasAccessToken && !hasOpenId)
+            return OAuthCodeExchangeResult.Fail(EmptyOpenIdMessage);
+
         return new OAuthCodeExchangeResult
         {
-            Success = !string.IsNullOrWhiteSpace(accessToken),
+            Success = hasAccessToken && hasOpenId,
             OpenId = openId ?? "",
             AccessToken = accessToken,
             RefreshToken = refreshToken,
@@ -97,7 +103,10 @@ public abstract class GenericOAuthProvider : OAuthProviderBase
     public override async Task<OAuthUserInfoResult> GetUserInfoAsync(string appId, string accessToken, CancellationToken ct = default)
     {
         var config = await ResolveConfigAsync(appId, ct).ConfigureAwait(false);
-        return await FetchUserInfoAsync(config, accessToken, ct).ConfigureAwait(false);
+        var result = await FetchUserInfoAsync(config, accessToken, ct).ConfigureAwait(false);
+        return result.Success && string.IsNullOrWhiteSpace(result.OpenId)
+            ? OAuthUserInfoResult.Fail(EmptyOpenIdMessage)
+            : result;
     }
 
     /// <summary>User-info fetch with the resolved channel config; providers needing the AppId override this overload.</summary>

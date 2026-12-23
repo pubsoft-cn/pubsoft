@@ -35,7 +35,7 @@ services.AddPubSoftHttpExecutors();
 
 - `HttpExecutorOptions.BlockPrivateNetworks`（默认 **true**）——拒绝解析到非公网
   地址的目标（RFC1918、loopback、link-local 含云元数据 `169.254.x.x`、CGNAT、组播、
-  保留/过渡段）。检查在**连接时**执行：`ConnectCallback` 自行解析并固定地址，
+  保留/过渡段，含 well-known NAT64 `64:ff9b::/96`）。检查在**连接时**执行：`ConnectCallback` 自行解析并固定地址，
   关闭了"校验到连接之间换 DNS 答案"的 rebinding 窗口。
 - `HttpExecutorOptions.AllowedHosts`（默认空 = 不设白名单）——精确主机
   （`api.example.com`）或后缀通配（`.example.com` / `*.example.com`）。
