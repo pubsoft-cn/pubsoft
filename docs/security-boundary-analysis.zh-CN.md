@@ -89,7 +89,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 
 | 包 / 台账 | 本报告中的对账 |
 |---|---|
-| [PubSoft.Analyzers](../src/analyzers/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | 仅登记：构建期诊断；未评估运行时信任边界。 |
+| [PubSoft.Analyzers](../tools/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | 仅登记：构建期诊断；未评估运行时信任边界。 |
 | [PubSoft.Contracts](../src/core/PubSoft.Contracts/PublicAPI.Unshipped.txt) | 已分析：DTO/属性元数据与描述性 `IsEncrypted` 边界。 |
 | [PubSoft.Core](../src/core/PubSoft.Core/PublicAPI.Unshipped.txt) | 仅登记：通用基元；未声称包级安全契约。 |
 | [PubSoft.Cryptography](../src/core/PubSoft.Cryptography/PublicAPI.Unshipped.txt) | 已分析：认证加密、key-ring 边界、兼容 ECB 与审计捕获。 |

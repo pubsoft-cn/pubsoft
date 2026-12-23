@@ -14,12 +14,14 @@
 ## 布局
 
 ```
-src/core/       纯算法/契约件（不依赖 ASP.NET/EF/Redis）
-src/platform/   平台能力契约+机制 + 共享集成基座（Redis/Scheduling/Monitoring/Outbound/Tokens/Caching/Notifications/Auditing/EntityFrameworkCore）
-src/host/       ASP.NET 宿主件（AspNetCore/Edge 入口网关/ABP 适配器）
+src/core/       纯算法/契约件（不依赖 ASP.NET/EF/Redis；含 Cryptography/Resilience/Logging/Tracing/MultiTenancy 等原语）
+src/platform/   平台能力契约+机制 + 共享集成基座（Caching/Caching.Redis/Scheduling/Monitoring/Outbound/Tokens/Notifications/Auditing/EntityFrameworkCore/Modularity 等）
+src/host/       ASP.NET 宿主件（AspNetCore/AspNetCore.Docs/Edge 入口网关族）
 src/messaging/  消息骨架 + outbox 族（含审计-outbox 桥）+ 消息提供器
-src/security/   JWT/OAuth/Authorization/Cryptography + 安全提供器
-tests/          统一测试 + PackageConsumerSmoke/SecurityConsumerSmoke 消费者冒烟项目
+src/security/   认证授权 + 安全提供器（Authentication.Jwt/OAuthProviders/Authorization/Security.Redis/Security.EntityFrameworkCore）
+src/testing/    PubSoft.Testing 共享测试原语包（固定上下文/TestIds/TestTimeProvider 等）
+tools/          分析器（Analyzers=仓内执法 / ConsumerAnalyzers 随 Core 包流出）+ DocsTool
+tests/          统一测试 + 存储 conformance suites + PackageConsumerSmoke/SecurityConsumerSmoke 消费者冒烟项目
 ```
 
 新包默认放 `src/platform/`；只放纯算法进 `src/core/`；ASP.NET 件进 `src/host/`；技术提供器包（`*.EntityFrameworkCore`/`*.Redis` 等）挨着其能力包住，不单独开层。

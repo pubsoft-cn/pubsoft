@@ -5,6 +5,12 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### 破坏性变更
+- **注册与管道扩展迁入消费者隐式命名空间**（`Microsoft.Extensions.DependencyInjection` / `Microsoft.AspNetCore.Builder`）：组装根从此零 PubSoft using——迁移方向是删除而不是添加。
+- **能力包的 EF 实现完成迁家。** 审计持久化迁入新包 `PubSoft.Auditing.EntityFrameworkCore`；EF 权限/行级范围/refresh-token 族/拒绝名单存储迁入新包 `PubSoft.Security.EntityFrameworkCore`；EF outbox 持久化完成向 `PubSoft.Messaging.Outbox.EntityFrameworkCore` 的分拆；`PubSoft.EntityFrameworkCore` 自身瘦身至提供器中性原语。受影响的宿主添加对应包引用即可。
+- **OAuth provider 类型完成向包名命名空间的迁移**——把 `using PubSoft.OAuth;` 替换为 `using PubSoft.Authentication.OAuthProviders;`。注册依赖声明特性同样从 `PubSoft.Registration` 拍平进 `PubSoft.Core`。
+- 逐类型迁移指引见 `docs/upgrade-notes.zh-CN.md`（unreleased 章节）；每个迁移类型都在所属包抑制台账中以 CP0001 诊断抑制形式入账。
+
 ### 安全
 - **行为收紧：原始转发头不再影响客户端 IP 分区。** `IpNormalizer.GetRemoteIp` 与 gateway 限流分区现在只使用 canonical、经可信代理处理后的 `Connection.RemoteIpAddress`；伪造的 `X-Forwarded-For`/`X-Real-IP` 不能再开出新的 per-IP 桶。宿主必须在 IP 消费方之前经 trusted-proxy middleware 处理转发头。
 - **行为收紧：generic OAuth 成功必须带非空 provider 身份。** access token 存在但 provider 未返回 `OpenId` 时，code exchange 与 user-info 均 fail closed；非 2xx 的 provider JSON 响应不再被当作身份载荷解析。

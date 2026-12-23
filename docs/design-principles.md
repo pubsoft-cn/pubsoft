@@ -141,8 +141,8 @@ package requires a conscious band classification there.
 
 - **Core band** (`src/core/`): pure contracts and algorithms. No infrastructure
   dependencies of any kind; never references upward.
-- **Capability band** (`PubSoft.{Area}` packages across platform/data/messaging/
-  security): technology-agnostic capability contracts plus their machinery -
+- **Capability band** (`PubSoft.{Area}` packages across platform, messaging,
+  and security): technology-agnostic capability contracts plus their machinery -
   scheduler engine, cache abstractions, outbox dispatcher, permission
   evaluation. Two hard rules:
   - never reference an integration-band project (no upward leakage of providers);

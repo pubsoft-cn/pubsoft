@@ -5,6 +5,12 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ## [Unreleased]
 
+### Breaking
+- **Registration and pipeline extensions moved into consumer-implicit namespaces** (`Microsoft.Extensions.DependencyInjection` / `Microsoft.AspNetCore.Builder`): composition roots now need zero PubSoft usings — migration direction is deletion, not addition.
+- **Capability packages rehomed their EF-backed implementations.** Audit persistence moves to the new `PubSoft.Auditing.EntityFrameworkCore`; EF-backed permission/role-scope/refresh-token-family/denylist stores move to the new `PubSoft.Security.EntityFrameworkCore`; EF outbox persistence completes its split into `PubSoft.Messaging.Outbox.EntityFrameworkCore`; `PubSoft.EntityFrameworkCore` itself slims down to provider-neutral primitives. Affected hosts add the corresponding package references.
+- **OAuth provider types completed their move into the package-name namespace** — replace `using PubSoft.OAuth;` with `using PubSoft.Authentication.OAuthProviders;`. Registration-requirement attributes likewise flattened from `PubSoft.Registration` into `PubSoft.Core`.
+- Detailed per-type migration guidance lives in `docs/upgrade-notes.md` (unreleased sections); every moved type is CP0001-recorded in the owning package's suppression ledger.
+
 ### Security
 - **Behavioral tightening: raw forwarding headers no longer influence client-IP partitioning.** `IpNormalizer.GetRemoteIp` and gateway rate-limit partitions now use only the canonical, proxy-processed `Connection.RemoteIpAddress`; spoofed `X-Forwarded-For`/`X-Real-IP` values cannot mint fresh per-IP buckets. Hosts must process forwarding headers through trusted-proxy middleware before IP consumers.
 - **Behavioral tightening: generic OAuth success requires a non-empty provider identity.** Code exchange and user-info results fail closed when an access token exists but the provider returns no `OpenId`; non-2xx provider JSON responses are never parsed as identity payloads.

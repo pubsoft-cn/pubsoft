@@ -89,7 +89,7 @@ This reconciliation is complete at the package level, not at the individual-symb
 
 | Package / ledger | Reconciliation in this report |
 |---|---|
-| [PubSoft.Analyzers](../src/analyzers/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | Context only: build-time diagnostics; no runtime trust boundary assessed. |
+| [PubSoft.Analyzers](../tools/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | Context only: build-time diagnostics; no runtime trust boundary assessed. |
 | [PubSoft.Contracts](../src/core/PubSoft.Contracts/PublicAPI.Unshipped.txt) | Analyzed: DTO/property metadata and descriptive `IsEncrypted` boundary. |
 | [PubSoft.Core](../src/core/PubSoft.Core/PublicAPI.Unshipped.txt) | Context only: general primitives; no package-specific security contract claimed. |
 | [PubSoft.Cryptography](../src/core/PubSoft.Cryptography/PublicAPI.Unshipped.txt) | Analyzed: authenticated encryption, key-ring boundary, compatibility ECB and audit capture. |

@@ -130,7 +130,7 @@ PubSoft 全部包共享以下规范。新包/新 API 不偏离这些原则，除
 这个秩序；新增包必须在门里做一次显式的带分类决策。
 
 - **core 带**（`src/core/`）：纯契约与纯算法。零基础设施依赖，永不向上引用。
-- **能力带**（散布在 platform/data/messaging/security 的 `PubSoft.{Area}` 包）：
+- **能力带**（散布在 platform/messaging/security 的 `PubSoft.{Area}` 包）：
   技术无关的能力契约加其机器——调度引擎、缓存抽象、outbox 调度器、权限评估。
   两条硬规则：
   - 永不引用集成带项目（提供器不得向上泄漏）；

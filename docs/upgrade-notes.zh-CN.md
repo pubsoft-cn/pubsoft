@@ -29,6 +29,24 @@ last-reviewed: 2026-12-21
 - **行为加固与 API 新增：远程凭据负结果有独立缓存 TTL。** `CacheMinutes` 现在缓存正验证结果。启用后，负结果缓存时长取正结果 TTL 与 `NegativeCacheSeconds`（0–3600，默认 60）的较小值；置 0 禁用负结果缓存。确需旧版完整 TTL 负缓存的宿主可显式把负缓存上限设为至少 `CacheMinutes * 60`，但推荐使用更短默认值以降低故障放大。
 - **治理收紧：PUBSOFT002 不能行内抑制。** `pubsoft:exempt PUBSOFT002` 不再生效。请移除或中性化 forbidden identifier；只有确实需要真实形态的测试 fixture 才使用文档化的 `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`。
 
+## unreleased namespace and package lift
+
+- **破坏性（编译期，机械迁移）：注册与管道扩展移出 `PubSoft.*`，迁入消费者隐式命名空间。** `IServiceCollection`/`IMvcBuilder`/`IHttpClientBuilder`/`IHealthChecksBuilder`/`AuthenticationBuilder` 上的扩展现在住在 `Microsoft.Extensions.DependencyInjection`；`IApplicationBuilder`/`WebApplication`/`IEndpointRouteBuilder` 上的扩展住在 `Microsoft.AspNetCore.Builder`——这两个命名空间在每个 web 项目都被隐式导入，组装根从此需要零条 PubSoft using。**迁移方向是删除而不是添加**：把 `Program.cs` 与映射/端点文件中只为解析扩展而存在的 `using PubSoft.*;` 删掉，不要新增 using。类型级 using（options 类型、载荷、实体类型）保持包命名空间不变、仍然必需。逐类型移动全账以 CP0001 诊断抑制形式记录在各项目的 `CompatibilitySuppressions.xml` 中——它同时是二进制中间层权威的迁移清单。
+- **破坏性（编译期）：OAuth provider 面完成向包名命名空间的迁移。** alpha.32 波只移动了注册扩展、刻意把实现类型留在遗留虚拟命名空间 `PubSoft.OAuth`；本波完成收尾——全部公开类型（各平台 provider、`IOAuthProvider`/`IOAuthProviderRegistry` 契约、渠道配置与结果类型）现在住在包名命名空间 `PubSoft.Authentication.OAuthProviders`。迁移：把 `using PubSoft.OAuth;` 替换为 `using PubSoft.Authentication.OAuthProviders;`。逐类型移动在该包抑制台账中以 CP0001 诊断抑制形式入账。
+- **破坏性（编译期）：注册依赖声明特性拍平进包名命名空间。** `RequiresServicesAttribute`/`RegistersServicesAttribute` 从虚拟命名空间 `PubSoft.Registration` 迁入 `PubSoft.Core`。为启动诊断标注注册扩展的宿主更新这一条 using 即可。
+- **破坏性（编译期）：二进制完整性探针入口迁入隐式 DI 命名空间。** `ProbeBinaryIntegrity` 现在组装根零 PubSoft using 即可解析（遵循 BCL 对 `IServiceProvider` 扩展的先例）；若 `using PubSoft.AspNetCore;` 仅为探针而存在请删除。
+- **破坏性（编译期）：EF 审计持久化迁家至新包 `PubSoft.Auditing.EntityFrameworkCore`。** `AddPubSoftEfCoreAuditPersistence`、`AddPubSoftAuditChangeCapture`、`ConfigurePubSoftAuditPersistence` ModelBuilder 扩展、`AuditChangeCaptureHook` 及审计持久化实体族移出 `PubSoft.EntityFrameworkCore`。迁移：添加 `PubSoft.Auditing.EntityFrameworkCore` 包引用；实体/类型 using 改为 `PubSoft.Auditing.EntityFrameworkCore`，注册调用零 using 即可解析。`PubSoft.Auditing` 的能力契约面不变。
+- **破坏性（编译期）：EF 权限、行级数据范围与令牌存储迁家至新包 `PubSoft.Security.EntityFrameworkCore`。** `EfCorePermissionGrantManager`、`EfCorePermissionGrantProvider`、`EfCoreRoleDataScopeProvider`、`EfCoreRefreshTokenFamilyStore`、`EfCoreTokenDenylist` 及 `ConfigurePubSoftPermissionGrants`/`ConfigurePubSoftRoleDataScopes` ModelBuilder 扩展移出 `PubSoft.EntityFrameworkCore`。迁移：添加 `PubSoft.Security.EntityFrameworkCore` 包引用；类型 using 改为 `PubSoft.Security.EntityFrameworkCore`。Redis 部署形态（`PubSoft.Security.Redis`）不受影响。
+- **破坏性（编译期）：EF Core outbox 持久化完成向提供器包 `PubSoft.Messaging.Outbox.EntityFrameworkCore` 的分拆。** 经 EF Core 持久化 outbox 的宿主添加该提供器包引用；能力包 `PubSoft.Messaging.Outbox` 不再携带任何 EF 依赖。自定义存储实现者唯一的变化是不再传递继承 EF Core——这正是分拆的目的。
+- **破坏性（编译期）：`PubSoft.EntityFrameworkCore` 瘦身至原语。** 保留的是提供器中性机制：数据库迁移服务、查询诊断、EF 健康检查、分页/查询扩展与仓储基类。它们留在原包——无需改引用——但注册扩展迁入隐式 DI 命名空间，若 `using PubSoft.EntityFrameworkCore;` 只为解析扩展而存在请删除。
+- **行为安全修复：refresh-token 族存储过期语义闭合。** 过期记录保存时即被拒绝；消费过期令牌报告 `AlreadyConsumed`——永不再是独立结果（那是枚举预言机），也永不再是 `Consumed`；以已过期限撤销现在是返回零的 no-op，不再腐蚀主体索引。Redis 实现本就从 key 过期推导了大部分语义；契约现在显式声明并约束每个提供器。合法调用方无可感变化——受影响的只有本就非法的输入。
+- **行为修复：全出站路径取消归因纠正。** 期限超时现在通过共享 core 层 `DeadlineScope` 与调用方取消可区分：韧性管道不再让熔断器对真实下游故障失明，`SchedulerEngine` 不再把超时作业误记为流浪 408，AMQP/MQTT 发布超时不再以与停机取消无差别的裸 `OperationCanceledException` 浮现——outbox 重试策略现在能区分 broker 健康证据与宿主停机。`CancelAfter` 对超过约 49.7 天计时器上限的配置值改为钳制，不再抛 `ArgumentOutOfRangeException`。
+- **新增：outbox 自定义存储缝闭合。** `IOutboxStore` 租约获取与死信标记现在是公开面，自定义存储可驱动完整租约生命周期——零 EF 在场的纯抽象自定义存储跑 `OutboxProcessor` 是受支持形态。
+- **新增：Redis cache/lock/nonce/denylist/refresh-store 族的 DI 解析重载。** 从服务提供器解析依赖的注册重载，简化了与其他 options 绑定服务并排接线时的组装根。
+- **新增：类型级 API 稳定性分层。** 公开类型携带 `[ApiLevel]` 分类（`Stable`/`Preview`/`Experimental`）——消费者可直接在所消费面审计的可见元数据。框架通过内部分析器对自身执行分层代数（PUBSOFT067：`Stable` 类型不得暴露更低稳定性的类型）；采纳按叶子优先渐进推进，尚未标注的类型应按 unrated 而非 stable 对待。升级审计从此分层：`Stable` 面只经文档化波次（如本波）移动，`Experimental` 面可能在波间变形且不入账本。
+- **信息性：capability/integration 层级带秩序现在由架构门执法。** 能力契约（`PubSoft.{Area}`）永不引用集成提供器（`PubSoft.{Area}.{Tech}`），因此实现自定义存储——outbox、缓存、权限、调度——永远不会把 EF Core、Redis 或消息 broker 客户端拖进消费者的依赖图。两条过渡豁免在 `BandPlacementTests` 中连同移除波次登记在案（`PubSoft.Notifications` 内的 webhook 通道；`PubSoft.Authorization` 内的 MVC 权限发现）——它们是框架内部债，非消费者面风险。
+- **信息性：存储契约在框架内部已可执行化。** cache/lock/scheduler/security 存储 conformance suites 把每个内建提供器约束在同一能力的一份机械契约上——Redis、EF Core 与内存实现之间的行为漂移现在由 CI 而非消费者事故捕获。这些套件目前是框架内部测试资产、尚非对外发布的可消费品；它们同时是实现自定义存储者的权威行为参考。
+
 ## 0.1.0-alpha.32
 
 - **破坏性（编译期）：注册与管道扩展入口统一扁平化到包名命名空间。** DI 注册与管道扩展此前散居包根与子命名空间的混合形态（约 15% 不规则），迫使每个消费方逐包记忆例外。现在它们统一居住在精确的包名命名空间——例如 OAuth provider 注册从 `PubSoft.OAuth` 迁入 `PubSoft.Authentication.OAuthProviders`，ASP.NET 注册辅助直接落在 `PubSoft.AspNetCore`。实现类型保持内部组织不变，仅扩展入口迁移。迁移是机械动作：build 报告找不到扩展方法处，把引入 using 替换为所消费包的包名命名空间。逐类型移动全部记录在对应项目的 `CompatibilitySuppressions.xml` 中——它同时是二进制中间层的权威破坏移动清单。
