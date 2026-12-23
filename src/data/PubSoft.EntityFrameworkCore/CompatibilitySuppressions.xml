@@ -1,3 +1,46 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
-<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" />
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:PubSoft.EntityFrameworkCore.AuditPersistenceServiceCollectionExtensions</Target>
+    <Left>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:PubSoft.EntityFrameworkCore.DatabaseMigrationServiceCollectionExtensions</Target>
+    <Left>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:PubSoft.EntityFrameworkCore.DbQueryDiagnosticsServiceCollectionExtensions</Target>
+    <Left>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:PubSoft.EntityFrameworkCore.EfCoreHealthCheckExtensions</Target>
+    <Left>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:PubSoft.EntityFrameworkCore.EfCoreServiceCollectionExtensions</Target>
+    <Left>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:PubSoft.EntityFrameworkCore.EfCoreServiceDefaultsExtensions</Target>
+    <Left>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.EntityFrameworkCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

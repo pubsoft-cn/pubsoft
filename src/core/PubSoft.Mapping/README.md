@@ -56,7 +56,7 @@ The implicit `Map`, `MapList`, and `Register` APIs are annotated `RequiresDynami
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Mapping`: `MappingBuilder<TSource, TDestination>` `ObjectMapper`
+- `PubSoft.Mapping`: `ObjectMapper`
 
 <!-- pubsoft:api-surface:start -->
 

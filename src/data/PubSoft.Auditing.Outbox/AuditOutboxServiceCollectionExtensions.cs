@@ -1,9 +1,10 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Auditing;
+using PubSoft.Auditing.Outbox;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.Registration;
 
-namespace PubSoft.Auditing.Outbox;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Audit-to-outbox forwarding registration.</summary>

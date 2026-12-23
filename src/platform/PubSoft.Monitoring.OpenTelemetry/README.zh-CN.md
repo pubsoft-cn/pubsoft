@@ -23,8 +23,6 @@ last-reviewed: 2026-11-29
 ## 接入
 
 ```csharp
-using PubSoft.Monitoring.OpenTelemetry;
-
 services.AddPubSoftOpenTelemetry(options =>
 {
     options.ServiceName = "demo-app";

@@ -1,8 +1,8 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using PubSoft.Edge;
 
-namespace PubSoft.Edge;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Remote edge sign-key provider registration.</summary>
 public static class RemoteEdgeSignKeyServiceCollectionExtensions

@@ -18,7 +18,6 @@ Use this mode when the host deploys the issuer's public signing keys as configur
 
 ```csharp
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using PubSoft.Authentication.Jwt.AspNetCore;
 
 var issuer = builder.Configuration["Authentication:Issuer"]
     ?? throw new InvalidOperationException("Authentication:Issuer is required.");
@@ -119,7 +118,8 @@ The default clock skew is five seconds and can be configured from zero through f
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IJwtIssuerKeyRing` `IJwtPublicSigningKeyMaterial` `IJwtSigningKeyMaterial` `JwtIssuerKeyRingOptions` `JwtIssuerMlDsaKeyOptions` `JwtIssuerKeyRingServiceCollectionExtensions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `RefreshTokenGenerator` `IClientSigningKeyProvider` `MlDsaSigningKeyMaterial` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`
+- `Microsoft.Extensions.DependencyInjection`: `JwksClientAssertionKeyServiceCollectionExtensions` `JwtIssuerKeyRingServiceCollectionExtensions`
+- `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IClientSigningKeyProvider` `IJwtIssuerKeyRing` `IJwtPublicSigningKeyMaterial` `IJwtSigningKeyMaterial` `JwksClientAssertionKeyOptions` `JwksClientAssertionKeyProvider` `JwtIssuerKeyRingOptions` `JwtIssuerMlDsaKeyOptions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `MlDsaSigningKeyMaterial` `RefreshTokenGenerator` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`
 
 <!-- pubsoft:api-surface:start -->
 

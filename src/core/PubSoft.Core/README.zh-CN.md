@@ -16,8 +16,6 @@ last-reviewed: 2026-10-13
 当操作的预期失败应以数据形式返回而非抛异常时，使用 `Result<T>`：
 
 ```csharp
-using PubSoft.Core;
-
 Result<int> parsed = int.TryParse(input, out var value)
     ? Result<int>.Ok(value)
     : Result<int>.Fail("invalid_number", "The value is not an integer.");
@@ -61,4 +59,5 @@ DI 注册走 `AddPubSoftIdGenerator`（`PubSoft.DependencyInjection`）：`servi
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Core`: `ApiResponse` `ApiResponse<T>` `DomainException` `Gender` `Guard` `ISpecification<T>` `Money` `PagedResultDto<T>` `Result<T>` `ResultError` `SnowflakeIdGenerator` `Specification<T>`
+- `PubSoft.Core`: `ApiLevelAttribute` `ApiResponse` `ApiResponse<T>` `ApiStability` `BoundedCostAttribute` `BoundedJitter` `DomainException` `GateEmptyPolicy` `GateResult` `Gender` `Guard` `IIdGenerator` `ISpecification<T>` `IpAllowList` `JsonAllowList` `Money` `PagedResultDto<T>` `Result<T>` `ResultError` `SnowflakeIdGenerator` `Specification<T>`
+- `PubSoft.Registration`: `RegistersServicesAttribute` `RequiresServicesAttribute`

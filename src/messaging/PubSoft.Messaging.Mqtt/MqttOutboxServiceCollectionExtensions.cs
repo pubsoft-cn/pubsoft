@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
+using PubSoft.Messaging.Mqtt;
 using PubSoft.Messaging.Outbox;
 
-namespace PubSoft.Messaging.Mqtt;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>MQTT outbox dispatcher registration.</summary>

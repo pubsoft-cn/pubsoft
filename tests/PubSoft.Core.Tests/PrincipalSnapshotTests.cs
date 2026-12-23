@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Authentication;
 using Xunit;
-using PubSoft.AspNetCore;
 
 namespace PubSoft.Core.Tests;
 

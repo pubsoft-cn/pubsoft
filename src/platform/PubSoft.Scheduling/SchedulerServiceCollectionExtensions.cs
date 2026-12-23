@@ -1,11 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PubSoft.DependencyInjection;
+using PubSoft.Scheduling;
 
-namespace PubSoft.Scheduling;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Scheduler registration.</summary>
 public static class SchedulerServiceCollectionExtensions

@@ -17,8 +17,6 @@ last-reviewed: 2026-10-13
 Register `AddPubSoftMonitoring` and provide absolute HTTP(S) targets without URL-embedded credentials:
 
 ```csharp
-using PubSoft.Monitoring;
-
 services.AddPubSoftMonitoring(options =>
 {
     options.ProbeTargets = ["https://catalog.internal/health", "https://billing.internal/health"];
@@ -48,8 +46,6 @@ Implement `IAppHealthCheck` with a stable name and a cooperative cancellation-aw
 `PubSoft.AspNetCore` can expose only the overall status when explicitly mapped:
 
 ```csharp
-using PubSoft.AspNetCore;
-
 services.AddPubSoftHealthChecks();
 app.MapPubSoftHealthEndpoint();
 ```
@@ -64,7 +60,8 @@ Register `AddPubSoftMonitoringMetrics()` and inject the singleton `MonitoringMet
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Monitoring`: `AppHealthCheckResult` `AppHealthStatus` `CachedHealthCheckAggregator` `HealthCheckAggregator` `HttpProbeHealthCheck` `IAppHealthCheck` `IProbeHealthCheck` `MonitoringErrorCategory` `MonitoringMetrics` `MonitoringOptions` `MonitoringServiceCollectionExtensions` `ParallelHealthCheckAggregator` `ProbeHealth`
+- `Microsoft.Extensions.DependencyInjection`: `MonitoringServiceCollectionExtensions` `StartupDiagnosticsServiceCollectionExtensions`
+- `PubSoft.Monitoring`: `AppHealthCheckResult` `AppHealthStatus` `CachedHealthCheckAggregator` `HealthCheckAggregator` `HttpProbeHealthCheck` `IAppHealthCheck` `IProbeHealthCheck` `IStartupDiagnostics` `MonitoringErrorCategory` `MonitoringMetrics` `MonitoringOptions` `ParallelHealthCheckAggregator` `ProbeHealth` `StartupDiagnosticsCollector` `StartupDiagnosticsEntry` `StartupDiagnosticsHostedService` `StartupDiagnosticsStatus`
 
 <!-- pubsoft:api-surface:start -->
 

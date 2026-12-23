@@ -2,11 +2,11 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using PubSoft.AspNetCore.Docs;
 
-namespace PubSoft.AspNetCore.Docs;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration and endpoint mapping for the PubSoft API docs catalog.</summary>
 public static class ApiDocsExtensions

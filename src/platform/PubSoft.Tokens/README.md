@@ -19,7 +19,6 @@ Register an `ICache` implementation and one or more named credentials. The examp
 ```csharp
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Caching;
 using PubSoft.Tokens;
 
 services.AddPubSoftMemoryCache();
@@ -83,7 +82,8 @@ Single-flight refresh is process-local by default. When an `IDistributedLock` is
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Tokens`: `HttpTokenProvider` `ITokenProvider` `TokenCredential` `TokenDelegatingHandler` `TokenHandlerOptions` `TokenManagerOptions` `TokenRequestOptions` `TokenServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `TokenServiceCollectionExtensions`
+- `PubSoft.Tokens`: `HttpTokenProvider` `ITokenProvider` `MachineTokenCredential` `MachineTokenOptions` `MachineTokenProvider` `TokenCredential` `TokenDelegatingHandler` `TokenHandlerOptions` `TokenManagerOptions` `TokenRequestOptions`
 
 <!-- pubsoft:api-surface:start -->
 

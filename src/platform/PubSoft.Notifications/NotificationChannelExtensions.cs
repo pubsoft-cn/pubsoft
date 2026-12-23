@@ -1,10 +1,9 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Notifications;
 using PubSoft.Resilience;
-using PubSoft.Resilience.Http;
 
-namespace PubSoft.Notifications;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
 /// Registration for the built-in notification channels (Teams / DingTalk webhooks).

@@ -42,7 +42,7 @@ These fakes are intentionally minimal — they do **not** emulate AsyncLocal amb
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Testing`: `DelegateSaveParticipant` `FixedMemberScopeContext` `FixedTenantContext` `TestTimeProvider`
+- `PubSoft.Testing`: `DelegateSaveParticipant` `FixedMemberScopeContext` `FixedTenantContext` `TestIds` `TestTimeProvider`
 
 <!-- pubsoft:api-surface:start -->
 

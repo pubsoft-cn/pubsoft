@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Authentication.Jwt;
 
-namespace PubSoft.Authentication.Jwt;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>JWKS client-assertion key provider registration.</summary>
 public static class JwksClientAssertionKeyServiceCollectionExtensions

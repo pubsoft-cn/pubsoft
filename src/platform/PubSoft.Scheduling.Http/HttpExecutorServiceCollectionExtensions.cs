@@ -1,9 +1,10 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using PubSoft.Resilience;
+using PubSoft.Scheduling;
+using PubSoft.Scheduling.Http;
 
-namespace PubSoft.Scheduling.Http;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>HTTP executor registration.</summary>
 public static class HttpExecutorServiceCollectionExtensions

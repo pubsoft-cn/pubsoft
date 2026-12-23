@@ -5,7 +5,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PubSoft.Authentication.Jwt;
-using PubSoft.Authentication.Jwt.AspNetCore;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

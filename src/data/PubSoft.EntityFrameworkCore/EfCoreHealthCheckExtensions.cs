@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using PubSoft.EntityFrameworkCore;
 using PubSoft.Monitoring;
 
-namespace PubSoft.EntityFrameworkCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration for the EF health check.</summary>
 public static class EfCoreHealthCheckExtensions

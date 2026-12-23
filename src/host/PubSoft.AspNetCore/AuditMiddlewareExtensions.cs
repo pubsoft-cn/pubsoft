@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using PubSoft.AspNetCore;
 using PubSoft.Registration;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Registration for the audit middleware.</summary>

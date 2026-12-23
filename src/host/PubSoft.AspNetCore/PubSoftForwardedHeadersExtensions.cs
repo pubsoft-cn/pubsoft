@@ -2,10 +2,10 @@ using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using PubSoft.AspNetCore;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Forwarded-header processing wired to the trusted-proxy options.</summary>
@@ -72,7 +72,7 @@ public static class PubSoftForwardedHeadersExtensions
                 nameof(configure));
         }
         _ = Apply(options); // validate eagerly: malformed trust entries fail at registration, not first resolve
-        services.AddSingleton(Options.Create(options));
+        services.AddSingleton(Microsoft.Extensions.Options.Options.Create(options));
         services.Configure<ForwardedHeadersOptions>(fho => Apply(options, fho));
         return services;
     }

@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.DependencyInjection;
+using PubSoft.Tokens;
 
-namespace PubSoft.Tokens;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Token registration.</summary>
 public static class TokenServiceCollectionExtensions

@@ -1,1 +1,7 @@
 #nullable enable
+*REMOVED*PubSoft.Logging.LoggingServiceCollectionExtensions
+*REMOVED*static PubSoft.Logging.LoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogLevel minLevel = PubSoft.Logging.AppLogLevel.Info, bool enableJsonSink = false) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*static PubSoft.Logging.LoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogger! appLogger) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.PubSoftLoggingServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.PubSoftLoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogLevel minLevel = PubSoft.Logging.AppLogLevel.Info, bool enableJsonSink = false) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PubSoftLoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogger! appLogger) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

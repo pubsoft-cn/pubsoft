@@ -17,7 +17,6 @@ last-reviewed: 2026-10-13
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using PubSoft.Messaging.Outbox;
 
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -139,7 +138,8 @@ await cleanup.DeleteProcessedBeforeAsync(retention, tenantKey: tenant.TenantKey)
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Messaging.Outbox`: `EfCoreInboxMessageProcessor<TDbContext>` `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxMessageStore` `IOutboxPublisher` `IOutboxScopeProvider` `InboxOutboxDispatcher` `InboxReceipt` `InboxRetentionCleanup<TDbContext>` `OutboxDeadLetterPolicy` `OutboxEventJsonSerializer` `OutboxMessage` `OutboxMessageStatus` `OutboxModelBuilderExtensions` `OutboxOptions` `OutboxProcessor` `OutboxPublisher` `OutboxServiceCollectionExtensions` `PubSoftMessagingOutboxMarker`
+- `Microsoft.Extensions.DependencyInjection`: `OutboxServiceCollectionExtensions`
+- `PubSoft.Messaging.Outbox`: `EfCoreInboxMessageProcessor<TDbContext>` `EfCoreOutboxPublisher<TDbContext>` `EfCoreOutboxStore<TDbContext>` `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `InboxRetentionCleanup<TDbContext>` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxModelBuilderExtensions` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
 
 ## 验证
 

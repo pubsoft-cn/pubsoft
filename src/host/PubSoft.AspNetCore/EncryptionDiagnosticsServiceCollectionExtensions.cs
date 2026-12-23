@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+using PubSoft.AspNetCore;
 using PubSoft.Monitoring;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration for the encryption startup probe.</summary>
 public static class EncryptionDiagnosticsServiceCollectionExtensions

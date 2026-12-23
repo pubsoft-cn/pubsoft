@@ -1,6 +1,6 @@
 namespace PubSoft.DependencyInjection;
 
-/// <summary>Options for <see cref="IdGeneratorServiceCollectionExtensions"/>.</summary>
+/// <summary>Options for <see cref="Microsoft.Extensions.DependencyInjection.IdGeneratorServiceCollectionExtensions"/>.</summary>
 public sealed class IdGeneratorOptions
 {
     /// <summary>The default configuration section.</summary>

@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Security;
+using PubSoft.Security.EntityFrameworkCore;
 
-namespace PubSoft.Security.EntityFrameworkCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>DI registration for the EF-backed security stores.</summary>
 public static class SecurityEntityFrameworkCoreServiceCollectionExtensions

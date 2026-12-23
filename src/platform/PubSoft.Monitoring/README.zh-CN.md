@@ -16,8 +16,6 @@ last-reviewed: 2026-10-13
 注册 `AddPubSoftMonitoring` 并提供无内嵌凭据的绝对 HTTP(S) 目标：
 
 ```csharp
-using PubSoft.Monitoring;
-
 services.AddPubSoftMonitoring(options =>
 {
     options.ProbeTargets = ["https://catalog.internal/health", "https://billing.internal/health"];
@@ -47,8 +45,6 @@ services.AddPubSoftHealthChecks();
 `PubSoft.AspNetCore` 显式映射时仅暴露总体状态：
 
 ```csharp
-using PubSoft.AspNetCore;
-
 services.AddPubSoftHealthChecks();
 app.MapPubSoftHealthEndpoint();
 ```
@@ -63,7 +59,8 @@ app.MapPubSoftHealthEndpoint();
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Monitoring`: `AppHealthCheckResult` `AppHealthStatus` `CachedHealthCheckAggregator` `HealthCheckAggregator` `HttpProbeHealthCheck` `IAppHealthCheck` `IProbeHealthCheck` `MonitoringErrorCategory` `MonitoringMetrics` `MonitoringOptions` `MonitoringServiceCollectionExtensions` `ParallelHealthCheckAggregator` `ProbeHealth`
+- `Microsoft.Extensions.DependencyInjection`: `MonitoringServiceCollectionExtensions` `StartupDiagnosticsServiceCollectionExtensions`
+- `PubSoft.Monitoring`: `AppHealthCheckResult` `AppHealthStatus` `CachedHealthCheckAggregator` `HealthCheckAggregator` `HttpProbeHealthCheck` `IAppHealthCheck` `IProbeHealthCheck` `IStartupDiagnostics` `MonitoringErrorCategory` `MonitoringMetrics` `MonitoringOptions` `ParallelHealthCheckAggregator` `ProbeHealth` `StartupDiagnosticsCollector` `StartupDiagnosticsEntry` `StartupDiagnosticsHostedService` `StartupDiagnosticsStatus`
 
 ## 验证
 

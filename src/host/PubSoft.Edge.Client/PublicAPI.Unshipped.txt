@@ -1,1 +1,7 @@
 #nullable enable
+*REMOVED*PubSoft.Edge.Client.EdgeClientExtensions
+*REMOVED*static PubSoft.Edge.Client.EdgeClientExtensions.AddEdgeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! secretKey, System.TimeSpan? timeout = null, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*static PubSoft.Edge.Client.EdgeClientExtensions.AddEdgeClientWithSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! sessionKey, System.TimeSpan? timeout = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.EdgeClientExtensions
+static Microsoft.Extensions.DependencyInjection.EdgeClientExtensions.AddEdgeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! secretKey, System.TimeSpan? timeout = null, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.EdgeClientExtensions.AddEdgeClientWithSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! sessionKey, System.TimeSpan? timeout = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

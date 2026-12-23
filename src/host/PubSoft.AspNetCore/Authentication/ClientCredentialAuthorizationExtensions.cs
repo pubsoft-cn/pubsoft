@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.AspNetCore.Authentication;
 
-namespace PubSoft.AspNetCore.Authentication;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Registration helpers for client-credential authorization.</summary>

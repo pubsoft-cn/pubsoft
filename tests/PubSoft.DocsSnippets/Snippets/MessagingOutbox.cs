@@ -1,7 +1,5 @@
 // README anchor: src/messaging/PubSoft.Messaging.Outbox/README.md — registration example
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.DependencyInjection;
-using PubSoft.Messaging.Outbox;
 
 namespace PubSoft.DocsSnippets;
 

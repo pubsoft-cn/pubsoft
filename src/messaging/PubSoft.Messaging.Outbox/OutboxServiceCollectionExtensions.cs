@@ -1,9 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.EntityFrameworkCore;
+using PubSoft.Messaging.Outbox;
 using PubSoft.MultiTenancy;
 
-namespace PubSoft.Messaging.Outbox;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Registration for the transactional outbox.</summary>

@@ -1,6 +1,6 @@
-using Microsoft.AspNetCore.Builder;
+using PubSoft.AspNetCore;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.AspNetCore.Builder;
 
 
 /// <summary>Registration for the correlation-id middleware.</summary>

@@ -1,9 +1,10 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Caching;
+using PubSoft.Caching.Redis;
 using StackExchange.Redis;
 
-namespace PubSoft.Caching.Redis;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>

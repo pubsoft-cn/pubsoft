@@ -114,7 +114,8 @@ MEL categories flow through the bridge as log sources, so overrides apply unifor
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Logging`: `AppLogLevel` `AppLogger` `AppLoggerProvider` `AppVersion` `AsyncBackbone<T>` `ConsoleLogSink` `ILogSink` `JsonLogSink` `LogContext` `LogEntry` `LogSensitiveData` `LoggingServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `PubSoftLoggingServiceCollectionExtensions`
+- `PubSoft.Logging`: `AppLogLevel` `AppLogger` `AppLoggerProvider` `AppVersion` `AsyncBackbone<T>` `ConsoleLogSink` `ILogSink` `JsonLogSink` `LogContext` `LogEntry` `LogLevelOverride` `LogSensitiveData` `LogSinkQuarantineOptions` `LogSinkState` `RollingFileLogSink`
 
 <!-- pubsoft:api-surface:start -->
 

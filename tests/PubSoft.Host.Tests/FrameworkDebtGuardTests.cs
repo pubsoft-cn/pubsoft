@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using PubSoft.AspNetCore;
-using PubSoft.AspNetCore.Authorization;
 using PubSoft.Authorization;
 using Xunit;
 

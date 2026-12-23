@@ -15,7 +15,6 @@ last-reviewed: 2026-10-13
 
 ```csharp
 using PubSoft.Resilience;
-using PubSoft.Resilience.Http;
 
 services.AddHttpClient("catalog", client =>
     client.BaseAddress = new Uri("https://catalog.internal/"))
@@ -70,7 +69,8 @@ services.AddHttpClient("catalog", client =>
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Resilience.Http`: `HttpResilienceOptions` `HttpResilienceServiceCollectionExtensions` `PubSoftHttpResilienceHandler`
+- `Microsoft.Extensions.DependencyInjection`: `HttpResilienceServiceCollectionExtensions` `SecureRedirectHttpClientBuilderExtensions`
+- `PubSoft.Resilience.Http`: `BoundedHttpContentExtensions` `HttpResilienceOptions` `HttpResilienceRequestExtensions` `PubSoftHttpResilienceHandler`
 
 ## 验证
 

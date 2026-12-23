@@ -1,8 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Security;
+using PubSoft.Security.Redis;
 using StackExchange.Redis;
 
-namespace PubSoft.Security.Redis;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>DI registration for the Redis refresh-token family store.</summary>
 public static class RedisRefreshTokenFamilyStoreServiceCollectionExtensions

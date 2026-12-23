@@ -1,10 +1,9 @@
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Monitoring;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.AspNetCore.Builder;
 
 /// <summary>Health-endpoint mapping extensions.</summary>
 public static class HealthEndpointRouteBuilderExtensions

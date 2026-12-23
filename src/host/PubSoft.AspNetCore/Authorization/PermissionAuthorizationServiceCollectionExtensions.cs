@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PubSoft.Authentication;
@@ -6,7 +5,7 @@ using PubSoft.Authorization;
 using PubSoft.Domain;
 using PubSoft.Registration;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Services-side registration for the permission authorization chain.</summary>
 public static class PermissionAuthorizationServiceCollectionExtensions
@@ -18,7 +17,7 @@ public static class PermissionAuthorizationServiceCollectionExtensions
     /// <see cref="ITenantContext"/> and the authorization service per request, outside
     /// <c>ValidateOnBuild</c> reach - without the validator a missing registration surfaces
     /// only as a first-request 500. In particular note that
-    /// <see cref="PubSoft.AspNetCore.PrincipalSnapshotServiceCollectionExtensions.AddAuthenticatedSubjectAccessor"/>
+    /// <see cref="Microsoft.Extensions.DependencyInjection.PrincipalSnapshotServiceCollectionExtensions.AddAuthenticatedSubjectAccessor"/>
     /// and <c>AddCurrentSubjectAccessor</c> register different interfaces; the permission
     /// filters depend on the former.
     /// </summary>

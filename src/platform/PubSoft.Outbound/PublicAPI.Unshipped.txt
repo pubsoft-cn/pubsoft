@@ -1,1 +1,9 @@
 #nullable enable
+*REMOVED*PubSoft.Outbound.OutboundServiceCollectionExtensions
+*REMOVED*static PubSoft.Outbound.OutboundServiceCollectionExtensions.AddExternalOutboundSdk(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*static PubSoft.Outbound.OutboundServiceCollectionExtensions.AddOutboundContracts(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Outbound.OutboundContractOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*static PubSoft.Outbound.OutboundServiceCollectionExtensions.AddOutboundEngine(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Contracts.INamingPolicy? namingPolicy = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.OutboundServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.OutboundServiceCollectionExtensions.AddExternalOutboundSdk(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.OutboundServiceCollectionExtensions.AddOutboundContracts(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Outbound.OutboundContractOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.OutboundServiceCollectionExtensions.AddOutboundEngine(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Contracts.INamingPolicy? namingPolicy = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

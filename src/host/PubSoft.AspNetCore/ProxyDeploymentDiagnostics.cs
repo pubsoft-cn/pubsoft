@@ -12,7 +12,7 @@ namespace PubSoft.AspNetCore;
 /// In that state every consumer of <c>Connection.RemoteIpAddress</c> sees the same proxy
 /// IP -- rate-limit buckets collapse across all clients, audit IPs are all identical, and
 /// IP-based bans hit everyone at once. Fix by inserting
-/// <see cref="PubSoftForwardedHeadersExtensions.UsePubSoftForwardedHeaders"/> early in
+/// <see cref="Microsoft.Extensions.DependencyInjection.PubSoftForwardedHeadersExtensions.UsePubSoftForwardedHeaders"/> early in
 /// the pipeline.
 /// </para>
 /// </summary>

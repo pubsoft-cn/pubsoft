@@ -101,6 +101,23 @@ Every public type carries (or lacks) a stability tier — the per-type breakage 
 
 Adoption is leaf-first by design: annotate dependency-free types, then let the tier climb the dependency graph — never annotate aspirationally, because a tier that outruns reality is worse than none. Enforcement is mechanical rather than review-dependent: `PUBSOFT067` rejects a Stable signature exposing unrated or less-stable PubSoft types (base, interfaces, parameters, returns, generic arguments); BCL and third-party types are out of scope because their stability is the consumer's pre-existing dependency concern, not this framework's tiering.
 
+## Registration Extensions Live in the Consumer's Implicit Namespaces
+
+Registration and middleware extensions are placed by receiver type in the namespaces the
+host project already imports implicitly — `Microsoft.Extensions.DependencyInjection` for
+`IServiceCollection` and the DI-adjacent builders, `Microsoft.AspNetCore.Builder` for the
+application and endpoint builders. The composition root must never require a PubSoft
+`using`: an agent (or a human) writing `services.AddPubSoftXxx()` expects resolution with
+zero imports because every framework it trained on behaves that way, and a namespace that
+fights that expectation converts directly into compile friction per adoption. Domain
+types — options, stores, interfaces consumed in business code — stay in their `PubSoft.*`
+homes; only composition-root extensions migrate. This is placement, not cosmetics: drill
+evidence showed namespace-miss errors as the largest single friction class across all
+experiment arms, and the fix eliminates the class structurally rather than documenting it
+away. Mixed service-and-middleware aggregators go to the dependency-injection namespace;
+class names carry the `PubSoft` prefix wherever they would collide with framework
+extension classes in the same namespace.
+
 ## AOT Policy
 
 - **Leaf packages** (no EF Core / ASP.NET MVC / ABP dependencies): `IsAotCompatible`, IL warnings treated seriously, verified by the real `PublishAot` run in `tests/PubSoft.AotSmoke`.

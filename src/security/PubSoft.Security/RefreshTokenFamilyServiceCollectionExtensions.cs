@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Security;
 
-namespace PubSoft.Security;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>DI registration for refresh-token family rotation.</summary>
 public static class RefreshTokenFamilyServiceCollectionExtensions

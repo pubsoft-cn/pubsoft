@@ -63,7 +63,8 @@ var breaker = new CircuitBreaker
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Resilience`: `CircuitBreaker` `CircuitBreakerOptions` `CircuitState` `RetryExecution` `RetryPolicy` `RetryResult`
+- `PubSoft.Resilience`: `CircuitBreaker` `CircuitBreakerLease` `CircuitBreakerMode` `CircuitBreakerOptions` `DeadlineScope` `LoadBalanceStrategy` `LoadBalancer` `RetryPolicy`
+- `PubSoft.Resilience.CircuitBreaker`: `State`
 
 <!-- pubsoft:api-surface:start -->
 

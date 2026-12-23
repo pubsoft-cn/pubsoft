@@ -17,8 +17,6 @@ last-reviewed: 2026-10-13
 Use `Result<T>` when an operation returns an expected failure as data rather than throwing for it:
 
 ```csharp
-using PubSoft.Core;
-
 Result<int> parsed = int.TryParse(input, out var value)
     ? Result<int>.Ok(value)
     : Result<int>.Fail("invalid_number", "The value is not an integer.");
@@ -62,7 +60,8 @@ DI registration goes through `AddPubSoftIdGenerator` (`PubSoft.DependencyInjecti
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Core`: `ApiResponse` `ApiResponse<T>` `DomainException` `Gender` `Guard` `ISpecification<T>` `Money` `PagedResultDto<T>` `Result<T>` `ResultError` `SnowflakeIdGenerator` `Specification<T>`
+- `PubSoft.Core`: `ApiLevelAttribute` `ApiResponse` `ApiResponse<T>` `ApiStability` `BoundedCostAttribute` `BoundedJitter` `DomainException` `GateEmptyPolicy` `GateResult` `Gender` `Guard` `IIdGenerator` `ISpecification<T>` `IpAllowList` `JsonAllowList` `Money` `PagedResultDto<T>` `Result<T>` `ResultError` `SnowflakeIdGenerator` `Specification<T>`
+- `PubSoft.Registration`: `RegistersServicesAttribute` `RequiresServicesAttribute`
 
 <!-- pubsoft:api-surface:start -->
 

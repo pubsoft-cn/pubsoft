@@ -1,10 +1,9 @@
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using PubSoft.Monitoring;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.AspNetCore.Builder;
 
 /// <summary>Endpoint mapping for the startup-diagnostics report.</summary>
 public static class StartupDiagnosticsRouteBuilderExtensions

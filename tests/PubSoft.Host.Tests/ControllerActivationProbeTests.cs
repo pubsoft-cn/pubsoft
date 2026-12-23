@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.AspNetCore;
 using PubSoft.DependencyInjection;
 using Xunit;
 

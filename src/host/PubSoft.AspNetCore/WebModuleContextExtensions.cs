@@ -9,7 +9,7 @@ public static class WebModuleContextExtensions
 {
     /// <summary>
     /// The <see cref="IApplicationBuilder"/> a module may wire middleware into -- available only
-    /// when initialization runs through <see cref="PubSoftModuleAspNetCoreExtensions.UsePubSoftModulesAsync"/>.
+    /// when initialization runs through <see cref="Microsoft.AspNetCore.Builder.PubSoftModuleAspNetCoreExtensions.UsePubSoftModulesAsync"/>.
     /// </summary>
     public static IApplicationBuilder GetAppBuilder(this ModuleContext context)
         => (context as WebModuleContext)?.App

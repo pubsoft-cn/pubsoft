@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Authentication.Jwt.AspNetCore;
 using Xunit;
 
 namespace PubSoft.Security.Tests;

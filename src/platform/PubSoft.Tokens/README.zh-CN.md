@@ -18,7 +18,6 @@ last-reviewed: 2026-10-13
 ```csharp
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Caching;
 using PubSoft.Tokens;
 
 services.AddPubSoftMemoryCache();
@@ -82,7 +81,8 @@ single-flight 刷新默认进程级。容器注册 `IDistributedLock` 后（Redi
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Tokens`: `HttpTokenProvider` `ITokenProvider` `TokenCredential` `TokenDelegatingHandler` `TokenHandlerOptions` `TokenManagerOptions` `TokenRequestOptions` `TokenServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `TokenServiceCollectionExtensions`
+- `PubSoft.Tokens`: `HttpTokenProvider` `ITokenProvider` `MachineTokenCredential` `MachineTokenOptions` `MachineTokenProvider` `TokenCredential` `TokenDelegatingHandler` `TokenHandlerOptions` `TokenManagerOptions` `TokenRequestOptions`
 
 ## 验证
 

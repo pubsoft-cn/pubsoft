@@ -1,1 +1,5 @@
 #nullable enable
+*REMOVED*PubSoft.Tracing.PubSoftTracingServiceCollectionExtensions
+*REMOVED*static PubSoft.Tracing.PubSoftTracingServiceCollectionExtensions.AddPubSoftTracing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Tracing.PubSoftTracingOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.PubSoftTracingServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.PubSoftTracingServiceCollectionExtensions.AddPubSoftTracing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Tracing.PubSoftTracingOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

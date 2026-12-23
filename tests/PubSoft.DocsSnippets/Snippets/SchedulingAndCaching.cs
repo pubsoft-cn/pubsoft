@@ -1,7 +1,5 @@
 // README anchors: Scheduling + Caching.Redis — distributed locking + health check
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Caching.Redis;
-using PubSoft.Scheduling;
 
 namespace PubSoft.DocsSnippets;
 

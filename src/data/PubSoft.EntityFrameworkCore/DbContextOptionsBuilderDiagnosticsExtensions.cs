@@ -9,7 +9,7 @@ public static class DbContextOptionsBuilderDiagnosticsExtensions
     /// <summary>
     /// Attaches the registered <see cref="SlowQueryInterceptor"/> to this context:
     /// <c>AddDbContext&lt;T&gt;((sp, o) =&gt; o.UseXxx(...).UsePubSoftQueryDiagnostics(sp))</c>.
-    /// Throws when <see cref="DbQueryDiagnosticsServiceCollectionExtensions.AddPubSoftDbQueryDiagnostics"/>
+    /// Throws when <see cref="Microsoft.Extensions.DependencyInjection.DbQueryDiagnosticsServiceCollectionExtensions.AddPubSoftDbQueryDiagnostics"/>
     /// was not registered (or ran with <c>Enabled=false</c>) - a silent no-op here
     /// would recreate the half-wired state this hook exists to remove.
     /// </summary>

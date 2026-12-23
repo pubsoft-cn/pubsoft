@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using PubSoft.Authentication.Jwt;
 
-namespace PubSoft.Authentication.Jwt.AspNetCore;
+namespace Microsoft.AspNetCore.Builder;
 
 /// <summary>Public JWKS endpoint mapping for issuer hosts.</summary>
 public static class JwksEndpointRouteBuilderExtensions

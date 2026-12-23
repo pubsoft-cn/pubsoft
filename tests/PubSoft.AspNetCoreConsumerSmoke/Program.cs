@@ -7,8 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.AspNetCore;
-using PubSoft.AspNetCore.Authorization;
-using PubSoft.AspNetCore.Authentication;
 using PubSoft.Authentication;
 using PubSoft.Authorization;
 using PubSoft.Domain;

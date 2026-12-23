@@ -87,4 +87,5 @@ services.AddPubSoftMonitoringScheduling(options =>
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Monitoring.Scheduling`: `AlertConditionType` `AlertContext` `AlertProcessorOptions` `AlertRule` `AlertRuleConfig` `AlertRuleProcessor` `AlertSeverity` `JobHealthState` `MonitoringSchedulingServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `MonitoringSchedulingServiceCollectionExtensions`
+- `PubSoft.Monitoring.Scheduling`: `AlertConditionType` `AlertContext` `AlertProcessorOptions` `AlertRule` `AlertRuleConfig` `AlertRuleLintHostedService` `AlertRuleProcessor` `AlertSeverity` `EnvironmentAlertOptions` `JobHealthState` `PendingAlertOptions`

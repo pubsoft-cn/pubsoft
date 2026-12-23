@@ -80,7 +80,9 @@ The document is serialized once at map time — rollover takes effect on redeplo
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Authentication.Jwt.AspNetCore`: `DualJwtAuthenticationExtensions` `DualJwtOptions` `JwksEndpointRouteBuilderExtensions` `JwksKeyProvider` `JwksOptions` `JwtBearerAuthenticationExtensions` `PubSoftJwtBearerOptions`
+- `Microsoft.AspNetCore.Builder`: `JwksEndpointRouteBuilderExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `DualJwtAuthenticationExtensions` `JwtBearerAuthenticationExtensions`
+- `PubSoft.Authentication.Jwt.AspNetCore`: `DualJwtOptions` `JwksKeyProvider` `JwksOptions` `JwtPostureStartupDiagnostics` `PubSoftJwtBearerOptions`
 
 <!-- pubsoft:api-surface:start -->
 

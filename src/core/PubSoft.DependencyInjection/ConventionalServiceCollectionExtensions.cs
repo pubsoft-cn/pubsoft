@@ -1,7 +1,7 @@
 using System.Reflection;
-using Microsoft.Extensions.DependencyInjection;
+using PubSoft.DependencyInjection;
 
-namespace PubSoft.DependencyInjection;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>

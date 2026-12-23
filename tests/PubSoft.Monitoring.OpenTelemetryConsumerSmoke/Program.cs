@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Monitoring;
-using PubSoft.Monitoring.OpenTelemetry;
 
 var services = new ServiceCollection();
 services.AddPubSoftOpenTelemetry(options =>

@@ -1,8 +1,5 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Events;
-using PubSoft.Notifications;
-using PubSoft.Tokens;
 using Xunit;
 
 namespace PubSoft.Platform.Tests;

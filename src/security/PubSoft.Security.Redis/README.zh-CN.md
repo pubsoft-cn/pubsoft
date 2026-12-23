@@ -50,4 +50,5 @@ Redis 提供的是单 nonce key 的原子性，不是跨 Redis 数据丢失或�
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisNonceStoreServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `RedisNonceStoreServiceCollectionExtensions` `RedisRefreshTokenFamilyStoreServiceCollectionExtensions` `RedisTokenDenylistServiceCollectionExtensions`
+- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisRefreshTokenFamilyStore` `RedisRefreshTokenFamilyStoreOptions` `RedisTokenDenylist` `RedisTokenDenylistOptions`

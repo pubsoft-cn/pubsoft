@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.EntityFrameworkCore.Migrations;
 using Xunit;
-using PubSoft.EntityFrameworkCore;
 
 namespace PubSoft.Core.Tests;
 

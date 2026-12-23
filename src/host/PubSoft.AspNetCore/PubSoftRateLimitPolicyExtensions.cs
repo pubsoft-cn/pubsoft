@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.DependencyInjection;
+using PubSoft.AspNetCore;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Registration for declarative rate-limit policies.</summary>

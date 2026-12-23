@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Resilience;
 using PubSoft.Resilience.Http;
 using Xunit;

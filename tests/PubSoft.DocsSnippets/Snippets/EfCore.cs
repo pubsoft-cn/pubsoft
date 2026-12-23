@@ -1,7 +1,6 @@
 // README anchor: src/data/PubSoft.EntityFrameworkCore/README.md — audit persistence + repos
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.DependencyInjection;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.EntityFrameworkCore.Auditing;
 

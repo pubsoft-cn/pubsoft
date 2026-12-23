@@ -1,10 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.AspNetCore.Authentication;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Security;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Client-assertion verifier registration.</summary>

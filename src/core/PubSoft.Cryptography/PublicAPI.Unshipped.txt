@@ -1,1 +1,5 @@
 #nullable enable
+*REMOVED*PubSoft.Cryptography.CredentialEncryptionServiceCollectionExtensions
+*REMOVED*static PubSoft.Cryptography.CredentialEncryptionServiceCollectionExtensions.AddPubSoftCredentialEncryption(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Encryption") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.CredentialEncryptionServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.CredentialEncryptionServiceCollectionExtensions.AddPubSoftCredentialEncryption(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Encryption") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

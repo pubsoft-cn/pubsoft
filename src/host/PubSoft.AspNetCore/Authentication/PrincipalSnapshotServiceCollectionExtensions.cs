@@ -1,10 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.AspNetCore.Authentication;
 using PubSoft.Authentication;
 using PubSoft.Registration;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration for principal/subject snapshot accessors.</summary>
 public static class PrincipalSnapshotServiceCollectionExtensions

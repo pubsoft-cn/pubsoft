@@ -67,7 +67,7 @@ This registration also adds the principal snapshot accessor and a singleton reso
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Authentication`: `AuthenticatedSubject` `AuthenticatedSubjectResolver` `IAuthenticatedSubjectAccessor` `IPrincipalSnapshotAccessor` `PrincipalClaim` `PrincipalSnapshot` `CurrentSubject` `CurrentSubjectResolver` `SubjectClaimDialect` `ICurrentSubjectAccessor`
+- `PubSoft.Authentication`: `AuthenticatedSubject` `AuthenticatedSubjectResolver` `CurrentSubject` `CurrentSubjectResolver` `IAuthenticatedSubjectAccessor` `ICurrentSubjectAccessor` `IPrincipalSnapshotAccessor` `PrincipalClaim` `PrincipalSnapshot` `SubjectClaimDialect`
 
 <!-- pubsoft:api-surface:start -->
 

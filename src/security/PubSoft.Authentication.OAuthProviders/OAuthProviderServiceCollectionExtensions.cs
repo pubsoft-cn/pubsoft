@@ -1,11 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.OAuth;
 using PubSoft.Resilience;
 using PubSoft.Resilience.Http;
 
-namespace PubSoft.Authentication.OAuthProviders;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
 /// DI registration for the unified OAuth providers.

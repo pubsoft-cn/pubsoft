@@ -4,10 +4,10 @@
 <!-- Regenerate: dotnet run --project tools/coverage-audit -->
 <!-- Interface members are excluded — no implementation to cover; coverage accrues on concrete impls. -->
 
-member-level coverage: 2909/3779 = 76%
-uncovered breakdown: 709 members + 161 types
+member-level coverage: 3219/3919 = 82%
+uncovered breakdown: 566 members + 134 types
 
-## PubSoft.Analyzers (105 uncovered)
+## PubSoft.Analyzers (108 uncovered)
    T:DocLanguageAnalyzer
    M:DocLanguageAnalyzer.Initialize
    M:DocLanguageAnalyzer..ctor
@@ -113,10 +113,11 @@ uncovered breakdown: 709 members + 161 types
    M:ReviewHardeningWave3Analyzer.VacuousRowsAffectedCheckId
    M:ReviewHardeningWave3Analyzer.IgnoredTryParseId
    M:ReviewHardeningWave3Analyzer.DiscardedTaskId
+   M:StabilityDependencyAnalyzer.Initialize
+   M:StabilityDependencyAnalyzer.SupportedDiagnostics
+   M:StabilityDependencyAnalyzer.StableExposesLessStableId
 
-## PubSoft.EntityFrameworkCore (96 uncovered)
-   T:DbContextOptionsBuilderDiagnosticsExtensions
-   M:DbContextOptionsBuilderDiagnosticsExtensions.UsePubSoftQueryDiagnostics
+## PubSoft.EntityFrameworkCore (73 uncovered)
    T:DbFirstConfigProvider`2
    M:DbFirstConfigProvider`2.GetConfigAsync
    M:DbFirstConfigProvider`2.GetAllConfigsAsync
@@ -126,7 +127,6 @@ uncovered breakdown: 709 members + 161 types
    T:EfCoreHealthCheck`1
    M:EfCoreHealthCheck`1.CheckAsync
    M:EfCoreHealthCheck`1..ctor
-   M:EfCorePagingExtensions.DefaultMaxPageSize
    T:EfCorePermissionGrantManager`1
    M:EfCorePermissionGrantManager`1.ReplaceRoleGrantsAsync
    M:EfCorePermissionGrantManager`1.AssignSubjectRolesAsync
@@ -161,7 +161,6 @@ uncovered breakdown: 709 members + 161 types
    M:PubSoftUnitOfWork`1.DbContext
    T:ISaveChangesHook
    M:EncryptionMigrationReport..ctor
-   M:EncryptionMigrationReport.UnsupportedEncryptedColumns
    M:QuerySnapshot.ToString
    M:QuerySnapshot.GetHashCode
    M:QuerySnapshot.Equals
@@ -169,9 +168,6 @@ uncovered breakdown: 709 members + 161 types
    M:QuerySnapshot.<Clone>$
    M:QuerySnapshot.Deconstruct
    M:QuerySnapshot..ctor
-   M:SlowQueryInterceptor.ReaderExecuted
-   M:SlowQueryInterceptor.NonQueryExecuted
-   M:SlowQueryInterceptor.ScalarExecuted
    T:EfCoreDatabaseSchemaMigrator`1
    M:EfCoreDatabaseSchemaMigrator`1.MigrateAsync
    M:EfCoreDatabaseSchemaMigrator`1..ctor
@@ -179,29 +175,13 @@ uncovered breakdown: 709 members + 161 types
    T:IDatabaseSchemaMigrator
    T:IDataSeeder
    M:AuditKeywordMatch.value__
-   M:AuditKeywordMatch.Substring
    M:AuditLogQueryFilter.EntityType
-   M:AuditLogQueryFilter.SubjectId
-   M:AuditLogQueryFilter.Success
-   M:AuditLogQueryFilter.StartedAfter
-   M:AuditLogQueryFilter.StartedBefore
-   M:AuditLogQueryFilter.Category
-   M:AuditLogQueryFilter.Action
-   M:AuditLogQueryFilter.TargetType
-   M:AuditLogQueryFilter.TraceId
-   M:AuditLogQueryFilter.Keyword
-   M:AuditLogQueryFilter.Skip
-   M:AuditLogQueryFilter.Take
-   M:AuditLogQueryFilter.IncludeAllTenants
-   M:AuditLogQueryFilter.IncludeTotalCount
-   M:AuditLogQueryFilter.KeywordMatch
    T:AuditLogQueryService`1
    M:AuditLogQueryService`1.GetListAsync
    M:AuditLogQueryService`1.GetListAsync
    M:AuditLogQueryService`1..ctor
    M:AuditLogQueryService`1.MaxSkip
-   M:AuditLogRecord.RequestBody
-   M:AuditLogRecord.ResponseBody
+   M:AuditLogRecord.SubjectId
    T:AuditRetentionCleanup`1
    M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
    M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
@@ -212,13 +192,12 @@ uncovered breakdown: 709 members + 161 types
    M:EfCoreAuditSnapshotSink`1.WriteAsync
    M:EfCoreAuditSnapshotSink`1..ctor
 
-## PubSoft.Core (54 uncovered)
-   T:RegistersServicesAttribute
+## PubSoft.Core (49 uncovered)
    M:RegistersServicesAttribute..ctor
-   M:RegistersServicesAttribute.ServiceTypes
    T:RequiresServicesAttribute
    M:RequiresServicesAttribute..ctor
    M:RequiresServicesAttribute.ServiceTypes
+   M:ApiLevelAttribute..ctor
    T:ApiResponse`1
    M:ApiResponse`1.Success
    M:ApiResponse`1.Fail
@@ -227,18 +206,12 @@ uncovered breakdown: 709 members + 161 types
    M:ApiResponse`1.Data
    M:ApiResponse`1.Message
    M:ApiResponse`1.TraceId
+   M:ApiStability.value__
    M:BoundedCostAttribute..ctor
    M:Gender.value__
    M:GateEmptyPolicy.value__
-   M:GateEmptyPolicy.Deny
-   M:GateResult.ToString
-   M:GateResult.GetHashCode
-   M:GateResult.Equals
-   M:GateResult.Equals
    M:GateResult.<Clone>$
-   M:GateResult.Deconstruct
    M:GateResult..ctor
-   M:IpAllowList.IsEmpty
    T:ISpecification`1
    T:Specification`1
    M:Specification`1.Criteria
@@ -251,6 +224,8 @@ uncovered breakdown: 709 members + 161 types
    M:Specification`1.Skip
    M:Specification`1.IsPagingEnabled
    M:JsonAllowList.IsEmpty
+   M:Money.Equals
+   M:Money.Equals
    T:PagedResultDto`1
    M:PagedResultDto`1..ctor
    M:PagedResultDto`1..ctor
@@ -268,7 +243,7 @@ uncovered breakdown: 709 members + 161 types
    M:Result`1.Value
    M:Result`1.Error
 
-## PubSoft.Auditing (50 uncovered)
+## PubSoft.Auditing (43 uncovered)
    M:AuditActorContext.<Clone>$
    M:AuditBusinessContext.ToString
    M:AuditBusinessContext.GetHashCode
@@ -307,114 +282,18 @@ uncovered breakdown: 709 members + 161 types
    M:AuditRequestSnapshot.Equals
    M:AuditRequestSnapshot.<Clone>$
    M:AuditRequestSnapshot.Deconstruct
-   M:AuditScope.SetRequestBody
-   M:AuditScope.SetResponseBody
-   M:AuditScope.RequireRow
    T:IAuditActorAccessor
    T:IAuditChangeCollector
    T:IAuditLogWriter
    T:IAuditScope
    T:IAuditSnapshotSink
-   M:SensitiveDataRedactor.TruncateWithMarker
-   M:SensitiveDataRedactor.DecodeUtf8
-   M:SensitiveDataRedactor.RedactedValue
-   M:SensitiveDataRedactor.DefaultSensitiveFields
 
-## PubSoft.Security (49 uncovered)
-   M:HmacSignatureEncoding.value__
-   M:HmacTimestampUnit.value__
-   T:INonceStore
-   T:ITokenDenylist
-   M:RefreshConsumeResult.value__
-   M:RefreshRotationResult.ToString
-   M:RefreshRotationResult.GetHashCode
-   M:RefreshRotationResult.Equals
-   M:RefreshRotationResult.Equals
-   M:RefreshRotationResult.<Clone>$
-   M:RefreshRotationResult.Deconstruct
-   M:RefreshRotationResult..ctor
-   M:RefreshRotationResult.FamilyId
-   M:RefreshRotationVerdict.value__
-   M:RefreshTokenFamilyOptions.MaxTokenLength
-   M:RefreshTokenFamilyOptions.MaxSubjectLength
-   M:RefreshTokenFamilyRecord.ToString
-   M:RefreshTokenFamilyRecord.GetHashCode
-   M:RefreshTokenFamilyRecord.Equals
-   M:RefreshTokenFamilyRecord.Equals
-   M:RefreshTokenFamilyRecord.<Clone>$
-   M:RefreshTokenFamilyRecord.Deconstruct
-   M:RefreshTokenFamilyRecord.IssuedAt
-   M:RefreshTokenFamilyRecord.TokenExpiresAt
-   M:RefreshTokenFamilyRecord.FamilyExpiresAt
-   T:RefreshTokenFamilyServiceCollectionExtensions
-   M:RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftMemoryRefreshTokenFamily
-   M:RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftRefreshTokenFamilyService
-   M:RefreshTokenIssue.ToString
-   M:RefreshTokenIssue.GetHashCode
-   M:RefreshTokenIssue.Equals
-   M:RefreshTokenIssue.Equals
-   M:RefreshTokenIssue.<Clone>$
-   M:RefreshTokenIssue.Deconstruct
-   M:RefreshTokenIssue..ctor
-   M:RefreshTokenIssue.FamilyId
-   M:RefreshTokenIssue.ExpiresAt
-   M:TokenDenyEntry.ToString
-   M:TokenDenyEntry.GetHashCode
-   M:TokenDenyEntry.Equals
-   M:TokenDenyEntry.Equals
-   M:TokenDenyEntry.<Clone>$
-   M:TokenDenyEntry.Deconstruct
-   M:TokenDenyEntry.TokenId
-   M:TokenDenyEntry.Subject
-   M:TokenDenyEntry.ExpiresAt
-   M:TokenDenyEntry.Reason
-   T:TokenDenylistServiceCollectionExtensions
-   M:TokenDenylistServiceCollectionExtensions.AddPubSoftMemoryTokenDenylist
-
-## PubSoft.Scheduling (41 uncovered)
-   M:FencedWorkContext.ToString
-   M:FencedWorkContext.GetHashCode
-   M:FencedWorkContext.Equals
-   M:FencedWorkContext.Equals
-   M:FencedWorkContext.<Clone>$
-   M:FencedWorkContext.Deconstruct
-   M:FencedWorkContext..ctor
-   M:FencedWorkContext.StartedAtUtc
-   T:FencedWorkerHostedService
-   M:FencedWorkerHostedService..ctor
-   M:FencedWorkerOptions..ctor
-   M:FencedWorkerOptions.LockKey
-   M:FencedWorkerOptions.WaitTimeout
-   M:FencedWorkerOptions.MaxExecutionTime
-   T:FencedWorkerServiceCollectionExtensions
-   M:FencedWorkerServiceCollectionExtensions.AddPubSoftFencedExecutor
-   M:FencedWorkerServiceCollectionExtensions.AddPubSoftFencedWorker
-   T:IExecutorRegistry
-   T:IFencedExecutor
-   T:IJobExecutor
-   T:IResultProcessor
-   T:IResultProcessorRegistry
-   T:IStateStore
-   M:JobExecutionContext.ToString
-   M:JobExecutionContext.GetHashCode
-   M:JobExecutionContext.Equals
-   M:JobExecutionContext.Equals
-   M:JobExecutionContext.<Clone>$
-   M:JobExecutionContext.Deconstruct
-   M:JobExecutionContext.ScheduledTime
-   M:JobExecutionContext.IsMisfireRecovery
-   M:JobExecutionContext.FencingToken
-   M:JobMisfirePolicy.value__
-   T:ScalarStringJsonConverter
-   M:ScalarStringJsonConverter.Read
-   M:ScalarStringJsonConverter.Write
-   M:ScalarStringJsonConverter.ReadAsPropertyName
-   M:ScalarStringJsonConverter.WriteAsPropertyName
-   M:ScalarStringJsonConverter..ctor
-   T:SchedulerHostedService
-   M:SchedulerHostedService..ctor
-
-## PubSoft.AspNetCore (36 uncovered)
+## PubSoft.AspNetCore (35 uncovered)
+   M:StartupDiagnosticsRouteBuilderExtensions.DefaultPath
+   T:PermissionAuthorizationServiceCollectionExtensions
+   M:PermissionAuthorizationServiceCollectionExtensions.AddPubSoftPermissionAuthorization
+   T:PermissionMvcAuthorizationExtensions
+   M:PermissionMvcAuthorizationExtensions.AddPubSoftPermissionAuthorization
    M:BinaryIntegrityException..ctor
    M:ExceptionHandlingMiddleware..ctor
    M:HmacValidationOptions.ExcludedPathPrefixes
@@ -427,16 +306,10 @@ uncovered breakdown: 709 members + 161 types
    T:PubSoftControllerBase
    M:PubSoftRateLimitRejection..ctor
    M:SecurityHeadersOptions.Enabled
-   M:StartupDiagnosticsRouteBuilderExtensions.DefaultPath
    M:WebModuleContext..ctor
    T:PermissionEndpointFilter
    M:PermissionEndpointFilter.InvokeAsync
    M:PermissionEndpointFilter..ctor
-   T:PermissionMvcAuthorizationExtensions
-   M:PermissionMvcAuthorizationExtensions.AddPubSoftPermissionAuthorization
-   T:PermissionEndpointFilterExtensions
-   M:PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization
-   M:PermissionEndpointFilterExtensions.AddPubSoftPermissionAuthorization
    T:ClientCredentialEndpointFilter
    M:ClientCredentialEndpointFilter.InvokeAsync
    M:ClientCredentialEndpointFilter..ctor
@@ -489,47 +362,49 @@ uncovered breakdown: 709 members + 161 types
    M:WeChatOAuthProvider.GetPhoneNumberAsync
    M:WeComOAuthProvider.SupportsChannelType
 
-## PubSoft.Messaging.Outbox (32 uncovered)
-   T:EfCoreInboxMessageProcessor`1
-   M:EfCoreInboxMessageProcessor`1.ProcessOnceAsync
-   M:EfCoreInboxMessageProcessor`1..ctor
-   T:EfCoreOutboxPublisher`1
-   M:EfCoreOutboxPublisher`1.PublishAsync
-   M:EfCoreOutboxPublisher`1..ctor
-   T:EfCoreOutboxStore`1
-   M:EfCoreOutboxStore`1.ClaimBatchAsync
-   M:EfCoreOutboxStore`1.MarkDeliveredAsync
-   M:EfCoreOutboxStore`1.MarkFailedAsync
-   M:EfCoreOutboxStore`1..ctor
-   T:IInboxMessageProcessor
-   T:InboxRetentionCleanup`1
-   M:InboxRetentionCleanup`1.DeleteProcessedBeforeAsync
-   M:InboxRetentionCleanup`1..ctor
-   T:IOutboxDispatcher
-   T:IOutboxEventSerializer
-   T:IOutboxPublisher
-   T:IOutboxScopeProvider
-   T:IOutboxStore
-   T:IOutboxTenantScopeInitializer
-   T:OutboxBackgroundService
-   M:OutboxBackgroundService..ctor
-   M:OutboxEventJsonSerializer.Serialize
-   M:OutboxMessageStatus.value__
-   M:OutboxServiceCollectionExtensions.AddPubSoftTenantOutboxScopeProvider
-   M:OutboxWorkerStatus.ToString
-   M:OutboxWorkerStatus.GetHashCode
-   M:OutboxWorkerStatus.Equals
-   M:OutboxWorkerStatus.Equals
-   M:OutboxWorkerStatus.<Clone>$
-   M:OutboxWorkerStatus..ctor
+## PubSoft.Security (33 uncovered)
+   M:HmacSignatureEncoding.value__
+   M:HmacTimestampUnit.value__
+   M:RefreshConsumeResult.value__
+   M:RefreshRotationResult.ToString
+   M:RefreshRotationResult.GetHashCode
+   M:RefreshRotationResult.Equals
+   M:RefreshRotationResult.Equals
+   M:RefreshRotationResult.<Clone>$
+   M:RefreshRotationResult.Deconstruct
+   M:RefreshRotationResult..ctor
+   M:RefreshRotationVerdict.value__
+   M:RefreshTokenFamilyRecord.ToString
+   M:RefreshTokenFamilyRecord.GetHashCode
+   M:RefreshTokenFamilyRecord.Equals
+   M:RefreshTokenFamilyRecord.Equals
+   M:RefreshTokenFamilyRecord.<Clone>$
+   M:RefreshTokenFamilyRecord.Deconstruct
+   M:RefreshTokenIssue.ToString
+   M:RefreshTokenIssue.GetHashCode
+   M:RefreshTokenIssue.Equals
+   M:RefreshTokenIssue.Equals
+   M:RefreshTokenIssue.<Clone>$
+   M:RefreshTokenIssue.Deconstruct
+   M:RefreshTokenIssue..ctor
+   M:RefreshTokenIssue.FamilyId
+   M:TokenDenyEntry.ToString
+   M:TokenDenyEntry.GetHashCode
+   M:TokenDenyEntry.Equals
+   M:TokenDenyEntry.Equals
+   M:TokenDenyEntry.<Clone>$
+   M:TokenDenyEntry.Deconstruct
+   M:TokenDenyEntry.Subject
+   M:TokenDenyEntry.ExpiresAt
 
-## PubSoft.Security.EntityFrameworkCore (31 uncovered)
+## PubSoft.Security.EntityFrameworkCore (29 uncovered)
+   T:SecurityEntityFrameworkCoreServiceCollectionExtensions
+   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRefreshTokenFamilyStore
+   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreTokenDenylist
    T:EfCoreRefreshTokenFamilyStore`1
    M:EfCoreRefreshTokenFamilyStore`1.PruneExpiredAsync
    M:EfCoreRefreshTokenFamilyStore`1..ctor
    T:EfCoreTokenDenylist`1
-   M:EfCoreTokenDenylist`1.DenyAsync
-   M:EfCoreTokenDenylist`1.IsDeniedAsync
    M:EfCoreTokenDenylist`1.PruneExpiredAsync
    M:EfCoreTokenDenylist`1..ctor
    T:RefreshTokenFamilyStateRecord
@@ -542,9 +417,6 @@ uncovered breakdown: 709 members + 161 types
    M:RefreshTokenFamilyStateRecord.TokenExpiresAt
    M:RefreshTokenFamilyStateRecord.FamilyExpiresAt
    M:RefreshTokenFamilyStateRecord.Consumed
-   T:SecurityEntityFrameworkCoreServiceCollectionExtensions
-   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRefreshTokenFamilyStore
-   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreTokenDenylist
    T:SecurityStateModelBuilderExtensions
    M:SecurityStateModelBuilderExtensions.ConfigurePubSoftSecurityState
    T:TokenDenylistRecord
@@ -586,7 +458,35 @@ uncovered breakdown: 709 members + 161 types
    M:LegacyIdMap..ctor
    T:IRoleDataScopeProvider
 
-## PubSoft.Edge (28 uncovered)
+## PubSoft.Messaging.Outbox (26 uncovered)
+   T:EfCoreInboxMessageProcessor`1
+   M:EfCoreInboxMessageProcessor`1.ProcessOnceAsync
+   M:EfCoreInboxMessageProcessor`1..ctor
+   T:EfCoreOutboxPublisher`1
+   M:EfCoreOutboxPublisher`1.PublishAsync
+   M:EfCoreOutboxPublisher`1..ctor
+   T:EfCoreOutboxStore`1
+   M:EfCoreOutboxStore`1.ClaimBatchAsync
+   M:EfCoreOutboxStore`1.MarkDeliveredAsync
+   M:EfCoreOutboxStore`1.MarkFailedAsync
+   M:EfCoreOutboxStore`1..ctor
+   T:IInboxMessageProcessor
+   T:InboxRetentionCleanup`1
+   M:InboxRetentionCleanup`1.DeleteProcessedBeforeAsync
+   M:InboxRetentionCleanup`1..ctor
+   T:IOutboxDispatcher
+   T:IOutboxEventSerializer
+   T:IOutboxPublisher
+   T:IOutboxScopeProvider
+   T:IOutboxStore
+   T:IOutboxTenantScopeInitializer
+   T:OutboxBackgroundService
+   M:OutboxBackgroundService..ctor
+   M:OutboxMessageStatus.value__
+   M:OutboxWorkerStatus.<Clone>$
+   M:OutboxWorkerStatus..ctor
+
+## PubSoft.Edge (26 uncovered)
    M:EdgeContext.<Clone>$
    T:EdgeHandlerBase`1
    M:EdgeHandlerBase`1.ExecuteAsync
@@ -600,8 +500,6 @@ uncovered breakdown: 709 members + 161 types
    M:EdgeSession.Equals
    M:EdgeSession.<Clone>$
    T:IEdgeSessionStore
-   M:EdgeSessionExtensions.AddEdgeInMemoryFixedWindowSession
-   M:EdgeSessionExtensions.AddEdgeFixedWindowSession
    M:EdgeSignKeyEntry.ToString
    M:EdgeSignKeyEntry.GetHashCode
    M:EdgeSignKeyEntry.Equals
@@ -616,109 +514,28 @@ uncovered breakdown: 709 members + 161 types
    T:IEdgeSignKeyPoolStatus
    T:IEdgeSignKeyProvider
 
-## PubSoft.Tracing (27 uncovered)
-   M:PubSoftSpanExporter.DroppedCount
-   M:PubSoftTracingOptions.Capacity
-   M:PubSoftTracingOptions.BatchSize
-   M:PubSoftTracingOptions.Sampling
-   M:PubSoftTracingOptions.IncludeBaggage
-   T:PubSoftTracingServiceCollectionExtensions
-   M:PubSoftTracingServiceCollectionExtensions.AddPubSoftTracing
-   T:SpanDoc
-   M:SpanDoc.ToString
-   M:SpanDoc.GetHashCode
-   M:SpanDoc.Equals
-   M:SpanDoc.Equals
-   M:SpanDoc.Deconstruct
-   M:SpanDoc..ctor
-   M:SpanDoc.StartedUtc
-   M:SpanDoc.DurationMilliseconds
-   M:SpanDoc.TraceId
-   M:SpanDoc.SpanId
-   M:SpanDoc.ParentSpanId
-   M:SpanDoc.Name
-   M:SpanDoc.Kind
-   M:SpanDoc.Status
-   M:SpanDoc.Error
-   M:SpanDoc.ServiceName
-   M:SpanDoc.ServiceVersion
-   M:SpanDoc.Tags
-   M:SpanDoc.Baggage
-
-## PubSoft.DependencyInjection (25 uncovered)
-   T:ConfigurationExtensions
-   M:ConfigurationExtensions.GetNonEmpty
-   T:DelegateValidateOptions`1
-   M:DelegateValidateOptions`1.Validate
-   M:DelegateValidateOptions`1..ctor
-   M:ExposeServicesAttribute..ctor
-   T:IScopedDependency
-   T:ISingletonDependency
-   T:ITransientDependency
-   T:OptionsBuilderValidationExtensions
-   M:OptionsBuilderValidationExtensions.ValidateDetail
-   T:StartupCheck
-   M:StartupCheck..ctor
-   M:StartupCheck.Name
-   M:StartupCheck.Check
-   T:StartupValidationHostedService
-   M:StartupValidationHostedService.StartAsync
-   M:StartupValidationHostedService.StopAsync
-   M:StartupValidationHostedService..ctor
-   M:StartupValidationFailureMode.value__
-   M:StartupValidationFailureMode.Fail
-   M:StartupValidationOptions..ctor
-   T:StartupValidationServiceCollectionExtensions
-   M:StartupValidationServiceCollectionExtensions.AddPubSoftStartupCheck
-   M:StartupValidationServiceCollectionExtensions.AddPubSoftStartupValidation
-
-## PubSoft.Logging (25 uncovered)
-   M:AppLogger.GetEffectiveMinLevel
-   T:AsyncBackbone`1
-   M:AsyncBackbone`1.TryPublish
-   M:AsyncBackbone`1.PublishAsync
-   M:AsyncBackbone`1.DrainAsync
-   M:AsyncBackbone`1.PendingCount
-   T:ILogSink
-   M:AppLogLevel.value__
-   M:LogLevelOverride.ToString
-   M:LogLevelOverride.GetHashCode
-   M:LogLevelOverride.Equals
-   M:LogLevelOverride.Equals
-   M:LogLevelOverride.<Clone>$
-   M:LogLevelOverride.SourcePrefix
-   M:LogLevelOverride.MinLevel
-   M:LogSensitiveData.RedactValue
-   M:LogSinkState.ToString
-   M:LogSinkState.GetHashCode
-   M:LogSinkState.Equals
-   M:LogSinkState.Equals
-   M:LogSinkState.<Clone>$
-   M:LogSinkState..ctor
-   M:LogSinkState.IsQuarantined
-   M:LogSinkState.QuarantinedUntil
-   M:LogSinkState.FailedBatches
-
-## PubSoft.Authorization (19 uncovered)
-   M:DiscoveredPermissionModule.<Clone>$
-   T:IPermissionDefinitionProvider
-   T:IPermissionGrantProvider
-   T:IPermissionModuleProvider
-   M:PermissionDefinition.ToString
-   M:PermissionDefinition.GetHashCode
-   M:PermissionDefinition.Equals
-   M:PermissionDefinition.Equals
-   M:PermissionDefinition.<Clone>$
-   T:PermissionDefinitionStartupCheckExtensions
-   M:PermissionDefinitionStartupCheckExtensions.AddPubSoftPermissionDefinitionStartupCheck
-   M:PermissionFlags.value__
-   M:PermissionModuleRegistrationFailureMode.value__
-   M:PermissionModuleRegistrationSinkResolution.value__
-   M:PermissionModuleRegistrationContext.ToString
-   M:PermissionModuleRegistrationContext.GetHashCode
-   M:PermissionModuleRegistrationContext.Equals
-   M:PermissionModuleRegistrationContext.Equals
-   M:PermissionModuleRegistrationContext.<Clone>$
+## PubSoft.Scheduling (21 uncovered)
+   M:FencedWorkContext.<Clone>$
+   M:FencedWorkContext..ctor
+   T:FencedWorkerHostedService
+   M:FencedWorkerHostedService..ctor
+   M:FencedWorkerOptions.LockKey
+   T:IExecutorRegistry
+   T:IFencedExecutor
+   T:IJobExecutor
+   T:IResultProcessor
+   T:IResultProcessorRegistry
+   M:JobExecutionContext.ToString
+   M:JobExecutionContext.GetHashCode
+   M:JobExecutionContext.Equals
+   M:JobExecutionContext.Equals
+   M:JobExecutionContext.<Clone>$
+   M:JobExecutionContext.Deconstruct
+   M:JobExecutionContext.FencingToken
+   M:JobMisfirePolicy.value__
+   M:ScalarStringJsonConverter..ctor
+   T:SchedulerHostedService
+   M:SchedulerHostedService..ctor
 
 ## PubSoft.Authentication (18 uncovered)
    M:AuthenticatedSubject.<Clone>$
@@ -740,42 +557,24 @@ uncovered breakdown: 709 members + 161 types
    M:PrincipalClaim.Deconstruct
    M:SubjectClaimDialect..ctor
 
-## PubSoft.Outbound (17 uncovered)
-   M:ExternalOutboundSdk..ctor
-   T:IOutboundContractRegistry
-   M:OutboundContractField.ToString
-   M:OutboundContractField.GetHashCode
-   M:OutboundContractField.Equals
-   M:OutboundContractField.Equals
-   M:OutboundContractField.<Clone>$
-   M:OutboundContractField.Deconstruct
-   M:OutboundContractField.ApiName
-   M:OutboundContractField.Source
-   M:OutboundContractField.Emit
-   M:OutboundContractField.Flatten
-   M:OutboundContractField.Getter
-   M:OutboundContractField.ShouldOmit
-   M:OutboundContractFieldSet.BuildParamsObject
-   M:OutboundContractFieldSet.Fields
-   M:OutboundServiceCollectionExtensions.AddOutboundEngine
-
-## PubSoft.Authentication.Jwt (16 uncovered)
-   M:ClientAssertion.MaxLifetime
-   M:ClientAssertionPublicKey.KeyId
-   M:ClientAssertionPublicKey.Algorithm
-   T:IClientAssertionKeyProvider
-   T:IClientSigningKeyProvider
-   T:IJwtIssuerKeyRing
-   T:IJwtPublicSigningKeyMaterial
-   T:JwksClientAssertionKeyServiceCollectionExtensions
-   M:JwksClientAssertionKeyServiceCollectionExtensions.AddPubSoftJwksClientAssertionKeyProvider
-   M:JwtIssuerKeyRingOptions.SectionName
-   T:JwtIssuerKeyRingServiceCollectionExtensions
-   M:JwtIssuerKeyRingServiceCollectionExtensions.AddPubSoftJwtIssuerKeyRing
-   M:JwtIssuerMlDsaKeyOptions..ctor
-   M:JwtJwksKey..ctor
-   M:JwtSigning.ImportMlDsaPrivateKey
-   M:RsaSigningKeyMaterial.ExportPublicJwk
+## PubSoft.Authorization (17 uncovered)
+   M:DiscoveredPermissionModule.<Clone>$
+   T:IPermissionDefinitionProvider
+   T:IPermissionGrantProvider
+   T:IPermissionModuleProvider
+   M:PermissionDefinition.ToString
+   M:PermissionDefinition.GetHashCode
+   M:PermissionDefinition.Equals
+   M:PermissionDefinition.Equals
+   M:PermissionDefinition.<Clone>$
+   M:PermissionFlags.value__
+   M:PermissionModuleRegistrationFailureMode.value__
+   M:PermissionModuleRegistrationSinkResolution.value__
+   M:PermissionModuleRegistrationContext.ToString
+   M:PermissionModuleRegistrationContext.GetHashCode
+   M:PermissionModuleRegistrationContext.Equals
+   M:PermissionModuleRegistrationContext.Equals
+   M:PermissionModuleRegistrationContext.<Clone>$
 
 ## PubSoft.Monitoring (15 uncovered)
    M:AppHealthStatus.value__
@@ -794,6 +593,23 @@ uncovered breakdown: 709 members + 161 types
    M:StartupDiagnosticsEntry.Status
    M:StartupDiagnosticsStatus.value__
 
+## PubSoft.Logging (15 uncovered)
+   T:AsyncBackbone`1
+   M:AsyncBackbone`1.TryPublish
+   M:AsyncBackbone`1.PublishAsync
+   M:AsyncBackbone`1.DrainAsync
+   M:AsyncBackbone`1.PendingCount
+   T:ILogSink
+   M:AppLogLevel.value__
+   M:LogLevelOverride.<Clone>$
+   M:LogLevelOverride.MinLevel
+   M:LogSinkState.ToString
+   M:LogSinkState.GetHashCode
+   M:LogSinkState.Equals
+   M:LogSinkState.Equals
+   M:LogSinkState.<Clone>$
+   M:LogSinkState..ctor
+
 ## PubSoft.Contracts (13 uncovered)
    M:EmitBehavior.value__
    M:FieldSource.value__
@@ -808,6 +624,19 @@ uncovered breakdown: 709 members + 161 types
    M:OutboundProviderContext..ctor
    M:PascalCaseNamingPolicy..ctor
    M:SnakeCaseNamingPolicy..ctor
+
+## PubSoft.DependencyInjection (11 uncovered)
+   T:DelegateValidateOptions`1
+   M:DelegateValidateOptions`1.Validate
+   M:DelegateValidateOptions`1..ctor
+   M:ExposeServicesAttribute..ctor
+   T:IScopedDependency
+   T:ISingletonDependency
+   T:ITransientDependency
+   M:StartupCheck..ctor
+   M:StartupValidationHostedService..ctor
+   M:StartupValidationFailureMode.value__
+   M:StartupValidationOptions..ctor
 
 ## PubSoft.Notifications (11 uncovered)
    M:NotificationSeverity.value__
@@ -835,14 +664,16 @@ uncovered breakdown: 709 members + 161 types
    M:EdgeSignResult.Equals
    M:EdgeSignResult.<Clone>$
 
-## PubSoft.Scheduling.EntityFrameworkCore (7 uncovered)
-   T:EfCoreStateStore`1
-   M:EfCoreStateStore`1.GetLastResultAsync
-   M:EfCoreStateStore`1.UpdateStateAsync
-   M:EfCoreStateStore`1.GetCustomStateAsync
-   M:EfCoreStateStore`1.SetCustomStateAsync
-   M:EfCoreStateStore`1.RemoveCustomStateAsync
-   M:EfCoreStateStore`1..ctor
+## PubSoft.Authentication.Jwt (9 uncovered)
+   T:IClientAssertionKeyProvider
+   T:IClientSigningKeyProvider
+   T:IJwtIssuerKeyRing
+   T:IJwtPublicSigningKeyMaterial
+   M:JwtIssuerMlDsaKeyOptions..ctor
+   M:JwtJwksDocument..ctor
+   M:JwtJwksKey..ctor
+   M:RsaSigningKeyMaterial.ExportPublicJwk
+   M:RsaSigningKeyMaterial.SecurityKey
 
 ## PubSoft.Auditing.Outbox (7 uncovered)
    M:AuditSnapshotOutboxEvent.<Clone>$
@@ -862,14 +693,6 @@ uncovered breakdown: 709 members + 161 types
    M:FixedTenantContext.<Clone>$
    M:FixedTenantContext.Deconstruct
 
-## PubSoft.Monitoring.Scheduling (6 uncovered)
-   M:AlertConditionType.value__
-   M:AlertContext..ctor
-   M:AlertRuleLintHostedService.StopAsync
-   M:AlertSeverity.value__
-   M:JobHealthState.value__
-   M:PendingAlertOptions.RetryInterval
-
 ## PubSoft.Cryptography (5 uncovered)
    M:DecryptedCredential.<Clone>$
    M:DecryptedCredential..ctor
@@ -884,19 +707,11 @@ uncovered breakdown: 709 members + 161 types
    M:MappingBuilder`2.Ignore
    M:MappingBuilder`2..ctor
 
-## PubSoft.Resilience (5 uncovered)
+## PubSoft.Resilience (4 uncovered)
    T:CircuitBreakerLease
    M:CircuitBreakerMode.value__
-   M:CircuitBreakerMode.ConsecutiveFailures
    M:LoadBalanceStrategy.value__
    M:State.value__
-
-## PubSoft.Security.Redis (5 uncovered)
-   T:RedisRefreshTokenFamilyStoreServiceCollectionExtensions
-   M:RedisRefreshTokenFamilyStoreServiceCollectionExtensions.AddPubSoftRedisRefreshTokenFamilyStore
-   M:RedisTokenDenylistOptions.Database
-   T:RedisTokenDenylistServiceCollectionExtensions
-   M:RedisTokenDenylistServiceCollectionExtensions.AddPubSoftRedisTokenDenylist
 
 ## PubSoft.MultiTenancy (4 uncovered)
    T:ITenantAppService
@@ -922,25 +737,31 @@ uncovered breakdown: 709 members + 161 types
    T:IDomainEventDispatcher
    T:IDomainEventHandler`1
 
-## PubSoft.Caching.Redis (3 uncovered)
-   T:CacheConfigurationServiceCollectionExtensions
-   M:CacheConfigurationServiceCollectionExtensions.AddPubSoftCache
-   M:RedisDistributedLockOptions.Database
+## PubSoft.Outbound (4 uncovered)
+   M:ExternalOutboundSdk..ctor
+   T:IOutboundContractRegistry
+   M:OutboundContractField.<Clone>$
+   M:OutboundContractFieldSet.BuildParamsObject
 
-## PubSoft.Caching (3 uncovered)
-   T:ICache
-   T:IDistributedLock
-   T:IFencedLockHandle
+## PubSoft.Monitoring.Scheduling (4 uncovered)
+   M:AlertConditionType.value__
+   M:AlertContext..ctor
+   M:AlertSeverity.value__
+   M:JobHealthState.value__
 
-## PubSoft.Messaging.Amqp (3 uncovered)
-   M:AmqpInboxOptions.DeadLetterRoutingKey
-   T:AmqpOutboxServiceCollectionExtensions
-   M:AmqpOutboxServiceCollectionExtensions.AddPubSoftAmqpOutboxDispatcher
+## PubSoft.Tracing (3 uncovered)
+   M:SpanDoc..ctor
+   M:SpanDoc.ServiceName
+   M:SpanDoc.ServiceVersion
 
-## PubSoft.Monitoring.OpenTelemetry (3 uncovered)
-   T:OpenTelemetryServiceCollectionExtensions
-   M:OpenTelemetryServiceCollectionExtensions.AddPubSoftOpenTelemetry
-   M:PubSoftOpenTelemetryOptions..ctor
+## PubSoft.Authentication.Jwt.AspNetCore (3 uncovered)
+   M:JwksOptions.Audience
+   T:JwtBearerAuthenticationExtensions
+   M:JwtBearerAuthenticationExtensions.AddPubSoftJwtBearer
+
+## PubSoft.Caching.Conformance (2 uncovered)
+   M:CacheTestPayload.<Clone>$
+   M:CacheTestPayload..ctor
 
 ## PubSoft.Identity (2 uncovered)
    M:IdentityUserLogin..ctor
@@ -950,17 +771,19 @@ uncovered breakdown: 709 members + 161 types
    T:IMessageHandler`1
    T:IMessagePublisher
 
-## PubSoft.Resilience.Http (2 uncovered)
-   T:SecureRedirectHttpClientBuilderExtensions
-   M:SecureRedirectHttpClientBuilderExtensions.DisableAutoRedirects
+## PubSoft.Scheduling.EntityFrameworkCore (2 uncovered)
+   T:EfCoreStateStore`1
+   M:EfCoreStateStore`1..ctor
 
 ## PubSoft.Scheduling.Http (2 uncovered)
    M:ProbeExecutor..ctor
    M:ResilientExecutor.Type
 
-## PubSoft.Authentication.Jwt.AspNetCore (2 uncovered)
-   M:JwksOptions.Audience
-   M:JwksOptions.AllowUnvalidatedAudience
+## PubSoft.Scheduling.Conformance (1 uncovered)
+   M:ConformanceStateValue.<Clone>$
+
+## PubSoft.Caching.Redis (1 uncovered)
+   M:RedisDistributedLockOptions.Database
 
 ## PubSoft.DocsTool (1 uncovered)
    M:Program..ctor
@@ -970,4 +793,7 @@ uncovered breakdown: 709 members + 161 types
 
 ## PubSoft.Edge.Client (1 uncovered)
    M:EdgeRpcException..ctor
+
+## PubSoft.Security.Redis (1 uncovered)
+   M:RedisTokenDenylistOptions.Database
 

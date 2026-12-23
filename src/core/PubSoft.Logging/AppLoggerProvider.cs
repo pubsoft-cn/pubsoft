@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace PubSoft.Logging;
@@ -70,40 +69,4 @@ internal sealed class AppLoggerAdapter(string categoryName, AppLogger appLogger)
         LogLevel.Critical => AppLogLevel.Fatal,
         _ => AppLogLevel.Info
     };
-}
-
-/// <summary>Logging registration.</summary>
-public static class LoggingServiceCollectionExtensions
-{
-    /// <summary>Registers AppLogger + the MEL provider bridge.</summary>
-    public static IServiceCollection AddPubSoftLogging(
-        this IServiceCollection services,
-        AppLogLevel minLevel = AppLogLevel.Info,
-        bool enableJsonSink = false)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        var sinks = new List<ILogSink> { new ConsoleLogSink() };
-        if (enableJsonSink)
-            sinks.Add(new JsonLogSink(WriteStandardOutputAsync));
-
-        return services.AddPubSoftLogging(new AppLogger(sinks, minLevel));
-    }
-
-    /// <summary>Registers a pre-built AppLogger instance.</summary>
-    public static IServiceCollection AddPubSoftLogging(this IServiceCollection services, AppLogger appLogger)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(appLogger);
-        services.AddSingleton(appLogger);
-        services.AddSingleton<ILoggerProvider, AppLoggerProvider>();
-        return services;
-    }
-
-    private static async ValueTask WriteStandardOutputAsync(
-        ReadOnlyMemory<byte> bytes,
-        CancellationToken cancellationToken)
-    {
-        await using var stdout = Console.OpenStandardOutput();
-        await stdout.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-    }
 }

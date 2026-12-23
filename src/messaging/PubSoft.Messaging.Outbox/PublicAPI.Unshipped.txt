@@ -1,1 +1,9 @@
 #nullable enable
+*REMOVED*PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions
+*REMOVED*static PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions.AddPubSoftOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.OutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*static PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions.AddPubSoftOutboxWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*static PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions.AddPubSoftTenantOutboxScopeProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.TenantOutboxScopeOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions.AddPubSoftOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.OutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions.AddPubSoftOutboxWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions.AddPubSoftTenantOutboxScopeProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.TenantOutboxScopeOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

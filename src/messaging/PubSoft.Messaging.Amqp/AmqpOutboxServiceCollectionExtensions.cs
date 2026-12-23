@@ -1,8 +1,8 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using PubSoft.Messaging.Amqp;
 using PubSoft.Messaging.Outbox;
 
-namespace PubSoft.Messaging.Amqp;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>AMQP outbox dispatcher registration.</summary>

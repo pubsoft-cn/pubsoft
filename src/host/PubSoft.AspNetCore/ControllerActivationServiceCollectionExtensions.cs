@@ -1,9 +1,7 @@
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
-using Microsoft.Extensions.DependencyInjection;
-using PubSoft.DependencyInjection;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Startup probe wiring for controller activation integrity.</summary>
 public static class ControllerActivationServiceCollectionExtensions

@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
-using PubSoft.Resilience.Http;
 
 var requestCount = 0;
 var serviceHandler = new RecordingHandler(() =>

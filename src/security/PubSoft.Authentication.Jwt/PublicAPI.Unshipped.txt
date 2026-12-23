@@ -1,1 +1,9 @@
 #nullable enable
+*REMOVED*PubSoft.Authentication.Jwt.JwksClientAssertionKeyServiceCollectionExtensions
+*REMOVED*PubSoft.Authentication.Jwt.JwtIssuerKeyRingServiceCollectionExtensions
+*REMOVED*static PubSoft.Authentication.Jwt.JwksClientAssertionKeyServiceCollectionExtensions.AddPubSoftJwksClientAssertionKeyProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*static PubSoft.Authentication.Jwt.JwtIssuerKeyRingServiceCollectionExtensions.AddPubSoftJwtIssuerKeyRing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Jwt:IssuerKeys") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.JwksClientAssertionKeyServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.JwtIssuerKeyRingServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.JwksClientAssertionKeyServiceCollectionExtensions.AddPubSoftJwksClientAssertionKeyProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.JwtIssuerKeyRingServiceCollectionExtensions.AddPubSoftJwtIssuerKeyRing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Jwt:IssuerKeys") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -1,8 +1,8 @@
 namespace PubSoft.AspNetCore;
 
 /// <summary>
-/// Options for <see cref="PubSoftForwardedHeadersExtensions.UsePubSoftForwardedHeaders"/>
-/// and <see cref="PubSoftForwardedHeadersExtensions.AddPubSoftForwardedHeaders"/>.
+/// Options for <see cref="Microsoft.Extensions.DependencyInjection.PubSoftForwardedHeadersExtensions.UsePubSoftForwardedHeaders"/>
+/// and <see cref="Microsoft.Extensions.DependencyInjection.PubSoftForwardedHeadersExtensions.AddPubSoftForwardedHeaders"/>.
 /// </summary>
 /// <remarks>
 /// Forwarded headers are client-supplied input -- trusting them is a deployment decision.
@@ -24,7 +24,7 @@ public sealed class PubSoftForwardedHeadersOptions
     /// non-standard single header that the platform ForwardedHeadersOptions cannot
     /// express; enable only when the edge proxy is known to overwrite it (e.g. nginx
     /// <c>proxy_set_header X-Real-IP</c>). Requires
-    /// <see cref="PubSoftForwardedHeadersExtensions.UsePubSoftForwardedHeaders"/>.
+    /// <see cref="Microsoft.Extensions.DependencyInjection.PubSoftForwardedHeadersExtensions.UsePubSoftForwardedHeaders"/>.
     /// </summary>
     public bool RealIp { get; set; }
 

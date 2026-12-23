@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Scheduling;
+using PubSoft.Scheduling.EntityFrameworkCore;
 
-namespace PubSoft.Scheduling.EntityFrameworkCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration for the EF-backed scheduler state store.</summary>
 public static class SchedulingEntityFrameworkCoreServiceCollectionExtensions

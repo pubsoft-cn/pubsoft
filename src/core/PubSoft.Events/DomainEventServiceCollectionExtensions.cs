@@ -1,9 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using PubSoft.Events;
 
-namespace PubSoft.Events;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Event infrastructure registration.</summary>
 public static class DomainEventServiceCollectionExtensions

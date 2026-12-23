@@ -1,8 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Caching;
-using PubSoft.Caching.Redis;
 using PubSoft.Security;
-using PubSoft.Security.Redis;
 using StackExchange.Redis;
 using Xunit;
 

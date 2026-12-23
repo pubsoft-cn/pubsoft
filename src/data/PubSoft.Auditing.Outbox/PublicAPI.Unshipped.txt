@@ -1,1 +1,5 @@
 #nullable enable
+*REMOVED*PubSoft.Auditing.Outbox.AuditOutboxServiceCollectionExtensions
+*REMOVED*static PubSoft.Auditing.Outbox.AuditOutboxServiceCollectionExtensions.AddPubSoftAuditOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Microsoft.Extensions.DependencyInjection.AuditOutboxServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.AuditOutboxServiceCollectionExtensions.AddPubSoftAuditOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -16,8 +16,6 @@ last-reviewed: 2026-10-13
 数据不需跨重启存活或跨实例共享时注册进程内缓存：
 
 ```csharp
-using PubSoft.Caching;
-
 services.AddPubSoftMemoryCache(
     cleanupInterval: TimeSpan.FromMinutes(2),
     maxSize: 10_000);
@@ -30,7 +28,6 @@ services.AddPubSoftMemoryCache(
 宿主持有 `IConnectionMultiplexer` 生命周期并供给可选 Redis 包：
 
 ```csharp
-using PubSoft.Caching.Redis;
 using StackExchange.Redis;
 
 var redis = await ConnectionMultiplexer.ConnectAsync(redisConfiguration);
@@ -74,7 +71,8 @@ services.AddPubSoftRedisDistributedLock(options => options.KeyPrefix = "myapp:lo
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Caching`: `CachingServiceCollectionExtensions` `ICache` `IDistributedLock` `InProcessDistributedLock` `MemoryCache`
+- `Microsoft.Extensions.DependencyInjection`: `CachingServiceCollectionExtensions`
+- `PubSoft.Caching`: `ICache` `IDistributedLock` `IFencedLockHandle` `InProcessDistributedLock` `MemoryCache`
 - `PubSoft.Caching.MemoryCache`: `CacheStatistics`
 
 ## 验证

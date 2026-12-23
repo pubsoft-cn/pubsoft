@@ -1,9 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.DependencyInjection;
+using PubSoft.Monitoring;
 
-namespace PubSoft.Monitoring;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Monitoring registration.</summary>
 public static class MonitoringServiceCollectionExtensions

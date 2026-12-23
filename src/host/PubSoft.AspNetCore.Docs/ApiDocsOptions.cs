@@ -50,7 +50,7 @@ public sealed class ApiDocsOptions
     public bool RequireAuthorization { get; set; }
 
     /// <summary>
-    /// When true (default), <see cref="ApiDocsExtensions.MapPubSoftApiDocs"/> maps nothing
+    /// When true (default), <see cref="Microsoft.Extensions.DependencyInjection.ApiDocsExtensions.MapPubSoftApiDocs"/> maps nothing
     /// outside the Development environment -- the catalog exposes the full route map and
     /// type/property names, so production exposure must be an explicit opt-in.
     /// </summary>

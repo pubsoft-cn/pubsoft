@@ -1,9 +1,10 @@
-using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using PubSoft.Monitoring;
+using PubSoft.Monitoring.OpenTelemetry;
 
-namespace PubSoft.Monitoring.OpenTelemetry;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>OpenTelemetry registration for PubSoft monitoring signals.</summary>
 public static class OpenTelemetryServiceCollectionExtensions

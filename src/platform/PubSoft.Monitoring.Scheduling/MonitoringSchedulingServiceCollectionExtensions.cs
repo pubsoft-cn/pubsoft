@@ -1,9 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using PubSoft.Monitoring.Scheduling;
 using PubSoft.Scheduling;
 
-namespace PubSoft.Monitoring.Scheduling;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration for the scheduling-alert integration.</summary>
 public static class MonitoringSchedulingServiceCollectionExtensions

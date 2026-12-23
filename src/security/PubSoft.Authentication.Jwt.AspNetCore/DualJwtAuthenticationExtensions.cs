@@ -6,8 +6,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using PubSoft.Authentication.Jwt;
+using PubSoft.Authentication.Jwt.AspNetCore;
 
-namespace PubSoft.Authentication.Jwt.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Dual-scheme JWT auth registration (local issuer + AuthServer JWKS).</summary>

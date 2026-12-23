@@ -8,7 +8,7 @@ namespace PubSoft.Monitoring.Scheduling;
 /// <summary>
 /// Startup lint: validates the <c>AlertRules</c> configuration of every job that opts into the
 /// alert processor, so a bad rule set surfaces at deploy time instead of the job's first execution.
-/// Registered automatically by <see cref="MonitoringSchedulingServiceCollectionExtensions.AddPubSoftMonitoringScheduling"/>.
+/// Registered automatically by <see cref="Microsoft.Extensions.DependencyInjection.MonitoringSchedulingServiceCollectionExtensions.AddPubSoftMonitoringScheduling"/>.
 /// </summary>
 public sealed class AlertRuleLintHostedService : IHostedService
 {

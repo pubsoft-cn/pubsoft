@@ -6,7 +6,6 @@ using PubSoft.AspNetCore.Authentication;
 using PubSoft.Authentication.Jwt;
 using PubSoft.Security;
 using Xunit;
-using PubSoft.AspNetCore;
 
 namespace PubSoft.Core.Tests;
 

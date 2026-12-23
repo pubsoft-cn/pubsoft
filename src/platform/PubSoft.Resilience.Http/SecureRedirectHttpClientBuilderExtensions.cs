@@ -1,6 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
-
-namespace PubSoft.Resilience.Http;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
 /// Redirect policy for credential-bearing HTTP clients. HttpClientHandler follows redirects

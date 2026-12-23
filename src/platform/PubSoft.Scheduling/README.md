@@ -125,7 +125,8 @@ services.AddPubSoftFencedWorker("reconcile-sweep", async (ctx, ct) =>
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Scheduling`: `ExecutorRegistry` `IExecutorRegistry` `IJobExecutor` `IResultProcessor` `IResultProcessorRegistry` `IStateStore` `JobExecutionContext` `JobMisfirePolicy` `JobResult` `JobRetryPolicy` `LoggingResultProcessor` `MemoryStateStore` `ResultProcessorRegistry` `ScheduleMask` `ScheduleMasks` `ScheduledJob` `SchedulerEngine` `SchedulerHostedService` `SchedulerOptions` `SchedulerServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `FencedWorkerServiceCollectionExtensions` `SchedulerServiceCollectionExtensions`
+- `PubSoft.Scheduling`: `ExecutorRegistry` `FencedExecutor` `FencedWorkContext` `FencedWorkerHostedService` `FencedWorkerOptions` `IExecutorRegistry` `IFencedExecutor` `IJobExecutor` `IResultProcessor` `IResultProcessorRegistry` `IStateStore` `JobExecutionContext` `JobMisfirePolicy` `JobResult` `JobRetryPolicy` `LoggingResultProcessor` `MemoryStateStore` `ResultProcessorRegistry` `ScalarStringJsonConverter` `ScheduleMask` `ScheduleMasks` `ScheduledJob` `SchedulerEngine` `SchedulerHostedService` `SchedulerOptions`
 
 <!-- pubsoft:api-surface:start -->
 

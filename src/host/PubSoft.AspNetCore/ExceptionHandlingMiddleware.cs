@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -100,12 +99,4 @@ public sealed class ExceptionHandlingMiddleware
         string Message,
         string CorrelationId,
         string? StackTrace);
-}
-
-/// <summary>Registration for the exception-handling middleware.</summary>
-public static class ExceptionHandlingMiddlewareExtensions
-{
-    /// <summary>Adds the exception-handling middleware.</summary>
-    public static IApplicationBuilder UsePubSoftExceptionHandling(this IApplicationBuilder app)
-        => app.UseMiddleware<ExceptionHandlingMiddleware>();
 }

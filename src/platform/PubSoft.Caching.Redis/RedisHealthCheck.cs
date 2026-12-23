@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using StackExchange.Redis;
 
@@ -14,16 +13,5 @@ public sealed class RedisHealthCheck(IConnectionMultiplexer multiplexer) : IHeal
         var db = multiplexer.GetDatabase();
         var latency = await db.PingAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         return HealthCheckResult.Healthy($"Redis OK ({latency.TotalMilliseconds:F1} ms)");
-    }
-}
-
-/// <summary>Redis health-check registration.</summary>
-public static class RedisHealthCheckExtensions
-{
-    /// <summary>Registers the Redis PING health check against the registered <see cref="IConnectionMultiplexer"/>.</summary>
-    public static IHealthChecksBuilder AddPubSoftRedisCheck(this IHealthChecksBuilder builder, string name = "redis")
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        return builder.AddCheck<RedisHealthCheck>(name);
     }
 }

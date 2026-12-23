@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Contracts;
+using PubSoft.Outbound;
 
-namespace PubSoft.Outbound;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Outbound registration.</summary>

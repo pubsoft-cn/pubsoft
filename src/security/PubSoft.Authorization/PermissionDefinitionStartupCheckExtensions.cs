@@ -1,8 +1,8 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using PubSoft.Authorization;
 
-namespace PubSoft.Authorization;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Startup validation registration for permission definitions.</summary>
 public static class PermissionDefinitionStartupCheckExtensions

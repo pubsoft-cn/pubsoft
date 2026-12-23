@@ -1,11 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Core;
-using PubSoft.Monitoring;
 using PubSoft.Auditing;
 using PubSoft.Authentication;
-using PubSoft.DependencyInjection;
+using PubSoft.Core;
+using PubSoft.Monitoring;
 using Xunit;
-using PubSoft.AspNetCore;
 
 namespace PubSoft.Host.Tests;
 

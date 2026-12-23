@@ -1,8 +1,8 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using PubSoft.Tracing;
 
-namespace PubSoft.Tracing;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>DI registration for the span exporter.</summary>
 public static class PubSoftTracingServiceCollectionExtensions

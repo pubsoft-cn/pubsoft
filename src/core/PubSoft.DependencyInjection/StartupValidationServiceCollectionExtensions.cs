@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.DependencyInjection;
 
-namespace PubSoft.DependencyInjection;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Startup validation registration.</summary>
 public static class StartupValidationServiceCollectionExtensions

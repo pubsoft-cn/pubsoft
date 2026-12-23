@@ -51,7 +51,8 @@ The integration test uses two independent clients against a three-primary Redis 
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisNonceStoreServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `RedisNonceStoreServiceCollectionExtensions` `RedisRefreshTokenFamilyStoreServiceCollectionExtensions` `RedisTokenDenylistServiceCollectionExtensions`
+- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisRefreshTokenFamilyStore` `RedisRefreshTokenFamilyStoreOptions` `RedisTokenDenylist` `RedisTokenDenylistOptions`
 
 <!-- pubsoft:api-surface:start -->
 

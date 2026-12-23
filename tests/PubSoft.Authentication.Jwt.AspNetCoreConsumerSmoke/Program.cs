@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PubSoft.Authentication.Jwt;
-using PubSoft.Authentication.Jwt.AspNetCore;
 
 using var key = JwtSigning.CreateRsaKey("consumer-key");
 var jwks = JsonSerializer.Serialize(JwtSigning.ExportJwks(key), JsonSerializerOptions.Web);

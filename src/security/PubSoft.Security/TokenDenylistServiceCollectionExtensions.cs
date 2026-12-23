@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Security;
 
-namespace PubSoft.Security;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>DI registration for token denylists.</summary>
 public static class TokenDenylistServiceCollectionExtensions

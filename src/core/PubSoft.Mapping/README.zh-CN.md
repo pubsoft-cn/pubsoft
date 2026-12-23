@@ -55,7 +55,7 @@ ObjectMapper.Convert<Money, string>(money => money.ToString());
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Mapping`: `MappingBuilder<TSource, TDestination>` `ObjectMapper`
+- `PubSoft.Mapping`: `ObjectMapper`
 
 ## 验证
 

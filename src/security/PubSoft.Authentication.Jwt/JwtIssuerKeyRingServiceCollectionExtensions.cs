@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+using PubSoft.Authentication.Jwt;
 
-namespace PubSoft.Authentication.Jwt;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Standard issuer key-ring registration.</summary>
 public static class JwtIssuerKeyRingServiceCollectionExtensions

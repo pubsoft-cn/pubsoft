@@ -1,10 +1,10 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PubSoft.Caching;
+using PubSoft.Scheduling;
 
-namespace PubSoft.Scheduling;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Fenced executor and fenced worker registration.</summary>

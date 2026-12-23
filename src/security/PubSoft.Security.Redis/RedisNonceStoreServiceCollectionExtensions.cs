@@ -1,8 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Security;
+using PubSoft.Security.Redis;
 using StackExchange.Redis;
 
-namespace PubSoft.Security.Redis;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Redis nonce-store registration.</summary>
 public static class RedisNonceStoreServiceCollectionExtensions

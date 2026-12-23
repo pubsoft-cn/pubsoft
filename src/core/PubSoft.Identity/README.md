@@ -43,7 +43,7 @@ The EF mappings are opt-in and do not create or migrate tables by themselves; ad
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Identity`: `IIdentityUser` `IdentityUser` `IdentityUserSnapshot` `IdentityUserLogin`
+- `PubSoft.Identity`: `IIdentityUser` `IdentityUser` `IdentityUserLogin` `IdentityUserSnapshot`
 
 <!-- pubsoft:api-surface:start -->
 

@@ -1,6 +1,5 @@
 using PubSoft.Caching;
 using PubSoft.Authentication.Jwt;
-using PubSoft.Authentication.Jwt.AspNetCore;
 using PubSoft.Authentication;
 using PubSoft.Authorization;
 using PubSoft.AspNetCore;
@@ -27,12 +26,12 @@ using PubSoft.Scheduling.Http;
 using PubSoft.Tokens;
 using PubSoft.Notifications;
 using PubSoft.Resilience;
-using PubSoft.Resilience.Http;
 using PubSoft.Security;
 using System.Security.Cryptography;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 

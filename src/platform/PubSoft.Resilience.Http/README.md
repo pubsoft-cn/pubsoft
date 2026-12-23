@@ -15,7 +15,6 @@ last-reviewed: 2026-10-13
 
 ```csharp
 using PubSoft.Resilience;
-using PubSoft.Resilience.Http;
 
 services.AddHttpClient("catalog", client =>
     client.BaseAddress = new Uri("https://catalog.internal/"))
@@ -70,7 +69,8 @@ When configured, the breaker is keyed by request host. Successful responses clos
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Resilience.Http`: `HttpResilienceOptions` `HttpResilienceServiceCollectionExtensions` `PubSoftHttpResilienceHandler`
+- `Microsoft.Extensions.DependencyInjection`: `HttpResilienceServiceCollectionExtensions` `SecureRedirectHttpClientBuilderExtensions`
+- `PubSoft.Resilience.Http`: `BoundedHttpContentExtensions` `HttpResilienceOptions` `HttpResilienceRequestExtensions` `PubSoftHttpResilienceHandler`
 
 <!-- pubsoft:api-surface:start -->
 

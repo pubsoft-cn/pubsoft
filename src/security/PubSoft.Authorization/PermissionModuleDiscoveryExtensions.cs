@@ -1,8 +1,8 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PubSoft.Authorization;
 
-namespace PubSoft.Authorization;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Permission discovery registration.</summary>

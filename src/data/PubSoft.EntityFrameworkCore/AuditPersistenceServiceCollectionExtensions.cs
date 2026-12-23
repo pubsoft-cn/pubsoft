@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PubSoft.Auditing;
+using PubSoft.EntityFrameworkCore;
 using PubSoft.EntityFrameworkCore.Auditing;
 using PubSoft.Registration;
 
-namespace PubSoft.EntityFrameworkCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>Registration for EF audit persistence.</summary>

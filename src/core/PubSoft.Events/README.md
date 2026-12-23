@@ -18,7 +18,6 @@ Register the package and handler implementations with the lifetimes they need. T
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Events;
 
 services.AddPubSoftEvents(options => options.Capacity = 2_000);
 services.AddPubSoftDomainEventHandler<OrderSubmitted, UpdateOrderProjection>(); // scoped registration + invoker record
@@ -65,7 +64,8 @@ This dispatcher is best-effort and local to one service process. It does not pro
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Events`: `DomainEvent` `DomainEventBackgroundService` `DomainEventDispatcher` `DomainEventOptions` `DomainEventServiceCollectionExtensions` `IDomainEvent` `IDomainEventDispatcher` `IDomainEventHandler<TEvent>`
+- `Microsoft.Extensions.DependencyInjection`: `DomainEventHandlerServiceCollectionExtensions` `DomainEventServiceCollectionExtensions`
+- `PubSoft.Events`: `DomainEvent` `DomainEventBackgroundService` `DomainEventDispatcher` `DomainEventOptions` `IDomainEvent` `IDomainEventDispatcher` `IDomainEventHandler<TEvent>`
 
 <!-- pubsoft:api-surface:start -->
 

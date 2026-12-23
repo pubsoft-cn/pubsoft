@@ -17,7 +17,6 @@ last-reviewed: 2026-12-09
 
 ```csharp
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using PubSoft.Authentication.Jwt.AspNetCore;
 
 var issuer = builder.Configuration["Authentication:Issuer"]
     ?? throw new InvalidOperationException("Authentication:Issuer is required.");
@@ -118,7 +117,8 @@ builder.Services.AddPubSoftJwtIssuerKeyRing(builder.Configuration);
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IJwtIssuerKeyRing` `IJwtPublicSigningKeyMaterial` `IJwtSigningKeyMaterial` `JwtIssuerKeyRingOptions` `JwtIssuerMlDsaKeyOptions` `JwtIssuerKeyRingServiceCollectionExtensions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `RefreshTokenGenerator` `IClientSigningKeyProvider` `MlDsaSigningKeyMaterial` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`
+- `Microsoft.Extensions.DependencyInjection`: `JwksClientAssertionKeyServiceCollectionExtensions` `JwtIssuerKeyRingServiceCollectionExtensions`
+- `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IClientSigningKeyProvider` `IJwtIssuerKeyRing` `IJwtPublicSigningKeyMaterial` `IJwtSigningKeyMaterial` `JwksClientAssertionKeyOptions` `JwksClientAssertionKeyProvider` `JwtIssuerKeyRingOptions` `JwtIssuerMlDsaKeyOptions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `MlDsaSigningKeyMaterial` `RefreshTokenGenerator` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`
 ## 验证
 
 ```bash

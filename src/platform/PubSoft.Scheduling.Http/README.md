@@ -63,7 +63,8 @@ Job registration, bitmask schedules, engine limits, and state stores live in [Pu
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Scheduling.Http`: `HttpExecutorOptions` `HttpProbeExecutor` `HttpResilientExecutor` `ScheduledHttpRequest` `ScheduledHttpResult` `HttpExecutorServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `HttpExecutorServiceCollectionExtensions`
+- `PubSoft.Scheduling.Http`: `HttpExecutorConfig` `HttpExecutorOptions` `ProbeExecutor` `ResilientExecutor` `TokenRef`
 Redirects are followed manually with per-hop target re-validation. When a redirect changes origin (scheme, host, or port), job-configured headers and the token header are no longer forwarded — credentials never cross origins. Redirects that would resend a non-empty request body to a different origin fail closed.
 
 <!-- pubsoft:api-surface:start -->

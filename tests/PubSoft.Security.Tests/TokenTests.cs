@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PubSoft.Caching;
-using PubSoft.DependencyInjection;
 using PubSoft.Tokens;
 using Xunit;
 

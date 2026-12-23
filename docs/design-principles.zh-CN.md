@@ -97,6 +97,18 @@ PubSoft 全部包共享以下规范。新包/新 API 不偏离这些原则，除
 
 采纳按设计自叶而起：先标注无依赖的类型，再让层级沿依赖图向上爬——绝不超前标注，跑赢现实的层级还不如没有。执行靠机械而非评审：`PUBSOFT067` 拒绝 Stable 签名暴露未评级或更低层级的 PubSoft 类型（基类、接口、参数、返回值、泛型实参）；BCL 与第三方类型不在管辖内——它们的稳定性是消费者既有依赖的关切，不是本框架的分层。
 
+## 注册扩展住在消费者的隐式命名空间
+
+注册与中间件扩展按接收者类型放进宿主项目本就隐式导入的命名空间——`IServiceCollection`
+及 DI 邻接构建器进 `Microsoft.Extensions.DependencyInjection`，应用与端点构建器进
+`Microsoft.AspNetCore.Builder`。组装根目录永远不应要求 PubSoft 的 `using`：agent（或人）
+写 `services.AddPubSoftXxx()` 时期望零导入即解析，因为它训练语料里每个框架都如此行事，
+与这个期望作对的命名空间会直接在每次采纳时转化为编译摩擦。域类型——options、store、
+业务代码消费的接口——留在各自的 `PubSoft.*` 家园；只有组装根扩展迁移。这是落位而非
+美容：钻探证据显示命名空间缺失错误是全部实验臂中最大的单一摩擦类，此修复在结构上
+消灭该类而不是用文档遮盖。服务与中间件混合聚合器进依赖注入命名空间；类名在同名框架
+扩展类冲突处携带 `PubSoft` 前缀。
+
 ## AOT 策略
 
 - **叶子包**（不依赖 EF Core / ASP.NET MVC / ABP）：标注 `IsAotCompatible`，IL 警告即错误，由 `tests/PubSoft.AotSmoke` 真实 `PublishAot` 验证

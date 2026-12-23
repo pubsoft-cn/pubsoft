@@ -17,7 +17,6 @@ last-reviewed: 2026-10-13
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Events;
 
 services.AddPubSoftEvents(options => options.Capacity = 2_000);
 services.AddPubSoftDomainEventHandler<OrderSubmitted, UpdateOrderProjection>(); // scoped 注册 + invoker 记录
@@ -64,7 +63,8 @@ await dispatcher.PublishAsync(new OrderSubmitted(orderId), cancellationToken);
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Events`: `DomainEvent` `DomainEventBackgroundService` `DomainEventDispatcher` `DomainEventOptions` `DomainEventServiceCollectionExtensions` `IDomainEvent` `IDomainEventDispatcher` `IDomainEventHandler<TEvent>`
+- `Microsoft.Extensions.DependencyInjection`: `DomainEventHandlerServiceCollectionExtensions` `DomainEventServiceCollectionExtensions`
+- `PubSoft.Events`: `DomainEvent` `DomainEventBackgroundService` `DomainEventDispatcher` `DomainEventOptions` `IDomainEvent` `IDomainEventDispatcher` `IDomainEventHandler<TEvent>`
 
 ## 验证
 

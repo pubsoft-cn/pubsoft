@@ -1,6 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Outbound;
-using PubSoft.Scheduling;
 using Xunit;
 
 namespace PubSoft.Platform.Tests;

@@ -1,15 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.Authentication;
 using PubSoft.Authorization;
 using PubSoft.Domain;
-using PubSoft.Registration;
 
 namespace PubSoft.AspNetCore.Authorization;
 
@@ -59,18 +54,6 @@ public sealed class PermissionMvcAuthorizationFilter(
     }
 }
 
-/// <summary>MVC registration helpers for permission authorization.</summary>
-public static class PermissionMvcAuthorizationExtensions
-{
-    /// <summary>Registers the permission authorization filter globally.</summary>
-    [RequiresServices(typeof(IAuthenticatedSubjectAccessor), typeof(ITenantContext), typeof(PermissionAuthorizationService))]
-    public static IMvcBuilder AddPubSoftPermissionAuthorization(this IMvcBuilder mvcBuilder)
-    {
-        ArgumentNullException.ThrowIfNull(mvcBuilder);
-        mvcBuilder.Services.TryAddScoped<PermissionMvcAuthorizationFilter>();
-        return mvcBuilder.AddMvcOptions(options => options.Filters.AddService<PermissionMvcAuthorizationFilter>());
-    }
-}
 
 internal static class PermissionRequirementEvaluator
 {
@@ -137,25 +120,5 @@ internal static class PermissionRequirementEvaluator
         }
 
         return null;
-    }
-}
-
-/// <summary>Minimal-API registration helpers for permission authorization.</summary>
-public static class PermissionEndpointFilterExtensions
-{
-    /// <summary>Attaches permission authorization to the endpoint.</summary>
-    [RequiresServices(typeof(IAuthenticatedSubjectAccessor), typeof(ITenantContext), typeof(PermissionAuthorizationService))]
-    public static RouteHandlerBuilder AddPubSoftPermissionAuthorization(this RouteHandlerBuilder endpoint)
-    {
-        ArgumentNullException.ThrowIfNull(endpoint);
-        return endpoint.AddEndpointFilter<PermissionEndpointFilter>();
-    }
-
-    /// <summary>Attaches permission authorization to the route group.</summary>
-    [RequiresServices(typeof(IAuthenticatedSubjectAccessor), typeof(ITenantContext), typeof(PermissionAuthorizationService))]
-    public static RouteGroupBuilder AddPubSoftPermissionAuthorization(this RouteGroupBuilder group)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-        return group.AddEndpointFilter<PermissionEndpointFilter>();
     }
 }

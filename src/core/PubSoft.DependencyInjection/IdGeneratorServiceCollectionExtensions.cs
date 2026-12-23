@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.Core;
+using PubSoft.DependencyInjection;
 
-namespace PubSoft.DependencyInjection;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Id generator registration.</summary>
 public static class IdGeneratorServiceCollectionExtensions

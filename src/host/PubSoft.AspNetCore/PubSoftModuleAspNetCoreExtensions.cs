@@ -1,11 +1,11 @@
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PubSoft.AspNetCore;
 using PubSoft.Modularity;
 
-namespace PubSoft.AspNetCore;
+namespace Microsoft.AspNetCore.Builder;
 
 
 /// <summary>Module-lifecycle wiring for the ASP.NET host.</summary>

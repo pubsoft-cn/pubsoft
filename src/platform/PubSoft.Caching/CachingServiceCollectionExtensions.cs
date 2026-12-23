@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Caching;
 
-namespace PubSoft.Caching;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Caching registration.</summary>
 public static class CachingServiceCollectionExtensions

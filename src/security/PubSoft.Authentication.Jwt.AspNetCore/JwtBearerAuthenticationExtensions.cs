@@ -2,10 +2,11 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using PubSoft.Authentication.Jwt;
+using PubSoft.Authentication.Jwt.AspNetCore;
 
-namespace PubSoft.Authentication.Jwt.AspNetCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 
 /// <summary>JWT bearer registration.</summary>
@@ -33,7 +34,7 @@ public static class JwtBearerAuthenticationExtensions
                 "Configure exactly one of static JWKS, remote metadata address, or symmetric key.",
                 nameof(configure));
 
-        if (options.CheckDenylist && !builder.Services.Any(d => d.ServiceType == typeof(Security.ITokenDenylist)))
+        if (options.CheckDenylist && !builder.Services.Any(d => d.ServiceType == typeof(PubSoft.Security.ITokenDenylist)))
             throw new InvalidOperationException(
                 "CheckDenylist requires a registered ITokenDenylist; register it (e.g. AddPubSoftMemoryTokenDenylist or AddPubSoftRedisTokenDenylist) before AddPubSoftJwtBearer.");
 
@@ -66,7 +67,7 @@ public static class JwtBearerAuthenticationExtensions
                             JwtSecurityToken legacyToken => legacyToken.RawData,
                             _ => null
                         };
-                        var denylist = context.HttpContext.RequestServices.GetService<Security.ITokenDenylist>();
+                        var denylist = context.HttpContext.RequestServices.GetService<PubSoft.Security.ITokenDenylist>();
                         if (denylist is null || rawToken is not { Length: > 0 })
                         {
                             context.Fail("Token denylist is unavailable.");
@@ -74,7 +75,7 @@ public static class JwtBearerAuthenticationExtensions
                         }
 
                         var denied = await denylist.IsDeniedAsync(
-                            Security.TokenDenyIds.ForToken(rawToken),
+                            PubSoft.Security.TokenDenyIds.ForToken(rawToken),
                             context.HttpContext.RequestAborted).ConfigureAwait(false);
                         if (denied)
                             context.Fail("Token is revoked.");

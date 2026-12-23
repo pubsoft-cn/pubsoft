@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Auditing;
 using PubSoft.Authorization;
 using PubSoft.Domain;
+using PubSoft.EntityFrameworkCore;
 
-namespace PubSoft.EntityFrameworkCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration for EF-backed PubSoft services.</summary>
 public static class EfCoreServiceCollectionExtensions

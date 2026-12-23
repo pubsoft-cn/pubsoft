@@ -87,7 +87,8 @@ Per-job alert processing is serialized through an in-process lock table of bound
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Monitoring.Scheduling`: `AlertConditionType` `AlertContext` `AlertProcessorOptions` `AlertRule` `AlertRuleConfig` `AlertRuleProcessor` `AlertSeverity` `JobHealthState` `MonitoringSchedulingServiceCollectionExtensions`
+- `Microsoft.Extensions.DependencyInjection`: `MonitoringSchedulingServiceCollectionExtensions`
+- `PubSoft.Monitoring.Scheduling`: `AlertConditionType` `AlertContext` `AlertProcessorOptions` `AlertRule` `AlertRuleConfig` `AlertRuleLintHostedService` `AlertRuleProcessor` `AlertSeverity` `EnvironmentAlertOptions` `JobHealthState` `PendingAlertOptions`
 
 <!-- pubsoft:api-surface:start -->
 

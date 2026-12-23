@@ -17,8 +17,6 @@ last-reviewed: 2026-10-13
 Register the process-local cache when data need not survive restarts or be shared between instances:
 
 ```csharp
-using PubSoft.Caching;
-
 services.AddPubSoftMemoryCache(
     cleanupInterval: TimeSpan.FromMinutes(2),
     maxSize: 10_000);
@@ -31,7 +29,6 @@ services.AddPubSoftMemoryCache(
 The host owns the `IConnectionMultiplexer` lifecycle and supplies it to the optional Redis package:
 
 ```csharp
-using PubSoft.Caching.Redis;
 using StackExchange.Redis;
 
 var redis = await ConnectionMultiplexer.ConnectAsync(redisConfiguration);
@@ -75,7 +72,8 @@ Neither implementation provides automatic watch-dog renewal; choose a lease dura
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Caching`: `CachingServiceCollectionExtensions` `ICache` `IDistributedLock` `InProcessDistributedLock` `MemoryCache`
+- `Microsoft.Extensions.DependencyInjection`: `CachingServiceCollectionExtensions`
+- `PubSoft.Caching`: `ICache` `IDistributedLock` `IFencedLockHandle` `InProcessDistributedLock` `MemoryCache`
 - `PubSoft.Caching.MemoryCache`: `CacheStatistics`
 
 <!-- pubsoft:api-surface:start -->

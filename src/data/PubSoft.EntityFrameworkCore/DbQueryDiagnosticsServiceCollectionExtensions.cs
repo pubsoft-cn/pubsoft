@@ -1,8 +1,8 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using PubSoft.EntityFrameworkCore;
 
-namespace PubSoft.EntityFrameworkCore;
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Registration for query diagnostics.</summary>
 public static class DbQueryDiagnosticsServiceCollectionExtensions

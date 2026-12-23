@@ -42,7 +42,7 @@ public sealed class EdgeOpenApiOptions
     public string SwaggerUiBundleUrl { get; set; } = "https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js";
 
     /// <summary>
-    /// When true (default), <see cref="EdgeOpenApiExtensions.MapEdgeOpenApi"/> maps nothing
+    /// When true (default), <see cref="Microsoft.Extensions.DependencyInjection.EdgeOpenApiExtensions.MapEdgeOpenApi"/> maps nothing
     /// outside the Development environment -- the method catalog and parameter schemas are
     /// an attack map, so production exposure must be an explicit opt-in (set false and gate
     /// by network or auth policy yourself).

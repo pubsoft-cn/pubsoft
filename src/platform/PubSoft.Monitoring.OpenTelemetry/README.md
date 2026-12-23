@@ -23,8 +23,6 @@ Opinionated OpenTelemetry adoption glue for PubSoft monitoring signals. The pack
 ## Setup
 
 ```csharp
-using PubSoft.Monitoring.OpenTelemetry;
-
 services.AddPubSoftOpenTelemetry(options =>
 {
     options.ServiceName = "demo-app";
@@ -55,7 +53,8 @@ The package does not operate the collector, choose tenant/environment-specific e
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `PubSoft.Monitoring.OpenTelemetry`: `OpenTelemetryServiceCollectionExtensions` `PubSoftOpenTelemetryOptions`
+- `Microsoft.Extensions.DependencyInjection`: `OpenTelemetryServiceCollectionExtensions`
+- `PubSoft.Monitoring.OpenTelemetry`: `PubSoftOpenTelemetryOptions`
 
 <!-- pubsoft:api-surface:start -->
 
