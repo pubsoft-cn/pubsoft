@@ -1,1 +1,11 @@
 #nullable enable
+PubSoft.Core.ApiLevelAttribute
+PubSoft.Core.ApiLevelAttribute.ApiLevelAttribute(PubSoft.Core.ApiStability stability, string! since) -> void
+PubSoft.Core.ApiLevelAttribute.ScheduledStable.get -> string?
+PubSoft.Core.ApiLevelAttribute.ScheduledStable.init -> void
+PubSoft.Core.ApiLevelAttribute.Since.get -> string!
+PubSoft.Core.ApiLevelAttribute.Stability.get -> PubSoft.Core.ApiStability
+PubSoft.Core.ApiStability
+PubSoft.Core.ApiStability.Experimental = 2 -> PubSoft.Core.ApiStability
+PubSoft.Core.ApiStability.Preview = 1 -> PubSoft.Core.ApiStability
+PubSoft.Core.ApiStability.Stable = 0 -> PubSoft.Core.ApiStability

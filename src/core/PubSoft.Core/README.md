@@ -70,7 +70,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Allowed`, `Criteria`, `GroupBy`, `HelpLink`, `HResult`, `IsPagingEnabled`, `Items`, `Message`, `OrderBy`, `OrderByDescending`, `Reason`, `Source`, `StatusCode`, `TotalCount`, `TraceId`
+`Allowed`, `Criteria`, `GroupBy`, `HelpLink`, `HResult`, `IsPagingEnabled`, `Items`, `Message`, `OrderBy`, `OrderByDescending`, `Reason`, `ScheduledStable`, `Source`, `StatusCode`, `TotalCount`, `TraceId`
 
 <!-- pubsoft:api-surface:end -->
 
