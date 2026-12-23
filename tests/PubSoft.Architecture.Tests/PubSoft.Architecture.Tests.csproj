@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/core/PubSoft.Contracts/PubSoft.Contracts.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Core/PubSoft.Core.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Cryptography/PubSoft.Cryptography.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.DependencyInjection/PubSoft.DependencyInjection.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Domain/PubSoft.Domain.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Events/PubSoft.Events.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Identity/PubSoft.Identity.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Logging/PubSoft.Logging.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Mapping/PubSoft.Mapping.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.MultiTenancy/PubSoft.MultiTenancy.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Resilience/PubSoft.Resilience.csproj" />
+    <ProjectReference Include="../../src/core/PubSoft.Tracing/PubSoft.Tracing.csproj" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="StackExchange.Redis" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+</Project>

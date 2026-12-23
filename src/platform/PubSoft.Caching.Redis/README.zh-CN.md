@@ -32,7 +32,7 @@ services.AddPubSoftCache(configuration);   // 读取 Caching 节
 
 redis 分支的 multiplexer 由 DI 持有：连接延迟到首次解析、随容器 dispose。先自行注册 `IConnectionMultiplexer` 即可保留宿主所有权——缓存将复用它。
 
-`GetOrSetAsync` miss 时执行 factory 再写入——并发调用方与多进程都可能执行；防重复只能靠应用幂等或分布式锁。`RemoveByPatternAsync` 扫描已连接 primary 端点分批删除——日常失效优先显式 key 列表。批量 API 非事务。
+`GetOrSetAsync` miss 时执行 factory 再写入——并发调用方与多进程都可能执行；防重复只能靠应用幂等或分布式锁。写回是无条件的：factory 仍在飞行中时删除键**不会**阻止其完成后重新填充，`RemoveAsync` 对在途 factory 不构成失效屏障（`PubSoft.Caching` 的进程内缓存同时提供单飞与屏障——必须压倒慢 factory 的键级失效应走进程内缓存或分布式锁）。`RemoveByPatternAsync` 扫描已连接 primary 端点分批删除——日常失效优先显式 key 列表。批量 API 非事务。
 
 `MaxValueBytes` 同时约束 `SetAsync` 与 `SetManyAsync` 的 UTF-8 JSON 字节数；超限会在发出 Redis 写命令前失败。
 

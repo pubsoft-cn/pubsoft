@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- Shared conformance-suite library: not itself a test project; concrete subclasses in the
+         implementation test projects inherit the cases, so alignment is enforced by one contract. -->
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/security/PubSoft.Security/PubSoft.Security.csproj" />
+    <PackageReference Include="xunit.v3.assert" />
+    <PackageReference Include="xunit.v3.extensibility.core" />
+  </ItemGroup>
+</Project>

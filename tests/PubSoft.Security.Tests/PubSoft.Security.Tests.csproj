@@ -14,6 +14,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication/PubSoft.Authentication.csproj" />
+    <ProjectReference Include="../PubSoft.Security.Conformance/PubSoft.Security.Conformance.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication.Jwt/PubSoft.Authentication.Jwt.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication.Jwt.AspNetCore/PubSoft.Authentication.Jwt.AspNetCore.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication.OAuthProviders/PubSoft.Authentication.OAuthProviders.csproj" />

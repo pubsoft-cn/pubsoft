@@ -24,7 +24,7 @@ services.AddPubSoftMemoryCache(
     maxSize: 10_000);
 ```
 
-`maxSize` is an entry-count limit; inserts at capacity evict least-recently-used entries. Expired entries are invisible immediately and removed by periodic cleanup. `GetOrSetAsync` coalesces concurrent factory calls for the same key within this cache instance while the bounded coordination table has capacity; under saturation it runs without coalescing rather than growing the table. It is not a cross-process lock, and values disappear when the process exits.
+`maxSize` is an entry-count limit; inserts at capacity evict least-recently-used entries. Expired entries are invisible immediately and removed by periodic cleanup. `GetOrSetAsync` coalesces concurrent factory calls for the same key within this cache instance while the bounded coordination table has capacity; under saturation it runs without coalescing rather than growing the table. Explicit removals are invalidation barriers: a key removed while its factory is still in flight is not re-populated when that factory completes. It is not a cross-process lock, and values disappear when the process exits.
 
 ## Redis Cache
 

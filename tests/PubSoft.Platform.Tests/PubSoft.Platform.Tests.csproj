@@ -26,6 +26,9 @@
     <ProjectReference Include="../../src/platform/PubSoft.Modularity/PubSoft.Modularity.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Notifications/PubSoft.Notifications.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Tokens/PubSoft.Tokens.csproj" />
+    <ProjectReference Include="../PubSoft.Caching.Conformance/PubSoft.Caching.Conformance.csproj" />
+    <ProjectReference Include="../PubSoft.Scheduling.Conformance/PubSoft.Scheduling.Conformance.csproj" />
+    <ProjectReference Include="../PubSoft.Security.Conformance/PubSoft.Security.Conformance.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Resilience.Http/PubSoft.Resilience.Http.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Scheduling/PubSoft.Scheduling.csproj" />
     <ProjectReference Include="../../src/core/PubSoft.Resilience/PubSoft.Resilience.csproj" />

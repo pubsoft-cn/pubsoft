@@ -23,6 +23,7 @@
     <ProjectReference Include="../../src/messaging/PubSoft.Messaging/PubSoft.Messaging.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Monitoring/PubSoft.Monitoring.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Scheduling/PubSoft.Scheduling.csproj" />
+    <ProjectReference Include="../PubSoft.Scheduling.Conformance/PubSoft.Scheduling.Conformance.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Scheduling.EntityFrameworkCore/PubSoft.Scheduling.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Security.EntityFrameworkCore/PubSoft.Security.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Tokens/PubSoft.Tokens.csproj" />

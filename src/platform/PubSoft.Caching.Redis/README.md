@@ -33,7 +33,7 @@ services.AddPubSoftCache(configuration);   // reads the Caching section
 
 In the redis lane the multiplexer is DI-owned: connecting is deferred to first resolution and the container disposes it. Register your own `IConnectionMultiplexer` first to keep host ownership — the cache then reuses it.
 
-`GetOrSetAsync` on a miss runs the factory then writes — concurrent callers and processes can all run it; duplicate work is prevented only by application idempotency or a distributed lock. `RemoveByPatternAsync` scans connected primary endpoints in batches — prefer explicit key lists for routine invalidation. Batch APIs are not transactional.
+`GetOrSetAsync` on a miss runs the factory then writes — concurrent callers and processes can all run it; duplicate work is prevented only by application idempotency or a distributed lock. The write-back is unconditional: removing the key while a factory is still in flight does **not** stop the completed factory from re-populating it, so `RemoveAsync` is not an invalidation barrier against in-flight factories here (the in-process cache in `PubSoft.Caching` provides both single-flight and the barrier — keyed invalidation that must win against slow factories belongs there or behind a distributed lock). `RemoveByPatternAsync` scans connected primary endpoints in batches — prefer explicit key lists for routine invalidation. Batch APIs are not transactional.
 
 `MaxValueBytes` is enforced on the UTF-8 JSON representation by both `SetAsync` and `SetManyAsync`; oversized values fail before Redis writes are issued.
 
