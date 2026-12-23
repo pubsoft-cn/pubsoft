@@ -1,4 +1,4 @@
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 /// <summary>

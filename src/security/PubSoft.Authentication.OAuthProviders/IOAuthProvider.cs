@@ -1,4 +1,4 @@
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>
 /// Unified OAuth provider contract. All channel implementations (WeChat/Alipay/WeCom/DingTalk/QQ/GitHub/...)

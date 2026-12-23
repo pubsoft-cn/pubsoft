@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 /// <summary>GitLab.com / self-hosted GitLab OAuth - GitLab OAuth provider.</summary>

@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 // ── International providers ──

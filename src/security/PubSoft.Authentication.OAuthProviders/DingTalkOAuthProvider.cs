@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>DingTalk OAuth provider -- QR login / H5 code -> openid/unionid. API: POST https://oapi.dingtalk.com/sns/getuserinfo_bycode Signing: HmacSHA256(timestamp + "\n" + appSecret) -> Base64 -> UrlEncode AppId=appKey, AppSecret=appSecret. - DingTalk OAuth provider.</summary>
 public sealed class DingTalkOAuthProvider : OAuthProviderBase

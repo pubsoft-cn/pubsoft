@@ -1,4 +1,6 @@
-namespace PubSoft.AspNetCore;
+using PubSoft.AspNetCore;
+
+namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Startup wiring for the binary integrity probe.</summary>
 public static class BinaryIntegrityProbeServiceCollectionExtensions

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 /// <summary>Xiaomi account OAuth - Xiaomi OAuth provider.</summary>

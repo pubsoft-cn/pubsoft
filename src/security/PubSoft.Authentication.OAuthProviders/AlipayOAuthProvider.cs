@@ -5,7 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PubSoft.Resilience.Http;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>
 /// Alipay OAuth provider -- direct gateway calls (alipay.system.oauth.token + alipay.user.info.share)

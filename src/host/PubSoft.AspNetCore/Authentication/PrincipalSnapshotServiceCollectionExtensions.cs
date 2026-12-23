@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.AspNetCore.Authentication;
 using PubSoft.Authentication;
-using PubSoft.Registration;
+using PubSoft.Core;
 
 namespace Microsoft.Extensions.DependencyInjection;
 

@@ -3,7 +3,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PubSoft.Resilience.Http;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>
 /// WeChat global access_token provider (cached). Shared between <see cref="WeChatOAuthProvider"/>

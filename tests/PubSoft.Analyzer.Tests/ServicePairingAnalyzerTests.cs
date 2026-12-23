@@ -10,7 +10,7 @@ namespace PubSoft.Analyzer.Tests;
 public sealed class ServicePairingAnalyzerTests
 {
     private const string Extensions = """
-        using PubSoft.Registration;
+        using PubSoft.Core;
         using Microsoft.Extensions.DependencyInjection;
         using Microsoft.AspNetCore.Builder;
 
@@ -37,7 +37,7 @@ public sealed class ServicePairingAnalyzerTests
         .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
         .Concat(
         [
-            MetadataReference.CreateFromFile(typeof(PubSoft.Registration.RequiresServicesAttribute).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(PubSoft.Core.RequiresServicesAttribute).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Microsoft.AspNetCore.Builder.IApplicationBuilder).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions).Assembly.Location),

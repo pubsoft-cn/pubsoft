@@ -211,4 +211,11 @@
     <Right>lib/net10.0/PubSoft.AspNetCore.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions</Target>
+    <Left>lib/net10.0/PubSoft.AspNetCore.dll</Left>
+    <Right>lib/net10.0/PubSoft.AspNetCore.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

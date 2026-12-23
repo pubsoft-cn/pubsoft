@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Routing;
 using PubSoft.AspNetCore.Authorization;
 using PubSoft.Authentication;
 using PubSoft.Authorization;
+using PubSoft.Core;
 using PubSoft.Domain;
-using PubSoft.Registration;
 
 namespace Microsoft.AspNetCore.Builder;
 

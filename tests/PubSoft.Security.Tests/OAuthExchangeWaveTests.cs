@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text;
-using PubSoft.OAuth;
+using PubSoft.Authentication.OAuthProviders;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

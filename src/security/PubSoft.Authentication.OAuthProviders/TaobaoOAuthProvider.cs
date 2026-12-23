@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 /// <summary>Taobao OAuth -- user info requires the TOP API (top.taobao.userinfo.get) - Taobao OAuth provider.</summary>

@@ -1,4 +1,4 @@
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 /// <summary>Result of a phone-number query (WeChat/Alipay mini programs).</summary>

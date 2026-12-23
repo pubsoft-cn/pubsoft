@@ -1,4 +1,4 @@
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 /// <summary>Routes a provider name to its <see cref="IOAuthProvider"/> implementation.</summary>

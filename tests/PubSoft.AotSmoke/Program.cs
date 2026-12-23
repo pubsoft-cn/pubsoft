@@ -16,11 +16,11 @@ var services = new ServiceCollection();
 services.AddPubSoftInProcessDistributedLock();
 services.AddPubSoftEvents(options => options.RegisteredHandlersOnly = true);
 services.AddPubSoftDomainEventHandler<SmokeStructEvent, SmokeStructEventHandler>();
-services.AddSingleton<PubSoft.OAuth.IOAuthChannelConfigProvider, SmokeChannelConfigProvider>();
+services.AddSingleton<PubSoft.Authentication.OAuthProviders.IOAuthChannelConfigProvider, SmokeChannelConfigProvider>();
 services.AddPubSoftOAuthProviders();
 await using var provider = services.BuildServiceProvider();
 
-if (provider.GetRequiredService<PubSoft.OAuth.IOAuthProviderRegistry>().GetAllProviders().Count != 19)
+if (provider.GetRequiredService<PubSoft.Authentication.OAuthProviders.IOAuthProviderRegistry>().GetAllProviders().Count != 19)
     return Fail("oauth registry");
 
 var tenant = new AmbientTenantContext();
@@ -253,14 +253,14 @@ public sealed class PingHandler(Action onHandled) : IMessageHandler<Ping>
 internal sealed partial class SmokeJsonContext : JsonSerializerContext;
 
 // Minimal fake so DI wiring for the OAuth providers resolves under AOT.
-public sealed class SmokeChannelConfigProvider : PubSoft.OAuth.IOAuthChannelConfigProvider
+public sealed class SmokeChannelConfigProvider : PubSoft.Authentication.OAuthProviders.IOAuthChannelConfigProvider
 {
-    public Task<PubSoft.OAuth.OAuthChannelConfig?> GetByAppIdAsync(string appId, CancellationToken ct = default)
-        => Task.FromResult<PubSoft.OAuth.OAuthChannelConfig?>(null);
-    public Task<PubSoft.OAuth.OAuthChannelConfig?> GetDefaultAsync(string provider, string channelType, CancellationToken ct = default)
-        => Task.FromResult<PubSoft.OAuth.OAuthChannelConfig?>(null);
-    public Task<List<PubSoft.OAuth.OAuthChannelConfig>> ListByProviderAsync(string provider, CancellationToken ct = default)
-        => Task.FromResult(new List<PubSoft.OAuth.OAuthChannelConfig>());
-    public Task<List<PubSoft.OAuth.OAuthChannelConfig>> ListAsync(CancellationToken ct = default)
-        => Task.FromResult(new List<PubSoft.OAuth.OAuthChannelConfig>());
+    public Task<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig?> GetByAppIdAsync(string appId, CancellationToken ct = default)
+        => Task.FromResult<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig?>(null);
+    public Task<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig?> GetDefaultAsync(string provider, string channelType, CancellationToken ct = default)
+        => Task.FromResult<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig?>(null);
+    public Task<List<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig>> ListByProviderAsync(string provider, CancellationToken ct = default)
+        => Task.FromResult(new List<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig>());
+    public Task<List<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig>> ListAsync(CancellationToken ct = default)
+        => Task.FromResult(new List<PubSoft.Authentication.OAuthProviders.OAuthChannelConfig>());
 }

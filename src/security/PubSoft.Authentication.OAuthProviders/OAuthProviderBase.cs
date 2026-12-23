@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 using PubSoft.Resilience.Http;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>
 /// Base class for OAuth providers: channel credential resolution plus reflection-free JSON helpers.

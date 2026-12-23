@@ -1,4 +1,4 @@
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>Result of a code exchange (code -> openId/userId).</summary>
 public sealed class OAuthCodeExchangeResult

@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.OAuth;
+using PubSoft.Authentication.OAuthProviders;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

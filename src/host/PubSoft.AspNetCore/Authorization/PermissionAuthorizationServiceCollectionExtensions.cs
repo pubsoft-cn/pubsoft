@@ -2,8 +2,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PubSoft.Authentication;
 using PubSoft.Authorization;
+using PubSoft.Core;
 using PubSoft.Domain;
-using PubSoft.Registration;
 
 namespace Microsoft.Extensions.DependencyInjection;
 

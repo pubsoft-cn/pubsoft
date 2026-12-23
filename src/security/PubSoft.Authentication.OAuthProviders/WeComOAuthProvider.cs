@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>WeCom (Enterprise WeChat) OAuth provider -- web-auth code -> userid/openid. Flow: code -> access_token (corpid+corpsecret) -> getuserinfo (code). AppId=corpid, AppSecret=corpsecret. - WeCom OAuth provider.</summary>
 public sealed class WeComOAuthProvider : OAuthProviderBase

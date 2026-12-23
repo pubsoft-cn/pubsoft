@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 
 /// <summary>Twitter/X OAuth 2.0 with PKCE (User Context). The caller must supply a PKCE <see cref="OAuthAuthorizeUrlRequest.CodeChallenge"/> (S256); this package does not retain the verifier. - Twitter OAuth provider.</summary>

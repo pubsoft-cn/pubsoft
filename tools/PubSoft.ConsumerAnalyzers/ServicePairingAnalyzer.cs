@@ -20,8 +20,8 @@ public sealed class ServicePairingAnalyzer : DiagnosticAnalyzer
 {
     public const string DiagnosticId = "PUBSOFT039";
 
-    private const string RequiresAttributeName = "PubSoft.Registration.RequiresServicesAttribute";
-    private const string RegistersAttributeName = "PubSoft.Registration.RegistersServicesAttribute";
+    private const string RequiresAttributeName = "PubSoft.Core.RequiresServicesAttribute";
+    private const string RegistersAttributeName = "PubSoft.Core.RegistersServicesAttribute";
 
     private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
         DiagnosticId,

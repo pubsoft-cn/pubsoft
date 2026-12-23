@@ -1,4 +1,4 @@
-namespace PubSoft.Registration;
+namespace PubSoft.Core;
 
 /// <summary>
 /// Declares that an <c>Add*</c> service-collection extension registers the given service types.

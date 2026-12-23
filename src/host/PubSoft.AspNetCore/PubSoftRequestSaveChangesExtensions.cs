@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.AspNetCore;
+using PubSoft.Core;
 using PubSoft.Domain;
-using PubSoft.Registration;
 
 namespace Microsoft.Extensions.DependencyInjection;
 

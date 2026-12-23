@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using PubSoft.OAuth;
+using PubSoft.Authentication.OAuthProviders;
 using PubSoft.Resilience;
 using PubSoft.Resilience.Http;
 

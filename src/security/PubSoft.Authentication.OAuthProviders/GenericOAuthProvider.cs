@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>
 /// Generic OAuth 2.0 provider for standard code flows (QQ/GitHub/Gitee/Baidu/Weibo/Apple, ...).

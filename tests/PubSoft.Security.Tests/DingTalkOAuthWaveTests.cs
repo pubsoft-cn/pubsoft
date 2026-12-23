@@ -1,4 +1,4 @@
-using PubSoft.OAuth;
+using PubSoft.Authentication.OAuthProviders;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using PubSoft.AspNetCore;
-using PubSoft.Registration;
+using PubSoft.Core;
 
 namespace Microsoft.Extensions.DependencyInjection;
 

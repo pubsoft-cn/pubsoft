@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PubSoft.Auditing;
 using PubSoft.Auditing.Outbox;
+using PubSoft.Core;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.Registration;
 
 namespace Microsoft.Extensions.DependencyInjection;
 

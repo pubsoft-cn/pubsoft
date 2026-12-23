@@ -1,4 +1,10 @@
 #nullable enable
+*REMOVED*PubSoft.Registration.RegistersServicesAttribute
+*REMOVED*PubSoft.Registration.RegistersServicesAttribute.RegistersServicesAttribute(params System.Type![]! serviceTypes) -> void
+*REMOVED*PubSoft.Registration.RegistersServicesAttribute.ServiceTypes.get -> System.Type![]!
+*REMOVED*PubSoft.Registration.RequiresServicesAttribute
+*REMOVED*PubSoft.Registration.RequiresServicesAttribute.RequiresServicesAttribute(params System.Type![]! serviceTypes) -> void
+*REMOVED*PubSoft.Registration.RequiresServicesAttribute.ServiceTypes.get -> System.Type![]!
 PubSoft.Core.ApiLevelAttribute
 PubSoft.Core.ApiLevelAttribute.ApiLevelAttribute(PubSoft.Core.ApiStability stability, string! since) -> void
 PubSoft.Core.ApiLevelAttribute.ScheduledStable.get -> string?
@@ -9,3 +15,9 @@ PubSoft.Core.ApiStability
 PubSoft.Core.ApiStability.Experimental = 2 -> PubSoft.Core.ApiStability
 PubSoft.Core.ApiStability.Preview = 1 -> PubSoft.Core.ApiStability
 PubSoft.Core.ApiStability.Stable = 0 -> PubSoft.Core.ApiStability
+PubSoft.Core.RegistersServicesAttribute
+PubSoft.Core.RegistersServicesAttribute.RegistersServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Core.RegistersServicesAttribute.ServiceTypes.get -> System.Type![]!
+PubSoft.Core.RequiresServicesAttribute
+PubSoft.Core.RequiresServicesAttribute.RequiresServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Core.RequiresServicesAttribute.ServiceTypes.get -> System.Type![]!

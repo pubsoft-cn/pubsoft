@@ -1,4 +1,4 @@
-namespace PubSoft.Registration;
+namespace PubSoft.Core;
 
 /// <summary>
 /// Declares that a pipeline extension (<c>Use*</c> middleware, endpoint mapper, startup

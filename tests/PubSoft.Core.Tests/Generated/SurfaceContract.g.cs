@@ -3,9 +3,9 @@ using Xunit;
 namespace PubSoft.Core.Tests.Generated;
 public sealed class SurfaceContract
 {
-    [Fact] public void PubSoft_Core_RegistersServicesAttribute() => Assert.Equal("RegistersServicesAttribute", nameof(PubSoft.Registration.RegistersServicesAttribute));
-    [Fact] public void PubSoft_Core_ServiceTypes() => Assert.Equal("ServiceTypes", nameof(PubSoft.Registration.RegistersServicesAttribute.ServiceTypes));
-    [Fact] public void PubSoft_Core_RequiresServicesAttribute() => Assert.Equal("RequiresServicesAttribute", nameof(PubSoft.Registration.RequiresServicesAttribute));
+    [Fact] public void PubSoft_Core_RegistersServicesAttribute() => Assert.Equal("RegistersServicesAttribute", nameof(PubSoft.Core.RegistersServicesAttribute));
+    [Fact] public void PubSoft_Core_ServiceTypes() => Assert.Equal("ServiceTypes", nameof(PubSoft.Core.RegistersServicesAttribute.ServiceTypes));
+    [Fact] public void PubSoft_Core_RequiresServicesAttribute() => Assert.Equal("RequiresServicesAttribute", nameof(PubSoft.Core.RequiresServicesAttribute));
     [Fact] public void PubSoft_Core_ApiLevelAttribute() => Assert.Equal("ApiLevelAttribute", nameof(PubSoft.Core.ApiLevelAttribute));
     [Fact] public void PubSoft_Core_Stability() => Assert.Equal("Stability", nameof(PubSoft.Core.ApiLevelAttribute.Stability));
     [Fact] public void PubSoft_Core_Since() => Assert.Equal("Since", nameof(PubSoft.Core.ApiLevelAttribute.Since));

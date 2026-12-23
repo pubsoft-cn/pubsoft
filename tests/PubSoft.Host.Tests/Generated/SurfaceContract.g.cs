@@ -96,8 +96,8 @@ public sealed class SurfaceContract
     [Fact] public void PubSoft_AspNetCore_Probe() => Assert.Equal("Probe", nameof(PubSoft.AspNetCore.BinaryIntegrityProbe.Probe));
     [Fact] public void PubSoft_AspNetCore_BinaryIntegrityException() => Assert.Equal("BinaryIntegrityException", nameof(PubSoft.AspNetCore.BinaryIntegrityException));
     [Fact] public void PubSoft_AspNetCore_Failures() => Assert.Equal("Failures", nameof(PubSoft.AspNetCore.BinaryIntegrityException.Failures));
-    [Fact] public void PubSoft_AspNetCore_BinaryIntegrityProbeServiceCollectionExtensions() => Assert.Equal("BinaryIntegrityProbeServiceCollectionExtensions", nameof(PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions));
-    [Fact] public void PubSoft_AspNetCore_ProbeBinaryIntegrity() => Assert.Equal("ProbeBinaryIntegrity", nameof(PubSoft.AspNetCore.BinaryIntegrityProbeServiceCollectionExtensions.ProbeBinaryIntegrity));
+    [Fact] public void PubSoft_AspNetCore_BinaryIntegrityProbeServiceCollectionExtensions() => Assert.Equal("BinaryIntegrityProbeServiceCollectionExtensions", nameof(Microsoft.Extensions.DependencyInjection.BinaryIntegrityProbeServiceCollectionExtensions));
+    [Fact] public void PubSoft_AspNetCore_ProbeBinaryIntegrity() => Assert.Equal("ProbeBinaryIntegrity", nameof(Microsoft.Extensions.DependencyInjection.BinaryIntegrityProbeServiceCollectionExtensions.ProbeBinaryIntegrity));
     [Fact] public void PubSoft_AspNetCore_CorrelationAmbient() => Assert.Equal("CorrelationAmbient", nameof(PubSoft.AspNetCore.CorrelationAmbient));
     [Fact] public void PubSoft_AspNetCore_NewSpanId() => Assert.Equal("NewSpanId", nameof(PubSoft.AspNetCore.CorrelationAmbient.NewSpanId));
     [Fact] public void PubSoft_AspNetCore_Current() => Assert.Equal("Current", nameof(PubSoft.AspNetCore.CorrelationAmbient.Current));

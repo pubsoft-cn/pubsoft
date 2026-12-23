@@ -20,6 +20,9 @@ public sealed class RegistrationPlacementTests
         "IHttpClientBuilder",
         "IHealthChecksBuilder",
         "AuthenticationBuilder",
+        // IServiceProvider extensions are composition-root resolution helpers; the BCL precedent
+        // (ServiceProviderServiceExtensions) places them in the dependency-injection namespace.
+        "IServiceProvider",
     ];
 
     /// <summary>Receivers whose extension methods belong in Microsoft.AspNetCore.Builder.</summary>
@@ -28,6 +31,8 @@ public sealed class RegistrationPlacementTests
         "IApplicationBuilder",
         "IEndpointRouteBuilder",
         "WebApplication",
+        "RouteGroupBuilder",
+        "RouteHandlerBuilder",
     ];
 
     [Fact]

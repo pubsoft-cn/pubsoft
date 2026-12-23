@@ -3,9 +3,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PubSoft.Auditing;
 using PubSoft.Auditing.EntityFrameworkCore;
+using PubSoft.Core;
 using PubSoft.EntityFrameworkCore;
-
-using PubSoft.Registration;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -31,7 +30,7 @@ public static class AuditPersistenceServiceCollectionExtensions
         return services;
     }
     /// <summary>Registers the audit change-capture hook.</summary>
-    [PubSoft.Registration.RegistersServices(typeof(IAuditChangeCollector), typeof(IAuditScope), typeof(ISaveChangesHook))]
+    [PubSoft.Core.RegistersServices(typeof(IAuditChangeCollector), typeof(IAuditScope), typeof(ISaveChangesHook))]
     public static IServiceCollection AddPubSoftAuditChangeCapture(
         this IServiceCollection services,
         Action<AuditChangeCollectorOptions>? configure = null,

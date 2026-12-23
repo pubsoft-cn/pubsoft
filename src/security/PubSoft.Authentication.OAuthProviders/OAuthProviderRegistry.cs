@@ -1,4 +1,4 @@
-namespace PubSoft.OAuth;
+namespace PubSoft.Authentication.OAuthProviders;
 
 /// <summary>Default registry -- routes provider names to implementations (case-insensitive).</summary>
 public sealed class OAuthProviderRegistry : IOAuthProviderRegistry

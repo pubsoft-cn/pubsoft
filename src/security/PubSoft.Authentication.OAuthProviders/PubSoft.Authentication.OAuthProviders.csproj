@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PubSoftDocDiscipline>full</PubSoftDocDiscipline>
-    <RootNamespace>PubSoft.OAuth</RootNamespace>
+    <RootNamespace>PubSoft.Authentication.OAuthProviders</RootNamespace>
     <PackageId>PubSoft.Authentication.OAuthProviders</PackageId>
     <IsAotCompatible>true</IsAotCompatible>
     <Description>Unified OAuth provider integrations (WeChat, Alipay, WeCom, DingTalk, QQ, GitHub, Gitee, Baidu, Weibo, Apple, Douyin, Toutiao, Taobao, Huawei, Xiaomi, Microsoft, Google, GitLab, Twitter) built on HttpClient with PubSoft resilience. Channel credentials are supplied by the host via IOAuthChannelConfigProvider.</Description>

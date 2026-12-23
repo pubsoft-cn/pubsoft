@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.OAuth;
+using PubSoft.Authentication.OAuthProviders;
 
 var services = new ServiceCollection();
 services.AddSingleton<IOAuthChannelConfigProvider, FakeChannelConfigProvider>();

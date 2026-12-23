@@ -1,5 +1,5 @@
 using System.Text.Json;
-using PubSoft.OAuth;
+using PubSoft.Authentication.OAuthProviders;
 using Xunit;
 
 namespace PubSoft.Security.Tests;

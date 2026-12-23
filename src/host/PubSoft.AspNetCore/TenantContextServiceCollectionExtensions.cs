@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using PubSoft.AspNetCore;
+using PubSoft.Core;
 using PubSoft.Domain;
-using PubSoft.Registration;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
