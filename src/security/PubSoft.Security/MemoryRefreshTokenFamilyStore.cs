@@ -32,6 +32,9 @@ public sealed class MemoryRefreshTokenFamilyStore(int maxEntries = 100_000, Time
     public ValueTask SaveAsync(RefreshTokenFamilyRecord record, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
+        if (record.TokenExpiresAt <= _timeProvider.GetUtcNow() || record.FamilyExpiresAt <= _timeProvider.GetUtcNow())
+            throw new ArgumentException("Token and family expiry must both be in the future.", nameof(record));
+
         lock (_tokens)
         {
             if (_timeProvider.GetUtcNow() - _lastSweepUtc >= SweepInterval)
@@ -71,6 +74,11 @@ public sealed class MemoryRefreshTokenFamilyStore(int maxEntries = 100_000, Time
                 return ValueTask.FromResult(RefreshConsumeResult.FamilyRevoked);
             if (record.Consumed)
                 return ValueTask.FromResult(RefreshConsumeResult.AlreadyConsumed);
+            // Expired records linger until the next sweep; consuming one must report the
+            // reuse-detection direction, because Consumed would rotate a token whose time
+            // has run out. The Redis implementation gets this from key expiry for free.
+            if (record.TokenExpiresAt <= _timeProvider.GetUtcNow())
+                return ValueTask.FromResult(RefreshConsumeResult.AlreadyConsumed);
 
             _tokens[tokenHash] = record with { Consumed = true };
             return ValueTask.FromResult(RefreshConsumeResult.Consumed);
@@ -100,18 +108,21 @@ public sealed class MemoryRefreshTokenFamilyStore(int maxEntries = 100_000, Time
 
         lock (_tokens)
         {
+            // A deadline already behind the clock revokes nothing and must mutate nothing:
+            // removing the subject index here would lose every existing family, so a later
+            // legitimate revocation would find nothing to revoke.
+            var now = _timeProvider.GetUtcNow();
+            if (until <= now)
+                return ValueTask.FromResult(0);
+
             if (!_subjectFamilies.Remove(subject, out var families))
                 return ValueTask.FromResult(0);
 
-            var now = _timeProvider.GetUtcNow();
             var revoked = 0;
-            if (until > now)
+            foreach (var familyId in families)
             {
-                foreach (var familyId in families)
-                {
-                    _revokedFamilies[familyId] = until;
-                    revoked++;
-                }
+                _revokedFamilies[familyId] = until;
+                revoked++;
             }
 
             return ValueTask.FromResult(revoked);

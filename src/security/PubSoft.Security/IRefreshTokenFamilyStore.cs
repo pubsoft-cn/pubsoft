@@ -11,14 +11,16 @@ public interface IRefreshTokenFamilyStore
     /// <param name="cancellationToken">Cancellation token.</param>
     ValueTask<RefreshTokenFamilyRecord?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken = default);
 
-    /// <summary>Persists a freshly issued token record. Rotation may save the successor before consuming its predecessor, so implementations must not assume the opposite ordering.</summary>
+    /// <summary>Persists a freshly issued token record. Rotation may save the successor before consuming its predecessor, so implementations must not assume the opposite ordering. Implementations reject records whose token or family expiry is already past.</summary>
     /// <param name="record">Record to persist.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     ValueTask SaveAsync(RefreshTokenFamilyRecord record, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Atomically flips a token to consumed. Implementations must check the family-revoked
-    /// marker inside the same atomic step so revocation always wins the race.
+    /// marker inside the same atomic step so revocation always wins the race. An expired or
+    /// unknown token reports AlreadyConsumed - never a distinct outcome (enumeration oracle)
+    /// and never Consumed (that would rotate a token whose time has run out).
     /// </summary>
     /// <param name="tokenHash">SHA-256 hex of the presented token.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
