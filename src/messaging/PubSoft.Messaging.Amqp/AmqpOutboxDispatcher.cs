@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Resilience;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -99,35 +100,56 @@ public sealed class AmqpOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
 
         var routingKey = _options.RoutingKeyPrefix + message.EventType;
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_options.PublishTimeout);
-        // one channel, serialized sends -- the broker returns before it confirms, so the
-        // post-confirm id check maps the return to this publish unambiguously.
-        await _sendGate.WaitAsync(timeout.Token).ConfigureAwait(false);
+        using var scope = DeadlineScope.Create(_options.PublishTimeout, cancellationToken);
         try
         {
-            _unroutable.TryRemove(messageId, out _);
+            // one channel, serialized sends -- the broker returns before it confirms, so the
+            // post-confirm id check maps the return to this publish unambiguously.
+            await _sendGate.WaitAsync(scope.Token).ConfigureAwait(false);
             try
             {
-                await channel.BasicPublishAsync(
-                        _options.Exchange, routingKey, _options.Mandatory, properties, payload, timeout.Token)
-                    .ConfigureAwait(false);
+                _unroutable.TryRemove(messageId, out _);
+                try
+                {
+                    await channel.BasicPublishAsync(
+                            _options.Exchange, routingKey, _options.Mandatory, properties, payload, scope.Token)
+                        .ConfigureAwait(false);
+                }
+                catch (RabbitMQ.Client.Exceptions.PublishReturnException ex)
+                {
+                    // confirm tracking turns the broker's basic.return into this exception; surface a
+                    // transport-agnostic failure so the outbox retries instead of marking delivered.
+                    throw new InvalidOperationException(
+                        $"AMQP broker returned outbox message {message.Id} unroutable (exchange '{_options.Exchange}', routing key '{routingKey}'): {ex.Message}",
+                        ex);
+                }
+                if (_unroutable.TryRemove(messageId, out _))
+                    throw new InvalidOperationException(
+                        $"AMQP broker returned outbox message {message.Id} unroutable (exchange '{_options.Exchange}', routing key '{routingKey}'); check queue bindings.");
             }
-            catch (RabbitMQ.Client.Exceptions.PublishReturnException ex)
+            finally
             {
-                // confirm tracking turns the broker's basic.return into this exception; surface a
-                // transport-agnostic failure so the outbox retries instead of marking delivered.
-                throw new InvalidOperationException(
-                    $"AMQP broker returned outbox message {message.Id} unroutable (exchange '{_options.Exchange}', routing key '{routingKey}'): {ex.Message}",
-                    ex);
+                _sendGate.Release();
             }
-            if (_unroutable.TryRemove(messageId, out _))
-                throw new InvalidOperationException(
-                    $"AMQP broker returned outbox message {message.Id} unroutable (exchange '{_options.Exchange}', routing key '{routingKey}'); check queue bindings.");
         }
-        finally
+        catch (OperationCanceledException exception) when (scope.DeadlineFired)
         {
-            _sendGate.Release();
+            // Deadline evidence wins over caller cancellation: a slow broker surfacing during
+            // host shutdown is still a slow broker - typed as a publish failure so the outbox
+            // retries instead of reading the outage as abandonment.
+            throw new TimeoutException(
+                $"AMQP publish of outbox message {message.Id} timed out after {_options.PublishTimeout}.", exception);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException exception)
+        {
+            // Stray cancellation: no token fired, so the client pipeline canceled spontaneously -
+            // unexplained, and surfaced as a retryable publish failure like a timeout.
+            throw new InvalidOperationException(
+                $"AMQP publish of outbox message {message.Id} was canceled without either token firing.", exception);
         }
     }
 

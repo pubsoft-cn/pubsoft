@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PubSoft.Caching;
+using PubSoft.Resilience;
 
 namespace PubSoft.Tokens;
 
@@ -187,12 +188,11 @@ public sealed class HttpTokenProvider : ITokenProvider
 
         credential.ConfigureRequest?.Invoke(request);
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(credential.Timeout);
+        using var scope = DeadlineScope.Create(credential.Timeout, cancellationToken);
         try
         {
             var client = _httpClientFactory.CreateClient(HttpClientName);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, scope.Token)
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -204,7 +204,7 @@ public sealed class HttpTokenProvider : ITokenProvider
             {
                 // Bound the endpoint response - token payloads are small JSON; an
                 // oversized or chunked body must not exhaust memory mid-parse.
-                await response.Content.LoadIntoBufferAsync(MaxTokenResponseBytes, timeout.Token).ConfigureAwait(false);
+                await response.Content.LoadIntoBufferAsync(MaxTokenResponseBytes, scope.Token).ConfigureAwait(false);
             }
             catch (HttpRequestException)
             {
@@ -212,8 +212,8 @@ public sealed class HttpTokenProvider : ITokenProvider
                 return null;
             }
 
-            await using var content = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-            using var document = await JsonDocument.ParseAsync(content, cancellationToken: timeout.Token).ConfigureAwait(false);
+            await using var content = await response.Content.ReadAsStreamAsync(scope.Token).ConfigureAwait(false);
+            using var document = await JsonDocument.ParseAsync(content, cancellationToken: scope.Token).ConfigureAwait(false);
             if (!TryGetPath(document.RootElement, credential.TokenPath, out var tokenElement)
                 || tokenElement.ValueKind != JsonValueKind.String
                 || string.IsNullOrWhiteSpace(tokenElement.GetString()))
@@ -245,12 +245,23 @@ public sealed class HttpTokenProvider : ITokenProvider
 
             return new FetchedToken(tokenElement.GetString()!, dynamicExpiry);
         }
+        catch (OperationCanceledException) when (scope.DeadlineFired)
+        {
+            // Deadline evidence wins over caller cancellation: when the caller's own timeout
+            // closely matches the credential timeout, caller-first attribution would randomly
+            // reclassify genuine endpoint timeouts as caller abandonment and the endpoint
+            // sickness would never surface in logs.
+            _logger?.LogWarning("Token endpoint request timed out.");
+            return null;
+        }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
         catch (OperationCanceledException)
         {
+            // Stray cancellation: no token fired, so the endpoint pipeline canceled
+            // spontaneously - unexplained, and treated as endpoint-health failure like a timeout.
             _logger?.LogWarning("Token endpoint request timed out.");
             return null;
         }

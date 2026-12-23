@@ -8,6 +8,7 @@ namespace PubSoft.Scheduling;
 /// <summary>Runs due jobs each tick: distributed lease, overlap guard, timeout, retry, result processing.</summary>
 public sealed class SchedulerEngine
 {
+
     private const int MaxOverlapGuards = 1024;
 
     private readonly IExecutorRegistry _executors;
@@ -322,26 +323,35 @@ public sealed class SchedulerEngine
         {
             JobResult? result = null;
             var canRetry = false;
+            // Hoisted out of the try: catch filters need the scope for attribution, and a using
+            // declaration inside the try block is invisible to them. Attribution stays caller-first
+            // here on purpose: timeout bookkeeping writes state through the caller token, so under
+            // caller cancellation the record could not persist anyway - deadline-first attribution
+            // would buy nothing.
+            using var scope = Resilience.DeadlineScope.Create(job.Timeout, cancellationToken);
             try
             {
-                var jobTimeout = job.Timeout;
-                using var timeout = jobTimeout.HasValue
-                    ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
-                    : null;
-                if (timeout is not null) timeout.CancelAfter(jobTimeout.GetValueOrDefault());
-                result = await executor.ExecuteAsync(job, executionContext, timeout?.Token ?? cancellationToken).ConfigureAwait(false);
+                result = await executor.ExecuteAsync(job, executionContext, scope.Token).ConfigureAwait(false);
                 canRetry = !result.Success && result.Retryable;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (scope.DeadlineFired)
             {
                 // Job-level timeout fired while the host is still running.
                 result = new JobResult { Success = false, StatusCode = 408, ErrorMessage = "Job timed out.", Retryable = true };
                 canRetry = true;
                 _logger?.LogWarning("Job {Name} timed out after {Timeout}", job.Name, job.Timeout);
+            }
+            catch (OperationCanceledException exception)
+            {
+                // Stray cancellation: neither token fired, so the executor canceled spontaneously -
+                // recorded as an execution failure, not a timeout the job never incurred.
+                result = new JobResult { Success = false, ErrorMessage = "Job execution failed." };
+                canRetry = true;
+                _logger?.LogError(exception, "Job {Name} was canceled without either token firing", job.Name);
             }
             catch (Exception exception)
             {

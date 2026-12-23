@@ -78,14 +78,16 @@ public sealed class JwksKeyProvider
             if (_cache.TryGetValue(cacheKey, out cached) && cached is not null)
                 return cached;
 
+            // The caller's cancellation is honored, but the fetch is additionally bounded
+            // by FetchTimeoutSeconds - the resolver bridge passes CancellationToken.None,
+            // and a hung endpoint must not pin validation threads for the client default.
+            // Hoisted out of the try: catch filters need the scope for attribution, and a
+            // using declaration inside the try block is invisible to them.
+            using var fetchScope = PubSoft.Resilience.DeadlineScope.Create(
+                TimeSpan.FromSeconds(_options.FetchTimeoutSeconds), ct);
             try
             {
-                // The caller's cancellation is honored, but the fetch is additionally bounded
-                // by FetchTimeoutSeconds - the resolver bridge passes CancellationToken.None,
-                // and a hung endpoint must not pin validation threads for the client default.
-                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(_options.FetchTimeoutSeconds));
-                var fetchCt = timeoutCts.Token;
+                var fetchCt = fetchScope.Token;
 
                 var httpClient = _httpClientFactory.CreateClient(nameof(JwksKeyProvider));
                 using var request = new HttpRequestMessage(HttpMethod.Get, JwksUriHelpers.Normalize(_options.JwksUri));
@@ -118,9 +120,12 @@ public sealed class JwksKeyProvider
                 _cache.Set(cacheKey, keyArray, TimeSpan.FromMinutes(_options.CacheMinutes));
                 return keyArray;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested && !fetchScope.DeadlineFired)
             {
-                // Caller cancellation says nothing about endpoint health - do not negative-cache it.
+                // Pure caller cancellation says nothing about endpoint health - do not negative-cache
+                // it. When the deadline also fired the endpoint genuinely blew its budget, and
+                // deadline evidence wins: correlated caller timeouts must not mask a sick JWKS
+                // endpoint, so the cancellation falls through to the endpoint-failure path.
                 throw;
             }
             catch (Exception ex)

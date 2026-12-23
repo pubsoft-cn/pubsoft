@@ -166,15 +166,21 @@ public sealed class CircuitBreaker
         }
     }
 
-    /// <summary>Releases an acquired permit without changing circuit health.</summary>
+    /// <summary>
+    /// Releases an acquired permit without changing circuit health. No effect when the lease was
+    /// already completed by an earlier record or abandon call, so a finally-style cleanup can
+    /// abandon unconditionally after any outcome.
+    /// </summary>
     public void Abandon(CircuitBreakerLease lease)
     {
-        var (state, generation) = CompleteLease(lease);
-        if (!lease.IsHalfOpenProbe)
+        ArgumentNullException.ThrowIfNull(lease);
+        if (!lease.TryComplete(this) || !lease.IsHalfOpenProbe)
             return;
+        if (lease.State is not CircuitState state)
+            throw new InvalidOperationException("The circuit breaker lease state is invalid.");
         lock (state.Sync)
         {
-            if (state.Generation == generation && state.Status == State.HalfOpen)
+            if (state.Generation == lease.Generation && state.Status == State.HalfOpen)
             {
                 state.HalfOpenProbeInFlight = false;
                 state.Generation++;
@@ -337,10 +343,21 @@ public sealed class CircuitBreakerLease
 
     internal void Complete(CircuitBreaker owner)
     {
-        if (!ReferenceEquals(Owner, owner))
-            throw new ArgumentException("The lease belongs to a different circuit breaker.", nameof(owner));
+        ValidateOwner(owner);
         if (Interlocked.Exchange(ref _completed, 1) != 0)
             throw new InvalidOperationException("The circuit-breaker lease has already been completed.");
+    }
+
+    internal bool TryComplete(CircuitBreaker owner)
+    {
+        ValidateOwner(owner);
+        return Interlocked.Exchange(ref _completed, 1) == 0;
+    }
+
+    private void ValidateOwner(CircuitBreaker owner)
+    {
+        if (!ReferenceEquals(Owner, owner))
+            throw new ArgumentException("The lease belongs to a different circuit breaker.", nameof(owner));
     }
 }
 

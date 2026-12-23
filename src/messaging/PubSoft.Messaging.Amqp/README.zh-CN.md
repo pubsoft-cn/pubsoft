@@ -114,6 +114,7 @@ handler。它会变更 Docker 容器状态，因此有意不并入
 | broker 已接收消息 | publisher confirms；失败抛异常，outbox 重试 |
 | 不可路由消息不静默丢弃 | `mandatory` return → `InvalidOperationException`；越过 confirm 窗口的 return 记日志 |
 | 消费端去重 | `x-outbox-id` header——与 MQTT 传输同一契约（`PubSoft.Messaging.Outbox.OutboxHeaders`） |
+| 发布超时是可重试的发布失败而非放弃 | 发布取消精确归因：超过 `PublishTimeout` 抛 `TimeoutException`（outbox 重试），调用方取消原样传播——宿主停机不会被误读为 broker 故障，慢 broker 也不会被误读为放弃 |
 
 宿主保留职责：vhost 与凭据保管、接入 `AmqpInboxSubscriber` 的事件 handler、
 毒消息死信拓扑、broker 侧保留策略，以及 broker/网络可用性规划。拓扑声明为

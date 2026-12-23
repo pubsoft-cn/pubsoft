@@ -7,6 +7,9 @@ namespace PubSoft.Resilience.Http;
 /// <summary>DelegatingHandler applying per-attempt timeout, retry, and circuit breaking per host.</summary>
 public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
 {
+    // CancelAfter accepts at most 0xFFFFFFFE ms (~49.7 days) and throws beyond that.
+    private static readonly TimeSpan MaxTimerDelay = TimeSpan.FromMilliseconds(0xFFFFFFFE);
+
     private readonly HttpResilienceOptions _options;
     private readonly CircuitBreaker? _circuitBreaker;
     private readonly ILogger<PubSoftHttpResilienceHandler>? _logger;
@@ -58,10 +61,18 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
             throw new HttpRequestException(message);
         }
 
-        var completed = false;
         var startedAt = _timeProvider.GetUtcNow();
-        using var totalTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        totalTimeout.CancelAfter(_options.Timeout);
+        // The deadline sources are independent of the caller token on purpose: attribution
+        // reads each token's own triggered state when a cancellation surfaces. A linked
+        // source cannot tell its own timer apart from the caller, which is why the deadline
+        // tokens are timer-only and a separate link carries the combination downstream.
+        using var totalDeadline = new CancellationTokenSource();
+        // CancelAfter rejects delays beyond the timer range (0xFFFFFFFE ms, about 49.7 days);
+        // a deadline that far out is operationally no deadline at all, so the timer simply
+        // stays unarmed instead of crashing the request.
+        if (_options.Timeout <= MaxTimerDelay)
+            totalDeadline.CancelAfter(_options.Timeout);
+        using var callerOrTotal = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, totalDeadline.Token);
 
         try
         {
@@ -69,35 +80,54 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
             while (true)
             {
                 attempt++;
-                using var attemptTimeout = CancellationTokenSource.CreateLinkedTokenSource(totalTimeout.Token);
-                attemptTimeout.CancelAfter(_options.PerAttemptTimeout);
+                using var attemptDeadline = new CancellationTokenSource();
+                if (_options.PerAttemptTimeout <= MaxTimerDelay)
+                    attemptDeadline.CancelAfter(_options.PerAttemptTimeout);
+                using var attemptCombined = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken, totalDeadline.Token, attemptDeadline.Token);
 
                 HttpResponseMessage response;
                 try
                 {
                     var currentRequest = attempt == 1 ? request : CloneWithoutContent(request);
-                    response = await base.SendAsync(currentRequest, attemptTimeout.Token).ConfigureAwait(false);
+                    response = await base.SendAsync(currentRequest, attemptCombined.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException exception) when (totalDeadline.IsCancellationRequested)
+                {
+                    // Deadline evidence wins over caller cancellation: when the caller's own
+                    // timeout closely matches the configured budgets, caller-first attribution
+                    // would randomly reclassify genuine host timeouts as caller abandonment
+                    // and the breaker would never see the outage.
+                    RecordFailure(circuitLease);
+                    throw new TaskCanceledException("The HTTP request exceeded its total timeout.", exception);
+                }
+                catch (OperationCanceledException exception) when (attemptDeadline.IsCancellationRequested)
+                {
+                    if (!cancellationToken.IsCancellationRequested
+                        && CanRetry(request) && _options.Retry?.ShouldRetry(exception, attempt, null) == true)
+                    {
+                        await DelayBeforeRetryAsync(circuitLease, attempt, callerOrTotal.Token, totalDeadline, cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    RecordFailure(circuitLease);
+                    throw new TaskCanceledException("The HTTP request exceeded its per-attempt timeout.", exception);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     throw;
                 }
-                catch (OperationCanceledException exception) when (totalTimeout.IsCancellationRequested)
-                {
-                    RecordFailure(circuitLease);
-                    completed = true;
-                    throw new TaskCanceledException("The HTTP request exceeded its total timeout.", exception);
-                }
                 catch (OperationCanceledException exception)
                 {
+                    // Stray cancellation: no token fired, so the downstream canceled
+                    // spontaneously - unexplained, and counted as host-health failure.
                     if (CanRetry(request) && _options.Retry?.ShouldRetry(exception, attempt, null) == true)
                     {
-                        await DelayBeforeRetryAsync(circuitLease, attempt, totalTimeout.Token, cancellationToken).ConfigureAwait(false);
+                        await DelayBeforeRetryAsync(circuitLease, attempt, callerOrTotal.Token, totalDeadline, cancellationToken).ConfigureAwait(false);
                         continue;
                     }
 
                     RecordFailure(circuitLease);
-                    completed = true;
                     throw new TaskCanceledException("The HTTP request exceeded its per-attempt timeout.", exception);
                 }
                 catch (HttpRequestException exception)
@@ -105,25 +135,22 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                     if (CanRetry(request) && _options.Retry?.ShouldRetry(exception, attempt, null) == true)
                     {
                         _logger?.LogDebug("HTTP resilience retry {Attempt} for {Host} after a connection failure.", attempt, circuitKey);
-                        await DelayBeforeRetryAsync(circuitLease, attempt, totalTimeout.Token, cancellationToken).ConfigureAwait(false);
+                        await DelayBeforeRetryAsync(circuitLease, attempt, callerOrTotal.Token, totalDeadline, cancellationToken).ConfigureAwait(false);
                         continue;
                     }
 
                     RecordFailure(circuitLease);
-                    completed = true;
                     throw;
                 }
                 catch
                 {
                     RecordFailure(circuitLease);
-                    completed = true;
                     throw;
                 }
 
                 if (response.IsSuccessStatusCode)
                 {
                     RecordSuccess(circuitLease);
-                    completed = true;
                     return response;
                 }
 
@@ -133,9 +160,9 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                     var status = (int)response.StatusCode;
                     if (status >= 500 || status == 408 || status == 429)
                         RecordFailure(circuitLease);
-                    else
-                        RecordSuccess(circuitLease);
-                    completed = true;
+                    // Other statuses (3xx/4xx) are not host-health evidence in either direction:
+                    // counting them as success would let interspersed client errors reset the
+                    // failure streak and mask an ongoing outage. The lease is abandoned instead.
                     return response;
                 }
 
@@ -145,27 +172,31 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
                 if (retryAfter >= remainingTotalTimeout)
                 {
                     RecordFailure(circuitLease);
-                    completed = true;
                     return response;
                 }
 
                 response.Dispose();
                 _logger?.LogDebug("HTTP resilience retry {Attempt} for {Host} after status {StatusCode}.",
                     attempt, circuitKey, (int)response.StatusCode);
-                await DelayBeforeRetryAsync(circuitLease, attempt, totalTimeout.Token, cancellationToken, retryAfter).ConfigureAwait(false);
+                await DelayBeforeRetryAsync(circuitLease, attempt, callerOrTotal.Token, totalDeadline, cancellationToken, retryAfter).ConfigureAwait(false);
             }
         }
         finally
         {
-            if (!completed)
-                Abandon(circuitLease);
+            // Abandon is idempotent: no effect once the lease was recorded on any outcome path
+            // (including the retry-delay timeout, which completes the lease before escaping),
+            // while outcomes that neither confirm nor deny host health (caller cancellation,
+            // client-error responses) leave it incomplete so the probe slot is released here
+            // without affecting the failure streak.
+            Abandon(circuitLease);
         }
     }
 
     private async Task DelayBeforeRetryAsync(
         CircuitBreakerLease? circuitLease,
         int attempt,
-        CancellationToken timeoutToken,
+        CancellationToken delayToken,
+        CancellationTokenSource totalDeadline,
         CancellationToken callerToken,
         TimeSpan? serverMinimumDelay = null)
     {
@@ -175,7 +206,14 @@ public sealed class PubSoftHttpResilienceHandler : DelegatingHandler
             delay = minimum;
         try
         {
-            await Task.Delay(delay, timeoutToken).ConfigureAwait(false);
+            await Task.Delay(delay, delayToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (totalDeadline.IsCancellationRequested)
+        {
+            // Same deadline-first attribution as the attempt path: the total budget expiring
+            // during the delay is host-health evidence even when the caller also gave up.
+            RecordFailure(circuitLease);
+            throw new TaskCanceledException("The HTTP request exceeded its total timeout.", exception);
         }
         catch (OperationCanceledException) when (callerToken.IsCancellationRequested)
         {

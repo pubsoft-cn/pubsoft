@@ -34,8 +34,10 @@ public sealed class FencedWorkerHostedService(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            using var tickTimeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            tickTimeout.CancelAfter(_options.MaxExecutionTime);
+            // DeadlineScope never crashes on out-of-timer-range MaxExecutionTime configuration.
+            // Attribution stays caller-first on purpose: a tick interrupted by shutdown is being
+            // abandoned anyway, and prompt loop exit outranks over-run bookkeeping.
+            using var tickScope = Resilience.DeadlineScope.Create(_options.MaxExecutionTime, stoppingToken);
             try
             {
                 var acquired = await _executor.TryExecuteAsync(
@@ -43,7 +45,7 @@ public sealed class FencedWorkerHostedService(
                         _options.LockExpiry,
                         _work,
                         _options.WaitTimeout,
-                        tickTimeout.Token)
+                        tickScope.Token)
                     .ConfigureAwait(false);
                 if (!acquired)
                     _logger?.LogDebug("Fenced worker '{Worker}' skipped a tick: lock is held elsewhere.", _workerName);

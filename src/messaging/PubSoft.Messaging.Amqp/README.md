@@ -128,6 +128,7 @@ and manual/weekly AMQP Chaos workflow run it as the heavier reliability tier.
 | Broker accepted the message | publisher confirms; failures throw and the outbox retries |
 | Unroutable messages are not dropped silently | `mandatory` return → `InvalidOperationException`; a return racing past the confirm window is logged |
 | Consumer dedup | `x-outbox-id` header — identical contract to the MQTT transport (`PubSoft.Messaging.Outbox.OutboxHeaders`) |
+| Publish timeout is a retryable publish failure, never abandonment | publish cancellation is attributed exactly: exceeding `PublishTimeout` throws `TimeoutException` (the outbox retries), while caller cancellation propagates as-is — host shutdown is never misread as broker sickness and a slow broker is never misread as abandonment |
 
 Residual host responsibilities: vhost/credential custody, the event handler
 wired to `AmqpInboxSubscriber`, dead-letter topology for poison messages,

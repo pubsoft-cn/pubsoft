@@ -14,6 +14,9 @@ internal sealed class HttpExecutionSupport
 
     private const int MaxRedirects = 8;
 
+    // CancelAfter accepts at most 0xFFFFFFFE ms (~49.7 days) and throws beyond that.
+    private static readonly TimeSpan MaxTimerDelay = TimeSpan.FromMilliseconds(0xFFFFFFFE);
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ITokenProvider? _tokenProvider;
     private readonly HttpExecutorOptions _options;
@@ -172,6 +175,17 @@ internal sealed class HttpExecutionSupport
         Stopwatch stopwatch,
         CancellationToken cancellationToken)
     {
+        // The deadline source is independent of the caller token on purpose: attribution
+        // reads each token's own triggered state when a cancellation surfaces, and a
+        // linked source cannot tell its own timer apart from the caller.
+        using var deadline = new CancellationTokenSource();
+        // CancelAfter rejects delays beyond the timer range (0xFFFFFFFE ms, about 49.7 days);
+        // a deadline that far out is operationally no deadline at all, so the timer simply
+        // stays unarmed instead of crashing the request.
+        var timeout = config.Timeout ?? _options.DefaultTimeout;
+        if (timeout <= MaxTimerDelay)
+            deadline.CancelAfter(timeout);
+        using var combined = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         try
         {
             using var request = new HttpRequestMessage(method, uri);
@@ -203,13 +217,11 @@ internal sealed class HttpExecutionSupport
                     return (HttpAttemptResult.Failure(0, stopwatch.Elapsed, "invalid token header"), null);
             }
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(config.Timeout ?? _options.DefaultTimeout);
             var client = _httpClientFactory.CreateClient(HttpClientName);
             using var response = await client.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
-                timeout.Token).ConfigureAwait(false);
+                combined.Token).ConfigureAwait(false);
 
             var statusCode = (int)response.StatusCode;
             if (_options.FollowRedirects
@@ -228,12 +240,22 @@ internal sealed class HttpExecutionSupport
                 succeeded, statusCode, stopwatch.Elapsed,
                 succeeded ? null : $"unexpected status {statusCode}"), null);
         }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            // Deadline evidence wins over caller cancellation: when the caller's own timeout
+            // closely matches the configured deadline, caller-first attribution would randomly
+            // reclassify genuine host timeouts as caller abandonment and hide the outage.
+            _logger?.LogDebug("HTTP scheduler request timed out.");
+            return (HttpAttemptResult.Failure(0, stopwatch.Elapsed, "timeout", new OperationCanceledException()), null);
+        }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
         catch (OperationCanceledException)
         {
+            // Stray cancellation: no token fired, so the downstream canceled spontaneously -
+            // unexplained, and counted as host-health failure like a timeout.
             _logger?.LogDebug("HTTP scheduler request timed out.");
             return (HttpAttemptResult.Failure(0, stopwatch.Elapsed, "timeout", new OperationCanceledException()), null);
         }

@@ -15,5 +15,6 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
         <PackageReference Include="RabbitMQ.Client" />
         <ProjectReference Include="../PubSoft.Messaging.Outbox/PubSoft.Messaging.Outbox.csproj" />
+        <ProjectReference Include="../../core/PubSoft.Resilience/PubSoft.Resilience.csproj" />
     </ItemGroup>
 </Project>

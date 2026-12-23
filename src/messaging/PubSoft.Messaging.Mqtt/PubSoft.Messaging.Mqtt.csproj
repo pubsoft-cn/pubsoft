@@ -11,6 +11,7 @@
     <ItemGroup>
         <PackageReference Include="MQTTnet" />
         <ProjectReference Include="../PubSoft.Messaging.Outbox/PubSoft.Messaging.Outbox.csproj" />
+        <ProjectReference Include="../../core/PubSoft.Resilience/PubSoft.Resilience.csproj" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="PubSoft.Data.Tests" />

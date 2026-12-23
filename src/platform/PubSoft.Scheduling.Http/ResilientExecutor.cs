@@ -49,7 +49,6 @@ public sealed class ResilientExecutor : IJobExecutor
         var stopwatch = Stopwatch.StartNew();
         var retries = config.Retry;
         var attemptNumber = 0;
-        var finalized = false;
         try
         {
             while (true)
@@ -59,8 +58,7 @@ public sealed class ResilientExecutor : IJobExecutor
                 var attempt = await _http.SendAsync(config, uri, method, cancellationToken).ConfigureAwait(false);
                 if (attempt.Success)
                 {
-                    _circuitBreaker.RecordSuccess(circuitLease);
-                    finalized = true;
+                    RecordCircuitOutcome(circuitLease, attempt);
                     return ToJobResult(attempt, stopwatch.Elapsed);
                 }
 
@@ -68,8 +66,7 @@ public sealed class ResilientExecutor : IJobExecutor
                     || !config.AllowUnsafeRetries && !IsSafeToRetry(method, config.Body)
                     || !retries.ShouldRetry(attempt.Exception, attemptNumber, attempt.StatusCode == 0 ? null : attempt.StatusCode))
                 {
-                    _circuitBreaker.RecordFailure(circuitLease);
-                    finalized = true;
+                    RecordCircuitOutcome(circuitLease, attempt);
                     return ToJobResult(attempt, stopwatch.Elapsed);
                 }
 
@@ -80,9 +77,38 @@ public sealed class ResilientExecutor : IJobExecutor
         }
         finally
         {
-            if (!finalized)
-                _circuitBreaker.Abandon(circuitLease);
+            // Abandon is idempotent: outcomes recorded on the exit paths complete the lease,
+            // while outcomes carrying no host-health evidence (client-error statuses, client-side
+            // validation failures, caller cancellation) leave it incomplete so any half-open
+            // probe slot is released here without affecting the failure streak.
+            _circuitBreaker.Abandon(circuitLease);
         }
+    }
+
+    // The circuit is keyed by host and shared across jobs, so only host-health evidence may be
+    // recorded: transport failures and timeouts did not get a response in time, 5xx/408/429 are
+    // server-side failure signals, and any 2xx proves the host processed the request (even when
+    // the status is not the one the job expected). Everything else - client-error statuses and
+    // client-side validation failures that never contacted the host - is job-level information
+    // and must neither open the circuit nor reset an ongoing failure streak.
+    private void RecordCircuitOutcome(CircuitBreakerLease lease, HttpAttemptResult attempt)
+    {
+        var status = attempt.StatusCode;
+        if (status == 0)
+        {
+            if (attempt.Exception is OperationCanceledException or HttpRequestException)
+                _circuitBreaker.RecordFailure(lease);
+            return;
+        }
+
+        if (status >= 500 || status is 408 or 429)
+        {
+            _circuitBreaker.RecordFailure(lease);
+            return;
+        }
+
+        if (status is >= 200 and < 300)
+            _circuitBreaker.RecordSuccess(lease);
     }
 
     private static JobResult ToJobResult(HttpAttemptResult attempt, TimeSpan elapsed)

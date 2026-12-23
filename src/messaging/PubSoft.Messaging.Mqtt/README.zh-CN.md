@@ -82,5 +82,7 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
 没有 NACK 包，因此 broker 重投通常依赖重连/会话状态，而不是立即 requeue。
 持续性 poison message 因而可能需要宿主侧运维介入（修复消费者并重连/恢复会话）。
 重连延迟带有有界对称抖动（`ReconnectJitterRatio`，默认 0.2 即 80%-120% 区间），broker 重启后副本群不会同步重连；比率设 0 可恢复固定节拍。
+
+发布取消精确归因：超过 `PublishTimeout` 的发布以 `TimeoutException` 上浮——类型化的发布失败，outbox 会重试——调用方取消则原样传播，宿主停机不会被误读为 broker 故障，慢 broker 也不会被误读为放弃。
 订阅器不会把失败的 outbox 消息静默确认后丢弃。缺少有效 `x-outbox-id` 的消息仍按
 文档化策略 fail-fast 丢弃：它无法被安全去重。

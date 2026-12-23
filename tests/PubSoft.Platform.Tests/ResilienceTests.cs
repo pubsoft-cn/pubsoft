@@ -6,6 +6,52 @@ namespace PubSoft.Core.Tests;
 public sealed class ResilienceTests
 {
     [Fact]
+    public void DeadlineScopeWithoutTimeoutPassesCallerTokenThrough()
+    {
+        using var caller = new CancellationTokenSource();
+        using var scope = DeadlineScope.Create(null, caller.Token);
+
+        Assert.Equal(caller.Token, scope.Token);
+        Assert.False(scope.DeadlineFired);
+    }
+
+    [Fact]
+    public void DeadlineScopeBeyondTimerRangeLeavesTimerUnarmedInsteadOfCrashing()
+    {
+        // CancelAfter throws beyond ~49.7 days; a deadline that far out is operationally no
+        // deadline, so the scope must not arm (or crash on) the timer at all.
+        using var scope = DeadlineScope.Create(TimeSpan.FromDays(60), TestContext.Current.CancellationToken);
+
+        Assert.False(scope.DeadlineFired);
+        Assert.False(scope.Token.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task DeadlineScopeAttributesDeadlineAndCallerIndependently()
+    {
+        using var deadlineOnly = DeadlineScope.Create(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        Assert.True(deadlineOnly.DeadlineFired);
+        Assert.True(deadlineOnly.Token.IsCancellationRequested);
+
+        using var caller = new CancellationTokenSource();
+        using var callerOnly = DeadlineScope.Create(TimeSpan.FromSeconds(30), caller.Token);
+        caller.Cancel();
+
+        Assert.False(callerOnly.DeadlineFired);
+        Assert.True(callerOnly.Token.IsCancellationRequested);
+    }
+
+    [Fact]
+    public void DeadlineScopeDisposeToleratesNeverArmedAndFiredStates()
+    {
+        DeadlineScope.Create(null, TestContext.Current.CancellationToken).Dispose();
+        DeadlineScope.Create(TimeSpan.FromDays(60), TestContext.Current.CancellationToken).Dispose();
+        DeadlineScope.Create(TimeSpan.FromMilliseconds(1), TestContext.Current.CancellationToken).Dispose();
+    }
+
+    [Fact]
     public void RetryPolicy_AllowsConfiguredRetryCount()
     {
         var policy = new RetryPolicy { MaxRetries = 1 };

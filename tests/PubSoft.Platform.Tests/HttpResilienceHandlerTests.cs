@@ -123,6 +123,93 @@ public sealed class HttpResilienceHandlerTests
     }
 
     [Fact]
+    public async Task DeadlineWinningOverCallerCancellationCountsAsHostFailure()
+    {
+        // The caller cancels strictly before the deadline (50ms vs 200ms), but the inner
+        // handler holds its cancellation observation back until the deadline token has also
+        // fired. Attribution reads token state when the cancellation surfaces - deadline
+        // evidence must win: the host genuinely failed to answer within budget, and counting
+        // caller cancellation here would let correlated caller timeouts mask every slow host.
+        var breaker = new CircuitBreaker
+        {
+            Options = new CircuitBreakerOptions { FailureThreshold = 1 }
+        };
+        var inner = new RecordingHandler(async cancellationToken =>
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Swallowed on purpose: the cancellation is delivered late, after the deadline.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(400));
+            throw new OperationCanceledException(cancellationToken);
+        });
+        using var client = new HttpClient(CreateHandler(inner, new HttpResilienceOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(200),
+            PerAttemptTimeout = TimeSpan.FromMilliseconds(100),
+            CircuitBreaker = breaker.Options
+        }, breaker));
+        using var callerCancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.GetAsync("https://service.test/slow", callerCancellation.Token));
+
+        Assert.Contains("total timeout", exception.Message);
+        Assert.Equal(CircuitBreaker.State.Open, breaker.GetState("service.test"));
+    }
+
+    [Fact]
+    public async Task PromptCallerCancellationDoesNotCountAsHostFailure()
+    {
+        // Control case: the cancellation surfaces while the deadline token has not fired, so
+        // attribution stays with the caller - no host-health evidence either way.
+        var breaker = new CircuitBreaker
+        {
+            Options = new CircuitBreakerOptions { FailureThreshold = 1 }
+        };
+        var inner = new RecordingHandler(async cancellationToken =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        using var client = new HttpClient(CreateHandler(inner, new HttpResilienceOptions
+        {
+            Timeout = TimeSpan.FromSeconds(10),
+            PerAttemptTimeout = TimeSpan.FromSeconds(10),
+            CircuitBreaker = breaker.Options
+        }, breaker));
+        using var callerCancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.GetAsync("https://service.test/slow", callerCancellation.Token));
+
+        Assert.DoesNotContain("total timeout", exception.Message);
+        Assert.Equal(CircuitBreaker.State.Closed, breaker.GetState("service.test"));
+    }
+
+    [Fact]
+    public async Task TimeoutBeyondTimerRangeDoesNotCrashTheRequest()
+    {
+        // CancelAfter throws beyond ~49.7 days; a deadline that far out is operationally no
+        // deadline, so the timer stays unarmed and the request simply runs without one.
+        var inner = new RecordingHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        using var client = new HttpClient(CreateHandler(inner, new HttpResilienceOptions
+        {
+            Timeout = TimeSpan.FromDays(60),
+            PerAttemptTimeout = TimeSpan.FromDays(50)
+        }));
+
+        using var response = await client.GetAsync("https://service.test/normal", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public void RetryAfterParsingSupportsDeltaAndHttpDate()
     {
         var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -195,22 +282,16 @@ public sealed class HttpResilienceHandlerTests
     [Fact]
     public async Task DoesNotRetryWhenRetryAfterCannotFitRemainingTotalBudget()
     {
+        // Timing-independent by construction: the remaining budget (about five seconds) can
+        // never fit a sixty-second server-mandated wait no matter how slow the machine is,
+        // so the no-retry decision does not depend on scheduling margins.
         var firstResponse = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-        firstResponse.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMilliseconds(300));
-        var calls = 0;
-        var inner = new RecordingHandler(async cancellationToken =>
-        {
-            if (Interlocked.Increment(ref calls) == 1)
-            {
-                await Task.Delay(250, cancellationToken);
-                return firstResponse;
-            }
-            return new HttpResponseMessage(HttpStatusCode.OK);
-        });
+        firstResponse.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(60));
+        var inner = new RecordingHandler(_ => Task.FromResult(firstResponse));
         using var client = new HttpClient(CreateHandler(inner, new HttpResilienceOptions
         {
-            Timeout = TimeSpan.FromMilliseconds(500),
-            PerAttemptTimeout = TimeSpan.FromMilliseconds(400),
+            Timeout = TimeSpan.FromSeconds(5),
+            PerAttemptTimeout = TimeSpan.FromSeconds(2),
             Retry = new RetryPolicy
             {
                 MaxRetries = 1,
@@ -226,7 +307,7 @@ public sealed class HttpResilienceHandlerTests
     }
 
     [Fact]
-    public async Task CircuitCounts429AsFailureButBusiness4xxAsHealthyResponse()
+    public async Task CircuitCounts429AsFailureButBusiness4xxNeitherWay()
     {
         var rateLimitedBreaker = new CircuitBreaker
         {
@@ -325,6 +406,112 @@ public sealed class HttpResilienceHandlerTests
                     Mode = (CircuitBreakerMode)42
                 };
             }));
+    }
+
+    [Fact]
+    public async Task TotalTimeoutDuringRetryDelayThrowsTimeoutNotLeaseError()
+    {
+        var breaker = new CircuitBreaker
+        {
+            Options = new CircuitBreakerOptions { FailureThreshold = 1 }
+        };
+        var inner = new RecordingHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        using var client = new HttpClient(CreateHandler(
+            inner,
+            new HttpResilienceOptions
+            {
+                Timeout = TimeSpan.FromMilliseconds(200),
+                PerAttemptTimeout = TimeSpan.FromMilliseconds(100),
+                Retry = new RetryPolicy { MaxRetries = 3, InitialDelay = TimeSpan.FromMilliseconds(100), JitterRatio = 0 },
+                CircuitBreaker = breaker.Options
+            },
+            breaker));
+
+        // Fast 503s: the first retry delay nearly fits the total budget, so the total deadline
+        // expires during a later inter-attempt delay. The lease is already completed on that path;
+        // the caller must observe the timeout, not a lease double-completion error.
+        await Assert.ThrowsAsync<TaskCanceledException>(() => client.GetAsync(
+            "https://service.test/delay-timeout", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ClientErrorResponsesDoNotResetTheFailureStreak()
+    {
+        var breaker = new CircuitBreaker
+        {
+            Options = new CircuitBreakerOptions { FailureThreshold = 2 }
+        };
+        var responses = new Queue<HttpStatusCode>(new[]
+        {
+            HttpStatusCode.ServiceUnavailable,
+            HttpStatusCode.NotFound,
+            HttpStatusCode.ServiceUnavailable
+        });
+        var inner = new RecordingHandler(_ => Task.FromResult(new HttpResponseMessage(responses.Dequeue())));
+        using var client = new HttpClient(CreateHandler(
+            inner,
+            new HttpResilienceOptions
+            {
+                Retry = null,
+                CircuitBreaker = breaker.Options
+            },
+            breaker));
+
+        for (var i = 0; i < 3; i++)
+        {
+            using var response = await client.GetAsync("https://service.test/flaky", TestContext.Current.CancellationToken);
+        }
+
+        // The interspersed 404 is a client error: it neither counts as a failure nor resets the
+        // streak. Both 503s belong to the same outage, so the threshold is reached.
+        Assert.Equal(CircuitBreaker.State.Open, breaker.GetState("service.test"));
+    }
+
+    [Fact]
+    public async Task HalfOpenProbeClientErrorDoesNotCloseCircuit()
+    {
+        var breaker = new CircuitBreaker
+        {
+            Options = new CircuitBreakerOptions
+            {
+                FailureThreshold = 1,
+                OpenTimeout = TimeSpan.FromMilliseconds(30)
+            }
+        };
+        var responses = new Queue<HttpStatusCode>(new[]
+        {
+            HttpStatusCode.ServiceUnavailable,
+            HttpStatusCode.NotFound,
+            HttpStatusCode.ServiceUnavailable
+        });
+        var inner = new RecordingHandler(_ => Task.FromResult(new HttpResponseMessage(responses.Dequeue())));
+        using var client = new HttpClient(CreateHandler(
+            inner,
+            new HttpResilienceOptions
+            {
+                Retry = null,
+                CircuitBreaker = breaker.Options
+            },
+            breaker));
+
+        using (await client.GetAsync("https://service.test/probe", TestContext.Current.CancellationToken))
+        {
+        }
+        Assert.Equal(CircuitBreaker.State.Open, breaker.GetState("service.test"));
+
+        await Task.Delay(60, TestContext.Current.CancellationToken);
+        using (await client.GetAsync("https://service.test/probe", TestContext.Current.CancellationToken))
+        {
+        }
+
+        // A 404 probe response is proof of HTTP reachability but not of recovery: the probe slot
+        // is released without closing the circuit, so the next call probes again.
+        Assert.Equal(CircuitBreaker.State.HalfOpen, breaker.GetState("service.test"));
+
+        using (await client.GetAsync("https://service.test/probe", TestContext.Current.CancellationToken))
+        {
+        }
+        Assert.Equal(CircuitBreaker.State.Open, breaker.GetState("service.test"));
     }
 
     private static PubSoftHttpResilienceHandler CreateHandler(

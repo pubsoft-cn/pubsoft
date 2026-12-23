@@ -4,6 +4,7 @@ using MQTTnet.Formatter;
 using MQTTnet.Packets;
 using MQTTnet.Protocol;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Resilience;
 
 namespace PubSoft.Messaging.Mqtt;
 
@@ -50,9 +51,31 @@ public sealed class MqttOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
         if (message.AggregateKey is { } agg)
             mqtt.UserProperties.Add(new MqttUserProperty(MqttInboxHeaders.OutboxAggregateKey, System.Text.Encoding.UTF8.GetBytes(agg)));
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_options.PublishTimeout);
-        var result = await _client.PublishAsync(mqtt, timeout.Token).ConfigureAwait(false);
+        using var scope = DeadlineScope.Create(_options.PublishTimeout, cancellationToken);
+        MqttClientPublishResult result;
+        try
+        {
+            result = await _client.PublishAsync(mqtt, scope.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (scope.DeadlineFired)
+        {
+            // Deadline evidence wins over caller cancellation: a slow broker surfacing during
+            // host shutdown is still a slow broker - typed as a publish failure so the outbox
+            // retries instead of reading the outage as abandonment.
+            throw new TimeoutException(
+                $"MQTT publish of outbox message {message.Id} timed out after {_options.PublishTimeout}.", exception);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException exception)
+        {
+            // Stray cancellation: no token fired, so the client pipeline canceled spontaneously -
+            // unexplained, and surfaced as a retryable publish failure like a timeout.
+            throw new InvalidOperationException(
+                $"MQTT publish of outbox message {message.Id} was canceled without either token firing.", exception);
+        }
         if (!result.IsSuccess)
             throw new InvalidOperationException($"MQTT publish failed for outbox message {message.Id}: {result.ReasonString ?? result.ReasonCode.ToString()}"); // pubsoft:exempt PUBSOFT027 "enum name render on non-hot path (doc-gen/startup/log line)"
     }

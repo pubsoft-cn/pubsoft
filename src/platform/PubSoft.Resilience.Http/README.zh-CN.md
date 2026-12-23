@@ -54,7 +54,7 @@ services.AddHttpClient("catalog", client =>
     .AddPubSoftHttpResilience(configuration.GetSection("Resilience"));
 ```
 
-默认总超时 8 秒、单次尝试 5 秒；单次不得超总超时。handler 禁用 `HttpClient.Timeout` 并接管超时预算。调用方取消正常传播，不被当作可重试超时。
+默认总超时 8 秒、单次尝试 5 秒；单次不得超总超时。handler 禁用 `HttpClient.Timeout` 并接管超时预算。调用方取消正常传播，不被当作可重试超时。取消归因只看令牌状态不看时钟：超时令牌已触发即按超时归因（计入熔断失败），不论调用方取消是否也已触发——当调用方自身的超时与弹性预算接近时，调用方优先的归因会把真实的宿主超时随机改判为调用方放弃，熔断将永远看不到中断；只有超时令牌未触发而调用方令牌触发时才按调用方取消处理。
 
 ## 重试安全
 
@@ -64,7 +64,7 @@ services.AddHttpClient("catalog", client =>
 
 ## 熔断器
 
-配置后按请求 host 分键。成功响应关闭/重置该 host 失败计数；失败响应、transport/超时耗尽与总超时失败计入阈值。HTTP 5xx、408、429 计为失败；其他 4xx 视为远端仍在正常响应，不计为故障。默认连续计数模式刻意保持简单。会产生噪声型 429 突发的高流量客户端（例如调用方错误死循环）应显式启用 `CircuitBreakerMode.RollingFailureRatio` 并调优 `FailureRatio`、`MinimumThroughput`、`SamplingDuration`；这样既降低 host 级误杀，也不掩盖持续过半的失败。打开的 breaker 以 `HttpRequestException` 拒绝请求。breaker 只跟踪有限 host 集合；达到容量上限后拒绝新 host。每请求 lease 确保迟到响应或取消不能完成/释放更新后的半开探针。调用方取消只释放自身的半开探针，不会把 breaker 卡住。breaker 状态在进程内、绑定 handler 的 `CircuitBreaker` 实例——非分布式协调机制。
+配置后按请求 host 分键。成功响应关闭/重置该 host 失败计数；失败响应、transport/超时耗尽与总超时失败计入阈值。HTTP 5xx、408、429 计为失败；2xx 计为成功。其余状态（3xx 与客户端错误 4xx）双向都不计：它们只证明 HTTP 可达、不证明已恢复，既不打开 breaker 也不重置进行中的失败计数——故障期间零星穿插的 404 不再能掩盖中断；半开探针得到客户端错误时释放探针名额但不关闭熔断。默认连续计数模式刻意保持简单。会产生噪声型 429 突发的高流量客户端（例如调用方错误死循环）应显式启用 `CircuitBreakerMode.RollingFailureRatio` 并调优 `FailureRatio`、`MinimumThroughput`、`SamplingDuration`；这样既降低 host 级误杀，也不掩盖持续过半的失败。打开的 breaker 以 `HttpRequestException` 拒绝请求。breaker 只跟踪有限 host 集合；达到容量上限后拒绝新 host。每请求 lease 确保迟到响应或取消不能完成/释放更新后的半开探针。调用方取消只释放自身的半开探针，不会把 breaker 卡住。breaker 状态在进程内、绑定 handler 的 `CircuitBreaker` 实例——非分布式协调机制。
 
 ## Public API surface
 

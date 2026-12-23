@@ -35,7 +35,12 @@ public sealed class RetryPolicy
     /// <summary>Whether connection failures are retried.</summary>
     public bool RetryOnConnectionFailure { get; set; } = true;
 
-    /// <summary>Whether the given failure on attempt <paramref name="attempt"/> is retryable.</summary>
+    /// <summary>
+    /// Whether the given failure on attempt <paramref name="attempt"/> is retryable.
+    /// An <see cref="OperationCanceledException"/> is treated as a timeout: the policy cannot
+    /// distinguish cancellation sources, so callers must attribute cancellation before calling:
+    /// a cancellation requested by the end caller is never retryable and must not be passed here.
+    /// </summary>
     public bool ShouldRetry(Exception? exception, int attempt, int? statusCode)
     {
         if (attempt < 1 || attempt > MaxRetries) return false;

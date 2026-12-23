@@ -105,6 +105,68 @@ public sealed class SchedulingHttpTests
     }
 
     [Fact]
+    public async Task ResilientExecutorDeadlineWinningOverCallerCancellationCountsAsHostFailure()
+    {
+        // The caller cancels strictly before the job deadline (50ms vs 200ms), but the inner
+        // handler holds its cancellation observation back until the deadline has also fired.
+        // Attribution reads token state when the cancellation surfaces - deadline evidence
+        // must win, or correlated caller timeouts would mask every slow host from the circuit.
+        var handler = new RecordingHandler(async cancellationToken =>
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Swallowed on purpose: the cancellation is delivered late, after the deadline.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(400));
+            throw new OperationCanceledException(cancellationToken);
+        });
+        var executor = CreateResilient(handler, new HttpExecutorOptions
+        {
+            CircuitFailureThreshold = 1,
+            CircuitOpenTimeout = TimeSpan.FromSeconds(30)
+        });
+        var job = CreateJob(new HttpExecutorConfig
+        {
+            Url = "https://service.test/slow",
+            Timeout = TimeSpan.FromMilliseconds(200)
+        });
+        using var callerCancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), callerCancellation.Token);
+
+        Assert.False(result.Success);
+        Assert.Equal("timeout", result.ErrorMessage);
+
+        // The recorded failure must have opened the circuit: host-health evidence won attribution.
+        var second = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+        Assert.False(second.Success);
+        Assert.Equal("circuit open", second.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResilientExecutorTimeoutBeyondTimerRangeDoesNotCrashTheRequest()
+    {
+        // CancelAfter throws beyond ~49.7 days; a deadline that far out is operationally no
+        // deadline, so the timer stays unarmed and the request simply runs without one.
+        var handler = new RecordingHandler(HttpStatusCode.OK);
+        var executor = CreateResilient(handler);
+        var job = CreateJob(new HttpExecutorConfig
+        {
+            Url = "https://service.test/action",
+            Timeout = TimeSpan.FromDays(60)
+        });
+
+        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+    }
+
+    [Fact]
     public async Task ResilientExecutorRetriesRetryableStatusAndReturnsSuccess()
     {
         var handler = new RecordingHandler(HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK);
@@ -205,6 +267,66 @@ public sealed class SchedulingHttpTests
         var recovered = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
         Assert.True(recovered.Success);
         Assert.Equal(3, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task ResilientExecutorClientErrorStatusDoesNotCountTowardCircuit()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.NotFound);
+        var executor = CreateResilient(handler, new HttpExecutorOptions { CircuitFailureThreshold = 1 });
+        var job = CreateJob(new HttpExecutorConfig { Url = "https://service.test/missing" });
+
+        var first = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+        var second = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+
+        // A 404 is an application-level answer: the host processed the request, so it is not
+        // host-health failure evidence. The circuit is keyed by host and shared across jobs;
+        // counting job-level client errors would let one polling job block every job to the host.
+        Assert.False(first.Success);
+        Assert.False(second.Success);
+        Assert.NotEqual("circuit open", second.ErrorMessage);
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task ResilientExecutorUnexpected2xxResetsTheFailureStreak()
+    {
+        var handler = new RecordingHandler(
+            HttpStatusCode.ServiceUnavailable,
+            HttpStatusCode.Created,
+            HttpStatusCode.ServiceUnavailable,
+            HttpStatusCode.ServiceUnavailable);
+        var executor = CreateResilient(handler, new HttpExecutorOptions { CircuitFailureThreshold = 2 });
+        var job = CreateJob(new HttpExecutorConfig { Url = "https://service.test/flaky" });
+
+        for (var index = 0; index < 4; index++)
+            await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+
+        // The job expects 200, so the 201 fails the job - but the host demonstrably processed
+        // the request, which is host-health success evidence resetting the streak. Neither 503
+        // pair therefore reaches the threshold and every execution must reach the host.
+        Assert.Equal(4, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task ResilientExecutorClientSideValidationFailureDoesNotCountTowardCircuit()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK);
+        var executor = CreateResilient(handler, new HttpExecutorOptions { CircuitFailureThreshold = 1 });
+        var job = CreateJob(new HttpExecutorConfig
+        {
+            Url = "https://service.test/action",
+            Token = new TokenRef { CredentialKey = "missing-provider" }
+        });
+
+        var first = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+        var second = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), TestContext.Current.CancellationToken);
+
+        // The request never left the process (no token provider is registered), so the outcome
+        // carries zero information about the host. It must neither open the circuit nor count.
+        Assert.Equal("token provider is not registered", first.ErrorMessage);
+        Assert.Equal("token provider is not registered", second.ErrorMessage);
+        Assert.Equal(0, handler.RequestCount);
     }
 
     [Fact]

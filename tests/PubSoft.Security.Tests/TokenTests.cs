@@ -171,6 +171,76 @@ public sealed class TokenTests
     }
 
     [Fact]
+    public async Task OversizedCredentialTimeoutDoesNotCrashTheFetch()
+    {
+        // CancelAfter throws beyond ~49.7 days; a credential timeout that far out is
+        // operationally no timeout at all, so the timer should stay unarmed and the
+        // fetch simply proceeds instead of crashing with ArgumentOutOfRangeException.
+        var handler = new QueueHandler(_ => Task.FromResult(JsonResponse("{\"token\":\"tok\"}")));
+        var provider = CreateProvider(handler, new RecordingCache(), new TokenCredential
+        {
+            Url = "https://auth.test/token",
+            Timeout = TimeSpan.FromDays(60)
+        });
+
+        Assert.Equal("tok", await provider.GetTokenAsync("primary", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task DeadlineWinningOverCallerCancellationReportsTimeout()
+    {
+        // The caller cancels strictly before the credential timeout (50ms vs 200ms), but the
+        // endpoint holds its cancellation observation back until the deadline has also fired.
+        // Attribution reads token state when the cancellation surfaces - deadline evidence must
+        // win, otherwise correlated caller timeouts would mask every slow token endpoint.
+        var handler = new QueueHandler(async cancellationToken =>
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Swallowed on purpose: the cancellation is delivered late, after the deadline.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(400));
+            throw new OperationCanceledException(cancellationToken);
+        });
+        var logger = new CapturingLogger<HttpTokenProvider>();
+        var provider = CreateProvider(handler, new RecordingCache(), new TokenCredential
+        {
+            Url = "https://auth.test/token",
+            Timeout = TimeSpan.FromMilliseconds(200)
+        }, logger: logger);
+        using var callerCancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        Assert.Null(await provider.GetTokenAsync("primary", callerCancellation.Token));
+        Assert.Contains(logger.Entries, entry => entry.Contains("timed out"));
+    }
+
+    [Fact]
+    public async Task PromptCallerCancellationStillPropagates()
+    {
+        // Control case: the cancellation surfaces while the deadline has not fired, so
+        // attribution stays with the caller and the operation is abandoned as asked.
+        var handler = new QueueHandler(async cancellationToken =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return JsonResponse("{\"token\":\"never\"}");
+        });
+        var provider = CreateProvider(handler, new RecordingCache(), new TokenCredential
+        {
+            Url = "https://auth.test/token",
+            Timeout = TimeSpan.FromSeconds(10)
+        });
+        using var callerCancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.GetTokenAsync("primary", callerCancellation.Token));
+    }
+
+    [Fact]
     public async Task DelegatingHandlerRetries401OnceWithReplayableBodyAndRefreshedToken()
     {
         var provider = new FakeTokenProvider("old", "new");

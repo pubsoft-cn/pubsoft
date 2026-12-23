@@ -56,18 +56,20 @@ public sealed class HttpProbeHealthCheck : IProbeHealthCheck
 
     private async Task<bool> ProbeTargetAsync(HttpClient httpClient, Uri target, CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_probeTimeout);
+        using var scope = PubSoft.Resilience.DeadlineScope.Create(_probeTimeout, cancellationToken);
 
         try
         {
             using var response = await httpClient.GetAsync(
                 target,
                 HttpCompletionOption.ResponseHeadersRead,
-                timeout.Token).ConfigureAwait(false);
+                scope.Token).ConfigureAwait(false);
             return response.IsSuccessStatusCode;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        // Pure caller cancellation propagates; when the deadline also fired the probe target
+        // genuinely blew its budget, and deadline evidence wins - correlated caller timeouts
+        // must not mask an unresponsive target as mere abandonment.
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !scope.DeadlineFired)
         {
             throw;
         }

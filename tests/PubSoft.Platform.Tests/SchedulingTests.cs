@@ -261,6 +261,33 @@ public sealed class SchedulingTests
     }
 
     [Fact]
+    public async Task JobTimeoutBeyondTimerRangeDoesNotCrashExecution()
+    {
+        // CancelAfter throws beyond ~49.7 days; a job timeout that far out is operationally
+        // no timeout at all, so the timer should stay unarmed and the job simply runs instead
+        // of the configuration error masquerading as a job execution failure.
+        var executor = new TestExecutor("fast", _ => Task.FromResult(new JobResult { Success = true }));
+        var state = new MemoryStateStore();
+        var engine = CreateEngine([executor], [], state);
+        var options = new SchedulerOptions
+        {
+            Jobs =
+            [
+                new ScheduledJob
+                {
+                    Name = "job", ExecutorType = "fast", Schedule = ScheduleMask.EverySecond,
+                    Timeout = TimeSpan.FromDays(60)
+                }
+            ]
+        };
+
+        await engine.RunDueJobsAsync(options, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, executor.ExecutionCount);
+        Assert.True((await state.GetLastResultAsync("job", TestContext.Current.CancellationToken))!.Success);
+    }
+
+    [Fact]
     public async Task EngineReleasesOverlapGuardWhenDistributedLockDisposeFails()
     {
         var executor = new TestExecutor("test", _ => Task.FromResult(new JobResult { Success = true }));

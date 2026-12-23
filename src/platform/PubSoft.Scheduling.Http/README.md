@@ -27,6 +27,8 @@ services.AddPubSoftHttpExecutors();
 
 `Http.Resilient` retries only bodyless `GET`/`HEAD`/`OPTIONS`/`TRACE` by default. Other methods or requests with content require the host to set `AllowUnsafeRetries = true` after confirming endpoint idempotency. Tokens, URLs, and credentials are never logged; error surfaces are sanitized.
 
+The circuit breaker is keyed by host and shared across jobs, so only host-health evidence is recorded: transport failures and timeouts count as failures, as do HTTP 5xx, 408, and 429; any 2xx counts as success even when it is not the status the job expected, because the host demonstrably processed the request. Client-error statuses (3xx/4xx) and client-side validation failures that never contacted the host (egress-guard blocks, invalid headers, unavailable tokens) count neither way — a polling job that occasionally receives 404s cannot open the circuit and block unrelated jobs to the same host, and interspersed client errors cannot reset an ongoing failure streak either. Cancellation attribution reads token state only, never the clock: once the job deadline token has triggered the outcome is attributed as a timeout (counted as host failure) no matter whether caller cancellation has also triggered; only a caller token triggered while the deadline token has not is propagated as caller cancellation.
+
 ## Egress control (SSRF)
 
 Job URLs are constrained so a low-trust job writer cannot aim the scheduler at

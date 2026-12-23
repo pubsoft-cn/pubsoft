@@ -52,24 +52,26 @@ public sealed class ParallelHealthCheckAggregator
     {
         await _concurrencyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(_timeout);
-        var timeoutToken = timeoutSource.Token;
+        // DeadlineScope gives exact caller/deadline attribution and never crashes on
+        // out-of-timer-range configuration; the scope must outlive the check task, so it
+        // travels into the completion continuation instead of a using declaration.
+        var scope = PubSoft.Resilience.DeadlineScope.Create(_timeout, cancellationToken);
+        var timeoutToken = scope.Token;
         Task<AppHealthCheckResult> checkTask;
         try
         {
-            checkTask = check.CheckAsync(timeoutSource.Token).AsTask();
+            checkTask = check.CheckAsync(timeoutToken).AsTask();
         }
         catch (Exception exception)
         {
-            timeoutSource.Dispose();
+            scope.Dispose();
             _concurrencyGate.Release();
             if (exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
                 throw;
             return (check.Name, AppHealthCheckResult.Unhealthy("Health check failed."));
         }
 
-        _ = ReleaseConcurrencyWhenCompletedAsync(checkTask, timeoutSource); // pubsoft:exempt PUBSOFT062 "check task failure is captured in its result entry; the helper only performs cleanup"
+        _ = ReleaseConcurrencyWhenCompletedAsync(checkTask, scope); // pubsoft:exempt PUBSOFT062 "check task failure is captured in its result entry; the helper only performs cleanup"
         try
         {
             var result = await checkTask.WaitAsync(timeoutToken).ConfigureAwait(false);
@@ -77,7 +79,7 @@ public sealed class ParallelHealthCheckAggregator
                 result = AppHealthCheckResult.Unhealthy("Health check returned an invalid status.");
             return (check.Name, result);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeoutToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && scope.DeadlineFired)
         {
             return (check.Name, AppHealthCheckResult.Unhealthy("Health check timed out."));
         }
@@ -93,7 +95,7 @@ public sealed class ParallelHealthCheckAggregator
 
     private async Task ReleaseConcurrencyWhenCompletedAsync(
         Task checkTask,
-        CancellationTokenSource timeoutSource)
+        PubSoft.Resilience.DeadlineScope scope)
     {
         try
         {
@@ -104,7 +106,7 @@ public sealed class ParallelHealthCheckAggregator
         }
         finally
         {
-            timeoutSource.Dispose();
+            scope.Dispose();
             _concurrencyGate.Release();
         }
     }

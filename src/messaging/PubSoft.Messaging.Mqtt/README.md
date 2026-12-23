@@ -94,6 +94,8 @@ not silently acknowledge-and-drop failed outbox messages. Messages without a val
 `x-outbox-id` remain a documented fail-fast drop: they cannot be deduplicated safely.
 The reconnect delay carries bounded symmetric jitter (`ReconnectJitterRatio`, default 0.2 = the 80%-120% band) so a replica fleet does not reconnect in lockstep after a broker restart; set the ratio to 0 for a deterministic cadence.
 
+Publish cancellation is attributed exactly: a publish that exceeds `PublishTimeout` surfaces as `TimeoutException` — a typed publish failure the outbox retries — while caller cancellation propagates as-is, so host shutdown is never misread as broker sickness and a slow broker is never misread as abandonment.
+
 ## API surface
 
 <!-- pubsoft:api-surface:start -->
