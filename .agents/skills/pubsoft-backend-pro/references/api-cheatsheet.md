@@ -5,20 +5,38 @@
 > 本表以源码为准。装配错配有编译期分析器（PUBSOFT039/063-066，随包分发）兜底。
 > 表中 `alpha.N 起/实证` 是版本化历史断言——永久携带验证版本，与基准版本号无关。
 
-## 命名空间精确表（消费者最容易卡的地方）
+## 命名空间三层秩序（lift 后新铁律——dev.20261223+/alpha.33 起）
 
-**结构正解在 anatomy「csproj 装配矩阵」——装配层靠 `<Using Include>` 预引后，
-本节大部分内容你根本不该用到**。本节是预引之外的残余场景（非预引项目/类库层/
-非常规包引用）的人工备援。
+**框架 lift 把命名空间摩擦类从结构上消灭了**（九轮对照钻实证 missing-namespace 是
+第一摩擦类后的框架级修复）。新秩序三层分治：
 
-**规则（alpha.32/dev 起升级为铁律）：装配入口命名空间 == 包名**——所有 DI 注册/
-管道扩展方法已扁平化到各包根命名空间（用户挑战驱动的框架修正：子空间例外全部消除）。
-装配层写注册代码，引了包就有命名空间，不存在猜测。
-**版本断层注意**：alpha.31 及以前，五个扩展点住子空间（`.AspNetCore.Authentication`/
-`.Authorization`/`.Auditing`、`.EF.Migrations`/`.Auditing`），OAuth 住 `PubSoft.OAuth`、
-EdgeClient 住 `PubSoft.Edge`——消费旧包按此考古；dev/alpha.32+ 一律包名即命名空间。
-**实现类型不住根空间**：选项类/接口等仍可能在子命名空间——装配代码不碰它们；
-碰到了按全限定补 using，这是正常成本不是摩擦。
+```
+层1 DI注册/中间件扩展 → 零 using 时代
+   全部住 Microsoft.Extensions.DependencyInjection / Microsoft.AspNetCore.Builder
+   —— Host 项目 ImplicitUsings 预引这两个, 引了包扩展就直接可用, 任何 PubSoft
+      using 都不需要写。CS0234 在注册面成为历史
+层2 ModelBuilder 映射扩展 → using = 包名(未动)
+   ConfigurePubSoftIdentityUsers/UserLogins 住 PubSoft.EntityFrameworkCore
+   ConfigurePubSoftAuditPersistence 住 PubSoft.Auditing.EntityFrameworkCore(新包!)
+   —— 接收方是 ModelBuilder 不在隐式对里, using 照写但位置=包名可猜
+层3 业务类型(接口/选项/实体) → using 照旧各住其家
+   选项类/实体/接口不搬家——写业务代码碰到了按全限定补, 正常成本不是摩擦
+```
+
+**包归属大变（lift 迁家三件，引用错了 csproj 层雪崩）**：
+- 审计持久化：`AddPubSoftEfCoreAuditPersistence`/`AddPubSoftAuditChangeCapture`/
+  实体 `AuditLogRecord`/`AuditEntityChangeRecord` → **新包 `PubSoft.Auditing.EntityFrameworkCore`**
+  （原在 PubSoft.EntityFrameworkCore 内——EFCore 已瘦身纯原语化）
+- 权限/数据范围/安全存储 EF 提供器：`AddPubSoftEfCorePermissionGrantProvider`/`Manager`/
+  `AddPubSoftEfCoreRoleDataScopeProvider`/`AddPubSoftEfCoreRefreshTokenFamilyStore`/
+  `AddPubSoftEfCoreTokenDenylist` → **`PubSoft.Security.EntityFrameworkCore`**
+- 审计契约（`IAuditScope`/`[AuditSensitive]`）原地不动 `PubSoft.Auditing`（已归 platform 带）
+
+**版本断层注意**：alpha.32 及以前注册扩展住各包根命名空间（需手写 using），
+alpha.31 及以前更有五个子空间例外——消费旧包按考古处理；本表描述 lift 后秩序。
+**层级带常识**：capability 带（技术无关契约+机制）不引用 integration 带（EF/Redis 提供器）——
+自定义存储/提供者永远不被拖入 EF/Redis 依赖；选型引包时 `PubSoft.{能力}` 是契约、
+`PubSoft.{能力}.{技术}` 是提供器，按需要的技术引后者。
 
 **.NET 平台急救两件**（Host 用 Web SDK+ImplicitUsings 后自动消失——没消失=csproj 装配错了）：
 `StatusCodes.Status403Forbidden` 须 `using Microsoft.AspNetCore.Http`；
@@ -47,30 +65,29 @@ build 红后**先全量读错误再动手**：按错误码聚类，同因同修�
 CS0103/CS0246/CS1061 批量出现八成是同一个 using 缺失，修一处十处同愈；
 不要错误列表第一屏修完就重 build，那是在用编译器当分页器。
 
+**类型位置表（层3 业务类型 using 用；注册扩展零 using 不入表）**：
+
 ```
-PubSoft.Core                            IIdGenerator
-PubSoft.DependencyInjection             AddPubSoftIdGenerator(workerId)  ← 不在 Core!
-PubSoft.Domain                          IMemberScoped/IMultiTenant/ISoftDelete/ITenantContext
-                                        AmbientMemberScopeContext/AmbientTenantContext
-                                        FullAuditedEntity<TKey>
-PubSoft.Authentication                  SubjectClaimDialect  ← 不在 AspNetCore.Authentication!
-PubSoft.Authentication.Jwt              JwtSigning (ImportSymmetricKey/CreateAccessToken)
-PubSoft.Authentication.Jwt.AspNetCore   AddPubSoftJwtBearer/PubSoftJwtBearerOptions
-PubSoft.Authorization                   PermissionFlags/PermissionGrant/IPermissionGrantProvider
-                                        IPermissionDefinitionProvider/PermissionDefinition(Registry)
-                                        RequirePermissionAttribute
-PubSoft.AspNetCore                      AddPubSoftTenantContext/AddPubSoftAudit/UsePubSoftAudit
-                                        AuditMiddlewareOptions
-PubSoft.AspNetCore.Docs                 AddPubSoftApiDocs/MapPubSoftApiDocs/ApiDocsOptions
-                                        (Add 只注册, Map 才暴露——两个都要; minimal API 宿主须
-                                        显式 IncludeNonActionEndpoints=true, 否则目录静默为空)
-PubSoft.AspNetCore.Authentication       AddAuthenticatedSubjectAccessor/AddCurrentSubjectAccessor
-PubSoft.AspNetCore.Authorization        AddPubSoftPermissionAuthorization (组/端点扩展)
-PubSoft.AspNetCore.Auditing             AddCurrentSubjectAuditActor
-PubSoft.EntityFrameworkCore             PubSoftDbContext/ISaveChangesHook
-                                        AddPubSoftEfCoreAuditPersistence/AddPubSoftAuditChangeCapture
-PubSoft.EntityFrameworkCore.Auditing    ConfigurePubSoftAuditPersistence/AuditLogRecord
-                                        AuditEntityChangeRecord
+包                                     类型(写业务代码需 using 包同名命名空间)
+PubSoft.Core                           IIdGenerator
+PubSoft.Domain                         IMemberScoped/IMultiTenant/ISoftDelete/ITenantContext
+                                       AmbientMemberScopeContext/AmbientTenantContext
+                                       FullAuditedEntity<TKey>
+PubSoft.Authentication                 SubjectClaimDialect  ← 不在 AspNetCore.Authentication!
+PubSoft.Authentication.Jwt             JwtSigning (ImportSymmetricKey/CreateAccessToken)
+PubSoft.Authorization                  PermissionFlags/PermissionGrant/IPermissionGrantProvider
+                                       IPermissionDefinitionProvider/PermissionDefinition(Registry)
+                                       RequirePermissionAttribute
+PubSoft.AspNetCore                     AuditMiddlewareOptions
+PubSoft.AspNetCore.Docs                ApiDocsOptions
+                                       (AddPubSoftApiDocs+MapPubSoftApiDocs 零 using;
+                                       但 Add 只注册 Map 才暴露——两个都要; minimal API 宿主须
+                                       显式 IncludeNonActionEndpoints=true, 否则目录静默为空)
+PubSoft.EntityFrameworkCore            PubSoftDbContext/ISaveChangesHook
+PubSoft.Auditing.EntityFrameworkCore   AuditLogRecord/AuditEntityChangeRecord ← lift 新家
+                                       ConfigurePubSoftAuditPersistence(ModelBuilder扩展, using=包名)
+PubSoft.Auditing                       IAuditScope/IAuditLogWriter/[AuditSensitive] (契约, 原地)
+PubSoft.Security.EntityFrameworkCore   EfCoreRoleDataScopeProvider 等 EF 提供器实现 ← lift 新家
 ```
 
 **框架没有 `NullTenantContext`** — 单租户/dev 用 `AmbientTenantContext`（默认 null=宿主上下文），
@@ -79,7 +96,7 @@ PubSoft.EntityFrameworkCore.Auditing    ConfigurePubSoftAuditPersistence/AuditLo
 ## 认证装配
 
 ```csharp
-// using PubSoft.Authentication.Jwt.AspNetCore;
+// 注册零 using(lift 后); 包 PubSoft.Authentication.Jwt.AspNetCore
 services.AddAuthentication().AddPubSoftJwtBearer(o =>
 {
     o.Issuer = "your-issuer";              // 必填, ValidateIssuer=true
@@ -98,12 +115,12 @@ services.AddAuthentication().AddPubSoftJwtBearer(o =>
 
 ```csharp
 // ── DI：refresh 族两件都要(store 缺席时服务解析 fail-closed 爆炸) ──
-// using PubSoft.Security;  /  using PubSoft.Security.Redis;
+// 注册零 using; Redis store 包 PubSoft.Security.Redis, EF store 包 PubSoft.Security.EntityFrameworkCore(lift 新增)
 services.AddPubSoftRedisRefreshTokenFamilyStore(connectionMultiplexer);   // 多实例必须; 单实例可 AddPubSoftMemoryRefreshTokenFamily()
 services.AddPubSoftRefreshTokenFamilyService();                            // → RefreshTokenFamilyService
 
 // ── EF：用户实体映射(opt-in, 不自动建表, 迁移宿主生成) ──
-// using PubSoft.EntityFrameworkCore;
+// using PubSoft.EntityFrameworkCore;  ← ModelBuilder 扩展在层2, using 照写
 modelBuilder.ConfigurePubSoftIdentityUsers();       // (TenantId, NormalizedUserName) 唯一索引+tenant/软删过滤器
 modelBuilder.ConfigurePubSoftIdentityUserLogins();  // (TenantId, LoginProvider, ProviderKey) 唯一索引+UserId 查询索引
 ```
@@ -136,7 +153,7 @@ Host 级用户(TenantId=null)唯一性受 provider NULL 索引语义影响——
 ## 主体解析
 
 ```csharp
-// using PubSoft.AspNetCore;  // 扁平化后扩展恒居包根(alpha.32 起)
+// 注册零 using(lift 后); 包 PubSoft.AspNetCore.Authentication
 services.AddAuthenticatedSubjectAccessor(
     subjectClaimType: "sub",               // token 中主体 id 的 claim 名
     trustedIssuer: issuer,
@@ -150,7 +167,7 @@ services.AddCurrentSubjectAccessor(dialect, trustedIssuer);  // → ICurrentSubj
 ## 租户 / Member
 
 ```csharp
-// using PubSoft.AspNetCore;
+// 注册零 using(lift 后); 包 PubSoft.AspNetCore
 services.AddPubSoftTenantContext();        // → ITenantContext, HttpContext 解析
 // 默认从 JWT claim "tid"/"tenant_id" 解析; ReadHeader=false 默认(头可伪造, 仅信得过的网关后开)
 // ⚠ 多租户宿主必须同步: AddAuthenticatedSubjectAccessor("sub", issuer, tenantClaimType: "tid")
@@ -162,7 +179,7 @@ services.AddSingleton<AmbientMemberScopeContext>();
 services.AddSingleton<IMemberScopeContext>(sp => sp.GetRequiredService<AmbientMemberScopeContext>());
 // AmbientMemberScopeContext.Change(long? memberId, bool isMemberScoped = true) → IDisposable (AsyncLocal)
 
-// 请求管线建作用域 — 框架机制, 勿手写中间件 (using PubSoft.AspNetCore):
+// 请求管线建作用域 — 框架机制, 勿手写中间件 (中间件扩展零 using, lift 后):
 app.UsePubSoftMemberScope();               // 默认 "sub" claim; 变体 UsePubSoftMemberScope("member")
 // 必须在认证之后; 归属与过滤同源由结构承载 (写入 MemberId ≠ 作用域即运行时拒绝)
 ```
@@ -170,7 +187,7 @@ app.UsePubSoftMemberScope();               // 默认 "sub" claim; 变体 UsePubS
 ## Dev 端点门控
 
 ```csharp
-// using PubSoft.AspNetCore;
+// 注册零 using(lift 后); 包 PubSoft.AspNetCore
 app.MapDevelopmentOnlyPost("/dev/token", handler);   // Get 变体同族
 // Development 外端点根本不注册——结构上不存在, 非文档约定
 // staging opt-in: 配置 PubSoft:DevEndpoints:Enabled=true
@@ -181,7 +198,7 @@ app.MapDevelopmentOnlyPost("/dev/token", handler);   // Get 变体同族
 ## 权限
 
 ```csharp
-// using PubSoft.Authorization;
+// using PubSoft.Authorization;  ← 类型在层3, using 照写
 public enum PermissionFlags : byte { None=0, Query=1, Create=2, Modify=4, Delete=8, /* 高位含审计访问等 */ }
 
 // 端点声明 (attribute 元数据, 可被过滤器读取):
@@ -239,7 +256,8 @@ var scopes = await roleDataScopeProvider.GetRoleScopesAsync(subjectId, tenantId,
 var allowed = new DataScopeAccessEvaluator(dimensions).GetAllowedIds("asset_owner", scopes);
 // 返回语义三态: null=不限制(IsAll) / 空集=维度未知或无授权(fail-closed) / id 集=白名单
 
-// 生产 provider: EfCoreRoleDataScopeProvider<TDbContext> — 在 PubSoft.EntityFrameworkCore 命名空间(同包同 ns)
+// 生产 provider: EfCoreRoleDataScopeProvider<TDbContext> — lift 后迁 PubSoft.Security.EntityFrameworkCore 包
+//   (注册扩展 AddPubSoftEfCoreRoleDataScopeProvider 零 using; 类型本身 using=包名)
 //   经 SubjectPermissionRole×PermissionRole×RoleDataScope 三表解析, 角色授权全库化
 // demo/轻量 provider: 自实现 IRoleDataScopeProvider 从 claims 解析(与内存授权提供器同 pattern)
 ```
@@ -252,7 +270,7 @@ var allowed = new DataScopeAccessEvaluator(dimensions).GetAllowedIds("asset_owne
 ## EF Core 持久化
 
 ```csharp
-// using PubSoft.EntityFrameworkCore;
+// using PubSoft.EntityFrameworkCore;  ← 类型在层3, using 照写
 public class AppDbContext : PubSoftDbContext   // 构造:
 // (DbContextOptions, ITenantContext, IMemberScopeContext? = null, TimeProvider? = null, ISaveChangesHook? = null)
 ```
@@ -261,26 +279,27 @@ public class AppDbContext : PubSoftDbContext   // 构造:
 - `IMultiTenant` 实体：`TenantId` 缺失 → SaveChanges 自动赋值；查询自动过滤
 - `IMemberScoped` 实体：**MemberId 不自动赋值**（traps T1）；在 member scope 内查询自动过滤
 - `ISoftDelete`（**不是** ISoftDeletable）：三件套 `IsDeleted`/`DeleterId`/`DeletionTime`；Delete 转软删；全局过滤器隐藏；`IgnoreQueryFilters()` 恢复。便利基类 `FullAuditedEntity<TKey>` 已内置
-- 审计落库：`AddPubSoftEfCoreAuditPersistence<TDbContext>()`（包 `PubSoft.EntityFrameworkCore`,
-  **命名空间在 `.Auditing` 子空间**——using 缺失即编译错, 响亮但别猜错方向）+
-  `AddPubSoftAuditChangeCapture()`；实体 `AuditLogRecord`/`AuditEntityChangeRecord` 在 `.Auditing` 子命名空间
+- 审计落库：`AddPubSoftEfCoreAuditPersistence<TDbContext>()` + `AddPubSoftAuditChangeCapture()`
+  ——**lift 后包=`PubSoft.Auditing.EntityFrameworkCore`**（不再随 EFCore 原语包来！少引即 CS 雪崩）；
+  注册扩展零 using；实体 `AuditLogRecord`/`AuditEntityChangeRecord` using=包名；
+  ModelBuilder 侧 `ConfigurePubSoftAuditPersistence()` using 同包名
 
 ## 审计（两条独立管道，验收分别断言）
 
 ```csharp
 // 管道一 — 请求级 (中间件 → AuditLogRecord):
-// using PubSoft.AspNetCore;  (注意: 不在 .Auditing 子命名空间!)
+// 注册零 using(lift 后); 包 PubSoft.AspNetCore
 services.AddPubSoftAudit(o =>             // IStartupFilter 自动挂载, 无需再调 UsePubSoftAudit()
 {
     o.CaptureClientIp = true;             // 捕获标志默认全关 (隐私最小化), 取证场景 opt-in
     o.CaptureUserAgent = true;
     o.CaptureActor = true;
 });
-// using PubSoft.AspNetCore;  // 扁平化后扩展恒居包根(alpha.32 起)
+// 注册零 using(lift 后); 包 PubSoft.AspNetCore.Auditing
 services.AddCurrentSubjectAuditActor();   // 审计 actor 从已认证主体解析
 
 // 管道二 — 实体级 (ISaveChangesHook → AuditEntityChangeRecord):
-// using PubSoft.EntityFrameworkCore;
+// 注册零 using; 包 PubSoft.Auditing.EntityFrameworkCore(lift 新家)
 services.AddPubSoftAuditChangeCapture();  // 注册 hook — DbContext ctor 必须透传, 实体必须映射
 // (ctor 不透传 = PUBSOFT063; OnModelCreating 漏 ConfigurePubSoftAuditPersistence = PUBSOFT065)
 ```
@@ -382,3 +401,12 @@ ObjectMapper.Register<Order, OrderDto>(m => m
 4. **AOT 注意**：隐式 `Map/MapList/Register` 标了 `RequiresDynamicCode`——Native AOT 目标
    用显式委托重载否则分析器警告刷屏
 5. 不是深拷贝框架——嵌套对象不自动递归映射，要么显式表达式要么接受引用共享
+
+## API 稳定性分层（lift 新增——升级任务的审计范围判据）
+
+框架类型带 `ApiLevel` 标注四态：`Stable`（主版本内冻结）/ `Preview`（收敛中,变更带文档）/
+`Experimental`（opt-in 探针）/ 未标注（诚实不承诺）。PUBSOFT067 分析器机械执法分层代数——
+Stable 类型公开签名不暴露低层类型。**消费侧用法**：
+- 升级审计从全量降分层——Stable 面跳过, 集中审 Preview/Experimental 消费点
+- 自己代码依赖 Experimental 件 = 显式知情决策, 升级笔记必读该件条目
+- 分层是 leaf-first 渐进采纳——未标注不等于不稳定, 是"尚未评级"的诚实中间态

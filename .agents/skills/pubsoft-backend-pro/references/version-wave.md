@@ -38,3 +38,20 @@ app.Services.ProbeBinaryIntegrity(typeof(中间层锚点类型));
 - 限流/配额/上限类默认值变化 → 按你的流量拓扑重校准
 - 启动诊断新增 warning → 清零或显式豁免，不留背景噪音
 - 新增启动验证器 → staging 先跑——它在启动期拦下的东西过去是生产事故
+
+## alpha.33 迁移 concrete 指引（lift 波——命名空间/包归属大迁徙）
+
+**binary 全 break（CP0001 已登记）——必须全量重编译，不存在混合运行。**
+源码侧迁移成本刻意压到最低：
+
+| 变化 | 消费侧动作 |
+|---|---|
+| 注册/中间件扩展迁隐式命名空间 | **删除冗余 using**——`using PubSoft.{包名}` 为注册而写的行可整批删；迁移路径=删不是加 |
+| 审计持久化迁 `PubSoft.Auditing.EntityFrameworkCore` | **csproj 加包**——`AddPubSoftEfCoreAuditPersistence`/`ConfigurePubSoftAuditPersistence`/`AuditLogRecord` 使用者必引；实体 using 改新包名 |
+| 权限/数据范围/refresh族/denylist EF 提供器迁 `PubSoft.Security.EntityFrameworkCore` | 用这些提供器的 csproj 加包；类型 using 改新包名 |
+| refresh 过期语义收紧 | 过期消费一律 `AlreadyConsumed`——依赖"过期可区分"的代码是臆测,契约从未承诺 |
+| API 稳定性分层上线 | 升级审计分层：Stable 面跳过,集中审 Preview/Experimental 消费点 |
+
+**迁移顺序**：先升包+加两个新包引用 → 编译 → 按 CS 错误删冗余 using/改类型 using →
+启动诊断报告核读（新增 warning 清零或显式豁免）→ staging 探针。编译错误全部是响亮型,
+没有静默行为漂移——这是 lift 的设计目标。

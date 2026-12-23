@@ -38,7 +38,10 @@ DeletedAt                        DeletionTime
 
 **不要猜，查**。cheatsheet 的命名空间表是唯一权威；拿不准用 reflection 枚举程序集
 公开类型比猜三轮编译快。
-**using 缺失形态（实证高发）**：CS1061 `does not contain a definition for AddPubSoftXxx` 九成不是方法名猜错，是扩展方法命名空间没引。总规则 **using 命名空间 == 包名**（例外见 cheatsheet 命名空间节）——先引对 using 再怀疑方法名，顺序反了就是打地鼠。
+**using 缺失形态（lift 后大半销账）**：CS1061 `does not contain a definition for AddPubSoftXxx`——
+**注册/中间件扩展在 lift 后住隐式命名空间, 此坑对它们已结构性消灭**（dev.20261223+/alpha.33 起）。
+残余形态只剩两类：ModelBuilder 映射扩展（using=包名）与业务类型（各住其家）——
+见 cheatsheet 命名空间三层秩序。CS1061 仍出时先查 csproj 包引用拓扑再怀疑方法名。
 
 
 ## T3. 审计捕获标志 — 隐私最小化默认全关

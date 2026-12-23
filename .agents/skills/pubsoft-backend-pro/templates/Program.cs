@@ -8,19 +8,14 @@
 // ═══════════════════════════════════════════════════════════════════════
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
-using PubSoft.AspNetCore;
-using PubSoft.AspNetCore.Auditing;
-using PubSoft.AspNetCore.Authentication;
-using PubSoft.AspNetCore.Authorization;
-using PubSoft.Authentication;
-using PubSoft.Authentication.Jwt;
-using PubSoft.Authentication.Jwt.AspNetCore;
-using PubSoft.Core;
-using PubSoft.DependencyInjection;
-using PubSoft.EntityFrameworkCore.Auditing;
-using PubSoft.Authorization;
-using PubSoft.Domain;
-using PubSoft.EntityFrameworkCore;
+// lift 后新秩序: DI注册/中间件扩展全部住隐式命名空间——零 PubSoft using 即可装配;
+// 以下 only 业务类型 using(层3), 各住其家照旧
+using PubSoft.AspNetCore;                 // DevSurfaceGuard(静态类型,层3)
+using PubSoft.Authentication;             // SubjectClaimDialect
+using PubSoft.Authentication.Jwt;         // JwtSigning
+using PubSoft.Authorization;              // PermissionFlags/PermissionGrant/RequirePermissionAttribute 等
+using PubSoft.Core;                       // IIdGenerator
+using PubSoft.Domain;                     // ITenantContext/IMemberScopeContext/AmbientXxx
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -20,15 +20,11 @@
     <PackageReference Include="PubSoft.AspNetCore.Docs" Version="$(PubSoftVersion)" />
     <PackageReference Include="PubSoft.Authentication.Jwt.AspNetCore" Version="$(PubSoftVersion)" />
     <PackageReference Include="PubSoft.EntityFrameworkCore" Version="$(PubSoftVersion)" />
+    <!-- lift 后审计持久化迁新家——少引此包 AddPubSoftEfCoreAuditPersistence 解析不到 -->
+    <PackageReference Include="PubSoft.Auditing.EntityFrameworkCore" Version="$(PubSoftVersion)" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
   </ItemGroup>
-  <ItemGroup>
-    <!-- 框架命名空间预引(结构解: 注册代码零 using 负担)——机制原理与裁剪规则见
-         production-anatomy「csproj 装配矩阵」; 撞名处置见 cheatsheet T10 -->
-    <Using Include="PubSoft.Core" />
-    <Using Include="PubSoft.DependencyInjection" />
-    <Using Include="PubSoft.AspNetCore" />
-    <Using Include="PubSoft.Authentication.Jwt.AspNetCore" />
-    <Using Include="PubSoft.EntityFrameworkCore" />
-  </ItemGroup>
+  <!-- lift 后命名空间预引机制已退役: 注册/中间件扩展住框架隐式命名空间(Microsoft.*),
+       ImplicitUsings 天然覆盖, 任何 PubSoft using 预引都不再需要; 业务类型 using 走文件级显式——
+       显式是教学资产不是负担。历史版本(alpha.32 及以前)消费仍须预引, 见 production-anatomy -->
 </Project>

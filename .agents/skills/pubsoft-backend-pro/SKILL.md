@@ -102,7 +102,7 @@ export PATH="$HOME/.dotnet:$PATH"。镜像先验证再用——坏镜像比没�
 
 | 议题 | 文件 |
 |---|---|
-| 需求承接（成熟度路由 Flow A/B/原型抽取真值/docs 交接棒生成/member 边界预分类） | `references/upstream-intake.md` |
+| 需求承接（成熟度路由 Flow A/B/批次切分 MVP 地基先行/原型抽取真值/docs 交接棒生成/member 边界预分类） | `references/upstream-intake.md` |
 | 需求收集（提出-修正式骨架收敛/细化循环分层/反模式） | `references/requirement-collection.md` |
 | 原型渲染简报模板（骨架嵌入/mock 数据规格化） | `references/prototype-request-template.md` |
 

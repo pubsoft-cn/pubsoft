@@ -83,6 +83,13 @@ services.AddHttpClient("inventory", c => c.BaseAddress = new("http://inventory-s
 
 ## 四、通知（PubSoft.Notifications — webhook 通道+去重，诚实语义密度极高）
 
+> **语义边界先说死**：这件是**运维/告警出站 webhook**（Teams/DingTalk 群机器人），
+> **不是用户站内通知**。站内通知（用户登录后看到的收件箱/小红点）是业务领域特性——
+> 框架没有也不该有这件：它涉用户偏好/已读状态/呈现语义，全是业务决策。
+> 站内通知的正确建构：领域事件（借阅到期等）→ outbox 持久化意图 → 消费者自建
+> Notification 实体落库+已读管理。**别去 PubSoft.Notifications 里找站内通知——
+> 找错方向后手搓是双重浪费**（smallbiz-S3 钻实证：agent 翻了一次包名没细读即放弃）。
+
 ```csharp
 services.AddPubSoftNotificationChannels(configuration.GetSection("Notifications"));
 // Teams/DingTalk 子节存在才注册对应通道;自定义通道 AddSingleton<INotificationChannel, ...>

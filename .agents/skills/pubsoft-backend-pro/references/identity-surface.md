@@ -108,9 +108,13 @@ return rotation.Verdict switch
 
 | 件 | 单实例 | 多实例必须 |
 |---|---|---|
-| refresh 族 | `AddPubSoftMemoryRefreshTokenFamily` | `AddPubSoftRedisRefreshTokenFamilyStore(connection)` 注册存储 + `AddPubSoftRefreshTokenFamilyService()` 接入服务（两件都要——store 缺席时服务解析 fail-closed 爆炸；分布式状态册同款论证） |
+| refresh 族 | `AddPubSoftMemoryRefreshTokenFamily` | `AddPubSoftRedisRefreshTokenFamilyStore(connection)` 注册存储 + `AddPubSoftRefreshTokenFamilyService()` 接入服务（两件都要——store 缺席时服务解析 fail-closed 爆炸；分布式状态册同款论证）。lift 新增第三选项 `AddPubSoftEfCoreRefreshTokenFamilyStore`（包 `PubSoft.Security.EntityFrameworkCore`）——关系库已就位且不想引 Redis 时的诚实替代 |
 | 用户实体 | EF mapping `ConfigurePubSoftIdentityUsers()` / `ConfigurePubSoftIdentityUserLogins()`——opt-in 不自动建表，迁移宿主生成 | 同左 |
 | 唯一性 | `(TenantId, NormalizedUserName)` 唯一索引兜底 + 写入前检查（索引是最后防线不是唯一防线——竞态下错误消息要翻译成 409 不是 500） | 同左 |
+
+> lift 行为修复（c24d386）：过期 refresh token 消费一律报 `AlreadyConsumed`——永不区分
+> "过期"与"已消费"（防枚举预言机）；过期记录在保存时即拒绝；带过去 deadline 的撤销是 no-op。
+> 消费者无需动作，但依赖"过期≠已消费"可区分的既有代码是臆测——契约从未承诺过。
 
 **Host 级用户（TenantId=null）唯一性**是 provider 相关的坑（NULL 唯一索引语义）——框架 README 明示，
 宿主选定数据库后必须实测，别假设。

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using PubSoft.Authorization;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;   // ConfigurePubSoftAuditPersistence 在这
+using PubSoft.Auditing.EntityFrameworkCore;   // ConfigurePubSoftAuditPersistence 在这(lift 后新包)
 
 // ── 实体: 接口即契约, 框架行为由接口驱动 ──
 public class Item : IMemberScoped, ISoftDelete     // IMultiTenant 按需追加 (TenantId 自动赋值)

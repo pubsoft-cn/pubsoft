@@ -50,37 +50,43 @@ filter 管道、激活检查、按层测试都以此为基础。minimal API 平�
 不是错——但它不是生产形态的载体。判断标准：这个服务会有第二个副本吗？会就走完整态，
 骨架一步到位比分期改造便宜一个数量级。
 
-## csproj 装配矩阵（结构解不是文档解——using 摩擦的工业化消除）
+## csproj 装配矩阵（lift 后：预引机制退役——框架直接入住隐式命名空间）
 
-**正解是 csproj 预引，不是背命名空间表**。微软 2022 改规后明确禁止三方库占用
-`Microsoft.Extensions.DependencyInjection` 命名空间，但 SDK 官方的 `<Using Include>`
-机制效果等价且零侵入——把框架命名空间预引进项目，装配层写注册代码零 using 负担。
-模型默认预期（.NET 6+ 模板全部 ImplicitUsings）由此与框架供给对齐。
+**dev.20261223+/alpha.33 起秩序翻了**：框架 lift 把全部 DI 注册/中间件扩展直接迁入
+`Microsoft.Extensions.DependencyInjection`/`Microsoft.AspNetCore.Builder`——
+微软 2022 规约禁止三方库占用这两个空间，框架权衡后**故意破例**：九轮对照钻实证
+missing-namespace 是消费侧第一摩擦类（占编译错误六成以上），而 agent 时代的消费者
+读的是反馈回路推给它的东西，不是文档——结构消除优于文档劝诫。
+Host 项目 ImplicitUsings 天然预引这两个空间，于是**装配层零 PubSoft using 成为框架供给，
+不再是消费侧工程**。`<Using Include>` 预引机制完成历史使命，退役。
 
 ```
 Host（装配层）:
   <Project Sdk="Microsoft.NET.Sdk.Web">     ← Web SDK 隐式导入含 Microsoft.AspNetCore.Http
-                                              (StatusCodes 免费) + Microsoft.Extensions.DependencyInjection
+                                              (StatusCodes 免费) + 注册扩展两个隐式命名空间
   <ImplicitUsings>enable</ImplicitUsings>    ← 全部项目必须开, System.Linq 等平台族摩擦归零
-  <ItemGroup>                                ← 框架装配命名空间预引(按实际引用包裁剪):
-    <Using Include="PubSoft.Core" />
-    <Using Include="PubSoft.DependencyInjection" />
-    <Using Include="PubSoft.AspNetCore" />
-    <Using Include="PubSoft.Authentication.Jwt.AspNetCore" />
-    <Using Include="PubSoft.EntityFrameworkCore" />
-    (按实际引用包增删——alpha.32/dev 起命名空间==包名, 无子空间条目)
-  </ItemGroup>
+  (无需任何 PubSoft 预引——注册/中间件扩展零 using 是框架供给;
+   业务类型 using 走文件级显式, 显式即教学)
 
 Application / Domain / Contracts（非装配层）:
   <Project Sdk="Microsoft.NET.Sdk">          ← 类库不碰 Web SDK
   <ImplicitUsings>enable</ImplicitUsings>
-  <Using Include="PubSoft.Core" />           ← Result/Guard/DomainException 免费;
+  <Using Include="PubSoft.Core" />           ← 保留项: Result/Guard/DomainException 是高频类型,
+                                               层3 类型不享受隐式空间待遇, 预引仍是正净值;
                                                层内出现 EF/AspNet 命名空间需求=分层泄漏信号, 不是加 using
 ```
 
-代价自知：预引扩大撞名面（`Result<>` 首当其冲）——撞名处置见 cheatsheet T10 三段式，
-是已文档化的低成本事件；相比每文件猜 using 的打地鼠，净值显著为正。
-（estate+clinic+Mac 三矿实证：using 族占交付侧编译错误六成以上，且全部可在装配时结构性消除）
+**包引用拓扑（lift 迁家后新版图——引错即 csproj 层雪崩）**：
+- 审计持久化三件套 → `PubSoft.Auditing.EntityFrameworkCore`（原随 EFCore 原语包,已迁出）
+- 权限/数据范围/refresh族/denylist 的 EF 提供器 → `PubSoft.Security.EntityFrameworkCore`
+- 层级带常识：`PubSoft.{能力}`=技术无关契约+机制，`PubSoft.{能力}.{技术}`=提供器——
+  自定义存储实现只引契约包，永远不被拖入 EF/Redis 依赖（capability/integration 带秩序,
+  架构门机械执法）
+
+**版本断层考古**：alpha.32 及以前注册扩展住各包根命名空间——消费旧包仍需预引或文件级
+using（`PubSoft.{包名}`）；alpha.31 及以前更有五个子空间例外。钻探/考古场景按此处理。
+
+## member 隔离适用边界（主体归属事实 vs 组织共享事实）
 
 ## member 隔离适用边界（主体归属事实 vs 组织共享事实）
 

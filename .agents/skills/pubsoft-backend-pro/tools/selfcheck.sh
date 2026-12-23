@@ -48,6 +48,22 @@ except Exception:
   [ -z "$PUBSOFT_VERSION" ] && { echo "✗ 无法发现 PubSoft 版本且未 --version 指定"; exit 1; }
 fi
 echo "PubSoft 版本: $PUBSOFT_VERSION"
+# dev 波: EF 钉版从 localfeed nupkg 内嵌 nuspec 提取(就地真相, 不走 nuget.org)
+if [ -z "$EF_VERSION" ] && [[ "$PUBSOFT_VERSION" == *-dev.* ]]; then
+  FEED="${PUBSOFT_LOCALFEED:-/root/wbspace/localfeed}"
+  NUPKG="$FEED/PubSoft.EntityFrameworkCore.${PUBSOFT_VERSION}.nupkg"
+  [ -f "$NUPKG" ] || { echo "✗ dev nupkg 缺失: $NUPKG"; exit 1; }
+  EF_VERSION=$(NUPKG="$NUPKG" python3 <<'PYINNER'
+import zipfile, re, sys, os
+z = zipfile.ZipFile(os.environ["NUPKG"])
+nuspec = z.read("PubSoft.EntityFrameworkCore.nuspec").decode()
+m = re.search(r'id="Microsoft.EntityFrameworkCore"[^>]*version="\[?([0-9.]+)', nuspec) or \
+    re.search(r"Microsoft.EntityFrameworkCore/([0-9.]+)", nuspec)
+print(m.group(1) if m else "", end="")
+sys.exit(0 if m else 1)
+PYINNER
+)
+fi
 if [ -z "$EF_VERSION" ]; then
   # EF 钉版的正确来源 = PubSoft.EntityFrameworkCore 自己声明的依赖(与 preflight 第 3 节同源)——
   # 不是 EF 自身的版本列表。钉版纪律是"与声明一致",声明在哪真相就在哪。
@@ -79,6 +95,35 @@ WORK=$(mktemp -d /tmp/pubsoft-selfcheck.XXXXXX)
 echo "  workdir: $WORK"
 cp "$SKILL_DIR/templates/Program.cs" "$SKILL_DIR/templates/DomainAndInfra.cs" "$SKILL_DIR/templates/App.csproj" "$WORK/"
 mv "$WORK/App.csproj" "$WORK/selfcheck.csproj"
+
+# dev 版本解析: 钉 dev.* 版本时注入 localfeed 源映射——nuget.org 上没有 dev 波;
+# 正式版不受影响(localfeed 无对应版本号, 自然落 nuget.org)。localfeed 缺失即 fail-closed。
+if [[ "$PUBSOFT_VERSION" == *-dev.* ]]; then
+  FEED="${PUBSOFT_LOCALFEED:-/root/wbspace/localfeed}"
+  [ -d "$FEED" ] || { echo "✗ dev 版本验证需要 localfeed: $FEED 不存在"; exit 1; }
+  cat > "$WORK/NuGet.config" <<NUXML
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="localdev" value="$FEED" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+  </packageSources>
+  <!-- 全局配置的 packageSourceMapping 跨层级合并不清空——任一源开映射=全部源都要显式映射,
+       否则版本静默不被考虑(NU1102 "were not considered"); clear 后逐源钉死 -->
+  <packageSourceMapping>
+    <clear />
+    <packageSource key="localdev">
+      <package pattern="PubSoft.*" />
+    </packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+NUXML
+  echo "  dev 波验证: localfeed 注入 ($FEED)"
+fi
 
 # Docs 接线注入：using + Add + Map（minimal API 需 IncludeNonActionEndpoints 才有非空目录）
 python3 - "$WORK/Program.cs" <<'PYEOF'

@@ -17,7 +17,7 @@
 ## 查询唯一正路：AuditLogQueryService（别手写 EF 直查）
 
 ```csharp
-// 注册(持久化一件套已含): services.AddPubSoftEfCoreAuditPersistence<TDbContext>();
+// 注册(持久化一件套已含, 包 PubSoft.Auditing.EntityFrameworkCore——lift 后新家, 注册零 using): services.AddPubSoftEfCoreAuditPersistence<TDbContext>();
 // 消费: 手动 new AuditLogQueryService<TDbContext>(dbContext)——无 DI 注册, 测试与生产同构
 var page = await auditQuery.GetListAsync(new AuditLogQueryFilter
 {
