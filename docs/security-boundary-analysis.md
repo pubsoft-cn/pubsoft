@@ -101,9 +101,9 @@ This reconciliation is complete at the package level, not at the individual-symb
 | [PubSoft.Mapping](../src/core/PubSoft.Mapping/PublicAPI.Unshipped.txt) | Context only: mapping configuration can affect property exposure; DTO authorization is host-specific. |
 | [PubSoft.MultiTenancy](../src/core/PubSoft.MultiTenancy/PublicAPI.Unshipped.txt) | Analyzed: management contracts, stable tenant identifiers and absence of built-in admin authorization. |
 | [PubSoft.Resilience](../src/core/PubSoft.Resilience/PublicAPI.Unshipped.txt) | Analyzed by domain: retry/idempotency and in-process breaker considerations; HTTP integration details below. |
-| [PubSoft.Auditing](../src/data/PubSoft.Auditing/PublicAPI.Unshipped.txt) | Analyzed: value capture, sensitive-property masking and bounded collection. |
-| [PubSoft.Auditing.Outbox](../src/data/PubSoft.Auditing.Outbox/PublicAPI.Unshipped.txt) | Analyzed by domain: durable audit delivery/retention is covered under audit and messaging; host schedules and authorizes operations. |
-| [PubSoft.EntityFrameworkCore](../src/data/PubSoft.EntityFrameworkCore/PublicAPI.Unshipped.txt) | Analyzed: tenant/member/soft-delete filters, explicit bypasses, audit capture and retention. |
+| [PubSoft.Auditing](../src/platform/PubSoft.Auditing/PublicAPI.Unshipped.txt) | Analyzed: value capture, sensitive-property masking and bounded collection. |
+| [PubSoft.Auditing.Outbox](../src/messaging/PubSoft.Auditing.Outbox/PublicAPI.Unshipped.txt) | Analyzed by domain: durable audit delivery/retention is covered under audit and messaging; host schedules and authorizes operations. |
+| [PubSoft.EntityFrameworkCore](../src/platform/PubSoft.EntityFrameworkCore/PublicAPI.Unshipped.txt) | Analyzed: tenant/member/soft-delete filters, explicit bypasses, audit capture and retention. |
 | [PubSoft.AspNetCore](../src/host/PubSoft.AspNetCore/PublicAPI.Unshipped.txt) | Analyzed: auth filters, tenant context, forwarded headers, HMAC, rate limits and audit middleware. |
 | [PubSoft.AspNetCore.Docs](../src/host/PubSoft.AspNetCore.Docs/PublicAPI.Unshipped.txt) | Analyzed by domain: documentation/OpenAPI exposure is a host deployment concern. |
 | [PubSoft.Edge](../src/host/PubSoft.Edge/PublicAPI.Unshipped.txt) | Analyzed: handler schemes, pseudo-paths, diagnostics and OpenAPI exposure. |
@@ -211,7 +211,7 @@ The following items were rechecked at baseline `81a7f52`. Severity is a consumer
 - The [JWT ASP.NET Core guide](../src/security/PubSoft.Authentication.Jwt.AspNetCore/README.md) describes the ordinary bearer adapter's issuer, audience, algorithm, and key-source validation. AuthServer Dual JWT is a separate implementation path; do not assume the ordinary adapter's guarantees apply to it.
 - `AuthenticatedSubjectResolver` maps an authenticated principal to a subject; account status, role interpretation, tenant authorization, and endpoint coverage remain host concerns. An authorization filter that is not explicitly registered does not protect an endpoint.
 - [HttpContextTenantContext.cs](../src/host/PubSoft.AspNetCore/HttpContextTenantContext.cs) resolves ambient scope first, then — when `ReadHeader` is enabled — the configured tenant header, then claims. Header reading is explicit opt-in, and even if the proxy sanitizes the header, the host must verify that the principal may select the tenant.
-- [PubSoftDbContext.cs](../src/data/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs) establishes named tenant/member/soft-delete filters. The member filter is `!IsMemberScoped || (MemberId.HasValue && MemberId == current)`, so a member-scoped context without a member ID returns no rows. Scope filters can be explicitly bypassed; parameterless EF `IgnoreQueryFilters()` also bypasses soft-delete filtering. Tests cover representative queries and repository scope, but cannot prevent host business code from intentionally using a bypass.
+- [PubSoftDbContext.cs](../src/platform/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs) establishes named tenant/member/soft-delete filters. The member filter is `!IsMemberScoped || (MemberId.HasValue && MemberId == current)`, so a member-scoped context without a member ID returns no rows. Scope filters can be explicitly bypassed; parameterless EF `IgnoreQueryFilters()` also bypasses soft-delete filtering. Tests cover representative queries and repository scope, but cannot prevent host business code from intentionally using a bypass.
 
 ### Keys, Passwords, HMAC, and Replay
 
@@ -273,7 +273,7 @@ This section extends the audit from confirmed findings (R1-R6) to a systematic i
 | PubSoft.MultiTenancy | Management contract has no admin authorization → unprotected create/update/delete if wired naively. |
 | PubSoft.Resilience | Retry/breaker state is process-local → split-brain decisions across replicas; retry storms if `ShouldRetry` configured permissively. |
 
-**`src/data/`**
+**`src/platform/` (data access and auditing)**
 
 | Package | Potential points (precondition → impact) |
 |---|---|
@@ -380,7 +380,7 @@ All six findings were resolved or mitigated after the review baseline (per-findi
 
 - [Design Principles](design-principles.md) · [Security and Cryptography Model](security-cryptography.md) · [Permission Client Scope](permission-client-scope.md) · [Security Policy](../SECURITY.md)
 - [JWT signing](../src/security/PubSoft.Authentication.Jwt/JwtSigning.cs) · [Dual JWT](../src/security/PubSoft.Authentication.Jwt.AspNetCore/DualJwtAuthenticationExtensions.cs) · [JWKS provider](../src/security/PubSoft.Authentication.Jwt.AspNetCore/JwksKeyProvider.cs) · [Permission authorization](../src/security/PubSoft.Authorization/PermissionAuthorization.cs)
-- [HMAC middleware](../src/host/PubSoft.AspNetCore/HmacValidationMiddleware.cs) · [Gateway rate limiting](../src/host/PubSoft.AspNetCore/GatewayRateLimitingExtensions.cs) · [Tenant context](../src/host/PubSoft.AspNetCore/HttpContextTenantContext.cs) · [EF scope context](../src/data/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs)
+- [HMAC middleware](../src/host/PubSoft.AspNetCore/HmacValidationMiddleware.cs) · [Gateway rate limiting](../src/host/PubSoft.AspNetCore/GatewayRateLimitingExtensions.cs) · [Tenant context](../src/host/PubSoft.AspNetCore/HttpContextTenantContext.cs) · [EF scope context](../src/platform/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs)
 - [Security tests](../tests/PubSoft.Security.Tests) · [Host tests](../tests/PubSoft.Host.Tests) · [Data tests](../tests/PubSoft.Data.Tests) · [Platform tests](../tests/PubSoft.Platform.Tests) · [CI](../.github/workflows/ci.yml)
 
 ## External References

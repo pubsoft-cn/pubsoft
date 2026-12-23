@@ -25,11 +25,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Cryptography", "src
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.AspNetCore", "src\host\PubSoft.AspNetCore\PubSoft.AspNetCore.csproj", "{B1E6DD27-ADE8-44A1-B257-D9E1495F0387}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.EntityFrameworkCore", "src\data\PubSoft.EntityFrameworkCore\PubSoft.EntityFrameworkCore.csproj", "{D65A16E4-7BB0-48F2-AF43-73E821467B12}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.EntityFrameworkCore", "src\platform\PubSoft.EntityFrameworkCore\PubSoft.EntityFrameworkCore.csproj", "{D65A16E4-7BB0-48F2-AF43-73E821467B12}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Auditing", "src\data\PubSoft.Auditing\PubSoft.Auditing.csproj", "{9FC4F08C-4852-433C-A242-66F8B61D5181}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Auditing", "src\platform\PubSoft.Auditing\PubSoft.Auditing.csproj", "{9FC4F08C-4852-433C-A242-66F8B61D5181}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Auditing.Outbox", "src\data\PubSoft.Auditing.Outbox\PubSoft.Auditing.Outbox.csproj", "{E4C0144A-637C-4C97-B4D9-CB86A64F519C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Auditing.Outbox", "src\messaging\PubSoft.Auditing.Outbox\PubSoft.Auditing.Outbox.csproj", "{E4C0144A-637C-4C97-B4D9-CB86A64F519C}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Events", "src\core\PubSoft.Events\PubSoft.Events.csproj", "{A83616C0-1EC6-47A6-9A0E-4BDAA290E8F2}"
 EndProject
@@ -140,6 +140,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Scheduling.Conformance", "tests\PubSoft.Scheduling.Conformance\PubSoft.Scheduling.Conformance.csproj", "{AA894845-EDDA-48E5-8258-BD21F2967D6E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Security.Conformance", "tests\PubSoft.Security.Conformance\PubSoft.Security.Conformance.csproj", "{ED368D20-7B24-4A70-ABDF-A34612DD0119}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Messaging.Outbox.EntityFrameworkCore", "src\messaging\PubSoft.Messaging.Outbox.EntityFrameworkCore\PubSoft.Messaging.Outbox.EntityFrameworkCore.csproj", "{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Auditing.EntityFrameworkCore", "src\platform\PubSoft.Auditing.EntityFrameworkCore\PubSoft.Auditing.EntityFrameworkCore.csproj", "{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -871,6 +875,30 @@ Global
 		{ED368D20-7B24-4A70-ABDF-A34612DD0119}.Release|x64.Build.0 = Release|Any CPU
 		{ED368D20-7B24-4A70-ABDF-A34612DD0119}.Release|x86.ActiveCfg = Release|Any CPU
 		{ED368D20-7B24-4A70-ABDF-A34612DD0119}.Release|x86.Build.0 = Release|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Debug|x64.Build.0 = Debug|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Debug|x86.Build.0 = Debug|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Release|x64.ActiveCfg = Release|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Release|x64.Build.0 = Release|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Release|x86.ActiveCfg = Release|Any CPU
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728}.Release|x86.Build.0 = Release|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Debug|x64.Build.0 = Debug|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Debug|x86.Build.0 = Debug|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|x64.ActiveCfg = Release|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|x64.Build.0 = Release|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|x86.ActiveCfg = Release|Any CPU
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -942,5 +970,7 @@ Global
 		{BA59B09E-C245-4218-B23B-4925C4E58885} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{AA894845-EDDA-48E5-8258-BD21F2967D6E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{ED368D20-7B24-4A70-ABDF-A34612DD0119} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728} = {1AB6002E-85EB-C75A-9828-95B8B8565E80}
+		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using Xunit;
 
 namespace PubSoft.Core.Tests;
@@ -72,10 +73,7 @@ public sealed class OutboxTailWave2Tests
     [Fact]
     public void OutboxMessageFullMembers()
     {
-        var m = (OutboxMessage)typeof(OutboxMessage)
-            .GetConstructor(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null,
-                new[] { typeof(long), typeof(string), typeof(string), typeof(string), typeof(string), typeof(DateTimeOffset), typeof(int), typeof(string) }, null)!
-            .Invoke(new object?[] { PubSoft.Testing.TestIds.Next(), "type", "{}", "mod", "agg", DateTimeOffset.UtcNow, 5, "corr-1" });
+        var m = new OutboxMessage(PubSoft.Testing.TestIds.Next(), "type", "{}", "mod", "agg", DateTimeOffset.UtcNow, 5, "corr-1");
         Assert.Equal("mod", m.TargetModule);
         Assert.Equal("agg", m.AggregateKey);
         Assert.Equal("corr-1", m.CorrelationId);
@@ -89,10 +87,7 @@ public sealed class OutboxTailWave2Tests
     [Fact]
     public void InboxReceiptMembers()
     {
-        var r = (InboxReceipt)typeof(InboxReceipt)
-            .GetConstructor(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null,
-                new[] { typeof(long?), typeof(string), typeof(long), typeof(DateTimeOffset) }, null)!
-            .Invoke(new object?[] { 7L, "consumer", PubSoft.Testing.TestIds.Next(), DateTimeOffset.UtcNow });
+        var r = new InboxReceipt(7L, "consumer", PubSoft.Testing.TestIds.Next(), DateTimeOffset.UtcNow);
         Assert.Equal("consumer", r.ConsumerName);
         Assert.Equal(7L, r.TenantId);
         Assert.NotEqual(default, r.ProcessedAt);

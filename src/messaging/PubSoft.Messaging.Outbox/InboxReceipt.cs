@@ -7,7 +7,8 @@ namespace PubSoft.Messaging.Outbox;
 public sealed class InboxReceipt : IMultiTenant
 {
 
-    internal InboxReceipt(long? tenantId, string consumerName, long messageId, DateTimeOffset processedAt)
+    /// <summary>Creates a processed-message receipt for the inbox dedup record.</summary>
+    public InboxReceipt(long? tenantId, string consumerName, long messageId, DateTimeOffset processedAt)
     {
         TenantId = tenantId;
         TenantKey = tenantId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "host";

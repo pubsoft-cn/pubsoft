@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/messaging/PubSoft.Messaging.Outbox.EntityFrameworkCore/PubSoft.Messaging.Outbox.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Monitoring/PubSoft.Monitoring.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Monitoring.OpenTelemetry/PubSoft.Monitoring.OpenTelemetry.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Monitoring.Scheduling/PubSoft.Monitoring.Scheduling.csproj" />
@@ -40,7 +41,7 @@
     <ProjectReference Include="../../src/core/PubSoft.Logging/PubSoft.Logging.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication.Jwt/PubSoft.Authentication.Jwt.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Security.Redis/PubSoft.Security.Redis.csproj" />
-    <ProjectReference Include="../../src/data/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../src/platform/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/testing/PubSoft.Testing/PubSoft.Testing.csproj" />
     <ProjectReference Include="../../src/host/PubSoft.AspNetCore/PubSoft.AspNetCore.csproj" />
     <ProjectReference Include="../../src/messaging/PubSoft.Messaging/PubSoft.Messaging.csproj" />

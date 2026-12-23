@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using PubSoft.Testing;
 using Xunit;
 

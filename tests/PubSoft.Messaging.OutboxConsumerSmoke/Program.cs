@@ -1,108 +1,102 @@
-using System.Text.Json;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using PubSoft.Domain;
-using PubSoft.EntityFrameworkCore;
 using PubSoft.Messaging.Outbox;
 
-await using var connection = new SqliteConnection("Data Source=:memory:");
-await connection.OpenAsync();
-var options = new DbContextOptionsBuilder<SmokeDbContext>().UseSqlite(connection).Options;
-await using var dbContext = new SmokeDbContext(options);
-await dbContext.Database.EnsureCreatedAsync();
+// Band-purity consumer proof: the outbox capability package must be consumable without any
+// persistence-technology dependency. A custom store implements the three interfaces directly
+// and composes with the framework dispatch machinery - exactly what a Mongo/Redis/file-backed
+// provider author would write. No EF Core type may appear in this project.
+var store = new InMemoryOutboxStore();
+var dispatcher = new RecordingDispatcher();
+var processor = new OutboxProcessor(store, dispatcher);
 
-var publisher = new EfCoreOutboxPublisher<SmokeDbContext>(dbContext, new PubSoft.Core.SnowflakeIdGenerator(1));
-long rolledBackId;
-await using (var transaction = await dbContext.Database.BeginTransactionAsync())
-{
-    rolledBackId = await publisher.PublishAsync(new SmokeEvent("rolled-back", "created"), "smoke.smoke-event.v1");
-    await dbContext.SaveChangesAsync();
-    await transaction.RollbackAsync();
-}
-
-dbContext.ChangeTracker.Clear();
-if (await dbContext.Set<OutboxMessage>().AnyAsync(message => message.Id == rolledBackId))
-    throw new InvalidOperationException("Outbox message survived rollback of the business transaction.");
-
-var committedId = await publisher.PublishAsync(
-    new SmokeEvent("order-42", "created"),
+// Seed a staged message through the public constructor - store implementations must be able
+// to construct these, which is why the record constructors are public.
+var message = new OutboxMessage(
+    new PubSoft.Core.SnowflakeIdGenerator(1).NextId(),
     "smoke.smoke-event.v1",
+    """{"orderId":"order-42"}""",
     targetModule: "billing",
-    aggregateKey: "order-42");
-await dbContext.SaveChangesAsync();
-var persisted = await dbContext.Set<OutboxMessage>().SingleAsync(message => message.Id == committedId);
-using var payload = JsonDocument.Parse(persisted.PayloadJson);
-if (persisted.TenantId != 17
-    || persisted.Status != OutboxMessageStatus.Pending
-    || persisted.EventType != "smoke.smoke-event.v1"
-    || persisted.TargetModule != "billing"
-    || persisted.AggregateKey != "order-42"
-    || payload.RootElement.GetProperty(nameof(SmokeEvent.OrderId)).GetString() != "order-42")
-    throw new InvalidOperationException("Outbox message persistence smoke check failed.");
+    aggregateKey: "order-42",
+    DateTimeOffset.UtcNow,
+    maxAttempts: 5,
+    correlationId: "corr-1");
+store.Seed(message);
 
-var inbox = new EfCoreInboxMessageProcessor<SmokeDbContext>(dbContext);
-var inboxMessageId = new PubSoft.Core.SnowflakeIdGenerator(1).NextId();
-var failedHandlerCalls = 0;
-try
-{
-    await inbox.ProcessOnceAsync("orders", inboxMessageId, _ =>
-    {
-        failedHandlerCalls++;
-        dbContext.Set<SmokeBusinessRecord>().Add(new SmokeBusinessRecord { Id = 1, Value = "rolled-back" });
-        throw new InvalidOperationException("handler failure");
-    });
-    throw new InvalidOperationException("Inbox should propagate handler failure.");
-}
-catch (InvalidOperationException exception) when (exception.Message == "handler failure")
-{
-}
+var processed = await processor.ProcessBatchAsync();
+if (processed != 1
+    || dispatcher.Dispatched.Count != 1
+    || dispatcher.Dispatched[0].EventType != "smoke.smoke-event.v1"
+    || store.Delivered.Count != 1
+    || store.Delivered[0] != message.Id)
+    throw new InvalidOperationException("Custom-store dispatch machinery smoke check failed.");
 
-if (failedHandlerCalls != 1
-    || await dbContext.Set<InboxReceipt>().AnyAsync(receipt => receipt.MessageId == inboxMessageId)
-    || await dbContext.Set<SmokeBusinessRecord>().AnyAsync())
-    throw new InvalidOperationException("Inbox failed-handler rollback smoke check failed.");
+// A failing dispatcher must route the message to MarkFailed with the typed error code,
+// not lose it - the poison-message protection contract is store-agnostic.
+store.Seed(new OutboxMessage(
+    new PubSoft.Core.SnowflakeIdGenerator(1).NextId(),
+    "smoke.smoke-event.v1",
+    "{}",
+    null,
+    null,
+    DateTimeOffset.UtcNow,
+    5,
+    null));
+dispatcher.FailNext = true;
+var secondPass = await processor.ProcessBatchAsync();
+if (secondPass != 0 || store.Failed.Count != 1 || store.Failed[0].ErrorCode != nameof(InvalidOperationException))
+    throw new InvalidOperationException("Custom-store failure attribution smoke check failed.");
 
-var successfulHandlerCalls = 0;
-var processed = await inbox.ProcessOnceAsync("orders", inboxMessageId, _ =>
-{
-    successfulHandlerCalls++;
-    dbContext.Set<SmokeBusinessRecord>().Add(new SmokeBusinessRecord { Id = 2, Value = "committed" });
-    return Task.CompletedTask;
-});
-var duplicateProcessed = await inbox.ProcessOnceAsync("orders", inboxMessageId, _ =>
-{
-    successfulHandlerCalls++;
-    return Task.CompletedTask;
-});
-if (!processed
-    || duplicateProcessed
-    || successfulHandlerCalls != 1
-    || await dbContext.Set<SmokeBusinessRecord>().CountAsync() != 1
-    || await dbContext.Set<InboxReceipt>().CountAsync(receipt => receipt.MessageId == inboxMessageId) != 1)
-    throw new InvalidOperationException("Inbox retry and duplicate suppression smoke check failed.");
+// InboxReceipt must likewise be constructible by custom inbox implementations.
+var receipt = new InboxReceipt(7L, "consumer", message.Id, DateTimeOffset.UtcNow);
+if (receipt.ConsumerName != "consumer" || receipt.TenantId != 7L)
+    throw new InvalidOperationException("InboxReceipt construction smoke check failed.");
 
 Console.WriteLine("Isolated PubSoft.Messaging.Outbox consumer smoke check passed.");
 
-sealed record SmokeEvent(string OrderId, string Status);
-
-sealed class SmokeDbContext(DbContextOptions<SmokeDbContext> options)
-    : PubSoftDbContext(options, new SmokeTenantContext())
+sealed class InMemoryOutboxStore : IOutboxStore
 {
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    private readonly List<OutboxMessage> _pending = [];
+
+    public List<long> Delivered { get; } = [];
+    public List<(long Id, string ErrorCode)> Failed { get; } = [];
+
+    public void Seed(OutboxMessage message) => _pending.Add(message);
+
+    public Task<IReadOnlyList<OutboxMessage>> ClaimBatchAsync(CancellationToken cancellationToken = default)
     {
-        base.OnModelCreating(modelBuilder);
-        modelBuilder.ConfigurePubSoftOutbox();
-        modelBuilder.Entity<SmokeBusinessRecord>().HasKey(record => record.Id);
+        var batch = _pending.ToList();
+        _pending.Clear();
+        foreach (var message in batch)
+            message.AcquireLease(Guid.NewGuid(), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        return Task.FromResult<IReadOnlyList<OutboxMessage>>(batch);
+    }
+
+    public Task<bool> MarkDeliveredAsync(long messageId, Guid leaseToken, CancellationToken cancellationToken = default)
+    {
+        Delivered.Add(messageId);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> MarkFailedAsync(long messageId, Guid leaseToken, string errorCode, CancellationToken cancellationToken = default)
+    {
+        Failed.Add((messageId, errorCode));
+        return Task.FromResult(true);
     }
 }
 
-sealed class SmokeBusinessRecord
+sealed class RecordingDispatcher : IOutboxDispatcher
 {
-    public int Id { get; set; }
-    public string Value { get; set; } = string.Empty;
-}
+    public List<OutboxMessage> Dispatched { get; } = [];
+    public bool FailNext { get; set; }
 
-sealed class SmokeTenantContext : ITenantContext
-{
-    public long? TenantId => 17;
+    public Task DispatchAsync(OutboxMessage message, CancellationToken cancellationToken = default)
+    {
+        if (FailNext)
+        {
+            FailNext = false;
+            throw new InvalidOperationException("injected dispatch failure");
+        }
+
+        Dispatched.Add(message);
+        return Task.CompletedTask;
+    }
 }

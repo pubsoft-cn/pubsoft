@@ -14,7 +14,8 @@ Restart-durable `IRefreshTokenFamilyStore` and `ITokenDenylist` implementations 
 - The refresh consume path is one atomic conditional `UPDATE` (single statement with `NOT EXISTS` on the revocation table), so concurrent consumes across instances resolve to exactly one winner — the same guarantee `RedisRefreshTokenFamilyStore` gives via Lua.
 - Revoking a family writes a marker row; the consume update re-checks it in the same statement, so revocation wins the race.
 - The denylist stores token ids (hashes), not raw tokens; `IsDeniedAsync` only matches unexpired entries.
-- Fail-closed bounds: token ids/hashes, subjects, and reasons are length-checked before touching the database; repeated denies for the same token id are an idempotent upsert, matching the memory and Redis stores; revocation retries never fail just because revocation already won.
+- Fail-closed bounds: token ids/hashes, subjects, and reasons are length-checked before touching the database;
+- Permission grants and role data scopes persist through the host's `PubSoftDbContext` — tenant assignment and scope filters come from the base context; `ReplaceRoleGrantsAsync` is a full replace of the role's grant set, not a merge. repeated denies for the same token id are an idempotent upsert, matching the memory and Redis stores; revocation retries never fail just because revocation already won.
 
 ## Setup
 
@@ -31,6 +32,21 @@ services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(workerId));
 services.AddPubSoftEfCoreRefreshTokenFamilyStore<AppDbContext>();
 services.AddPubSoftEfCoreTokenDenylist<AppDbContext>();
 services.AddPubSoftRefreshTokenFamilyService();
+
+// permission grants and role data scopes (opt-in, requires PubSoftDbContext)
+services.AddPubSoftEfCorePermissionGrantProvider<AppDbContext>();
+services.AddPubSoftEfCorePermissionGrantManager<AppDbContext>();
+services.AddPubSoftEfCoreRoleDataScopeProvider<AppDbContext>();
+```
+
+```csharp
+// permission/scope tables are opt-in model configuration
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    base.OnModelCreating(modelBuilder);
+    modelBuilder.ConfigurePubSoftPermissionGrants();
+    modelBuilder.ConfigurePubSoftRoleDataScopes();
+}
 ```
 
 ## Options
@@ -40,11 +56,17 @@ No options types — bounds live on the contracts' own options (`RefreshTokenFam
 ## Residual Host Responsibilities
 
 - Owns the schema: call `ConfigurePubSoftSecurityState` in `OnModelCreating` and ship the migration — the package creates nothing automatically.
+- Permission/data-scope tables are opt-in: registration alone never maps them — `ConfigurePubSoftPermissionGrants`/`ConfigurePubSoftRoleDataScopes` in `OnModelCreating` plus a host-owned migration are required.
 - Retention: expired rows are never auto-deleted (unlike Redis TTLs); schedule `PruneExpiredAsync` on both stores.
 - The atomic consume relies on a single `UPDATE ... WHERE` statement at the provider's default isolation; it does not depend on explicit transactions, but host retry policies should treat it as idempotent-unsafe like any write.
 - For multi-instance scale-out, `PubSoft.Security.Redis` remains the lower-latency shared store; EF is the restart-durable option, not the high-throughput one.
 
 ## Public API surface
+
+_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+
+- `Microsoft.Extensions.DependencyInjection`: `SecurityEntityFrameworkCoreServiceCollectionExtensions`
+- `PubSoft.Security.EntityFrameworkCore`: `EfCorePermissionGrantManager<TDbContext>` `EfCorePermissionGrantProvider<TDbContext>` `EfCoreRoleDataScopeProvider<TDbContext>` `PermissionGrantModelBuilderExtensions` `RoleDataScopeModelBuilderExtensions`
 
 <!-- pubsoft:api-surface:start -->
 
@@ -54,8 +76,13 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 | Method |
 |---|---|
+| `AddPubSoftEfCorePermissionGrantManager` |
+| `AddPubSoftEfCorePermissionGrantProvider` |
 | `AddPubSoftEfCoreRefreshTokenFamilyStore` |
+| `AddPubSoftEfCoreRoleDataScopeProvider` |
 | `AddPubSoftEfCoreTokenDenylist` |
+| `ConfigurePubSoftPermissionGrants` |
+| `ConfigurePubSoftRoleDataScopes` |
 | `ConfigurePubSoftSecurityState` |
 
 **(options & records)**

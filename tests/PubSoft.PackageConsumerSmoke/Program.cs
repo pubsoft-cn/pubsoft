@@ -9,7 +9,6 @@ using PubSoft.Core;
 using PubSoft.Cryptography;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;
 using PubSoft.EntityFrameworkCore.Migrations;
 using PubSoft.Events;
 using PubSoft.Logging;
@@ -103,8 +102,6 @@ if (new RoleDataScope(1, 2, "store", 3, 4, true).TenantId != 4)
 
 if (!typeof(PubSoftDbContext).IsAbstract)
     throw new InvalidOperationException("EF Core package smoke check failed.");
-if (!typeof(RoleDataScopeModelBuilderExtensions).IsSealed)
-    throw new InvalidOperationException("Role data scope EF mapping smoke check failed.");
 if (!typeof(DbQueryDiagnostics).IsSealed)
     throw new InvalidOperationException("Database diagnostics package smoke check failed.");
 if (!typeof(IDatabaseMigrationService).IsInterface || !typeof(EfCoreDatabaseSchemaMigrator<>).IsGenericTypeDefinition)
@@ -127,8 +124,6 @@ if (!typeof(IAuditActorAccessor).IsInterface || !typeof(AuditActorContext).IsSea
     throw new InvalidOperationException("Audit actor contract smoke check failed.");
 if (!typeof(AuditSnapshotOutboxEvent).IsSealed || !typeof(OutboxAuditSnapshotSink<>).IsGenericTypeDefinition)
     throw new InvalidOperationException("Audit Outbox package smoke check failed.");
-if (!typeof(AuditLogRecord).IsSealed || !typeof(EfCoreAuditSnapshotSink<>).IsGenericTypeDefinition)
-    throw new InvalidOperationException("EF audit persistence package smoke check failed.");
 if (!typeof(EfCoreTransactionExecutor).IsAbstract || !typeof(EfCoreTransactionCommitVerificationException).IsSealed)
     throw new InvalidOperationException("EF transaction executor smoke check failed.");
 if (!typeof(IDomainEventDispatcher).IsInterface || !typeof(DomainEventBackgroundService).IsSealed)

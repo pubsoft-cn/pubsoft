@@ -8,7 +8,7 @@
     <ProjectReference Include="../../core/PubSoft.DependencyInjection/PubSoft.DependencyInjection.csproj" />
     <ProjectReference Include="../../security/PubSoft.Authentication/PubSoft.Authentication.csproj" />
     <ProjectReference Include="../../security/PubSoft.Authorization/PubSoft.Authorization.csproj" />
-    <ProjectReference Include="../../data/PubSoft.Auditing/PubSoft.Auditing.csproj" />
+    <ProjectReference Include="../../platform/PubSoft.Auditing/PubSoft.Auditing.csproj" />
     <ProjectReference Include="../../core/PubSoft.Core/PubSoft.Core.csproj" />
     <ProjectReference Include="../../core/PubSoft.Domain/PubSoft.Domain.csproj" />
     <ProjectReference Include="../../platform/PubSoft.Modularity/PubSoft.Modularity.csproj" />

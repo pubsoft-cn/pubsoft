@@ -12,8 +12,8 @@
     <ProjectReference Include="../../src/core/PubSoft.Domain/PubSoft.Domain.csproj" />
     <ProjectReference Include="../../src/core/PubSoft.Cryptography/PubSoft.Cryptography.csproj" />
     <ProjectReference Include="../../src/core/PubSoft.Identity/PubSoft.Identity.csproj" />
-    <ProjectReference Include="../../src/data/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
-    <ProjectReference Include="../../src/data/PubSoft.Auditing/PubSoft.Auditing.csproj" />
+    <ProjectReference Include="../../src/platform/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../src/platform/PubSoft.Auditing/PubSoft.Auditing.csproj" />
     <ProjectReference Include="../../src/messaging/PubSoft.Messaging.Outbox/PubSoft.Messaging.Outbox.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Scheduling/PubSoft.Scheduling.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Caching.Redis/PubSoft.Caching.Redis.csproj" />

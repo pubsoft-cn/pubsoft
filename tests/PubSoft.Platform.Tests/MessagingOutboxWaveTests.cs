@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Messaging;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

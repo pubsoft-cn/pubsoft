@@ -4,8 +4,8 @@
 <!-- Regenerate: dotnet run --project tools/coverage-audit -->
 <!-- Interface members are excluded — no implementation to cover; coverage accrues on concrete impls. -->
 
-member-level coverage: 3219/3919 = 82%
-uncovered breakdown: 566 members + 134 types
+member-level coverage: 3243/3925 = 82%
+uncovered breakdown: 553 members + 129 types
 
 ## PubSoft.Analyzers (108 uncovered)
    T:DocLanguageAnalyzer
@@ -117,81 +117,6 @@ uncovered breakdown: 566 members + 134 types
    M:StabilityDependencyAnalyzer.SupportedDiagnostics
    M:StabilityDependencyAnalyzer.StableExposesLessStableId
 
-## PubSoft.EntityFrameworkCore (73 uncovered)
-   T:DbFirstConfigProvider`2
-   M:DbFirstConfigProvider`2.GetConfigAsync
-   M:DbFirstConfigProvider`2.GetAllConfigsAsync
-   M:DbFirstConfigProvider`2.InvalidateCache
-   M:DiagnosticSnapshot.<Clone>$
-   M:DiagnosticSnapshot..ctor
-   T:EfCoreHealthCheck`1
-   M:EfCoreHealthCheck`1.CheckAsync
-   M:EfCoreHealthCheck`1..ctor
-   T:EfCorePermissionGrantManager`1
-   M:EfCorePermissionGrantManager`1.ReplaceRoleGrantsAsync
-   M:EfCorePermissionGrantManager`1.AssignSubjectRolesAsync
-   M:EfCorePermissionGrantManager`1.AssignSubjectRolesAsync
-   M:EfCorePermissionGrantManager`1..ctor
-   T:EfCorePermissionGrantProvider`1
-   M:EfCorePermissionGrantProvider`1.GetGrantsAsync
-   M:EfCorePermissionGrantProvider`1.GetGrantsAsync
-   M:EfCorePermissionGrantProvider`1..ctor
-   T:EfCoreRepository`3
-   M:EfCoreRepository`3.GetQueryableAsync
-   M:EfCoreRepository`3.GetDbSetAsync
-   M:EfCoreRepository`3.GetAsync
-   M:EfCoreRepository`3.FindAsync
-   M:EfCoreRepository`3.InsertAsync
-   M:EfCoreRepository`3.UpdateAsync
-   M:EfCoreRepository`3.DeleteAsync
-   M:EfCoreRepository`3.DeleteAsync
-   M:EfCoreRepository`3.UpdateManyAsync
-   M:EfCoreRepository`3.InsertManyAsync
-   M:EfCoreRepository`3.SaveChangesAsync
-   M:EfCoreRepository`3..ctor
-   T:EfCoreRoleDataScopeProvider`1
-   M:EfCoreRoleDataScopeProvider`1.GetRoleScopesAsync
-   M:EfCoreRoleDataScopeProvider`1..ctor
-   T:EfCoreTransactionCommitVerificationException
-   M:EfCoreTransactionCommitVerificationException..ctor
-   T:IEfCoreRepository`2
-   T:IPubSoftUnitOfWork`1
-   T:PubSoftUnitOfWork`1
-   M:PubSoftUnitOfWork`1..ctor
-   M:PubSoftUnitOfWork`1.DbContext
-   T:ISaveChangesHook
-   M:EncryptionMigrationReport..ctor
-   M:QuerySnapshot.ToString
-   M:QuerySnapshot.GetHashCode
-   M:QuerySnapshot.Equals
-   M:QuerySnapshot.Equals
-   M:QuerySnapshot.<Clone>$
-   M:QuerySnapshot.Deconstruct
-   M:QuerySnapshot..ctor
-   T:EfCoreDatabaseSchemaMigrator`1
-   M:EfCoreDatabaseSchemaMigrator`1.MigrateAsync
-   M:EfCoreDatabaseSchemaMigrator`1..ctor
-   T:IDatabaseMigrationService
-   T:IDatabaseSchemaMigrator
-   T:IDataSeeder
-   M:AuditKeywordMatch.value__
-   M:AuditLogQueryFilter.EntityType
-   T:AuditLogQueryService`1
-   M:AuditLogQueryService`1.GetListAsync
-   M:AuditLogQueryService`1.GetListAsync
-   M:AuditLogQueryService`1..ctor
-   M:AuditLogQueryService`1.MaxSkip
-   M:AuditLogRecord.SubjectId
-   T:AuditRetentionCleanup`1
-   M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
-   M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
-   M:AuditRetentionCleanup`1.ArchiveStartedBeforeAsync
-   M:AuditRetentionCleanup`1.ArchiveStartedBeforeAsync
-   M:AuditRetentionCleanup`1..ctor
-   T:EfCoreAuditSnapshotSink`1
-   M:EfCoreAuditSnapshotSink`1.WriteAsync
-   M:EfCoreAuditSnapshotSink`1..ctor
-
 ## PubSoft.Core (49 uncovered)
    M:RegistersServicesAttribute..ctor
    T:RequiresServicesAttribute
@@ -242,6 +167,52 @@ uncovered breakdown: 566 members + 134 types
    M:Result`1.IsOk
    M:Result`1.Value
    M:Result`1.Error
+
+## PubSoft.EntityFrameworkCore (44 uncovered)
+   T:DbFirstConfigProvider`2
+   M:DbFirstConfigProvider`2.GetConfigAsync
+   M:DbFirstConfigProvider`2.GetAllConfigsAsync
+   M:DbFirstConfigProvider`2.InvalidateCache
+   M:DiagnosticSnapshot.<Clone>$
+   M:DiagnosticSnapshot..ctor
+   T:EfCoreHealthCheck`1
+   M:EfCoreHealthCheck`1.CheckAsync
+   M:EfCoreHealthCheck`1..ctor
+   T:EfCoreRepository`3
+   M:EfCoreRepository`3.GetQueryableAsync
+   M:EfCoreRepository`3.GetDbSetAsync
+   M:EfCoreRepository`3.GetAsync
+   M:EfCoreRepository`3.FindAsync
+   M:EfCoreRepository`3.InsertAsync
+   M:EfCoreRepository`3.UpdateAsync
+   M:EfCoreRepository`3.DeleteAsync
+   M:EfCoreRepository`3.DeleteAsync
+   M:EfCoreRepository`3.UpdateManyAsync
+   M:EfCoreRepository`3.InsertManyAsync
+   M:EfCoreRepository`3.SaveChangesAsync
+   M:EfCoreRepository`3..ctor
+   T:EfCoreTransactionCommitVerificationException
+   M:EfCoreTransactionCommitVerificationException..ctor
+   T:IEfCoreRepository`2
+   T:IPubSoftUnitOfWork`1
+   T:PubSoftUnitOfWork`1
+   M:PubSoftUnitOfWork`1..ctor
+   M:PubSoftUnitOfWork`1.DbContext
+   T:ISaveChangesHook
+   M:EncryptionMigrationReport..ctor
+   M:QuerySnapshot.ToString
+   M:QuerySnapshot.GetHashCode
+   M:QuerySnapshot.Equals
+   M:QuerySnapshot.Equals
+   M:QuerySnapshot.<Clone>$
+   M:QuerySnapshot.Deconstruct
+   M:QuerySnapshot..ctor
+   T:EfCoreDatabaseSchemaMigrator`1
+   M:EfCoreDatabaseSchemaMigrator`1.MigrateAsync
+   M:EfCoreDatabaseSchemaMigrator`1..ctor
+   T:IDatabaseMigrationService
+   T:IDatabaseSchemaMigrator
+   T:IDataSeeder
 
 ## PubSoft.Auditing (43 uncovered)
    M:AuditActorContext.<Clone>$
@@ -397,37 +368,6 @@ uncovered breakdown: 566 members + 134 types
    M:TokenDenyEntry.Subject
    M:TokenDenyEntry.ExpiresAt
 
-## PubSoft.Security.EntityFrameworkCore (29 uncovered)
-   T:SecurityEntityFrameworkCoreServiceCollectionExtensions
-   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRefreshTokenFamilyStore
-   M:SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreTokenDenylist
-   T:EfCoreRefreshTokenFamilyStore`1
-   M:EfCoreRefreshTokenFamilyStore`1.PruneExpiredAsync
-   M:EfCoreRefreshTokenFamilyStore`1..ctor
-   T:EfCoreTokenDenylist`1
-   M:EfCoreTokenDenylist`1.PruneExpiredAsync
-   M:EfCoreTokenDenylist`1..ctor
-   T:RefreshTokenFamilyStateRecord
-   M:RefreshTokenFamilyStateRecord..ctor
-   M:RefreshTokenFamilyStateRecord.Id
-   M:RefreshTokenFamilyStateRecord.TokenHash
-   M:RefreshTokenFamilyStateRecord.FamilyId
-   M:RefreshTokenFamilyStateRecord.Subject
-   M:RefreshTokenFamilyStateRecord.IssuedAt
-   M:RefreshTokenFamilyStateRecord.TokenExpiresAt
-   M:RefreshTokenFamilyStateRecord.FamilyExpiresAt
-   M:RefreshTokenFamilyStateRecord.Consumed
-   T:SecurityStateModelBuilderExtensions
-   M:SecurityStateModelBuilderExtensions.ConfigurePubSoftSecurityState
-   T:TokenDenylistRecord
-   M:TokenDenylistRecord..ctor
-   M:TokenDenylistRecord.Id
-   M:TokenDenylistRecord.TokenId
-   M:TokenDenylistRecord.Subject
-   M:TokenDenylistRecord.Reason
-   M:TokenDenylistRecord.DeniedAt
-   M:TokenDenylistRecord.ExpiresAt
-
 ## PubSoft.Domain (28 uncovered)
    T:AuditedEntity`1
    M:AuditedEntity`1.CreatorId
@@ -458,34 +398,6 @@ uncovered breakdown: 566 members + 134 types
    M:LegacyIdMap..ctor
    T:IRoleDataScopeProvider
 
-## PubSoft.Messaging.Outbox (26 uncovered)
-   T:EfCoreInboxMessageProcessor`1
-   M:EfCoreInboxMessageProcessor`1.ProcessOnceAsync
-   M:EfCoreInboxMessageProcessor`1..ctor
-   T:EfCoreOutboxPublisher`1
-   M:EfCoreOutboxPublisher`1.PublishAsync
-   M:EfCoreOutboxPublisher`1..ctor
-   T:EfCoreOutboxStore`1
-   M:EfCoreOutboxStore`1.ClaimBatchAsync
-   M:EfCoreOutboxStore`1.MarkDeliveredAsync
-   M:EfCoreOutboxStore`1.MarkFailedAsync
-   M:EfCoreOutboxStore`1..ctor
-   T:IInboxMessageProcessor
-   T:InboxRetentionCleanup`1
-   M:InboxRetentionCleanup`1.DeleteProcessedBeforeAsync
-   M:InboxRetentionCleanup`1..ctor
-   T:IOutboxDispatcher
-   T:IOutboxEventSerializer
-   T:IOutboxPublisher
-   T:IOutboxScopeProvider
-   T:IOutboxStore
-   T:IOutboxTenantScopeInitializer
-   T:OutboxBackgroundService
-   M:OutboxBackgroundService..ctor
-   M:OutboxMessageStatus.value__
-   M:OutboxWorkerStatus.<Clone>$
-   M:OutboxWorkerStatus..ctor
-
 ## PubSoft.Edge (26 uncovered)
    M:EdgeContext.<Clone>$
    T:EdgeHandlerBase`1
@@ -513,6 +425,33 @@ uncovered breakdown: 566 members + 134 types
    T:IEdgeSchemePolicy
    T:IEdgeSignKeyPoolStatus
    T:IEdgeSignKeyProvider
+
+## PubSoft.Security.EntityFrameworkCore (25 uncovered)
+   T:EfCorePermissionGrantManager`1
+   M:EfCorePermissionGrantManager`1.ReplaceRoleGrantsAsync
+   M:EfCorePermissionGrantManager`1.AssignSubjectRolesAsync
+   M:EfCorePermissionGrantManager`1.AssignSubjectRolesAsync
+   M:EfCorePermissionGrantManager`1..ctor
+   T:EfCorePermissionGrantProvider`1
+   M:EfCorePermissionGrantProvider`1.GetGrantsAsync
+   M:EfCorePermissionGrantProvider`1.GetGrantsAsync
+   M:EfCorePermissionGrantProvider`1..ctor
+   T:EfCoreRefreshTokenFamilyStore`1
+   M:EfCoreRefreshTokenFamilyStore`1.PruneExpiredAsync
+   M:EfCoreRefreshTokenFamilyStore`1..ctor
+   T:EfCoreRoleDataScopeProvider`1
+   M:EfCoreRoleDataScopeProvider`1.GetRoleScopesAsync
+   M:EfCoreRoleDataScopeProvider`1..ctor
+   T:EfCoreTokenDenylist`1
+   M:EfCoreTokenDenylist`1.PruneExpiredAsync
+   M:EfCoreTokenDenylist`1..ctor
+   M:RefreshTokenFamilyStateRecord..ctor
+   M:RefreshTokenFamilyStateRecord.Id
+   M:RefreshTokenFamilyStateRecord.FamilyId
+   M:TokenDenylistRecord..ctor
+   M:TokenDenylistRecord.Id
+   M:TokenDenylistRecord.Subject
+   M:TokenDenylistRecord.ExpiresAt
 
 ## PubSoft.Scheduling (21 uncovered)
    M:FencedWorkContext.<Clone>$
@@ -576,6 +515,25 @@ uncovered breakdown: 566 members + 134 types
    M:PermissionModuleRegistrationContext.Equals
    M:PermissionModuleRegistrationContext.<Clone>$
 
+## PubSoft.Auditing.EntityFrameworkCore (17 uncovered)
+   M:AuditKeywordMatch.value__
+   M:AuditLogQueryFilter.EntityType
+   T:AuditLogQueryService`1
+   M:AuditLogQueryService`1.GetListAsync
+   M:AuditLogQueryService`1.GetListAsync
+   M:AuditLogQueryService`1..ctor
+   M:AuditLogQueryService`1.MaxSkip
+   M:AuditLogRecord.SubjectId
+   T:AuditRetentionCleanup`1
+   M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
+   M:AuditRetentionCleanup`1.DeleteStartedBeforeAsync
+   M:AuditRetentionCleanup`1.ArchiveStartedBeforeAsync
+   M:AuditRetentionCleanup`1.ArchiveStartedBeforeAsync
+   M:AuditRetentionCleanup`1..ctor
+   T:EfCoreAuditSnapshotSink`1
+   M:EfCoreAuditSnapshotSink`1.WriteAsync
+   M:EfCoreAuditSnapshotSink`1..ctor
+
 ## PubSoft.Monitoring (15 uncovered)
    M:AppHealthStatus.value__
    M:HttpProbeHealthCheck..ctor
@@ -610,6 +568,22 @@ uncovered breakdown: 566 members + 134 types
    M:LogSinkState.<Clone>$
    M:LogSinkState..ctor
 
+## PubSoft.Messaging.Outbox.EntityFrameworkCore (14 uncovered)
+   T:EfCoreInboxMessageProcessor`1
+   M:EfCoreInboxMessageProcessor`1.ProcessOnceAsync
+   M:EfCoreInboxMessageProcessor`1..ctor
+   T:EfCoreOutboxPublisher`1
+   M:EfCoreOutboxPublisher`1.PublishAsync
+   M:EfCoreOutboxPublisher`1..ctor
+   T:EfCoreOutboxStore`1
+   M:EfCoreOutboxStore`1.ClaimBatchAsync
+   M:EfCoreOutboxStore`1.MarkDeliveredAsync
+   M:EfCoreOutboxStore`1.MarkFailedAsync
+   M:EfCoreOutboxStore`1..ctor
+   T:InboxRetentionCleanup`1
+   M:InboxRetentionCleanup`1.DeleteProcessedBeforeAsync
+   M:InboxRetentionCleanup`1..ctor
+
 ## PubSoft.Contracts (13 uncovered)
    M:EmitBehavior.value__
    M:FieldSource.value__
@@ -624,6 +598,20 @@ uncovered breakdown: 566 members + 134 types
    M:OutboundProviderContext..ctor
    M:PascalCaseNamingPolicy..ctor
    M:SnakeCaseNamingPolicy..ctor
+
+## PubSoft.Messaging.Outbox (12 uncovered)
+   T:IInboxMessageProcessor
+   T:IOutboxDispatcher
+   T:IOutboxEventSerializer
+   T:IOutboxPublisher
+   T:IOutboxScopeProvider
+   T:IOutboxStore
+   T:IOutboxTenantScopeInitializer
+   T:OutboxBackgroundService
+   M:OutboxBackgroundService..ctor
+   M:OutboxMessageStatus.value__
+   M:OutboxWorkerStatus.<Clone>$
+   M:OutboxWorkerStatus..ctor
 
 ## PubSoft.DependencyInjection (11 uncovered)
    T:DelegateValidateOptions`1
@@ -754,11 +742,6 @@ uncovered breakdown: 566 members + 134 types
    M:SpanDoc.ServiceName
    M:SpanDoc.ServiceVersion
 
-## PubSoft.Authentication.Jwt.AspNetCore (3 uncovered)
-   M:JwksOptions.Audience
-   T:JwtBearerAuthenticationExtensions
-   M:JwtBearerAuthenticationExtensions.AddPubSoftJwtBearer
-
 ## PubSoft.Caching.Conformance (2 uncovered)
    M:CacheTestPayload.<Clone>$
    M:CacheTestPayload..ctor
@@ -793,6 +776,9 @@ uncovered breakdown: 566 members + 134 types
 
 ## PubSoft.Edge.Client (1 uncovered)
    M:EdgeRpcException..ctor
+
+## PubSoft.Authentication.Jwt.AspNetCore (1 uncovered)
+   M:JwksOptions.Audience
 
 ## PubSoft.Security.Redis (1 uncovered)
    M:RedisTokenDenylistOptions.Database

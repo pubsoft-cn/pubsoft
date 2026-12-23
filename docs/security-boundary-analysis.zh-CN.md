@@ -101,9 +101,9 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | [PubSoft.Mapping](../src/core/PubSoft.Mapping/PublicAPI.Unshipped.txt) | 仅登记：映射配置可能影响属性暴露；DTO 授权随宿主而定。 |
 | [PubSoft.MultiTenancy](../src/core/PubSoft.MultiTenancy/PublicAPI.Unshipped.txt) | 已分析：管理契约、稳定租户标识与缺少内置管理员授权。 |
 | [PubSoft.Resilience](../src/core/PubSoft.Resilience/PublicAPI.Unshipped.txt) | 按域分析：重试/幂等与进程内熔断考量；HTTP 集成细节见下。 |
-| [PubSoft.Auditing](../src/data/PubSoft.Auditing/PublicAPI.Unshipped.txt) | 已分析：值捕获、敏感属性掩码与有界收集。 |
-| [PubSoft.Auditing.Outbox](../src/data/PubSoft.Auditing.Outbox/PublicAPI.Unshipped.txt) | 按域分析：持久审计投递/留存在审计与消息下覆盖；宿主调度并授权操作。 |
-| [PubSoft.EntityFrameworkCore](../src/data/PubSoft.EntityFrameworkCore/PublicAPI.Unshipped.txt) | 已分析：tenant/member/soft-delete 过滤器、显式旁路、审计捕获与留存。 |
+| [PubSoft.Auditing](../src/platform/PubSoft.Auditing/PublicAPI.Unshipped.txt) | 已分析：值捕获、敏感属性掩码与有界收集。 |
+| [PubSoft.Auditing.Outbox](../src/messaging/PubSoft.Auditing.Outbox/PublicAPI.Unshipped.txt) | 按域分析：持久审计投递/留存在审计与消息下覆盖；宿主调度并授权操作。 |
+| [PubSoft.EntityFrameworkCore](../src/platform/PubSoft.EntityFrameworkCore/PublicAPI.Unshipped.txt) | 已分析：tenant/member/soft-delete 过滤器、显式旁路、审计捕获与留存。 |
 | [PubSoft.AspNetCore](../src/host/PubSoft.AspNetCore/PublicAPI.Unshipped.txt) | 已分析：认证过滤器、租户上下文、转发头、HMAC、限流与审计中间件。 |
 | [PubSoft.AspNetCore.Docs](../src/host/PubSoft.AspNetCore.Docs/PublicAPI.Unshipped.txt) | 按域分析：文档/OpenAPI 暴露是宿主部署问题。 |
 | [PubSoft.Edge](../src/host/PubSoft.Edge/PublicAPI.Unshipped.txt) | 已分析：handler scheme、伪路径、诊断与 OpenAPI 暴露。 |
@@ -211,7 +211,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 - [JWT ASP.NET Core 指引](../src/security/PubSoft.Authentication.Jwt.AspNetCore/README.md)描述了普通 bearer 适配器的 issuer、audience、算法与密钥来源校验。AuthServer Dual JWT 是独立实现路径；不要把普通适配器的保证推及它。
 - `AuthenticatedSubjectResolver` 把已认证主体映射为 subject；账号状态、角色解释、租户授权与端点覆盖仍是宿主责任。未显式注册的授权过滤器不保护端点。
 - [HttpContextTenantContext.cs](../src/host/PubSoft.AspNetCore/HttpContextTenantContext.cs) 先解析 ambient 作用域；当 `ReadHeader` 启用时其次查配置的租户头；最后查 claims。header 读取为显式 opt-in，且即使代理已净化该头，宿主仍须验证主体有权选择该租户。
-- [PubSoftDbContext.cs](../src/data/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs) 建立命名的 tenant/member/soft-delete 过滤器。member 过滤器为 `!IsMemberScoped || (MemberId.HasValue && MemberId == current)`，因此 member 作用域下无成员 ID 时返回零行。作用域过滤器可被显式旁路；无参 EF `IgnoreQueryFilters()` 也会绕过 soft-delete 过滤。测试覆盖代表性查询与仓储作用域，但无法阻止宿主业务代码有意使用旁路。
+- [PubSoftDbContext.cs](../src/platform/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs) 建立命名的 tenant/member/soft-delete 过滤器。member 过滤器为 `!IsMemberScoped || (MemberId.HasValue && MemberId == current)`，因此 member 作用域下无成员 ID 时返回零行。作用域过滤器可被显式旁路；无参 EF `IgnoreQueryFilters()` 也会绕过 soft-delete 过滤。测试覆盖代表性查询与仓储作用域，但无法阻止宿主业务代码有意使用旁路。
 
 ### 密钥、口令、HMAC 与重放
 
@@ -273,7 +273,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 | PubSoft.MultiTenancy | 管理契约无内置管理员授权 → 朴素接线即无保护 create/update/delete。 |
 | PubSoft.Resilience | 重试/熔断状态进程内 → 多副本决策分裂；`ShouldRetry` 配置过宽引发重试风暴。 |
 
-**`src/data/`**
+**`src/platform/`（数据访问与审计部分）**
 
 | 包 | 潜在点（前置条件 → 影响） |
 |---|---|
@@ -380,7 +380,7 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 
 - [设计原则](design-principles.md) · [安全与密码学模型](security-cryptography.md) · [Permission Client Scope](permission-client-scope.md) · [安全策略](../SECURITY.md)
 - [JWT 签名](../src/security/PubSoft.Authentication.Jwt/JwtSigning.cs) · [Dual JWT](../src/security/PubSoft.Authentication.Jwt.AspNetCore/DualJwtAuthenticationExtensions.cs) · [JWKS provider](../src/security/PubSoft.Authentication.Jwt.AspNetCore/JwksKeyProvider.cs) · [权限授权](../src/security/PubSoft.Authorization/PermissionAuthorization.cs)
-- [HMAC 中间件](../src/host/PubSoft.AspNetCore/HmacValidationMiddleware.cs) · [Gateway 限流](../src/host/PubSoft.AspNetCore/GatewayRateLimitingExtensions.cs) · [租户上下文](../src/host/PubSoft.AspNetCore/HttpContextTenantContext.cs) · [EF 作用域上下文](../src/data/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs)
+- [HMAC 中间件](../src/host/PubSoft.AspNetCore/HmacValidationMiddleware.cs) · [Gateway 限流](../src/host/PubSoft.AspNetCore/GatewayRateLimitingExtensions.cs) · [租户上下文](../src/host/PubSoft.AspNetCore/HttpContextTenantContext.cs) · [EF 作用域上下文](../src/platform/PubSoft.EntityFrameworkCore/PubSoftDbContext.cs)
 - [Security 测试](../tests/PubSoft.Security.Tests) · [Host 测试](../tests/PubSoft.Host.Tests) · [Data 测试](../tests/PubSoft.Data.Tests) · [Platform 测试](../tests/PubSoft.Platform.Tests) · [CI](../.github/workflows/ci.yml)
 
 ## 外部参考

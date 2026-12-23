@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PubSoftDocDiscipline>full</PubSoftDocDiscipline>
+    <PackageId>PubSoft.Auditing.EntityFrameworkCore</PackageId>
+    <!-- New package id: no published baseline exists to validate against. Clear the
+         inherited baseline until the first publish; the next ledger rotation drops this override. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+    <Description>EF Core persistence provider for PubSoft.Auditing - audit log capture, storage, query, and retention on PubSoftDbContext.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../platform/PubSoft.Auditing/PubSoft.Auditing.csproj" />
+    <ProjectReference Include="../PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+  </ItemGroup>
+</Project>

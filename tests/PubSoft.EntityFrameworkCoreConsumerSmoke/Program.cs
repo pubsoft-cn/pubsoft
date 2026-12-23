@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using PubSoft.Authorization;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.EntityFrameworkCore.Migrations;
@@ -8,11 +7,6 @@ using PubSoft.EntityFrameworkCore.Migrations;
 var executionOrder = new List<string>();
 var services = new ServiceCollection();
 services.AddPubSoftDatabaseMigrationService();
-services.AddPubSoftEfCorePermissionGrantProvider<SmokeDbContext>();
-services.AddPubSoftEfCorePermissionGrantManager<SmokeDbContext>();
-if (!services.Any(descriptor => descriptor.ServiceType == typeof(IPermissionGrantProvider))
-    || !services.Any(descriptor => descriptor.ServiceType == typeof(EfCorePermissionGrantManager<SmokeDbContext>)))
-    throw new InvalidOperationException("EF Core permission services were not registered.");
 services.AddSingleton<IDatabaseSchemaMigrator>(new SmokeSchemaMigrator(executionOrder));
 services.AddSingleton<IDataSeeder>(new SmokeDataSeeder(executionOrder));
 

@@ -2,7 +2,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Domain;
-using PubSoft.EntityFrameworkCore;
 using PubSoft.Scheduling;
 using PubSoft.Scheduling.EntityFrameworkCore;
 
@@ -33,8 +32,7 @@ if (lastResult is not { Success: true, StatusCode: 204 }
 
 Console.WriteLine("Isolated PubSoft.Scheduling.EntityFrameworkCore consumer persistence check passed.");
 
-sealed class SmokeDbContext(DbContextOptions<SmokeDbContext> options, ITenantContext tenantContext)
-    : PubSoftDbContext(options, tenantContext)
+sealed class SmokeDbContext(DbContextOptions<SmokeDbContext> options) : DbContext(options)
 {
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +40,7 @@ sealed class SmokeDbContext(DbContextOptions<SmokeDbContext> options, ITenantCon
         modelBuilder.ConfigurePubSoftSchedulerState();
     }
 }
+
 
 sealed class SmokeTenantContext : ITenantContext
 {

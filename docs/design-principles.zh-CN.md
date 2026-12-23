@@ -126,9 +126,38 @@ PubSoft 全部包共享以下规范。新包/新 API 不偏离这些原则，除
 
 ## 包分层
 
-- `PubSoft.{Area}`：零框架依赖的核心契约与实现
-- `PubSoft.{Area}.{Tech}`：技术适配（`.AspNetCore`、`.Redis`、`.EntityFrameworkCore`、`.Http`、`.Outbox`）
-- 包间依赖由 `scripts/verify-package-dependencies.py` allowlist 把关
+宿主组合层之下，框架是两条带而非一座塔。`BandPlacementTests` 架构门机械执行
+这个秩序；新增包必须在门里做一次显式的带分类决策。
+
+- **core 带**（`src/core/`）：纯契约与纯算法。零基础设施依赖，永不向上引用。
+- **能力带**（散布在 platform/data/messaging/security 的 `PubSoft.{Area}` 包）：
+  技术无关的能力契约加其机器——调度引擎、缓存抽象、outbox 调度器、权限评估。
+  两条硬规则：
+  - 永不引用集成带项目（提供器不得向上泄漏）；
+  - 永不引用厂商/技术选择型基础设施：EF Core、Redis、AMQP/MQTT 客户端、
+    数据库驱动、ASP.NET Core。
+  BCL 构件与通用宿主原语族（`Microsoft.Extensions.*` 抽象、`HttpClient`/
+  `IHttpClientFactory`）不是厂商基础设施，在能力带内保持合法——HTTP 是通用
+  传输而非技术选型。能力包之间可以横向组合（调度消费分布式锁），只要项目图
+  保持无环。
+- **集成带**（`PubSoft.{Area}.{Tech}` 包及天然技术绑定的件）：一切绑定具体
+  技术的实现——EF Core 持久化提供器、Redis 存储、AMQP/MQTT 传输、ASP.NET Core
+  宿主集成、外部提供器 OAuth 客户端、webhook 通道。集成包可自由引用多个能力
+  包——组合正是它们的职责。能力契约的实现不继承任何集成依赖：自定义 outbox
+  存储或缓存提供器不会把 EF Core 或 Redis 拖进消费者的依赖图。
+- **宿主带**（`PubSoft.AspNetCore*`、`PubSoft.Edge*`）：组合根。无任何包向上
+  引用它们。
+
+为什么是带而不是叠塔：能力与集成之分是唯一有消费者可见后果的区别。融合包
+（契约与 EF 实现同处一包）会强迫抽象的每个消费者继承实现的基础设施——历史
+上正是它制造了本秩序所消除的 data↔messaging 与 platform↔security 层纠缠。
+物理 `src/{layer}/` 目录按能力域分组；带是由架构门执行的逻辑轴，与目录落位
+无关。
+
+过渡豁免列在 `BandPlacementTests` 内并标注移除波次；豁免在其底层引用消失后
+继续存在时门禁报警。待独立决策的已知残留：`PubSoft.Notifications` 内的
+webhook 通道（通道抽离 vs 弹性落位裁决）与 `PubSoft.Authorization` 内的 MVC
+权限发现（AspNetCore 集成拆分的候选）。
 
 ## 二进制兼容纪律
 

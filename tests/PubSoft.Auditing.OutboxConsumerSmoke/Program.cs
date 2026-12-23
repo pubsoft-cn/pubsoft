@@ -5,8 +5,8 @@ using PubSoft.Auditing;
 using PubSoft.Auditing.Outbox;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 
 await using var connection = new SqliteConnection("Data Source=:memory:");
 await connection.OpenAsync();
@@ -15,7 +15,6 @@ services.AddDbContext<SmokeDbContext>(options => options.UseSqlite(connection));
 services.AddSingleton<ITenantContext, SmokeTenantContext>();
 services.AddPubSoftOutbox<SmokeDbContext>();
 services.AddSingleton<PubSoft.Core.IIdGenerator>(new PubSoft.Core.SnowflakeIdGenerator(1));
-services.AddPubSoftEfCoreAuditPersistence<SmokeDbContext>();
 services.AddPubSoftAuditOutbox<SmokeDbContext>();
 
 await using var provider = services.BuildServiceProvider();
@@ -42,8 +41,7 @@ if (message.TenantId != 42
     || message.TargetModule != OutboxAuditSnapshotSink<SmokeDbContext>.TargetModule
     || message.EventType != OutboxAuditSnapshotSink<SmokeDbContext>.SnapshotEventType
     || payload is not { SchemaVersion: 1 }
-    || payload.Snapshot.Business.Action != "transfer"
-    || await context.Set<AuditLogRecord>().AnyAsync())
+    || payload.Snapshot.Business.Action != "transfer")
     throw new InvalidOperationException("Audit Outbox persistence consumer check failed.");
 
 Console.WriteLine("Isolated PubSoft.Auditing.Outbox consumer persistence check passed.");
@@ -55,7 +53,6 @@ sealed class SmokeDbContext(DbContextOptions<SmokeDbContext> options, ITenantCon
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ConfigurePubSoftOutbox();
-        modelBuilder.ConfigurePubSoftAuditPersistence();
     }
 }
 

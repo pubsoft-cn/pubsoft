@@ -1,3 +1,4 @@
+using PubSoft.Auditing.EntityFrameworkCore;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
@@ -7,7 +8,6 @@ using PubSoft.AspNetCore;
 using PubSoft.Auditing;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

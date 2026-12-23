@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using PubSoft.Domain;
 using Xunit;
 

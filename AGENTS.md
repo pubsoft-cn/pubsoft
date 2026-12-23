@@ -15,15 +15,14 @@
 
 ```
 src/core/       纯算法/契约件（不依赖 ASP.NET/EF/Redis）
-src/platform/   平台能力（Redis/Scheduling/Monitoring/Outbound/Tokens/Caching/Notifications）
+src/platform/   平台能力契约+机制 + 共享集成基座（Redis/Scheduling/Monitoring/Outbound/Tokens/Caching/Notifications/Auditing/EntityFrameworkCore）
 src/host/       ASP.NET 宿主件（AspNetCore/Edge 入口网关/ABP 适配器）
-src/data/       EF Core / Auditing / Outbox 持久化
-src/messaging/  消息骨架
-src/security/   JWT/OAuth/Authorization/Cryptography
+src/messaging/  消息骨架 + outbox 族（含审计-outbox 桥）+ 消息提供器
+src/security/   JWT/OAuth/Authorization/Cryptography + 安全提供器
 tests/          统一测试 + PackageConsumerSmoke/SecurityConsumerSmoke 消费者冒烟项目
 ```
 
-新包默认放 `src/platform/`；只放纯算法进 `src/core/`；ASP.NET 件进 `src/host/`；EF 件进 `src/data/`。
+新包默认放 `src/platform/`；只放纯算法进 `src/core/`；ASP.NET 件进 `src/host/`；技术提供器包（`*.EntityFrameworkCore`/`*.Redis` 等）挨着其能力包住，不单独开层。
 
 ## 构建与测试
 

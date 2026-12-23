@@ -6,6 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../security/PubSoft.Security/PubSoft.Security.csproj" />
+    <ProjectReference Include="../../security/PubSoft.Authorization/PubSoft.Authorization.csproj" />
+    <ProjectReference Include="../../core/PubSoft.Domain/PubSoft.Domain.csproj" />
+    <ProjectReference Include="../../platform/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../core/PubSoft.Core/PubSoft.Core.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />

@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PubSoft.Authorization;
+using PubSoft.Domain;
+using PubSoft.EntityFrameworkCore;
 using PubSoft.Security;
 using PubSoft.Security.EntityFrameworkCore;
 
@@ -35,4 +38,32 @@ public static class SecurityEntityFrameworkCoreServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<ITokenDenylist, EfCoreTokenDenylist<TDbContext>>());
         return services;
     }
+
+    /// <summary>Registers the EF permission-grant provider.</summary>
+    public static IServiceCollection AddPubSoftEfCorePermissionGrantProvider<TDbContext>(this IServiceCollection services)
+        where TDbContext : PubSoftDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddScoped<IPermissionGrantProvider, EfCorePermissionGrantProvider<TDbContext>>();
+        return services;
+    }
+
+    /// <summary>Registers the EF permission-grant manager.</summary>
+    public static IServiceCollection AddPubSoftEfCorePermissionGrantManager<TDbContext>(this IServiceCollection services)
+        where TDbContext : PubSoftDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddScoped<EfCorePermissionGrantManager<TDbContext>>();
+        return services;
+    }
+
+    /// <summary>Registers the EF role-data-scope provider.</summary>
+    public static IServiceCollection AddPubSoftEfCoreRoleDataScopeProvider<TDbContext>(this IServiceCollection services)
+        where TDbContext : PubSoftDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddScoped<IRoleDataScopeProvider, EfCoreRoleDataScopeProvider<TDbContext>>();
+        return services;
+    }
+
 }

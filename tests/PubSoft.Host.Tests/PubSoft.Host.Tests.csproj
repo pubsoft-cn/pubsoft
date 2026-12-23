@@ -28,7 +28,7 @@
     <ProjectReference Include="../../src/platform/PubSoft.Monitoring/PubSoft.Monitoring.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Resilience.Http/PubSoft.Resilience.Http.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Caching/PubSoft.Caching.csproj" />
-    <ProjectReference Include="../../src/data/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../src/platform/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/testing/PubSoft.Testing/PubSoft.Testing.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Tokens/PubSoft.Tokens.csproj" />
   </ItemGroup>

@@ -1,9 +1,10 @@
+using PubSoft.Auditing.EntityFrameworkCore;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

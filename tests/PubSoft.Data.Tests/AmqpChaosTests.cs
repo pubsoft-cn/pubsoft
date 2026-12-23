@@ -11,6 +11,7 @@ using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.Messaging.Amqp;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using RabbitMQ.Client;
 using Xunit;
 

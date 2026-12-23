@@ -9,11 +9,11 @@ last-reviewed: 2026-10-13
 
 [English](README.md) | **简体中文**
 
-`PubSoft.Messaging.Outbox` 在业务 DbContext 中 staging 持久消息，并提供轮询 worker 与 Inbox receipt 处理器。投递为 at-least-once。不枚举租户、不注册应用 handler、不按计划删 receipt、不保证外部副作用 exactly-once。（`InboxRetentionCleanup` 提供显式有界删除原语——见下。）
+`PubSoft.Messaging.Outbox` 是技术无关的 outbox/inbox 能力：抽象、消息契约、调度机器、轮询 worker 与 inbox 回执语义——零持久化技术依赖。EF Core 持久化在集成带包 `PubSoft.Messaging.Outbox.EntityFrameworkCore`；自定义存储（Mongo、Redis、文件）直接实现 `IOutboxStore`/`IOutboxPublisher`/`IInboxMessageProcessor`，不继承 EF Core。投递为 at-least-once。不枚举租户、不注册应用 handler、不按计划删 receipt、不保证外部副作用 exactly-once。（`InboxRetentionCleanup` 提供显式有界删除原语——见下。）
 
 ## 模型与注册
 
-宿主的 `PubSoftDbContext` 须配置 Outbox 模型并把业务实体放在同一 context：
+使用 EF Core 提供器（`PubSoft.Messaging.Outbox.EntityFrameworkCore`）时，宿主的 `PubSoftDbContext` 须配置 Outbox 模型并把业务实体放在同一 context：
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -89,7 +89,7 @@ services.AddSingleton<IOutboxEventSerializer>(
     }));
 ```
 
-serializer 必须覆盖所有经 outbox 发布的事件类型。实现刻意按运行时事件类型序列化；非法/空 payload 与超限序列化结果仍 fail-closed。覆盖缺口的暴露偏晚：resolver 缺少某事件类型时，要等到该类型首个事件发布才抛 `InvalidOperationException`；而 JIT 下同样的缺口会静默回落到反射序列化——把裁剪缺陷一直藏到裁剪/AOT 产物上生产。应在启动期用每种已发布事件类型各序列化一个实例来验证 resolver。范围说明：本包绑定 EF Core，有意不标记 `IsAotCompatible`；resolver seam 服务于裁剪部署以及 Native AOT 宿主中自定义 `IOutboxStore`/publisher 路径。Native AOT 宿主中的自定义 serializer 应优先使用 context 类型化重载 `JsonSerializer.Serialize(object, Type, JsonSerializerContext)`/`Deserialize`——与 options 系重载不同，它们不带 IL2026/IL3050 标注，可保持宿主发布零警告；该运行时类型序列化往返已在 `PubSoft.AotSmoke` 消费者中经真实 Native AOT 发布验证。
+serializer 必须覆盖所有经 outbox 发布的事件类型。实现刻意按运行时事件类型序列化；非法/空 payload 与超限序列化结果仍 fail-closed。覆盖缺口的暴露偏晚：resolver 缺少某事件类型时，要等到该类型首个事件发布才抛 `InvalidOperationException`；而 JIT 下同样的缺口会静默回落到反射序列化——把裁剪缺陷一直藏到裁剪/AOT 产物上生产。应在启动期用每种已发布事件类型各序列化一个实例来验证 resolver。范围说明：EF Core 绑定已随分层拆分移至提供器包；resolver seam 服务于裁剪部署以及 Native AOT 宿主中自定义 `IOutboxStore`/publisher 路径。Native AOT 宿主中的自定义 serializer 应优先使用 context 类型化重载 `JsonSerializer.Serialize(object, Type, JsonSerializerContext)`/`Deserialize`——与 options 系重载不同，它们不带 IL2026/IL3050 标注，可保持宿主发布零警告；该运行时类型序列化往返已在 `PubSoft.AotSmoke` 消费者中经真实 Native AOT 发布验证。
 
 ## 租户 Scope
 
@@ -139,7 +139,7 @@ await cleanup.DeleteProcessedBeforeAsync(retention, tenantKey: tenant.TenantKey)
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxServiceCollectionExtensions`
-- `PubSoft.Messaging.Outbox`: `EfCoreInboxMessageProcessor<TDbContext>` `EfCoreOutboxPublisher<TDbContext>` `EfCoreOutboxStore<TDbContext>` `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `InboxRetentionCleanup<TDbContext>` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxModelBuilderExtensions` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
+- `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
 
 ## 验证
 

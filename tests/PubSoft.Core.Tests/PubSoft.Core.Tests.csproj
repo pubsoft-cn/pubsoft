@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/messaging/PubSoft.Messaging.Outbox.EntityFrameworkCore/PubSoft.Messaging.Outbox.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication/PubSoft.Authentication.csproj" />
     <ProjectReference Include="../../src/core/PubSoft.Identity/PubSoft.Identity.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication.Jwt.AspNetCore/PubSoft.Authentication.Jwt.AspNetCore.csproj" />
@@ -41,9 +42,9 @@
     <ProjectReference Include="../../src/host/PubSoft.AspNetCore/PubSoft.AspNetCore.csproj" />
     <ProjectReference Include="../../src/host/PubSoft.AspNetCore.Docs/PubSoft.AspNetCore.Docs.csproj" />
     <ProjectReference Include="../../src/platform/PubSoft.Modularity/PubSoft.Modularity.csproj" />
-    <ProjectReference Include="../../src/data/PubSoft.Auditing/PubSoft.Auditing.csproj" />
-    <ProjectReference Include="../../src/data/PubSoft.Auditing.Outbox/PubSoft.Auditing.Outbox.csproj" />
-    <ProjectReference Include="../../src/data/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../src/platform/PubSoft.Auditing/PubSoft.Auditing.csproj" />
+    <ProjectReference Include="../../src/messaging/PubSoft.Auditing.Outbox/PubSoft.Auditing.Outbox.csproj" />
+    <ProjectReference Include="../../src/platform/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/core/PubSoft.Events/PubSoft.Events.csproj" />
     <ProjectReference Include="../../src/messaging/PubSoft.Messaging.Outbox/PubSoft.Messaging.Outbox.csproj" />
     <ProjectReference Include="../../src/messaging/PubSoft.Messaging/PubSoft.Messaging.csproj" />

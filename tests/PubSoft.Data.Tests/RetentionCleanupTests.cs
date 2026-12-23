@@ -1,10 +1,11 @@
+using PubSoft.Auditing.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using PubSoft.Auditing;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using PubSoft.Testing;
 using Xunit;
 
@@ -127,13 +128,7 @@ public sealed class InboxRetentionCleanupTests
         var processor = new EfCoreInboxMessageProcessor<ReceiptDbContext>(context, time);
         Assert.True(await processor.ProcessOnceAsync("consumer", TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken));
 
-        var pendingReceipt = (InboxReceipt)typeof(InboxReceipt)
-            .GetConstructor(
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
-                null,
-                new[] { typeof(long?), typeof(string), typeof(long), typeof(DateTimeOffset) },
-                null)!
-            .Invoke(new object?[] { null, "pending", TestIds.Next(), epoch });
+        var pendingReceipt = new InboxReceipt(null, "pending", TestIds.Next(), epoch);
         context.Set<InboxReceipt>().Add(pendingReceipt);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>

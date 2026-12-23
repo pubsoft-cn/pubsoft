@@ -1,6 +1,6 @@
+using PubSoft.Auditing.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PubSoft.Auditing;
-using PubSoft.EntityFrameworkCore;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

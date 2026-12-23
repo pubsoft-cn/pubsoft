@@ -1,7 +1,10 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PubSoft.Authorization;
 using PubSoft.Core;
+using PubSoft.Domain;
+using PubSoft.EntityFrameworkCore;
 using PubSoft.Security;
 using PubSoft.Security.EntityFrameworkCore;
 
@@ -13,6 +16,8 @@ services.AddDbContext<SmokeDbContext>(options => options.UseSqlite(connection));
 services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(1));
 services.AddPubSoftEfCoreRefreshTokenFamilyStore<SmokeDbContext>();
 services.AddPubSoftEfCoreTokenDenylist<SmokeDbContext>();
+services.AddPubSoftEfCorePermissionGrantProvider<SmokeDbContext>();
+services.AddPubSoftEfCorePermissionGrantManager<SmokeDbContext>();
 
 await using var provider = services.BuildServiceProvider();
 await using (var setupScope = provider.CreateAsyncScope())
@@ -38,13 +43,35 @@ var unknown = await denylist.IsDeniedAsync("token-id-other");
 if (!denied || unknown || denylist is not EfCoreTokenDenylist<SmokeDbContext>)
     throw new InvalidOperationException("Security EF token denylist consumer check failed.");
 
+await using (var seedScope = provider.CreateAsyncScope())
+{
+    var seedContext = seedScope.ServiceProvider.GetRequiredService<SmokeDbContext>();
+    seedContext.Set<PermissionRole>().Add(new PermissionRole(1, "admin"));
+    await seedContext.SaveChangesAsync();
+}
+var grantManager = provider.GetRequiredService<EfCorePermissionGrantManager<SmokeDbContext>>();
+await grantManager.ReplaceRoleGrantsAsync(1, null,
+    [new PermissionGrantRecord(10, 1, "orders", flags: 1), new PermissionGrantRecord(11, 1, "billing", flags: 2)]);
+await using (var verifyScope = provider.CreateAsyncScope())
+{
+    var verifyContext = verifyScope.ServiceProvider.GetRequiredService<SmokeDbContext>();
+    var storedCount = await verifyContext.Set<PermissionGrantRecord>().CountAsync(g => g.RoleId == 1);
+    if (storedCount != 2 || provider.GetRequiredService<IPermissionGrantProvider>() is not EfCorePermissionGrantProvider<SmokeDbContext>)
+        throw new InvalidOperationException("Security EF permission grant consumer check failed.");
+}
 Console.WriteLine("Isolated PubSoft.Security.EntityFrameworkCore consumer persistence check passed.");
 
-sealed class SmokeDbContext(DbContextOptions<SmokeDbContext> options) : DbContext(options)
+sealed class SmokeTenantContext : ITenantContext
+{
+    public long? TenantId => null;
+}
+
+sealed class SmokeDbContext(DbContextOptions<SmokeDbContext> options) : PubSoftDbContext(options, new SmokeTenantContext())
 {
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ConfigurePubSoftSecurityState();
+        modelBuilder.ConfigurePubSoftPermissionGrants();
     }
 }

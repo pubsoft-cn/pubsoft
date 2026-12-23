@@ -1,4 +1,4 @@
-// README anchor: src/data/PubSoft.EntityFrameworkCore/README.md — host DbContext shape
+// README anchor: src/platform/PubSoft.EntityFrameworkCore/README.md — host DbContext shape
 using Microsoft.EntityFrameworkCore;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;

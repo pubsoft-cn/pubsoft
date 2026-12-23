@@ -7,7 +7,8 @@ namespace PubSoft.Messaging.Outbox;
 public sealed class OutboxMessage : IMultiTenant
 {
 
-    internal OutboxMessage(
+    /// <summary>Creates a staged outbox message. Store implementations construct these when materializing or persisting rows.</summary>
+    public OutboxMessage(
         long id,
         string eventType,
         string payloadJson,
@@ -69,7 +70,8 @@ public sealed class OutboxMessage : IMultiTenant
     /// </summary>
     public string? CorrelationId { get; private set; }
 
-    internal void AcquireLease(Guid leaseToken, DateTimeOffset now, TimeSpan leaseDuration)
+    /// <summary>Store-facing lifecycle: marks the message claimed under a lease. Custom store implementations call this when claiming a batch.</summary>
+    public void AcquireLease(Guid leaseToken, DateTimeOffset now, TimeSpan leaseDuration)
     {
         Status = OutboxMessageStatus.Processing;
         AttemptCount++;
@@ -78,7 +80,8 @@ public sealed class OutboxMessage : IMultiTenant
         NextAttemptAt = null;
     }
 
-    internal void MarkDeadLetter(string errorCode)
+    /// <summary>Store-facing lifecycle: moves the message to dead letter. Custom store implementations call this when attempts exhaust.</summary>
+    public void MarkDeadLetter(string errorCode)
     {
         Status = OutboxMessageStatus.DeadLetter;
         LeaseToken = null;

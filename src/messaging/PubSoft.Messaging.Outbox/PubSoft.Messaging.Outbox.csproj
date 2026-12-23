@@ -5,7 +5,6 @@
     <Description>EF Core outbox publication, leased delivery, and transactional inbox deduplication.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../data/PubSoft.EntityFrameworkCore/PubSoft.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../core/PubSoft.MultiTenancy/PubSoft.MultiTenancy.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />

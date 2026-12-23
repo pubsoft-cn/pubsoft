@@ -1,8 +1,7 @@
-// README anchor: src/data/PubSoft.EntityFrameworkCore/README.md — audit persistence + repos
+// README anchor: src/platform/PubSoft.EntityFrameworkCore/README.md — audit persistence + repos
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;
 
 namespace PubSoft.DocsSnippets;
 
@@ -13,14 +12,12 @@ internal static class EfCoreSnippets
     internal static void Register(IServiceCollection services, long workerId)
     {
         services.AddPubSoftIdGenerator(workerId);
-        services.AddPubSoftEfCoreAuditPersistence<DocDbContext>();
         services.AddPubSoftRepository<DocOrder, long, DocDbContext>();
     }
 
     // modelBuilder calls from README
     internal static void Model(ModelBuilder b)
     {
-        b.ConfigurePubSoftAuditPersistence();
         b.ConfigurePubSoftIdentityUsers();
         b.ConfigurePubSoftIdentityUserLogins();
         b.ConfigurePubSoftLegacyIdMaps();

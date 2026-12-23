@@ -1,3 +1,4 @@
+using PubSoft.Auditing.EntityFrameworkCore;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -5,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Auditing;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
-using PubSoft.EntityFrameworkCore.Auditing;
 using Xunit;
 
 namespace PubSoft.Core.Tests;

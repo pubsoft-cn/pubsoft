@@ -6,6 +6,7 @@ using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.EntityFrameworkCore.Migrations;
 using PubSoft.Messaging.Outbox;
+using PubSoft.Messaging.Outbox.EntityFrameworkCore;
 using PubSoft.Scheduling;
 using PubSoft.Scheduling.EntityFrameworkCore;
 using Xunit;

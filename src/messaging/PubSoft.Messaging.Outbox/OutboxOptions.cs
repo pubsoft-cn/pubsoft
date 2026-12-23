@@ -19,7 +19,8 @@ public sealed class OutboxOptions
     /// <summary>Retry delay ceiling.</summary>
     public TimeSpan MaxRetryDelay { get; set; } = TimeSpan.FromHours(1);
 
-    internal OutboxOptions CloneAndValidate()
+    /// <summary>Returns a validated copy, throwing on constraint violations; used at registration to freeze effective options.</summary>
+    public OutboxOptions CloneAndValidate()
     {
         if (BatchSize is < 1 or > 1_000)
             throw new ArgumentOutOfRangeException(nameof(BatchSize));

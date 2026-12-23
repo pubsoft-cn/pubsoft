@@ -4,7 +4,7 @@
 <!-- Regenerate: dotnet run --project tools/coverage-audit -->
 <!-- Interface members are excluded — no implementation to cover; coverage accrues on concrete impls. -->
 
-member-level coverage: 3219/3919 = 82%
+member-level coverage: 3243/3925 = 82%
 
 ## PubSoft.Analyzers (6 types + 102 members uncovered)
    DocLanguageAnalyzer
@@ -14,13 +14,18 @@ member-level coverage: 3219/3919 = 82%
    PerfDisciplineAnalyzer
    PerfDisciplineWave2Analyzer
 
-## PubSoft.EntityFrameworkCore (18 types + 55 members uncovered)
+## PubSoft.Core (6 types + 43 members uncovered)
+   RequiresServicesAttribute
+   ApiResponse`1
+   ISpecification`1
+   Specification`1
+   PagedResultDto`1
+   Result`1
+
+## PubSoft.EntityFrameworkCore (12 types + 32 members uncovered)
    DbFirstConfigProvider`2
    EfCoreHealthCheck`1
-   EfCorePermissionGrantManager`1
-   EfCorePermissionGrantProvider`1
    EfCoreRepository`3
-   EfCoreRoleDataScopeProvider`1
    EfCoreTransactionCommitVerificationException
    IEfCoreRepository`2
    IPubSoftUnitOfWork`1
@@ -30,17 +35,6 @@ member-level coverage: 3219/3919 = 82%
    IDatabaseMigrationService
    IDatabaseSchemaMigrator
    IDataSeeder
-   AuditLogQueryService`1
-   AuditRetentionCleanup`1
-   EfCoreAuditSnapshotSink`1
-
-## PubSoft.Core (6 types + 43 members uncovered)
-   RequiresServicesAttribute
-   ApiResponse`1
-   ISpecification`1
-   Specification`1
-   PagedResultDto`1
-   Result`1
 
 ## PubSoft.Auditing (5 types + 38 members uncovered)
    IAuditActorAccessor
@@ -71,14 +65,6 @@ member-level coverage: 3219/3919 = 82%
 
 ## PubSoft.Security (0 types + 33 members uncovered)
 
-## PubSoft.Security.EntityFrameworkCore (6 types + 23 members uncovered)
-   SecurityEntityFrameworkCoreServiceCollectionExtensions
-   EfCoreRefreshTokenFamilyStore`1
-   EfCoreTokenDenylist`1
-   RefreshTokenFamilyStateRecord
-   SecurityStateModelBuilderExtensions
-   TokenDenylistRecord
-
 ## PubSoft.Domain (11 types + 17 members uncovered)
    AuditedEntity`1
    CreationAuditedEntity`1
@@ -92,20 +78,6 @@ member-level coverage: 3219/3919 = 82%
    ISoftDelete
    IRoleDataScopeProvider
 
-## PubSoft.Messaging.Outbox (12 types + 14 members uncovered)
-   EfCoreInboxMessageProcessor`1
-   EfCoreOutboxPublisher`1
-   EfCoreOutboxStore`1
-   IInboxMessageProcessor
-   InboxRetentionCleanup`1
-   IOutboxDispatcher
-   IOutboxEventSerializer
-   IOutboxPublisher
-   IOutboxScopeProvider
-   IOutboxStore
-   IOutboxTenantScopeInitializer
-   OutboxBackgroundService
-
 ## PubSoft.Edge (6 types + 20 members uncovered)
    EdgeHandlerBase`1
    IEdgeSessionStore
@@ -113,6 +85,13 @@ member-level coverage: 3219/3919 = 82%
    IEdgeSchemePolicy
    IEdgeSignKeyPoolStatus
    IEdgeSignKeyProvider
+
+## PubSoft.Security.EntityFrameworkCore (5 types + 20 members uncovered)
+   EfCorePermissionGrantManager`1
+   EfCorePermissionGrantProvider`1
+   EfCoreRefreshTokenFamilyStore`1
+   EfCoreRoleDataScopeProvider`1
+   EfCoreTokenDenylist`1
 
 ## PubSoft.Scheduling (7 types + 14 members uncovered)
    FencedWorkerHostedService
@@ -133,6 +112,11 @@ member-level coverage: 3219/3919 = 82%
    IPermissionGrantProvider
    IPermissionModuleProvider
 
+## PubSoft.Auditing.EntityFrameworkCore (3 types + 14 members uncovered)
+   AuditLogQueryService`1
+   AuditRetentionCleanup`1
+   EfCoreAuditSnapshotSink`1
+
 ## PubSoft.Monitoring (2 types + 13 members uncovered)
    IProbeHealthCheck
    IStartupDiagnostics
@@ -141,6 +125,12 @@ member-level coverage: 3219/3919 = 82%
    AsyncBackbone`1
    ILogSink
 
+## PubSoft.Messaging.Outbox.EntityFrameworkCore (4 types + 10 members uncovered)
+   EfCoreInboxMessageProcessor`1
+   EfCoreOutboxPublisher`1
+   EfCoreOutboxStore`1
+   InboxRetentionCleanup`1
+
 ## PubSoft.Contracts (6 types + 7 members uncovered)
    IApiRequest
    IApiRequest`1
@@ -148,6 +138,16 @@ member-level coverage: 3219/3919 = 82%
    IOutboundEngine
    IOutboundProvider
    IOutboundSdk
+
+## PubSoft.Messaging.Outbox (8 types + 4 members uncovered)
+   IInboxMessageProcessor
+   IOutboxDispatcher
+   IOutboxEventSerializer
+   IOutboxPublisher
+   IOutboxScopeProvider
+   IOutboxStore
+   IOutboxTenantScopeInitializer
+   OutboxBackgroundService
 
 ## PubSoft.DependencyInjection (4 types + 7 members uncovered)
    DelegateValidateOptions`1
@@ -201,9 +201,6 @@ member-level coverage: 3219/3919 = 82%
 
 ## PubSoft.Tracing (0 types + 3 members uncovered)
 
-## PubSoft.Authentication.Jwt.AspNetCore (1 types + 2 members uncovered)
-   JwtBearerAuthenticationExtensions
-
 ## PubSoft.Caching.Conformance (0 types + 2 members uncovered)
 
 ## PubSoft.Identity (0 types + 2 members uncovered)
@@ -227,6 +224,8 @@ member-level coverage: 3219/3919 = 82%
    ITokenProvider
 
 ## PubSoft.Edge.Client (0 types + 1 members uncovered)
+
+## PubSoft.Authentication.Jwt.AspNetCore (0 types + 1 members uncovered)
 
 ## PubSoft.Security.Redis (0 types + 1 members uncovered)
 

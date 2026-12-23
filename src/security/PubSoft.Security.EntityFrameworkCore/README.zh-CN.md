@@ -15,6 +15,7 @@ last-reviewed: 2026-11-11
 - 吊销族写入标记行；consume 更新在同一语句内复查——吊销永远赢竞态。
 - denylist 只存 token id（哈希）不存原 token；`IsDeniedAsync` 仅匹配未过期条目。
 - fail-closed 边界：token id/hash、subject、reason 在落库前做长度校验；同一 token id 的重复吊销是幂等 upsert，与 memory/Redis store 同语义——吊销重试不会因为“吊销已成功”而失败。
+- 权限授予与角色数据范围经宿主 `PubSoftDbContext` 持久化——租户赋值与范围过滤器来自基座 context；`ReplaceRoleGrantsAsync` 是角色授权集合的全量替换而非合并。
 
 ## 接入
 
@@ -31,6 +32,21 @@ services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(workerId));
 services.AddPubSoftEfCoreRefreshTokenFamilyStore<AppDbContext>();
 services.AddPubSoftEfCoreTokenDenylist<AppDbContext>();
 services.AddPubSoftRefreshTokenFamilyService();
+
+// 权限授予与角色数据范围（opt-in，需 PubSoftDbContext）
+services.AddPubSoftEfCorePermissionGrantProvider<AppDbContext>();
+services.AddPubSoftEfCorePermissionGrantManager<AppDbContext>();
+services.AddPubSoftEfCoreRoleDataScopeProvider<AppDbContext>();
+```
+
+```csharp
+// 权限/范围表是 opt-in 模型配置
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    base.OnModelCreating(modelBuilder);
+    modelBuilder.ConfigurePubSoftPermissionGrants();
+    modelBuilder.ConfigurePubSoftRoleDataScopes();
+}
 ```
 
 ## 选项
@@ -40,11 +56,17 @@ services.AddPubSoftRefreshTokenFamilyService();
 ## 宿主侧剩余职责
 
 - schema 归宿主：在 `OnModelCreating` 调 `ConfigurePubSoftSecurityState` 并自建迁移——包不自动建表。
+- 权限/数据范围表为 opt-in：仅注册永不映射——`OnModelCreating` 内配置加宿主自有迁移缺一不可。
 - 保留清理：过期行不自动删除（不同于 Redis TTL）——自行调度两个 store 的 `PruneExpiredAsync`。
 - 原子 consume 依赖 provider 默认隔离级下的单条 `UPDATE ... WHERE`，不依赖显式事务；宿主重试策略应按普通写操作对待。
 - 多实例横向扩展时 `PubSoft.Security.Redis` 仍是更低延迟的共享 store——EF 是"重启不丢"的选项，不是高吞吐选项。
 
 ## Public API surface
+
+_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+
+- `Microsoft.Extensions.DependencyInjection`: `SecurityEntityFrameworkCoreServiceCollectionExtensions`
+- `PubSoft.Security.EntityFrameworkCore`: `EfCorePermissionGrantManager<TDbContext>` `EfCorePermissionGrantProvider<TDbContext>` `EfCoreRoleDataScopeProvider<TDbContext>` `PermissionGrantModelBuilderExtensions` `RoleDataScopeModelBuilderExtensions`
 
 <!-- pubsoft:api-surface:start -->
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._

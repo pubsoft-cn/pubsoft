@@ -10,11 +10,11 @@ last-reviewed: 2026-10-13
 **English** | [简体中文](https://github.com/pubsoft-cn/pubsoft/blob/main/src/messaging/PubSoft.Messaging.Outbox/README.zh-CN.md)
 
 
-`PubSoft.Messaging.Outbox` stages durable messages in the business DbContext and provides a polling worker and Inbox receipt processor. Delivery is at-least-once. It does not enumerate tenants, register application handlers, delete receipts on a schedule, or make external effects exactly-once. (`InboxRetentionCleanup` provides the explicit bounded deletion primitive — see below.)
+`PubSoft.Messaging.Outbox` is the technology-agnostic outbox/inbox capability: abstractions, message contracts, dispatch machinery, polling worker, and inbox receipt semantics - free of any persistence-technology dependency. EF Core persistence lives in the integration-band package `PubSoft.Messaging.Outbox.EntityFrameworkCore`; custom stores (Mongo, Redis, file) implement `IOutboxStore`/`IOutboxPublisher`/`IInboxMessageProcessor` directly without inheriting EF Core. Delivery is at-least-once. It does not enumerate tenants, register application handlers, delete receipts on a schedule, or make external effects exactly-once. (`InboxRetentionCleanup` provides the explicit bounded deletion primitive — see below.)
 
 ## Model and Registration
 
-The host's `PubSoftDbContext` must configure the Outbox model and include its business entities in the same context:
+With the EF Core provider (`PubSoft.Messaging.Outbox.EntityFrameworkCore`), the host's `PubSoftDbContext` must configure the Outbox model and include its business entities in the same context:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +27,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 }
 ```
 
-Register the scoped publisher/store and processor, then explicitly add the hosted worker and its dispatcher:
+Register the EF Core provider's scoped publisher/store and processor, then explicitly add the hosted worker and its dispatcher:
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
@@ -90,7 +90,7 @@ services.AddSingleton<IOutboxEventSerializer>(
     }));
 ```
 
-The serializer must cover every event type published through the outbox. It intentionally serializes using the runtime event type; invalid/empty payloads and oversized serialized payloads still fail closed. Coverage gaps surface late: a resolver that misses an event type throws `InvalidOperationException` only when the first event of that type is published, and under JIT the same gap silently falls back to reflection — hiding the trimming defect until the trimmed/AOT publish reaches production. Validate the resolver at startup by serializing one instance of every published event type. Scope note: this package is EF Core-bound and intentionally not marked `IsAotCompatible`; the resolver seam serves trimmed deployments and custom `IOutboxStore`/publisher paths in Native AOT hosts. Custom serializers in Native AOT hosts should prefer the context-typed `JsonSerializer.Serialize(object, Type, JsonSerializerContext)`/`Deserialize` overloads — unlike the options-based siblings they carry no IL2026/IL3050 annotations, keeping the host publish warning-free; that exact runtime-typed roundtrip is verified under real Native AOT publish in the `PubSoft.AotSmoke` consumer.
+The serializer must cover every event type published through the outbox. It intentionally serializes using the runtime event type; invalid/empty payloads and oversized serialized payloads still fail closed. Coverage gaps surface late: a resolver that misses an event type throws `InvalidOperationException` only when the first event of that type is published, and under JIT the same gap silently falls back to reflection — hiding the trimming defect until the trimmed/AOT publish reaches production. Validate the resolver at startup by serializing one instance of every published event type. Scope note: the EF Core binding moved to the provider package with the layering split; the resolver seam serves trimmed deployments and custom `IOutboxStore`/publisher paths in Native AOT hosts. Custom serializers in Native AOT hosts should prefer the context-typed `JsonSerializer.Serialize(object, Type, JsonSerializerContext)`/`Deserialize` overloads — unlike the options-based siblings they carry no IL2026/IL3050 annotations, keeping the host publish warning-free; that exact runtime-typed roundtrip is verified under real Native AOT publish in the `PubSoft.AotSmoke` consumer.
 
 ## Tenant Scopes
 
@@ -140,7 +140,7 @@ Define the retention window from the maximum replay/redelivery window and privac
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxServiceCollectionExtensions`
-- `PubSoft.Messaging.Outbox`: `EfCoreInboxMessageProcessor<TDbContext>` `EfCoreOutboxPublisher<TDbContext>` `EfCoreOutboxStore<TDbContext>` `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `InboxRetentionCleanup<TDbContext>` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxModelBuilderExtensions` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
+- `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
 
 <!-- pubsoft:api-surface:start -->
 
@@ -150,10 +150,8 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 | Method |
 |---|---|
-| `AddPubSoftOutbox` |
 | `AddPubSoftOutboxWorker` |
 | `AddPubSoftTenantOutboxScopeProvider` |
-| `ConfigurePubSoftOutbox` |
 
 **(options & records)**
 

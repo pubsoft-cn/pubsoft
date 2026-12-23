@@ -135,9 +135,52 @@ extension classes in the same namespace.
 
 ## Package Layering
 
-- `PubSoft.{Area}` — framework-neutral core contracts and implementations.
-- `PubSoft.{Area}.{Tech}` — technology adapters (`.AspNetCore`, `.Redis`, `.EntityFrameworkCore`, `.Http`, `.Outbox`).
-- Inter-package dependencies are governed by the `scripts/verify-package-dependencies.py` allowlist.
+Beneath the host composition layer the framework is two bands, not a stack. The
+`BandPlacementTests` architecture gate enforces the order mechanically; adding a
+package requires a conscious band classification there.
+
+- **Core band** (`src/core/`): pure contracts and algorithms. No infrastructure
+  dependencies of any kind; never references upward.
+- **Capability band** (`PubSoft.{Area}` packages across platform/data/messaging/
+  security): technology-agnostic capability contracts plus their machinery -
+  scheduler engine, cache abstractions, outbox dispatcher, permission
+  evaluation. Two hard rules:
+  - never reference an integration-band project (no upward leakage of providers);
+  - never reference vendor/technology-selecting infrastructure: EF Core, Redis,
+    AMQP/MQTT clients, database drivers, ASP.NET Core.
+  BCL building blocks and the generic-host primitive family
+  (`Microsoft.Extensions.*` abstractions, `HttpClient`/`IHttpClientFactory`) are
+  not vendor infrastructure and stay legal in the capability band - HTTP is the
+  universal transport, not a technology selection. Capability packages may
+  compose each other horizontally (scheduling consumes distributed locks) as
+  long as the project graph stays acyclic.
+- **Integration band** (`PubSoft.{Area}.{Tech}` packages plus inherently
+  technology-bound pieces): every implementation that binds to a specific
+  technology - EF Core persistence providers, Redis stores, AMQP/MQTT
+  transports, ASP.NET Core host integration, external-provider OAuth clients,
+  webhook channels. Integration packages may freely reference multiple
+  capability packages; that composition is their purpose. Capability contracts
+  are implementable without inheriting any integration dependency - a custom
+  outbox store or cache provider never drags EF Core or Redis into the
+  consumer's graph.
+- **Host band** (`PubSoft.AspNetCore*`, `PubSoft.Edge*`): composition roots.
+  Nothing references upward into them.
+
+Why bands instead of a stacked tower: capability-versus-integration is the only
+distinction with consumer-visible consequences. A fused package (contracts and
+EF implementation in one) forces every consumer of the abstraction to inherit
+the implementation's infrastructure - and historically produced the
+data<->messaging and platform<->security layer entanglement this order
+eliminates. Physical `src/{layer}/` directories group packages by capability
+domain; the band is a logical axis enforced by the architecture gate,
+independent of directory placement.
+
+Transitional exemptions are listed in `BandPlacementTests` with their removal
+waves, and the gate fails when an exemption outlives its underlying reference.
+Known residuals awaiting their own decisions: webhook channels inside
+`PubSoft.Notifications` (channel extraction vs. resilience placement) and MVC
+permission discovery inside `PubSoft.Authorization` (candidate for an
+AspNetCore integration split).
 
 ## Binary Compatibility Discipline
 
