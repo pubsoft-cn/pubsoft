@@ -27,11 +27,11 @@ public sealed class ResilienceTests
     }
 
     [Fact]
-    public async Task DeadlineScopeAttributesDeadlineAndCallerIndependently()
+    public void DeadlineScopeAttributesDeadlineAndCallerIndependently()
     {
         using var deadlineOnly = DeadlineScope.Create(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
+        Assert.True(deadlineOnly.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(5)));
         Assert.True(deadlineOnly.DeadlineFired);
         Assert.True(deadlineOnly.Token.IsCancellationRequested);
 
