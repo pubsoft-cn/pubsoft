@@ -6,7 +6,7 @@ Thanks for helping build PubSoft. Pull requests, issues, and discussions are wel
 
 1. **Open an issue first** for anything beyond a typo — agree on direction before investing in a large change.
 2. Fork, create a topic branch from `main`, and keep one logical change per PR.
-3. Commit messages follow `type: summary` — `feat:`/`fix:`/`tests:`/`ci:`/`tools:`/`lift:`/`security:`/`docs:`/`build:` — with the *why* in the body. One complete semantic node per commit, no drive-by noise.
+3. Commit messages follow `type: summary` — `feat:`/`fix:`/`tests:`/`ci:`/`tools:`/`lift:`/`security:`/`docs:`/`build:` — with the *why* in the body. One complete semantic node per commit, no drive-by noise. Commits that change observable behavior carry a three-part body — **old behavior / new behavior / affected callers** — so reviewers and downstream upgrade waves can trace intent without reverse-engineering the diff.
 4. Before pushing, run `bash scripts/verify-before-push.sh` — it mirrors CI (format → API ledger → build → tests). PRs that fail these gates will not merge.
 5. Open the PR against `main` and fill the template — reviewers will respond.
 

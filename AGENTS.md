@@ -47,7 +47,7 @@ bash scripts/with-test-dependencies.sh dotnet test PubSoft.sln -c Release
 
 - **AI 不主动提交** — 只产出"语义节点建议清单"（type + 文件集 + message 草稿）供人审；用户明确说"提交/commit/推"或授权后才执行 git 写操作。默认姿态 = 改好放着，等人审。
 - **按语义主题提交，不逐件提交** — 一个 commit = 一个完整语义节点（feature/fix/test-wave/tool），不是一行改动。测试波次攒齐按主题一次提（如 `tests: OAuth exchange paths`、`security: audit round 2`），不逐波 `test && commit && push`。
-- **提交信息写 why+what 概要**，格式 `type: summary`（`feat:`/`fix:`/`tests:`/`ci:`/`tools:`/`lift:`/`security:`/`docs:`/`build:`）。
+- **提交信息写 why+what 概要**，格式 `type: summary`（`feat:`/`fix:`/`tests:`/`ci:`/`tools:`/`lift:`/`security:`/`docs:`/`build:`）。行为变更类 commit 正文带三段式：旧行为 / 新行为 / 受影响调用方。
 - **push 前检查 `git log --oneline`** — 连续同主题碎片提交先 `git reset --soft` 合一再推，不往主干推流水账。
 - **重构历史只在未推或明确协调后** — 已推历史用 `force-with-lease` 重写需明确意图（如本次 lift/security/tests 三段重排）。
 

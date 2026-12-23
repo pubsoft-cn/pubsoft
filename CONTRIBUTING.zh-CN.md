@@ -6,7 +6,7 @@
 
 1. 超过拼写级别的改动**先开 issue**——方向对齐再投入。
 2. Fork 后基于 `main` 开主题分支，一个 PR 只装一个逻辑变更。
-3. 提交信息 `type: summary`（`feat:`/`fix:`/`tests:`/`ci:`/`tools:`/`lift:`/`security:`/`docs:`/`build:`），正文写 *why*。一个 commit 一个完整语义节点，不凑数。
+3. 提交信息 `type: summary`（`feat:`/`fix:`/`tests:`/`ci:`/`tools:`/`lift:`/`security:`/`docs:`/`build:`），正文写 *why*。一个 commit 一个完整语义节点，不凑数。 改变可观察行为的 commit 正文须带三段式——**旧行为 / 新行为 / 受影响调用方**——评审与下游升级波次无需逆向 diff 即可追溯意图。
 4. 推送前跑 `bash scripts/verify-before-push.sh`——与 CI 逐步骤对齐（format → 台账 → 构建 → 测试），过不了关的 PR 不会合并。
 5. 对 `main` 开 PR 并填模板——评审会回复。
 

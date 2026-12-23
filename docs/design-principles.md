@@ -27,9 +27,33 @@ Missing annotations, absent configuration, resolution failures, and unregistered
 - Algorithms are caller-chosen: RS256 and HS256 signing are separate API families — no automatic selection, no cross-algorithm downgrade.
 - No assembly scanning, no runtime type resolution (`Type.GetType`), no convention-based registration — discovery is either explicit registration or absent.
 
+## Degradation Is a Contract Property
+
+When an external resource is unavailable, degradation happens only where the contract explicitly permits it; everything else fails fast and diagnosably:
+
+- Redis failures propagate as-is through cache, lock, and security-store paths - no in-memory fallback, no silent "return null as a miss" degradation. In-process mutual exclusion and consistency hold only within one process, and substituting them for the distributed implementations replicates wrong answers at speed.
+- In-memory default implementations are legitimate for single-instance deployments and tests, with their boundedness and in-process semantics honestly documented in the READMEs - never dressed up as cross-process consistency.
+- The legitimate shape of in-contract degradation is explicit declaration: `ModuleOrchestrator` degrades only `Optional` modules (critical-module exceptions propagate as-is) and leaves the failure state inspectable; the health check `Degraded` status is an honest statement, not a mask.
+- Exception swallowing is mechanically forbidden by analyzer (PUBSOFT041); exemptions carry per-site inline justification.
+
 ## Bounded Everything
 
 Batches, queues, caches, collectors, rate limiters, and lock tables all carry capacity limits and fail closed when full. Every async API accepts and propagates a `CancellationToken`.
+
+## Batch-First API Shape
+
+Operations on objects by identity (keys, ids) provide batch methods where the backend can
+amortize round trips; the single-item form is the special case, never the only form. Library
+internals never loop single-item calls where a batch primitive exists. Every batch API pins four
+semantics in its contract or tests:
+
+- **Empty input is a no-op** that does not touch the backend.
+- **Validation is all-or-nothing before writes** — an invalid element rejects the batch before
+  any element is written.
+- **Duplicate elements** collapse deterministically (last write wins) rather than erroring,
+  unless the contract explicitly documents otherwise.
+- **Partial completion is honest** — batch APIs are not transactional unless they truly are;
+  non-atomic execution says so in the package README.
 
 ## Inversion of Control: Hosts Provide Data, the Library Provides Mechanism
 
@@ -65,6 +89,17 @@ Every misuse class is judged against three layers, in descending preference — 
 3. **If neither, documentation/skill is the last resort** — and it must be honestly marked as *semantic residue*: temporary debt awaiting the type system or runtime capabilities to catch up, not a permanent solution. Residue entries carry a reclamation note describing what capability would retire them.
 
 Consequences already enacted: `PUBSOFT039/063-066` compile-time analyzers (layer 1), startup validators for the permission chain and key material (layer 2), framework-owned middleware/endpoint gating where hosts previously hand-rolled (layer 1). Documentation-only traps in the skill trap-book are layer-3 residue under active reclamation.
+
+## Tiered Stability Promises
+
+Every public type carries (or lacks) a stability tier — the per-type breakage promise replacing the fiction that an alpha wave is uniformly safe or uniformly unsafe:
+
+- **Stable** — frozen within the major version; additive evolution only. Depending on Stable is the strongest promise the framework makes.
+- **Preview** — may change between minor versions; every change lands in the upgrade notes. The default tier for surfaces still converging.
+- **Experimental** — may change or disappear in any wave without a deprecation window; consumers opt in knowingly.
+- **Unrated** — no annotation, no promise. The honest reading of absence, and the state most of the surface occupies while adoption climbs.
+
+Adoption is leaf-first by design: annotate dependency-free types, then let the tier climb the dependency graph — never annotate aspirationally, because a tier that outruns reality is worse than none. Enforcement is mechanical rather than review-dependent: `PUBSOFT067` rejects a Stable signature exposing unrated or less-stable PubSoft types (base, interfaces, parameters, returns, generic arguments); BCL and third-party types are out of scope because their stability is the consumer's pre-existing dependency concern, not this framework's tiering.
 
 ## AOT Policy
 
