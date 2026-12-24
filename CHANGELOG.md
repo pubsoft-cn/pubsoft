@@ -3,7 +3,7 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
-## [Unreleased]
+## [0.1.0-alpha.33] — 2026-12-24
 
 ### Breaking
 - **Registration and pipeline extensions moved into consumer-implicit namespaces** (`Microsoft.Extensions.DependencyInjection` / `Microsoft.AspNetCore.Builder`): composition roots now need zero PubSoft usings — migration direction is deletion, not addition.
@@ -20,6 +20,17 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **Edge MD5 requires explicit per-client opt-in.** Unpinned clients can no longer select the legacy `md5` scheme; only an `IEdgeSchemePolicy` pin to `md5` preserves legacy interoperability.
 - **Remote credential failures use a separate negative-cache TTL.** `CacheMinutes` now applies to positive results, while failures are capped by `NegativeCacheSeconds` (default 60 seconds; zero disables negative caching).
 - **PUBSOFT002 is non-exemptable.** Inline `pubsoft:exempt PUBSOFT002` comments no longer suppress forbidden-identifier findings.
+
+## [0.1.0-alpha.32] — 2026-12-22
+
+### Breaking
+- **Registration and pipeline extension entry points flattened to exact package-name namespaces.** The previous mix of package-root and sub-namespace homes (about 15% irregular) is gone; where the build reports a missing extension method, replace the importing using with the package-name namespace of the consumed package. Per-type moves are recorded in each project's `CompatibilitySuppressions.xml`.
+
+### Fixed
+- **Per-exception status codes and machine-readable error codes now survive the exception pipeline.** `DomainException` gains an optional `Code` property honored by both exception-mapping paths together with the per-exception `StatusCode`; clients can branch on the stable `Code` vocabulary instead of parsing message text.
+
+### Added
+- **`DevSurfaceGuard` startup probe.** Hand-rolled `/dev/*` endpoints bypassing the `MapDevelopmentOnly*` helpers fail host startup outside Development unless explicitly opted in via `PubSoft:DevEndpoints:Enabled`; Development logs the surface as informational, and opted-in environments emit a verify-intent warning.
 
 ## [0.1.0-alpha.31] — 2026-12-21
 

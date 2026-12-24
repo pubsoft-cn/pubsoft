@@ -3,7 +3,7 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
-## [Unreleased]
+## [0.1.0-alpha.33] — 2026-12-24
 
 ### 破坏性变更
 - **注册与管道扩展迁入消费者隐式命名空间**（`Microsoft.Extensions.DependencyInjection` / `Microsoft.AspNetCore.Builder`）：组装根从此零 PubSoft using——迁移方向是删除而不是添加。
@@ -20,6 +20,17 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **Edge MD5 必须显式按客户端 opt-in。** 未 pin 的客户端不能再选择遗留 `md5` scheme；只有 `IEdgeSchemePolicy` 显式 pin 到 `md5` 才保留遗留互通。
 - **远程凭据失败结果使用独立负缓存 TTL。** `CacheMinutes` 现在只作用于正结果；失败结果受 `NegativeCacheSeconds` 约束（默认 60 秒，置 0 禁用负缓存）。
 - **PUBSOFT002 不可豁免。** 行内 `pubsoft:exempt PUBSOFT002` 注释不再抑制 forbidden-identifier 命中。
+
+## [0.1.0-alpha.32] — 2026-12-22
+
+### 破坏性变更
+- **注册与管道扩展入口统一扁平化到包名命名空间。** 此前包根与子命名空间的混合居住形态（约 15% 不规则）不复存在；build 报告找不到扩展方法处，把引入 using 替换为所消费包的包名命名空间即可。逐类型移动记录在对应项目的 `CompatibilitySuppressions.xml` 中。
+
+### 修复
+- **逐异常状态码与机器可读错误码现在能穿透异常管道。** `DomainException` 新增可选 `Code` 属性，两条异常映射路径同时 honor 它与逐异常 `StatusCode`；客户端可按稳定的 `Code` 词表分支，不再解析消息文本。
+
+### 新增
+- **`DevSurfaceGuard` 启动探针。** 绕开 `MapDevelopmentOnly*` 辅助手写的 `/dev/*` 端点，在非 Development 环境下使宿主启动即炸，除非经 `PubSoft:DevEndpoints:Enabled` 显式 opt-in；Development 下自报家门，opt-in 环境发出 verify-intent 警告。
 
 ## [0.1.0-alpha.31] — 2026-12-21
 

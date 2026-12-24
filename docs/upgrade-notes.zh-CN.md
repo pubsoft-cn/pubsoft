@@ -18,18 +18,7 @@ last-reviewed: 2026-12-21
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
 
-## unreleased security hardening
-
-- **行为安全收紧：原始转发头不再影响客户端 IP 分区。** `IpNormalizer.GetRemoteIp` 现在只读取 canonical `Connection.RemoteIpAddress`；必须在限流、审计或任何其他 IP 消费方之前配置 trusted-proxy forwarded-header 处理。若宿主此前依赖该 helper 在无 middleware 的情况下解释原始 `X-Forwarded-For`/`X-Real-IP`，那本身就是可伪造输入——请迁移到显式可信代理处理。
-- **行为安全收紧：generic OAuth 成功必须带非空 provider 身份。** provider 返回 access token 但没有 `OpenId` 时，code exchange 与 user-info 现在失败。非 2xx 的 provider JSON 响应在 GET/POST/send 路径一致抛 `InvalidDataException`，不再被解析成空成功。使用非标准身份字段的 provider 必须显式重写映射；静默接受空身份不再可能。
-- **行为加固：Scheduled HTTP 阻断 well-known NAT64。** `64:ff9b::/96` 内的 job 目标现在会被非公网出站检查拒绝。确需测试/探测 NAT64 转换的环境，必须在宿主出站管控下显式做出 `BlockPrivateNetworks = false` 决策。
-- **行为安全收紧：非 domain 异常 message 不再是客户端契约。** `GlobalExceptionHandler` 仍返回有意面向用户的 `DomainException.Message` 并保留映射状态码，但 `ArgumentException`/`InvalidOperationException`/`KeyNotFoundException`/custom-mapped 异常现在输出通用类别文本（`invalid request`、`not found`、`unauthorized` 或配置的默认 server message）。custom mapping 现在只控制状态码。畸形 Edge envelope 返回稳定通用的 `malformed request envelope`，不再带解析器细节。此前按框架异常文本分支的客户端必须迁到 HTTP 状态码加 `DomainException.Code`/subCode 词表。
-- **行为安全收紧：client assertion 自定义 claim 不再是 machine-principal 属性。** 内置 `private_key_jwt` verifier 只把 assertion 当作客户端认证证明，忽略附加的自我断言 claim。注册表权威的元数据或授权属性必须来自宿主 credential registry/verifier，而不是调用方 assertion。`JwtSigning.ValidateAccessToken` 同时强制 scalar-claim profile：重复 JSON object member 或多值 claim type 直接拒绝，不再静默保留第一个值。此前用 assertion claim 传输元数据的宿主必须迁到服务端权威来源。
-- **行为安全收紧：Edge MD5 必须显式按客户端 pin。** 客户端未通过 `IEdgeSchemePolicy` 显式 pin 到 `EdgeAuthScheme.Md5`（包括注册表条目 `Scheme = "md5"`）时，网关现在拒绝 `scheme=md5`。未 pin 客户端应按场景使用 HMAC/session/none；遗留 MD5 互通只保留为刻意的注册表/策略决策。
-- **行为加固与 API 新增：远程凭据负结果有独立缓存 TTL。** `CacheMinutes` 现在缓存正验证结果。启用后，负结果缓存时长取正结果 TTL 与 `NegativeCacheSeconds`（0–3600，默认 60）的较小值；置 0 禁用负结果缓存。确需旧版完整 TTL 负缓存的宿主可显式把负缓存上限设为至少 `CacheMinutes * 60`，但推荐使用更短默认值以降低故障放大。
-- **治理收紧：PUBSOFT002 不能行内抑制。** `pubsoft:exempt PUBSOFT002` 不再生效。请移除或中性化 forbidden identifier；只有确实需要真实形态的测试 fixture 才使用文档化的 `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`。
-
-## unreleased namespace and package lift
+## 0.1.0-alpha.33
 
 - **破坏性（编译期，机械迁移）：注册与管道扩展移出 `PubSoft.*`，迁入消费者隐式命名空间。** `IServiceCollection`/`IMvcBuilder`/`IHttpClientBuilder`/`IHealthChecksBuilder`/`AuthenticationBuilder` 上的扩展现在住在 `Microsoft.Extensions.DependencyInjection`；`IApplicationBuilder`/`WebApplication`/`IEndpointRouteBuilder` 上的扩展住在 `Microsoft.AspNetCore.Builder`——这两个命名空间在每个 web 项目都被隐式导入，组装根从此需要零条 PubSoft using。**迁移方向是删除而不是添加**：把 `Program.cs` 与映射/端点文件中只为解析扩展而存在的 `using PubSoft.*;` 删掉，不要新增 using。类型级 using（options 类型、载荷、实体类型）保持包命名空间不变、仍然必需。逐类型移动全账以 CP0001 诊断抑制形式记录在各项目的 `CompatibilitySuppressions.xml` 中——它同时是二进制中间层权威的迁移清单。
 - **破坏性（编译期）：OAuth provider 面完成向包名命名空间的迁移。** alpha.32 波只移动了注册扩展、刻意把实现类型留在遗留虚拟命名空间 `PubSoft.OAuth`；本波完成收尾——全部公开类型（各平台 provider、`IOAuthProvider`/`IOAuthProviderRegistry` 契约、渠道配置与结果类型）现在住在包名命名空间 `PubSoft.Authentication.OAuthProviders`。迁移：把 `using PubSoft.OAuth;` 替换为 `using PubSoft.Authentication.OAuthProviders;`。逐类型移动在该包抑制台账中以 CP0001 诊断抑制形式入账。
@@ -46,6 +35,15 @@ last-reviewed: 2026-12-21
 - **新增：类型级 API 稳定性分层。** 公开类型携带 `[ApiLevel]` 分类（`Stable`/`Preview`/`Experimental`）——消费者可直接在所消费面审计的可见元数据。框架通过内部分析器对自身执行分层代数（PUBSOFT067：`Stable` 类型不得暴露更低稳定性的类型）；采纳按叶子优先渐进推进，尚未标注的类型应按 unrated 而非 stable 对待。升级审计从此分层：`Stable` 面只经文档化波次（如本波）移动，`Experimental` 面可能在波间变形且不入账本。
 - **信息性：capability/integration 层级带秩序现在由架构门执法。** 能力契约（`PubSoft.{Area}`）永不引用集成提供器（`PubSoft.{Area}.{Tech}`），因此实现自定义存储——outbox、缓存、权限、调度——永远不会把 EF Core、Redis 或消息 broker 客户端拖进消费者的依赖图。两条过渡豁免在 `BandPlacementTests` 中连同移除波次登记在案（`PubSoft.Notifications` 内的 webhook 通道；`PubSoft.Authorization` 内的 MVC 权限发现）——它们是框架内部债，非消费者面风险。
 - **信息性：存储契约在框架内部已可执行化。** cache/lock/scheduler/security 存储 conformance suites 把每个内建提供器约束在同一能力的一份机械契约上——Redis、EF Core 与内存实现之间的行为漂移现在由 CI 而非消费者事故捕获。这些套件目前是框架内部测试资产、尚非对外发布的可消费品；它们同时是实现自定义存储者的权威行为参考。
+
+- **行为安全收紧：原始转发头不再影响客户端 IP 分区。** `IpNormalizer.GetRemoteIp` 现在只读取 canonical `Connection.RemoteIpAddress`；必须在限流、审计或任何其他 IP 消费方之前配置 trusted-proxy forwarded-header 处理。若宿主此前依赖该 helper 在无 middleware 的情况下解释原始 `X-Forwarded-For`/`X-Real-IP`，那本身就是可伪造输入——请迁移到显式可信代理处理。
+- **行为安全收紧：generic OAuth 成功必须带非空 provider 身份。** provider 返回 access token 但没有 `OpenId` 时，code exchange 与 user-info 现在失败。非 2xx 的 provider JSON 响应在 GET/POST/send 路径一致抛 `InvalidDataException`，不再被解析成空成功。使用非标准身份字段的 provider 必须显式重写映射；静默接受空身份不再可能。
+- **行为加固：Scheduled HTTP 阻断 well-known NAT64。** `64:ff9b::/96` 内的 job 目标现在会被非公网出站检查拒绝。确需测试/探测 NAT64 转换的环境，必须在宿主出站管控下显式做出 `BlockPrivateNetworks = false` 决策。
+- **行为安全收紧：非 domain 异常 message 不再是客户端契约。** `GlobalExceptionHandler` 仍返回有意面向用户的 `DomainException.Message` 并保留映射状态码，但 `ArgumentException`/`InvalidOperationException`/`KeyNotFoundException`/custom-mapped 异常现在输出通用类别文本（`invalid request`、`not found`、`unauthorized` 或配置的默认 server message）。custom mapping 现在只控制状态码。畸形 Edge envelope 返回稳定通用的 `malformed request envelope`，不再带解析器细节。此前按框架异常文本分支的客户端必须迁到 HTTP 状态码加 `DomainException.Code`/subCode 词表。
+- **行为安全收紧：client assertion 自定义 claim 不再是 machine-principal 属性。** 内置 `private_key_jwt` verifier 只把 assertion 当作客户端认证证明，忽略附加的自我断言 claim。注册表权威的元数据或授权属性必须来自宿主 credential registry/verifier，而不是调用方 assertion。`JwtSigning.ValidateAccessToken` 同时强制 scalar-claim profile：重复 JSON object member 或多值 claim type 直接拒绝，不再静默保留第一个值。此前用 assertion claim 传输元数据的宿主必须迁到服务端权威来源。
+- **行为安全收紧：Edge MD5 必须显式按客户端 pin。** 客户端未通过 `IEdgeSchemePolicy` 显式 pin 到 `EdgeAuthScheme.Md5`（包括注册表条目 `Scheme = "md5"`）时，网关现在拒绝 `scheme=md5`。未 pin 客户端应按场景使用 HMAC/session/none；遗留 MD5 互通只保留为刻意的注册表/策略决策。
+- **行为加固与 API 新增：远程凭据负结果有独立缓存 TTL。** `CacheMinutes` 现在缓存正验证结果。启用后，负结果缓存时长取正结果 TTL 与 `NegativeCacheSeconds`（0–3600，默认 60）的较小值；置 0 禁用负结果缓存。确需旧版完整 TTL 负缓存的宿主可显式把负缓存上限设为至少 `CacheMinutes * 60`，但推荐使用更短默认值以降低故障放大。
+- **治理收紧：PUBSOFT002 不能行内抑制。** `pubsoft:exempt PUBSOFT002` 不再生效。请移除或中性化 forbidden identifier；只有确实需要真实形态的测试 fixture 才使用文档化的 `PUBSOFT_FORBIDDEN_PATTERNS_EXCLUDING_TESTS`。
 
 ## 0.1.0-alpha.32
 
