@@ -16,6 +16,11 @@
     <PackageReference Include="PubSoft.AspNetCore" Version="$(PubSoftVersion)" />
     <PackageReference Include="PubSoft.EntityFrameworkCore" Version="$(PubSoftVersion)" />
     <PackageReference Include="PubSoft.Authentication.Jwt.AspNetCore" Version="$(PubSoftVersion)" />
+    <!-- alpha.33 lift 后的提供器包——探针必须覆盖全谱否则迁家面盲区 -->
+    <PackageReference Include="PubSoft.Auditing.EntityFrameworkCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Security.EntityFrameworkCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Messaging.Outbox" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Messaging.Outbox.EntityFrameworkCore" Version="$(PubSoftVersion)" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
   </ItemGroup>
 </Project>
