@@ -35,6 +35,10 @@ PubSoft.Resilience.CircuitBreakerOptions.OpenTimeout.get -> System.TimeSpan
 PubSoft.Resilience.CircuitBreakerOptions.OpenTimeout.set -> void
 PubSoft.Resilience.CircuitBreakerOptions.SamplingDuration.get -> System.TimeSpan
 PubSoft.Resilience.CircuitBreakerOptions.SamplingDuration.set -> void
+PubSoft.Resilience.DeadlineScope
+PubSoft.Resilience.DeadlineScope.DeadlineFired.get -> bool
+PubSoft.Resilience.DeadlineScope.Dispose() -> void
+PubSoft.Resilience.DeadlineScope.Token.get -> System.Threading.CancellationToken
 PubSoft.Resilience.LoadBalanceStrategy
 PubSoft.Resilience.LoadBalanceStrategy.PowerOfTwoChoices = 2 -> PubSoft.Resilience.LoadBalanceStrategy
 PubSoft.Resilience.LoadBalanceStrategy.Random = 1 -> PubSoft.Resilience.LoadBalanceStrategy
@@ -65,3 +69,4 @@ PubSoft.Resilience.RetryPolicy.RetryOnTooManyRequests.get -> bool
 PubSoft.Resilience.RetryPolicy.RetryOnTooManyRequests.set -> void
 PubSoft.Resilience.RetryPolicy.RetryPolicy() -> void
 PubSoft.Resilience.RetryPolicy.ShouldRetry(System.Exception? exception, int attempt, int? statusCode) -> bool
+static PubSoft.Resilience.DeadlineScope.Create(System.TimeSpan? timeout, System.Threading.CancellationToken cancellationToken) -> PubSoft.Resilience.DeadlineScope!

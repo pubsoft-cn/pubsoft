@@ -1,11 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Security.RefreshTokenFamilyServiceCollectionExtensions
-*REMOVED*PubSoft.Security.TokenDenylistServiceCollectionExtensions
-*REMOVED*static PubSoft.Security.RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftMemoryRefreshTokenFamily(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.RefreshTokenFamilyOptions!>? configure = null, int maxEntries = 100000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-*REMOVED*static PubSoft.Security.RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftRefreshTokenFamilyService(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.RefreshTokenFamilyOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-*REMOVED*static PubSoft.Security.TokenDenylistServiceCollectionExtensions.AddPubSoftMemoryTokenDenylist(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int maxEntries = 100000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.RefreshTokenFamilyServiceCollectionExtensions
-Microsoft.Extensions.DependencyInjection.TokenDenylistServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftMemoryRefreshTokenFamily(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.RefreshTokenFamilyOptions!>? configure = null, int maxEntries = 100000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.RefreshTokenFamilyServiceCollectionExtensions.AddPubSoftRefreshTokenFamilyService(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.RefreshTokenFamilyOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.TokenDenylistServiceCollectionExtensions.AddPubSoftMemoryTokenDenylist(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int maxEntries = 100000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

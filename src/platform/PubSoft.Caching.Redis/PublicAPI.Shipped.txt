@@ -1,6 +1,8 @@
 #nullable enable
-PubSoft.Caching.Redis.CacheConfigurationServiceCollectionExtensions
-PubSoft.Caching.Redis.CachingRedisServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.CacheConfigurationServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.CachingRedisServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.RedisDistributedLockServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.RedisHealthCheckExtensions
 PubSoft.Caching.Redis.RedisCache
 PubSoft.Caching.Redis.RedisCache.ExistsAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 PubSoft.Caching.Redis.RedisCache.GetAsync<T>(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
@@ -36,12 +38,12 @@ PubSoft.Caching.Redis.RedisDistributedLockOptions.FenceRetention.set -> void
 PubSoft.Caching.Redis.RedisDistributedLockOptions.KeyPrefix.get -> string!
 PubSoft.Caching.Redis.RedisDistributedLockOptions.KeyPrefix.set -> void
 PubSoft.Caching.Redis.RedisDistributedLockOptions.RedisDistributedLockOptions() -> void
-PubSoft.Caching.Redis.RedisDistributedLockServiceCollectionExtensions
 PubSoft.Caching.Redis.RedisHealthCheck
 PubSoft.Caching.Redis.RedisHealthCheck.CheckHealthAsync(Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult>!
 PubSoft.Caching.Redis.RedisHealthCheck.RedisHealthCheck(StackExchange.Redis.IConnectionMultiplexer! multiplexer) -> void
-PubSoft.Caching.Redis.RedisHealthCheckExtensions
-static PubSoft.Caching.Redis.CacheConfigurationServiceCollectionExtensions.AddPubSoftCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Caching.Redis.CachingRedisServiceCollectionExtensions.AddPubSoftRedisCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Caching.Redis.RedisCacheOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Caching.Redis.RedisDistributedLockServiceCollectionExtensions.AddPubSoftRedisDistributedLock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Caching.Redis.RedisDistributedLockOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Caching.Redis.RedisHealthCheckExtensions.AddPubSoftRedisCheck(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder! builder, string! name = "redis") -> Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder!
+static Microsoft.Extensions.DependencyInjection.CacheConfigurationServiceCollectionExtensions.AddPubSoftCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.CachingRedisServiceCollectionExtensions.AddPubSoftRedisCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Caching.Redis.RedisCacheOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.CachingRedisServiceCollectionExtensions.AddPubSoftRedisCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Caching.Redis.RedisCacheOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisDistributedLockServiceCollectionExtensions.AddPubSoftRedisDistributedLock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Caching.Redis.RedisDistributedLockOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisDistributedLockServiceCollectionExtensions.AddPubSoftRedisDistributedLock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Caching.Redis.RedisDistributedLockOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisHealthCheckExtensions.AddPubSoftRedisCheck(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder! builder, string! name = "redis") -> Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder!

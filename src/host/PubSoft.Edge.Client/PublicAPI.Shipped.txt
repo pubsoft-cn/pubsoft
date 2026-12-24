@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.EdgeClientExtensions
 PubSoft.Edge.Client.EdgeClient
 PubSoft.Edge.Client.EdgeClient.BuildRequest(string! method, System.Text.Json.JsonElement parameters) -> PubSoft.Edge.EdgeRpcRequest!
 PubSoft.Edge.Client.EdgeClient.BuildRequest(string! method, object? parameters) -> PubSoft.Edge.EdgeRpcRequest!
@@ -12,12 +13,11 @@ PubSoft.Edge.Client.EdgeClient.InvokeAsync<T>(string! method, object? parameters
 PubSoft.Edge.Client.EdgeClient.InvokeVoidAsync(string! method, System.Text.Json.JsonElement parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Edge.Client.EdgeClient.InvokeVoidAsync(string! method, object? parameters, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Edge.Client.EdgeClient.LastRequestId.get -> string?
-PubSoft.Edge.Client.EdgeClientExtensions
 PubSoft.Edge.Client.EdgeRpcException
 PubSoft.Edge.Client.EdgeRpcException.Code.get -> string!
 PubSoft.Edge.Client.EdgeRpcException.EdgeRpcException(string! code, string! message, string! method, string? subCode = null, string? subMessage = null) -> void
 PubSoft.Edge.Client.EdgeRpcException.Method.get -> string!
 PubSoft.Edge.Client.EdgeRpcException.SubCode.get -> string?
 PubSoft.Edge.Client.EdgeRpcException.SubMessage.get -> string?
-static PubSoft.Edge.Client.EdgeClientExtensions.AddEdgeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! secretKey, System.TimeSpan? timeout = null, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Edge.Client.EdgeClientExtensions.AddEdgeClientWithSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! sessionKey, System.TimeSpan? timeout = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.EdgeClientExtensions.AddEdgeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! secretKey, System.TimeSpan? timeout = null, PubSoft.Edge.EdgeAuthScheme scheme = PubSoft.Edge.EdgeAuthScheme.Hmac) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.EdgeClientExtensions.AddEdgeClientWithSession(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! baseUrl, string! clientId, string! sessionKey, System.TimeSpan? timeout = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

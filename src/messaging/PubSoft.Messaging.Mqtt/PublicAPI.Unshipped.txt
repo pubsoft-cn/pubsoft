@@ -1,5 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Messaging.Mqtt.MqttOutboxServiceCollectionExtensions
-*REMOVED*static PubSoft.Messaging.Mqtt.MqttOutboxServiceCollectionExtensions.AddPubSoftMqttOutboxDispatcher(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Mqtt.MqttOutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.MqttOutboxServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.MqttOutboxServiceCollectionExtensions.AddPubSoftMqttOutboxDispatcher(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Mqtt.MqttOutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

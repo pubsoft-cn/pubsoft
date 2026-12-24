@@ -1,6 +1,1 @@
 #nullable enable
-PubSoft.Resilience.DeadlineScope
-PubSoft.Resilience.DeadlineScope.DeadlineFired.get -> bool
-PubSoft.Resilience.DeadlineScope.Dispose() -> void
-PubSoft.Resilience.DeadlineScope.Token.get -> System.Threading.CancellationToken
-static PubSoft.Resilience.DeadlineScope.Create(System.TimeSpan? timeout, System.Threading.CancellationToken cancellationToken) -> PubSoft.Resilience.DeadlineScope!

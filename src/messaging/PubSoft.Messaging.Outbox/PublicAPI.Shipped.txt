@@ -1,15 +1,5 @@
 #nullable enable
-PubSoft.Messaging.Outbox.EfCoreInboxMessageProcessor<TDbContext>
-PubSoft.Messaging.Outbox.EfCoreInboxMessageProcessor<TDbContext>.EfCoreInboxMessageProcessor(TDbContext! dbContext, System.TimeProvider? timeProvider = null) -> void
-PubSoft.Messaging.Outbox.EfCoreInboxMessageProcessor<TDbContext>.ProcessOnceAsync(string! consumerName, long messageId, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-PubSoft.Messaging.Outbox.EfCoreOutboxPublisher<TDbContext>
-PubSoft.Messaging.Outbox.EfCoreOutboxPublisher<TDbContext>.EfCoreOutboxPublisher(TDbContext! dbContext, PubSoft.Core.IIdGenerator! idGenerator, PubSoft.Messaging.Outbox.OutboxOptions? options = null, System.TimeProvider? timeProvider = null, PubSoft.Messaging.Outbox.IOutboxEventSerializer? eventSerializer = null) -> void
-PubSoft.Messaging.Outbox.EfCoreOutboxPublisher<TDbContext>.PublishAsync<TEvent>(TEvent event, string! eventType, string? targetModule = null, string? aggregateKey = null, string? correlationId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
-PubSoft.Messaging.Outbox.EfCoreOutboxStore<TDbContext>
-PubSoft.Messaging.Outbox.EfCoreOutboxStore<TDbContext>.ClaimBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PubSoft.Messaging.Outbox.OutboxMessage!>!>!
-PubSoft.Messaging.Outbox.EfCoreOutboxStore<TDbContext>.EfCoreOutboxStore(TDbContext! dbContext, PubSoft.Messaging.Outbox.OutboxOptions? options = null, System.TimeProvider? timeProvider = null) -> void
-PubSoft.Messaging.Outbox.EfCoreOutboxStore<TDbContext>.MarkDeliveredAsync(long messageId, System.Guid leaseToken, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-PubSoft.Messaging.Outbox.EfCoreOutboxStore<TDbContext>.MarkFailedAsync(long messageId, System.Guid leaseToken, string! errorCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions
 PubSoft.Messaging.Outbox.IInboxMessageProcessor
 PubSoft.Messaging.Outbox.IInboxMessageProcessor.ProcessOnceAsync(string! consumerName, long messageId, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 PubSoft.Messaging.Outbox.IOutboxDispatcher
@@ -31,14 +21,12 @@ PubSoft.Messaging.Outbox.InboxOutboxDispatcher.DispatchAsync(PubSoft.Messaging.O
 PubSoft.Messaging.Outbox.InboxOutboxDispatcher.InboxOutboxDispatcher(PubSoft.Messaging.Outbox.IInboxMessageProcessor! inboxProcessor) -> void
 PubSoft.Messaging.Outbox.InboxReceipt
 PubSoft.Messaging.Outbox.InboxReceipt.ConsumerName.get -> string!
+PubSoft.Messaging.Outbox.InboxReceipt.InboxReceipt(long? tenantId, string! consumerName, long messageId, System.DateTimeOffset processedAt) -> void
 PubSoft.Messaging.Outbox.InboxReceipt.MessageId.get -> long
 PubSoft.Messaging.Outbox.InboxReceipt.ProcessedAt.get -> System.DateTimeOffset
 PubSoft.Messaging.Outbox.InboxReceipt.TenantId.get -> long?
 PubSoft.Messaging.Outbox.InboxReceipt.TenantId.set -> void
 PubSoft.Messaging.Outbox.InboxReceipt.TenantKey.get -> string!
-PubSoft.Messaging.Outbox.InboxRetentionCleanup<TDbContext>
-PubSoft.Messaging.Outbox.InboxRetentionCleanup<TDbContext>.DeleteProcessedBeforeAsync(System.TimeSpan retention, int batchSize = 500, string? tenantKey = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
-PubSoft.Messaging.Outbox.InboxRetentionCleanup<TDbContext>.InboxRetentionCleanup(TDbContext! dbContext, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Messaging.Outbox.OutboxBackgroundService
 PubSoft.Messaging.Outbox.OutboxBackgroundService.OutboxBackgroundService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, PubSoft.Messaging.Outbox.OutboxOptions! options, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Outbox.OutboxBackgroundService!>? logger = null, PubSoft.Messaging.Outbox.IOutboxScopeProvider? outboxScopeProvider = null, PubSoft.Messaging.Outbox.OutboxWorkerStatusTracker? statusTracker = null) -> void
 PubSoft.Messaging.Outbox.OutboxEventJsonSerializer
@@ -46,6 +34,7 @@ PubSoft.Messaging.Outbox.OutboxEventJsonSerializer.OutboxEventJsonSerializer(Sys
 PubSoft.Messaging.Outbox.OutboxEventJsonSerializer.Serialize(object! event, System.Type! runtimeType) -> string!
 PubSoft.Messaging.Outbox.OutboxHeaders
 PubSoft.Messaging.Outbox.OutboxMessage
+PubSoft.Messaging.Outbox.OutboxMessage.AcquireLease(System.Guid leaseToken, System.DateTimeOffset now, System.TimeSpan leaseDuration) -> void
 PubSoft.Messaging.Outbox.OutboxMessage.AggregateKey.get -> string?
 PubSoft.Messaging.Outbox.OutboxMessage.AttemptCount.get -> int
 PubSoft.Messaging.Outbox.OutboxMessage.CorrelationId.get -> string?
@@ -55,9 +44,11 @@ PubSoft.Messaging.Outbox.OutboxMessage.Id.get -> long
 PubSoft.Messaging.Outbox.OutboxMessage.LastErrorCode.get -> string?
 PubSoft.Messaging.Outbox.OutboxMessage.LeaseExpiresAt.get -> System.DateTimeOffset?
 PubSoft.Messaging.Outbox.OutboxMessage.LeaseToken.get -> System.Guid?
+PubSoft.Messaging.Outbox.OutboxMessage.MarkDeadLetter(string! errorCode) -> void
 PubSoft.Messaging.Outbox.OutboxMessage.MaxAttempts.get -> int
 PubSoft.Messaging.Outbox.OutboxMessage.NextAttemptAt.get -> System.DateTimeOffset?
 PubSoft.Messaging.Outbox.OutboxMessage.OccurredAt.get -> System.DateTimeOffset
+PubSoft.Messaging.Outbox.OutboxMessage.OutboxMessage(long id, string! eventType, string! payloadJson, string? targetModule, string? aggregateKey, System.DateTimeOffset occurredAt, int maxAttempts, string? correlationId = null) -> void
 PubSoft.Messaging.Outbox.OutboxMessage.PayloadJson.get -> string!
 PubSoft.Messaging.Outbox.OutboxMessage.Status.get -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessage.TargetModule.get -> string?
@@ -69,12 +60,12 @@ PubSoft.Messaging.Outbox.OutboxMessageStatus.Delivered = 2 -> PubSoft.Messaging.
 PubSoft.Messaging.Outbox.OutboxMessageStatus.Pending = 0 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessageStatus.Processing = 1 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessageStatus.RetryScheduled = 3 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
-PubSoft.Messaging.Outbox.OutboxModelBuilderExtensions
 PubSoft.Messaging.Outbox.OutboxOptions
 PubSoft.Messaging.Outbox.OutboxOptions.BaseRetryDelay.get -> System.TimeSpan
 PubSoft.Messaging.Outbox.OutboxOptions.BaseRetryDelay.set -> void
 PubSoft.Messaging.Outbox.OutboxOptions.BatchSize.get -> int
 PubSoft.Messaging.Outbox.OutboxOptions.BatchSize.set -> void
+PubSoft.Messaging.Outbox.OutboxOptions.CloneAndValidate() -> PubSoft.Messaging.Outbox.OutboxOptions!
 PubSoft.Messaging.Outbox.OutboxOptions.LeaseDuration.get -> System.TimeSpan
 PubSoft.Messaging.Outbox.OutboxOptions.LeaseDuration.set -> void
 PubSoft.Messaging.Outbox.OutboxOptions.MaxAttempts.get -> int
@@ -89,7 +80,6 @@ PubSoft.Messaging.Outbox.OutboxOptions.PollInterval.set -> void
 PubSoft.Messaging.Outbox.OutboxProcessor
 PubSoft.Messaging.Outbox.OutboxProcessor.OutboxProcessor(PubSoft.Messaging.Outbox.IOutboxStore! store, PubSoft.Messaging.Outbox.IOutboxDispatcher! dispatcher, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Outbox.OutboxProcessor!>? logger = null, PubSoft.Messaging.Outbox.OutboxWorkerStatusTracker? statusTracker = null) -> void
 PubSoft.Messaging.Outbox.OutboxProcessor.ProcessBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
-PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions
 PubSoft.Messaging.Outbox.OutboxWorkerStatus
 PubSoft.Messaging.Outbox.OutboxWorkerStatus.<Clone>$() -> PubSoft.Messaging.Outbox.OutboxWorkerStatus!
 PubSoft.Messaging.Outbox.OutboxWorkerStatus.ConsecutivePollFailures.get -> int
@@ -139,9 +129,7 @@ const PubSoft.Messaging.Outbox.OutboxHeaders.OutboxMessageId = "x-outbox-id" -> 
 override PubSoft.Messaging.Outbox.OutboxWorkerStatus.Equals(object? obj) -> bool
 override PubSoft.Messaging.Outbox.OutboxWorkerStatus.GetHashCode() -> int
 override PubSoft.Messaging.Outbox.OutboxWorkerStatus.ToString() -> string!
-static PubSoft.Messaging.Outbox.OutboxModelBuilderExtensions.ConfigurePubSoftOutbox(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!
-static PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions.AddPubSoftOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.OutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions.AddPubSoftOutboxWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Messaging.Outbox.OutboxServiceCollectionExtensions.AddPubSoftTenantOutboxScopeProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.TenantOutboxScopeOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions.AddPubSoftOutboxWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions.AddPubSoftTenantOutboxScopeProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.TenantOutboxScopeOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Messaging.Outbox.OutboxWorkerStatus.operator !=(PubSoft.Messaging.Outbox.OutboxWorkerStatus? left, PubSoft.Messaging.Outbox.OutboxWorkerStatus? right) -> bool
 static PubSoft.Messaging.Outbox.OutboxWorkerStatus.operator ==(PubSoft.Messaging.Outbox.OutboxWorkerStatus? left, PubSoft.Messaging.Outbox.OutboxWorkerStatus? right) -> bool

@@ -1,4 +1,7 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.RedisNonceStoreServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.RedisRefreshTokenFamilyStoreServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.RedisTokenDenylistServiceCollectionExtensions
 PubSoft.Security.Redis.RedisNonceStore
 PubSoft.Security.Redis.RedisNonceStore.RedisNonceStore(StackExchange.Redis.IConnectionMultiplexer! connection, PubSoft.Security.Redis.RedisNonceStoreOptions? options = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Security.Redis.RedisNonceStore.TryUseAsync(string! scope, string! nonce, System.DateTimeOffset expiresAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
@@ -12,7 +15,6 @@ PubSoft.Security.Redis.RedisNonceStoreOptions.MaxNonceLength.set -> void
 PubSoft.Security.Redis.RedisNonceStoreOptions.MaxScopeLength.get -> int
 PubSoft.Security.Redis.RedisNonceStoreOptions.MaxScopeLength.set -> void
 PubSoft.Security.Redis.RedisNonceStoreOptions.RedisNonceStoreOptions() -> void
-PubSoft.Security.Redis.RedisNonceStoreServiceCollectionExtensions
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStore
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStore.GetByHashAsync(string! tokenHash, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<PubSoft.Security.RefreshTokenFamilyRecord?>
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStore.RedisRefreshTokenFamilyStore(StackExchange.Redis.IConnectionMultiplexer! redis, PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions? options = null, System.TimeProvider? timeProvider = null) -> void
@@ -40,7 +42,6 @@ PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryInitialDelay
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryInitialDelay.set -> void
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryMaxDelay.get -> System.TimeSpan
 PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions.SaveRetryMaxDelay.set -> void
-PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreServiceCollectionExtensions
 PubSoft.Security.Redis.RedisTokenDenylist
 PubSoft.Security.Redis.RedisTokenDenylist.DenyAsync(PubSoft.Security.TokenDenyEntry! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 PubSoft.Security.Redis.RedisTokenDenylist.IsDeniedAsync(string! tokenId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
@@ -53,7 +54,9 @@ PubSoft.Security.Redis.RedisTokenDenylistOptions.KeyPrefix.set -> void
 PubSoft.Security.Redis.RedisTokenDenylistOptions.MaxTokenIdLength.get -> int
 PubSoft.Security.Redis.RedisTokenDenylistOptions.MaxTokenIdLength.set -> void
 PubSoft.Security.Redis.RedisTokenDenylistOptions.RedisTokenDenylistOptions() -> void
-PubSoft.Security.Redis.RedisTokenDenylistServiceCollectionExtensions
-static PubSoft.Security.Redis.RedisNonceStoreServiceCollectionExtensions.AddPubSoftRedisNonceStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Security.Redis.RedisNonceStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreServiceCollectionExtensions.AddPubSoftRedisRefreshTokenFamilyStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Security.Redis.RedisTokenDenylistServiceCollectionExtensions.AddPubSoftRedisTokenDenylist(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Security.Redis.RedisTokenDenylistOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisNonceStoreServiceCollectionExtensions.AddPubSoftRedisNonceStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Security.Redis.RedisNonceStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisNonceStoreServiceCollectionExtensions.AddPubSoftRedisNonceStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.Redis.RedisNonceStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisRefreshTokenFamilyStoreServiceCollectionExtensions.AddPubSoftRedisRefreshTokenFamilyStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisRefreshTokenFamilyStoreServiceCollectionExtensions.AddPubSoftRedisRefreshTokenFamilyStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.Redis.RedisRefreshTokenFamilyStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisTokenDenylistServiceCollectionExtensions.AddPubSoftRedisTokenDenylist(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Security.Redis.RedisTokenDenylistOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisTokenDenylistServiceCollectionExtensions.AddPubSoftRedisTokenDenylist(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.Redis.RedisTokenDenylistOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

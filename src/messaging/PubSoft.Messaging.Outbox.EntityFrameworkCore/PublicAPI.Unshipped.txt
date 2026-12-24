@@ -1,19 +1,1 @@
 #nullable enable
-Microsoft.Extensions.DependencyInjection.OutboxEntityFrameworkCoreServiceCollectionExtensions
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreInboxMessageProcessor<TDbContext>
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreInboxMessageProcessor<TDbContext>.EfCoreInboxMessageProcessor(TDbContext! dbContext, System.TimeProvider? timeProvider = null) -> void
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreInboxMessageProcessor<TDbContext>.ProcessOnceAsync(string! consumerName, long messageId, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxPublisher<TDbContext>
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxPublisher<TDbContext>.EfCoreOutboxPublisher(TDbContext! dbContext, PubSoft.Core.IIdGenerator! idGenerator, PubSoft.Messaging.Outbox.OutboxOptions? options = null, System.TimeProvider? timeProvider = null, PubSoft.Messaging.Outbox.IOutboxEventSerializer? eventSerializer = null) -> void
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxPublisher<TDbContext>.PublishAsync<TEvent>(TEvent event, string! eventType, string? targetModule = null, string? aggregateKey = null, string? correlationId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxStore<TDbContext>
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxStore<TDbContext>.ClaimBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PubSoft.Messaging.Outbox.OutboxMessage!>!>!
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxStore<TDbContext>.EfCoreOutboxStore(TDbContext! dbContext, PubSoft.Messaging.Outbox.OutboxOptions? options = null, System.TimeProvider? timeProvider = null) -> void
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxStore<TDbContext>.MarkDeliveredAsync(long messageId, System.Guid leaseToken, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-PubSoft.Messaging.Outbox.EntityFrameworkCore.EfCoreOutboxStore<TDbContext>.MarkFailedAsync(long messageId, System.Guid leaseToken, string! errorCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-PubSoft.Messaging.Outbox.EntityFrameworkCore.InboxRetentionCleanup<TDbContext>
-PubSoft.Messaging.Outbox.EntityFrameworkCore.InboxRetentionCleanup<TDbContext>.DeleteProcessedBeforeAsync(System.TimeSpan retention, int batchSize = 500, string? tenantKey = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
-PubSoft.Messaging.Outbox.EntityFrameworkCore.InboxRetentionCleanup<TDbContext>.InboxRetentionCleanup(TDbContext! dbContext, System.TimeProvider? timeProvider = null) -> void
-PubSoft.Messaging.Outbox.EntityFrameworkCore.OutboxModelBuilderExtensions
-static Microsoft.Extensions.DependencyInjection.OutboxEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.OutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Messaging.Outbox.EntityFrameworkCore.OutboxModelBuilderExtensions.ConfigurePubSoftOutbox(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!

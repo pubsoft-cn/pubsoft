@@ -1,6 +1,8 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.ConventionalServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.IdGeneratorServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.StartupValidationServiceCollectionExtensions
 PubSoft.DependencyInjection.ConfigurationExtensions
-PubSoft.DependencyInjection.ConventionalServiceCollectionExtensions
 PubSoft.DependencyInjection.DelegateValidateOptions<TOptions>
 PubSoft.DependencyInjection.DelegateValidateOptions<TOptions>.DelegateValidateOptions(System.Func<TOptions!, string?>! validate) -> void
 PubSoft.DependencyInjection.DelegateValidateOptions<TOptions>.Validate(string? name, TOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
@@ -14,7 +16,6 @@ PubSoft.DependencyInjection.IdGeneratorOptions
 PubSoft.DependencyInjection.IdGeneratorOptions.IdGeneratorOptions() -> void
 PubSoft.DependencyInjection.IdGeneratorOptions.WorkerId.get -> long
 PubSoft.DependencyInjection.IdGeneratorOptions.WorkerId.set -> void
-PubSoft.DependencyInjection.IdGeneratorServiceCollectionExtensions
 PubSoft.DependencyInjection.OptionsBuilderValidationExtensions
 PubSoft.DependencyInjection.StartupCheck
 PubSoft.DependencyInjection.StartupCheck.Check.get -> System.Action<System.IServiceProvider!>!
@@ -31,14 +32,13 @@ PubSoft.DependencyInjection.StartupValidationOptions
 PubSoft.DependencyInjection.StartupValidationOptions.FailureMode.get -> PubSoft.DependencyInjection.StartupValidationFailureMode
 PubSoft.DependencyInjection.StartupValidationOptions.FailureMode.set -> void
 PubSoft.DependencyInjection.StartupValidationOptions.StartupValidationOptions() -> void
-PubSoft.DependencyInjection.StartupValidationServiceCollectionExtensions
 const PubSoft.DependencyInjection.IdGeneratorOptions.SectionName = "PubSoft:IdGenerator" -> string!
+static Microsoft.Extensions.DependencyInjection.ConventionalServiceCollectionExtensions.AddConventionalServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<System.Type!, bool>? predicate, params System.Reflection.Assembly![]! assemblies) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.ConventionalServiceCollectionExtensions.AddConventionalServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, params System.Reflection.Assembly![]! assemblies) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.IdGeneratorServiceCollectionExtensions.AddPubSoftIdGenerator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.IdGeneratorServiceCollectionExtensions.AddPubSoftIdGenerator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.DependencyInjection.IdGeneratorOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.IdGeneratorServiceCollectionExtensions.AddPubSoftIdGenerator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, long workerId) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.StartupValidationServiceCollectionExtensions.AddPubSoftStartupCheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, System.Action<System.IServiceProvider!>! check) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.StartupValidationServiceCollectionExtensions.AddPubSoftStartupValidation(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.DependencyInjection.StartupValidationOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.DependencyInjection.ConfigurationExtensions.GetNonEmpty(this Microsoft.Extensions.Configuration.IConfiguration! configuration, string! key) -> string?
-static PubSoft.DependencyInjection.ConventionalServiceCollectionExtensions.AddConventionalServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<System.Type!, bool>? predicate, params System.Reflection.Assembly![]! assemblies) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.DependencyInjection.ConventionalServiceCollectionExtensions.AddConventionalServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, params System.Reflection.Assembly![]! assemblies) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.DependencyInjection.IdGeneratorServiceCollectionExtensions.AddPubSoftIdGenerator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.DependencyInjection.IdGeneratorServiceCollectionExtensions.AddPubSoftIdGenerator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.DependencyInjection.IdGeneratorOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.DependencyInjection.IdGeneratorServiceCollectionExtensions.AddPubSoftIdGenerator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, long workerId) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.DependencyInjection.OptionsBuilderValidationExtensions.ValidateDetail<TOptions>(this Microsoft.Extensions.Options.OptionsBuilder<TOptions!>! builder, System.Func<TOptions!, string?>! validate) -> Microsoft.Extensions.Options.OptionsBuilder<TOptions!>!
-static PubSoft.DependencyInjection.StartupValidationServiceCollectionExtensions.AddPubSoftStartupCheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, System.Action<System.IServiceProvider!>! check) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.DependencyInjection.StartupValidationServiceCollectionExtensions.AddPubSoftStartupValidation(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.DependencyInjection.StartupValidationOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -1,5 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Scheduling.Http.HttpExecutorServiceCollectionExtensions
-*REMOVED*static PubSoft.Scheduling.Http.HttpExecutorServiceCollectionExtensions.AddPubSoftHttpExecutors(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Scheduling.Http.HttpExecutorOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.HttpExecutorServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.HttpExecutorServiceCollectionExtensions.AddPubSoftHttpExecutors(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Scheduling.Http.HttpExecutorOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

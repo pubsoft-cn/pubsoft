@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.PubSoftModuleServiceCollectionExtensions
 PubSoft.Modularity.DependsOnAttribute
 PubSoft.Modularity.DependsOnAttribute.DependsOnAttribute(params System.Type![]! moduleTypes) -> void
 PubSoft.Modularity.DependsOnAttribute.ModuleTypes.get -> System.Type![]!
@@ -59,15 +60,14 @@ PubSoft.Modularity.PubSoftModuleRuntime.Orchestrator.get -> PubSoft.Modularity.M
 PubSoft.Modularity.PubSoftModuleRuntime.ServiceProvider.get -> System.IServiceProvider?
 PubSoft.Modularity.PubSoftModuleRuntime.ServiceProvider.set -> void
 PubSoft.Modularity.PubSoftModuleRuntime.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-PubSoft.Modularity.PubSoftModuleServiceCollectionExtensions
 override PubSoft.Modularity.ModuleDescriptor.Equals(object? obj) -> bool
 override PubSoft.Modularity.ModuleDescriptor.GetHashCode() -> int
 override PubSoft.Modularity.ModuleDescriptor.ToString() -> string!
+static Microsoft.Extensions.DependencyInjection.PubSoftModuleServiceCollectionExtensions.AddPubSoftModules(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration? configuration, System.Action<PubSoft.Modularity.PubSoftModuleBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PubSoftModuleServiceCollectionExtensions.AddPubSoftModules(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Modularity.PubSoftModuleBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PubSoftModuleServiceCollectionExtensions.StartPubSoftModulesAsync(this Microsoft.Extensions.Hosting.IHost! host) -> System.Threading.Tasks.Task<Microsoft.Extensions.Hosting.IHost!>!
 static PubSoft.Modularity.ModuleContextExtensions.GetConfiguration(this PubSoft.Modularity.ModuleContext! context) -> Microsoft.Extensions.Configuration.IConfiguration!
 static PubSoft.Modularity.ModuleContextExtensions.GetEnv(this PubSoft.Modularity.ModuleContext! context) -> Microsoft.Extensions.Hosting.IHostEnvironment!
 static PubSoft.Modularity.ModuleDescriptor.FromType(System.Type! moduleType, string? name = null, bool optional = false) -> PubSoft.Modularity.ModuleDescriptor!
 static PubSoft.Modularity.ModuleDescriptor.operator !=(PubSoft.Modularity.ModuleDescriptor? left, PubSoft.Modularity.ModuleDescriptor? right) -> bool
 static PubSoft.Modularity.ModuleDescriptor.operator ==(PubSoft.Modularity.ModuleDescriptor? left, PubSoft.Modularity.ModuleDescriptor? right) -> bool
-static PubSoft.Modularity.PubSoftModuleServiceCollectionExtensions.AddPubSoftModules(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration? configuration, System.Action<PubSoft.Modularity.PubSoftModuleBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Modularity.PubSoftModuleServiceCollectionExtensions.AddPubSoftModules(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Modularity.PubSoftModuleBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Modularity.PubSoftModuleServiceCollectionExtensions.StartPubSoftModulesAsync(this Microsoft.Extensions.Hosting.IHost! host) -> System.Threading.Tasks.Task<Microsoft.Extensions.Hosting.IHost!>!

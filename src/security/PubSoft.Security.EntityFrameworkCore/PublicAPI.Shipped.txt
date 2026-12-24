@@ -1,4 +1,14 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.SecurityEntityFrameworkCoreServiceCollectionExtensions
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantManager<TDbContext>
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantManager<TDbContext>.AssignSubjectRolesAsync(long subjectId, long? tenantId, System.Collections.Generic.IEnumerable<long>! roleIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantManager<TDbContext>.AssignSubjectRolesAsync(long subjectId, long? tenantId, string! clientCode, System.Collections.Generic.IEnumerable<long>! roleIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantManager<TDbContext>.EfCorePermissionGrantManager(TDbContext! dbContext) -> void
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantManager<TDbContext>.ReplaceRoleGrantsAsync(long roleId, long? tenantId, System.Collections.Generic.IEnumerable<PubSoft.Domain.PermissionGrantRecord!>! grants, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantProvider<TDbContext>
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantProvider<TDbContext>.EfCorePermissionGrantProvider(TDbContext! dbContext) -> void
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantProvider<TDbContext>.GetGrantsAsync(long subjectId, long? tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.PermissionGrant!>!>!
+PubSoft.Security.EntityFrameworkCore.EfCorePermissionGrantProvider<TDbContext>.GetGrantsAsync(long subjectId, long? tenantId, string! clientCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.PermissionGrant!>!>!
 PubSoft.Security.EntityFrameworkCore.EfCoreRefreshTokenFamilyStore<TDbContext>
 PubSoft.Security.EntityFrameworkCore.EfCoreRefreshTokenFamilyStore<TDbContext>.EfCoreRefreshTokenFamilyStore(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, PubSoft.Core.IIdGenerator! idGenerator, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Security.EntityFrameworkCore.EfCoreRefreshTokenFamilyStore<TDbContext>.GetByHashAsync(string! tokenHash, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<PubSoft.Security.RefreshTokenFamilyRecord?>
@@ -7,11 +17,15 @@ PubSoft.Security.EntityFrameworkCore.EfCoreRefreshTokenFamilyStore<TDbContext>.R
 PubSoft.Security.EntityFrameworkCore.EfCoreRefreshTokenFamilyStore<TDbContext>.RevokeSubjectAsync(string! subject, System.DateTimeOffset until, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 PubSoft.Security.EntityFrameworkCore.EfCoreRefreshTokenFamilyStore<TDbContext>.SaveAsync(PubSoft.Security.RefreshTokenFamilyRecord! record, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 PubSoft.Security.EntityFrameworkCore.EfCoreRefreshTokenFamilyStore<TDbContext>.TryConsumeAsync(string! tokenHash, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<PubSoft.Security.RefreshConsumeResult>
+PubSoft.Security.EntityFrameworkCore.EfCoreRoleDataScopeProvider<TDbContext>
+PubSoft.Security.EntityFrameworkCore.EfCoreRoleDataScopeProvider<TDbContext>.EfCoreRoleDataScopeProvider(TDbContext! dbContext) -> void
+PubSoft.Security.EntityFrameworkCore.EfCoreRoleDataScopeProvider<TDbContext>.GetRoleScopesAsync(long subjectId, long? tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PubSoft.Domain.DataScopeDimension!>!>!
 PubSoft.Security.EntityFrameworkCore.EfCoreTokenDenylist<TDbContext>
 PubSoft.Security.EntityFrameworkCore.EfCoreTokenDenylist<TDbContext>.DenyAsync(PubSoft.Security.TokenDenyEntry! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 PubSoft.Security.EntityFrameworkCore.EfCoreTokenDenylist<TDbContext>.EfCoreTokenDenylist(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, PubSoft.Core.IIdGenerator! idGenerator, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Security.EntityFrameworkCore.EfCoreTokenDenylist<TDbContext>.IsDeniedAsync(string! tokenId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 PubSoft.Security.EntityFrameworkCore.EfCoreTokenDenylist<TDbContext>.PruneExpiredAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+PubSoft.Security.EntityFrameworkCore.PermissionGrantModelBuilderExtensions
 PubSoft.Security.EntityFrameworkCore.RefreshTokenFamilyRevocationRecord
 PubSoft.Security.EntityFrameworkCore.RefreshTokenFamilyRevocationRecord.ExpiresAt.get -> System.DateTimeOffset
 PubSoft.Security.EntityFrameworkCore.RefreshTokenFamilyRevocationRecord.ExpiresAt.set -> void
@@ -38,7 +52,7 @@ PubSoft.Security.EntityFrameworkCore.RefreshTokenFamilyStateRecord.TokenExpiresA
 PubSoft.Security.EntityFrameworkCore.RefreshTokenFamilyStateRecord.TokenExpiresAt.set -> void
 PubSoft.Security.EntityFrameworkCore.RefreshTokenFamilyStateRecord.TokenHash.get -> string!
 PubSoft.Security.EntityFrameworkCore.RefreshTokenFamilyStateRecord.TokenHash.set -> void
-PubSoft.Security.EntityFrameworkCore.SecurityEntityFrameworkCoreServiceCollectionExtensions
+PubSoft.Security.EntityFrameworkCore.RoleDataScopeModelBuilderExtensions
 PubSoft.Security.EntityFrameworkCore.SecurityStateModelBuilderExtensions
 PubSoft.Security.EntityFrameworkCore.TokenDenylistRecord
 PubSoft.Security.EntityFrameworkCore.TokenDenylistRecord.DeniedAt.get -> System.DateTimeOffset
@@ -54,6 +68,11 @@ PubSoft.Security.EntityFrameworkCore.TokenDenylistRecord.Subject.set -> void
 PubSoft.Security.EntityFrameworkCore.TokenDenylistRecord.TokenDenylistRecord() -> void
 PubSoft.Security.EntityFrameworkCore.TokenDenylistRecord.TokenId.get -> string!
 PubSoft.Security.EntityFrameworkCore.TokenDenylistRecord.TokenId.set -> void
-static PubSoft.Security.EntityFrameworkCore.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRefreshTokenFamilyStore<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Security.EntityFrameworkCore.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreTokenDenylist<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCorePermissionGrantManager<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCorePermissionGrantProvider<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRefreshTokenFamilyStore<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreRoleDataScopeProvider<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreTokenDenylist<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Security.EntityFrameworkCore.PermissionGrantModelBuilderExtensions.ConfigurePubSoftPermissionGrants(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!
+static PubSoft.Security.EntityFrameworkCore.RoleDataScopeModelBuilderExtensions.ConfigurePubSoftRoleDataScopes(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder, string! tableName = "pubsoft_role_data_scope") -> Microsoft.EntityFrameworkCore.ModelBuilder!
 static PubSoft.Security.EntityFrameworkCore.SecurityStateModelBuilderExtensions.ConfigurePubSoftSecurityState(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!

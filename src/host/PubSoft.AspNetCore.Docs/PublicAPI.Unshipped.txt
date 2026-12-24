@@ -1,7 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.AspNetCore.Docs.ApiDocsExtensions
-*REMOVED*static PubSoft.AspNetCore.Docs.ApiDocsExtensions.AddPubSoftApiDocs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.Docs.ApiDocsOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-*REMOVED*static PubSoft.AspNetCore.Docs.ApiDocsExtensions.MapPubSoftApiDocs(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! app) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
-Microsoft.Extensions.DependencyInjection.ApiDocsExtensions
-static Microsoft.Extensions.DependencyInjection.ApiDocsExtensions.AddPubSoftApiDocs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.Docs.ApiDocsOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.ApiDocsExtensions.MapPubSoftApiDocs(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! app) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!

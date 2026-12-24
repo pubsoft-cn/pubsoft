@@ -1,4 +1,6 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.JwksClientAssertionKeyServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.JwtIssuerKeyRingServiceCollectionExtensions
 PubSoft.Authentication.Jwt.ClientAssertion
 PubSoft.Authentication.Jwt.ClientAssertionPublicKey
 PubSoft.Authentication.Jwt.ClientAssertionPublicKey.Algorithm.get -> string!
@@ -42,7 +44,6 @@ PubSoft.Authentication.Jwt.JwksClientAssertionKeyProvider
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyProvider.Dispose() -> void
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyProvider.GetPublicKeyAsync(string! clientId, string? keyId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<PubSoft.Authentication.Jwt.ClientAssertionPublicKey?>
 PubSoft.Authentication.Jwt.JwksClientAssertionKeyProvider.JwksClientAssertionKeyProvider(PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions! options, System.TimeProvider? timeProvider = null) -> void
-PubSoft.Authentication.Jwt.JwksClientAssertionKeyServiceCollectionExtensions
 PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions
 PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions.ActiveKeyId.get -> string!
 PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions.ActiveKeyId.set -> void
@@ -51,7 +52,6 @@ PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions.Keys.get -> System.Collection
 PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions.Keys.set -> void
 PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions.MlDsaKeys.get -> System.Collections.Generic.IReadOnlyDictionary<string!, PubSoft.Authentication.Jwt.JwtIssuerMlDsaKeyOptions!>!
 PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions.MlDsaKeys.set -> void
-PubSoft.Authentication.Jwt.JwtIssuerKeyRingServiceCollectionExtensions
 PubSoft.Authentication.Jwt.JwtIssuerMlDsaKeyOptions
 PubSoft.Authentication.Jwt.JwtIssuerMlDsaKeyOptions.Algorithm.get -> string!
 PubSoft.Authentication.Jwt.JwtIssuerMlDsaKeyOptions.Algorithm.set -> void
@@ -100,9 +100,9 @@ PubSoft.Authentication.Jwt.SymmetricSigningKeyMaterial.Dispose() -> void
 PubSoft.Authentication.Jwt.SymmetricSigningKeyMaterial.KeyId.get -> string!
 PubSoft.Authentication.Jwt.SymmetricSigningKeyMaterial.SecurityKey.get -> Microsoft.IdentityModel.Tokens.SymmetricSecurityKey!
 const PubSoft.Authentication.Jwt.JwtIssuerKeyRingOptions.SectionName = "Jwt:IssuerKeys" -> string!
+static Microsoft.Extensions.DependencyInjection.JwksClientAssertionKeyServiceCollectionExtensions.AddPubSoftJwksClientAssertionKeyProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.JwtIssuerKeyRingServiceCollectionExtensions.AddPubSoftJwtIssuerKeyRing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Jwt:IssuerKeys") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Authentication.Jwt.ClientAssertion.Sign(PubSoft.Authentication.Jwt.IJwtPublicSigningKeyMaterial! keyMaterial, string! clientId, string! audience, System.TimeSpan? lifetime = null, System.TimeProvider? timeProvider = null) -> string!
-static PubSoft.Authentication.Jwt.JwksClientAssertionKeyServiceCollectionExtensions.AddPubSoftJwksClientAssertionKeyProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authentication.Jwt.JwksClientAssertionKeyOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Authentication.Jwt.JwtIssuerKeyRingServiceCollectionExtensions.AddPubSoftJwtIssuerKeyRing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Jwt:IssuerKeys") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Authentication.Jwt.JwtSigning.CreateAccessToken(PubSoft.Authentication.Jwt.IJwtSigningKeyMaterial! keyMaterial, string! issuer, string! audience, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! claims, System.TimeSpan lifetime, System.TimeProvider? timeProvider = null) -> string!
 static PubSoft.Authentication.Jwt.JwtSigning.CreateMlDsaKey(string! keyId) -> PubSoft.Authentication.Jwt.MlDsaSigningKeyMaterial!
 static PubSoft.Authentication.Jwt.JwtSigning.CreateMlDsaKey(string! keyId, System.Security.Cryptography.MLDsaAlgorithm! algorithm) -> PubSoft.Authentication.Jwt.MlDsaSigningKeyMaterial!

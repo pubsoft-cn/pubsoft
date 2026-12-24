@@ -1,4 +1,6 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.PermissionDefinitionStartupCheckExtensions
+Microsoft.Extensions.DependencyInjection.PermissionModuleDiscoveryExtensions
 PubSoft.Authorization.AutoPermissionOptions
 PubSoft.Authorization.AutoPermissionOptions.AutoPermissionOptions() -> void
 PubSoft.Authorization.AutoPermissionOptions.EnforceDerived.get -> bool
@@ -75,7 +77,6 @@ PubSoft.Authorization.PermissionDefinitionRegistry.GetByFrontendRoute(string! ro
 PubSoft.Authorization.PermissionDefinitionRegistry.GetByModule(string! moduleKey) -> System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.PermissionDefinition!>!
 PubSoft.Authorization.PermissionDefinitionRegistry.GetByModule(string! moduleKey, string! clientCode) -> System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.PermissionDefinition!>!
 PubSoft.Authorization.PermissionDefinitionRegistry.PermissionDefinitionRegistry(System.Collections.Generic.IEnumerable<PubSoft.Authorization.IPermissionDefinitionProvider!>! providers) -> void
-PubSoft.Authorization.PermissionDefinitionStartupCheckExtensions
 PubSoft.Authorization.PermissionExemptAttribute
 PubSoft.Authorization.PermissionExemptAttribute.PermissionExemptAttribute() -> void
 PubSoft.Authorization.PermissionFlags
@@ -119,7 +120,6 @@ PubSoft.Authorization.PermissionModuleAutoRegistrationOptions.SinkResolution.set
 PubSoft.Authorization.PermissionModuleDiscovery
 PubSoft.Authorization.PermissionModuleDiscovery.PermissionModuleDiscovery(Microsoft.AspNetCore.Mvc.Infrastructure.IActionDescriptorCollectionProvider! actions, System.Collections.Generic.IEnumerable<PubSoft.Authorization.IPermissionModuleProvider!>! providers, Microsoft.Extensions.Options.IOptions<PubSoft.Authorization.PermissionModuleDiscoveryOptions!>? options = null) -> void
 PubSoft.Authorization.PermissionModuleDiscovery.Scan() -> System.Collections.Generic.IReadOnlyList<PubSoft.Authorization.DiscoveredPermissionModule!>!
-PubSoft.Authorization.PermissionModuleDiscoveryExtensions
 PubSoft.Authorization.PermissionModuleDiscoveryOptions
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.ClientCodeResolver.get -> System.Func<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor!, string?>?
 PubSoft.Authorization.PermissionModuleDiscoveryOptions.ClientCodeResolver.set -> void
@@ -183,14 +183,14 @@ override PubSoft.Authorization.PermissionDefinition.ToString() -> string!
 override PubSoft.Authorization.PermissionModuleRegistrationContext.Equals(object? obj) -> bool
 override PubSoft.Authorization.PermissionModuleRegistrationContext.GetHashCode() -> int
 override PubSoft.Authorization.PermissionModuleRegistrationContext.ToString() -> string!
+static Microsoft.Extensions.DependencyInjection.PermissionDefinitionStartupCheckExtensions.AddPubSoftPermissionDefinitionStartupCheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PermissionModuleDiscoveryExtensions.AddPermissionModuleAutoRegistration(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PermissionModuleDiscoveryExtensions.AddPermissionModuleAutoRegistration(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authorization.PermissionModuleAutoRegistrationOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PermissionModuleDiscoveryExtensions.AddPermissionModuleDiscovery(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authorization.PermissionModuleDiscoveryOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Authorization.DiscoveredPermissionModule.operator !=(PubSoft.Authorization.DiscoveredPermissionModule? left, PubSoft.Authorization.DiscoveredPermissionModule? right) -> bool
 static PubSoft.Authorization.DiscoveredPermissionModule.operator ==(PubSoft.Authorization.DiscoveredPermissionModule? left, PubSoft.Authorization.DiscoveredPermissionModule? right) -> bool
 static PubSoft.Authorization.PermissionDefinition.operator !=(PubSoft.Authorization.PermissionDefinition? left, PubSoft.Authorization.PermissionDefinition? right) -> bool
 static PubSoft.Authorization.PermissionDefinition.operator ==(PubSoft.Authorization.PermissionDefinition? left, PubSoft.Authorization.PermissionDefinition? right) -> bool
-static PubSoft.Authorization.PermissionDefinitionStartupCheckExtensions.AddPubSoftPermissionDefinitionStartupCheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Authorization.PermissionModuleDiscoveryExtensions.AddPermissionModuleAutoRegistration(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Authorization.PermissionModuleDiscoveryExtensions.AddPermissionModuleAutoRegistration(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authorization.PermissionModuleAutoRegistrationOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Authorization.PermissionModuleDiscoveryExtensions.AddPermissionModuleDiscovery(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Authorization.PermissionModuleDiscoveryOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Authorization.PermissionModuleRegistrationContext.operator !=(PubSoft.Authorization.PermissionModuleRegistrationContext? left, PubSoft.Authorization.PermissionModuleRegistrationContext? right) -> bool
 static PubSoft.Authorization.PermissionModuleRegistrationContext.operator ==(PubSoft.Authorization.PermissionModuleRegistrationContext? left, PubSoft.Authorization.PermissionModuleRegistrationContext? right) -> bool
 static PubSoft.Authorization.PermissionRequirementDeriver.DeriveFlags(string? httpMethod, string? actionName) -> PubSoft.Authorization.PermissionFlags

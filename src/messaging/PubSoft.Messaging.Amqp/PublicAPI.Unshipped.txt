@@ -1,5 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Messaging.Amqp.AmqpOutboxServiceCollectionExtensions
-*REMOVED*static PubSoft.Messaging.Amqp.AmqpOutboxServiceCollectionExtensions.AddPubSoftAmqpOutboxDispatcher(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Amqp.AmqpOutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.AmqpOutboxServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.AmqpOutboxServiceCollectionExtensions.AddPubSoftAmqpOutboxDispatcher(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Amqp.AmqpOutboxOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

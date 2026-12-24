@@ -1,7 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Caching.CachingServiceCollectionExtensions
-*REMOVED*static PubSoft.Caching.CachingServiceCollectionExtensions.AddPubSoftInProcessDistributedLock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int maxEntries = 4096) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-*REMOVED*static PubSoft.Caching.CachingServiceCollectionExtensions.AddPubSoftMemoryCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan? cleanupInterval = null, int maxSize = 10000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.CachingServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.CachingServiceCollectionExtensions.AddPubSoftInProcessDistributedLock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int maxEntries = 4096) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.CachingServiceCollectionExtensions.AddPubSoftMemoryCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan? cleanupInterval = null, int maxSize = 10000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

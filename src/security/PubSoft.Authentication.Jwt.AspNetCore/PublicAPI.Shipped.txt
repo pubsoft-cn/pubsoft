@@ -1,5 +1,7 @@
 #nullable enable
-PubSoft.Authentication.Jwt.AspNetCore.DualJwtAuthenticationExtensions
+Microsoft.AspNetCore.Builder.JwksEndpointRouteBuilderExtensions
+Microsoft.Extensions.DependencyInjection.DualJwtAuthenticationExtensions
+Microsoft.Extensions.DependencyInjection.JwtBearerAuthenticationExtensions
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Audience.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Audience.set -> void
@@ -10,7 +12,6 @@ PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Issuer.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Issuer.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SecretKey.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SecretKey.set -> void
-PubSoft.Authentication.Jwt.AspNetCore.JwksEndpointRouteBuilderExtensions
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.JwksKeyProvider(Microsoft.Extensions.Options.IOptions<PubSoft.Authentication.Jwt.AspNetCore.JwksOptions!>! options, Microsoft.Extensions.Caching.Memory.IMemoryCache! cache, Microsoft.Extensions.Logging.ILogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider!>! logger, System.Net.Http.IHttpClientFactory! httpClientFactory) -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.ResolveSigningKeyAsync(string! keyId, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.IdentityModel.Tokens.SecurityKey?>!
@@ -35,7 +36,6 @@ PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Issuer.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.JwksOptions() -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.JwksUri.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.JwksUri.set -> void
-PubSoft.Authentication.Jwt.AspNetCore.JwtBearerAuthenticationExtensions
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics.Collect() -> System.Collections.Generic.IEnumerable<PubSoft.Monitoring.StartupDiagnosticsEntry>!
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics.JwtPostureStartupDiagnostics(PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions! options) -> void
@@ -67,10 +67,10 @@ PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.SymmetricKey.get -
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.SymmetricKey.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.SymmetricKeyId.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.SymmetricKeyId.set -> void
-const PubSoft.Authentication.Jwt.AspNetCore.DualJwtAuthenticationExtensions.AuthServerScheme = "AuthServerJwks" -> string!
+const Microsoft.AspNetCore.Builder.JwksEndpointRouteBuilderExtensions.DefaultPath = "/.well-known/jwks.json" -> string!
+const Microsoft.Extensions.DependencyInjection.DualJwtAuthenticationExtensions.AuthServerScheme = "AuthServerJwks" -> string!
 const PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SectionName = "Jwt" -> string!
-const PubSoft.Authentication.Jwt.AspNetCore.JwksEndpointRouteBuilderExtensions.DefaultPath = "/.well-known/jwks.json" -> string!
 const PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.SectionName = "AuthServer" -> string!
-static PubSoft.Authentication.Jwt.AspNetCore.DualJwtAuthenticationExtensions.AddPubSoftDualJwtAuthentication(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Authentication.Jwt.AspNetCore.JwksEndpointRouteBuilderExtensions.MapPubSoftJwks(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern = "/.well-known/jwks.json", int cacheMaxAgeSeconds = 60) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
-static PubSoft.Authentication.Jwt.AspNetCore.JwtBearerAuthenticationExtensions.AddPubSoftJwtBearer(this Microsoft.AspNetCore.Authentication.AuthenticationBuilder! builder, System.Action<PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions!>! configure, string! scheme = "Bearer") -> Microsoft.AspNetCore.Authentication.AuthenticationBuilder!
+static Microsoft.AspNetCore.Builder.JwksEndpointRouteBuilderExtensions.MapPubSoftJwks(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern = "/.well-known/jwks.json", int cacheMaxAgeSeconds = 60) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+static Microsoft.Extensions.DependencyInjection.DualJwtAuthenticationExtensions.AddPubSoftDualJwtAuthentication(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.JwtBearerAuthenticationExtensions.AddPubSoftJwtBearer(this Microsoft.AspNetCore.Authentication.AuthenticationBuilder! builder, System.Action<PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions!>! configure, string! scheme = "Bearer") -> Microsoft.AspNetCore.Authentication.AuthenticationBuilder!

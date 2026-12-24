@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.SchedulingEntityFrameworkCoreServiceCollectionExtensions
 PubSoft.Scheduling.EntityFrameworkCore.EfCoreStateStore<TDbContext>
 PubSoft.Scheduling.EntityFrameworkCore.EfCoreStateStore<TDbContext>.EfCoreStateStore(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Scheduling.EntityFrameworkCore.EfCoreStateStore<TDbContext>.GetCustomStateAsync<T>(string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
@@ -25,6 +26,5 @@ PubSoft.Scheduling.EntityFrameworkCore.SchedulerStateRecord.UpdatedAt.get -> Sys
 PubSoft.Scheduling.EntityFrameworkCore.SchedulerStateRecord.UpdatedAt.set -> void
 PubSoft.Scheduling.EntityFrameworkCore.SchedulerStateRecord.ValueJson.get -> string!
 PubSoft.Scheduling.EntityFrameworkCore.SchedulerStateRecord.ValueJson.set -> void
-PubSoft.Scheduling.EntityFrameworkCore.SchedulingEntityFrameworkCoreServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.SchedulingEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreSchedulerStateStore<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Scheduling.EntityFrameworkCore.SchedulerStateModelBuilderExtensions.ConfigurePubSoftSchedulerState(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!
-static PubSoft.Scheduling.EntityFrameworkCore.SchedulingEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreSchedulerStateStore<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

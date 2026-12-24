@@ -1,9 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Events.DomainEventHandlerServiceCollectionExtensions
-*REMOVED*PubSoft.Events.DomainEventServiceCollectionExtensions
-*REMOVED*static PubSoft.Events.DomainEventHandlerServiceCollectionExtensions.AddPubSoftDomainEventHandler<TEvent, THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-*REMOVED*static PubSoft.Events.DomainEventServiceCollectionExtensions.AddPubSoftEvents(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Events.DomainEventOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.DomainEventHandlerServiceCollectionExtensions
-Microsoft.Extensions.DependencyInjection.DomainEventServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.DomainEventHandlerServiceCollectionExtensions.AddPubSoftDomainEventHandler<TEvent, THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.DomainEventServiceCollectionExtensions.AddPubSoftEvents(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Events.DomainEventOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

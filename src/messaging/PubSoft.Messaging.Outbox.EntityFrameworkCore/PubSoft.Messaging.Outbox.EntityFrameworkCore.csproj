@@ -2,9 +2,6 @@
   <PropertyGroup>
     <PubSoftDocDiscipline>full</PubSoftDocDiscipline>
     <PackageId>PubSoft.Messaging.Outbox.EntityFrameworkCore</PackageId>
-    <!-- New package id: no published baseline exists to validate against. Clear the
-         inherited baseline until the first publish; the next ledger rotation drops this override. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <Description>EF Core persistence provider for PubSoft.Messaging.Outbox - outbox/inbox store, publisher, and retention on PubSoftDbContext.</Description>
   </PropertyGroup>
   <ItemGroup>

@@ -1,4 +1,6 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.FencedWorkerServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.SchedulerServiceCollectionExtensions
 PubSoft.Scheduling.ExecutorRegistry
 PubSoft.Scheduling.ExecutorRegistry.ExecutorRegistry(System.Collections.Generic.IEnumerable<PubSoft.Scheduling.IJobExecutor!>! executors) -> void
 PubSoft.Scheduling.ExecutorRegistry.Register(PubSoft.Scheduling.IJobExecutor! executor) -> void
@@ -33,7 +35,6 @@ PubSoft.Scheduling.FencedWorkerOptions.RunOnStartup.get -> bool
 PubSoft.Scheduling.FencedWorkerOptions.RunOnStartup.set -> void
 PubSoft.Scheduling.FencedWorkerOptions.WaitTimeout.get -> System.TimeSpan
 PubSoft.Scheduling.FencedWorkerOptions.WaitTimeout.set -> void
-PubSoft.Scheduling.FencedWorkerServiceCollectionExtensions
 PubSoft.Scheduling.IExecutorRegistry
 PubSoft.Scheduling.IExecutorRegistry.Register(PubSoft.Scheduling.IJobExecutor! executor) -> void
 PubSoft.Scheduling.IExecutorRegistry.Resolve(string! executorType) -> PubSoft.Scheduling.IJobExecutor?
@@ -174,7 +175,6 @@ PubSoft.Scheduling.SchedulerOptions.MaxConcurrentJobs.set -> void
 PubSoft.Scheduling.SchedulerOptions.MisfireWindow.get -> System.TimeSpan
 PubSoft.Scheduling.SchedulerOptions.MisfireWindow.set -> void
 PubSoft.Scheduling.SchedulerOptions.SchedulerOptions() -> void
-PubSoft.Scheduling.SchedulerServiceCollectionExtensions
 override PubSoft.Scheduling.FencedWorkContext.Equals(object? obj) -> bool
 override PubSoft.Scheduling.FencedWorkContext.GetHashCode() -> int
 override PubSoft.Scheduling.FencedWorkContext.ToString() -> string!
@@ -185,10 +185,15 @@ override PubSoft.Scheduling.ScalarStringJsonConverter.Read(ref System.Text.Json.
 override PubSoft.Scheduling.ScalarStringJsonConverter.ReadAsPropertyName(ref System.Text.Json.Utf8JsonReader reader, System.Type! typeToConvert, System.Text.Json.JsonSerializerOptions! options) -> string!
 override PubSoft.Scheduling.ScalarStringJsonConverter.Write(System.Text.Json.Utf8JsonWriter! writer, string! value, System.Text.Json.JsonSerializerOptions! options) -> void
 override PubSoft.Scheduling.ScalarStringJsonConverter.WriteAsPropertyName(System.Text.Json.Utf8JsonWriter! writer, string! value, System.Text.Json.JsonSerializerOptions! options) -> void
+static Microsoft.Extensions.DependencyInjection.FencedWorkerServiceCollectionExtensions.AddPubSoftFencedExecutor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.FencedWorkerServiceCollectionExtensions.AddPubSoftFencedWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, System.Func<PubSoft.Scheduling.FencedWorkContext!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! work, System.Action<PubSoft.Scheduling.FencedWorkerOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SchedulerServiceCollectionExtensions.AddExecutor<TExecutor>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SchedulerServiceCollectionExtensions.AddPubSoftScheduler(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SchedulerServiceCollectionExtensions.AddPubSoftScheduler(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SchedulerServiceCollectionExtensions.AddPubSoftScheduler(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Scheduling.SchedulerOptions!>? configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SchedulerServiceCollectionExtensions.AddResultProcessor<TProcessor>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Scheduling.FencedWorkContext.operator !=(PubSoft.Scheduling.FencedWorkContext? left, PubSoft.Scheduling.FencedWorkContext? right) -> bool
 static PubSoft.Scheduling.FencedWorkContext.operator ==(PubSoft.Scheduling.FencedWorkContext? left, PubSoft.Scheduling.FencedWorkContext? right) -> bool
-static PubSoft.Scheduling.FencedWorkerServiceCollectionExtensions.AddPubSoftFencedExecutor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Scheduling.FencedWorkerServiceCollectionExtensions.AddPubSoftFencedWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, System.Func<PubSoft.Scheduling.FencedWorkContext!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! work, System.Action<PubSoft.Scheduling.FencedWorkerOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Scheduling.JobExecutionContext.operator !=(PubSoft.Scheduling.JobExecutionContext? left, PubSoft.Scheduling.JobExecutionContext? right) -> bool
 static PubSoft.Scheduling.JobExecutionContext.operator ==(PubSoft.Scheduling.JobExecutionContext? left, PubSoft.Scheduling.JobExecutionContext? right) -> bool
 static PubSoft.Scheduling.ScheduleMask.EveryDay.get -> PubSoft.Scheduling.ScheduleMask
@@ -200,8 +205,3 @@ static PubSoft.Scheduling.ScheduleMasks.EveryHours(int interval) -> PubSoft.Sche
 static PubSoft.Scheduling.ScheduleMasks.EveryMinutes(int interval) -> PubSoft.Scheduling.ScheduleMask
 static PubSoft.Scheduling.ScheduleMasks.EverySeconds(int interval) -> PubSoft.Scheduling.ScheduleMask
 static PubSoft.Scheduling.ScheduleMasks.WeeklyAt(System.DayOfWeek day, int hour, int minute = 0, int second = 0) -> PubSoft.Scheduling.ScheduleMask
-static PubSoft.Scheduling.SchedulerServiceCollectionExtensions.AddExecutor<TExecutor>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Scheduling.SchedulerServiceCollectionExtensions.AddPubSoftScheduler(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Scheduling.SchedulerServiceCollectionExtensions.AddPubSoftScheduler(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Scheduling.SchedulerServiceCollectionExtensions.AddPubSoftScheduler(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Scheduling.SchedulerOptions!>? configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Scheduling.SchedulerServiceCollectionExtensions.AddResultProcessor<TProcessor>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

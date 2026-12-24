@@ -1,5 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Monitoring.OpenTelemetry.OpenTelemetryServiceCollectionExtensions
-*REMOVED*static PubSoft.Monitoring.OpenTelemetry.OpenTelemetryServiceCollectionExtensions.AddPubSoftOpenTelemetry(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Monitoring.OpenTelemetry.PubSoftOpenTelemetryOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.OpenTelemetryServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.OpenTelemetryServiceCollectionExtensions.AddPubSoftOpenTelemetry(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Monitoring.OpenTelemetry.PubSoftOpenTelemetryOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

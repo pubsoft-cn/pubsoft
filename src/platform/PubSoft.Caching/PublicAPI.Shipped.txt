@@ -1,5 +1,5 @@
 #nullable enable
-PubSoft.Caching.CachingServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.CachingServiceCollectionExtensions
 PubSoft.Caching.ICache
 PubSoft.Caching.ICache.ExistsAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 PubSoft.Caching.ICache.GetAsync<T>(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
@@ -41,5 +41,5 @@ PubSoft.Caching.MemoryCache.RemoveByPatternAsync(string! pattern, System.Threadi
 PubSoft.Caching.MemoryCache.RemoveManyAsync(System.Collections.Generic.IEnumerable<string!>! keys, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Caching.MemoryCache.SetAsync<T>(string! key, T! value, System.TimeSpan? expiry = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Caching.MemoryCache.SetManyAsync<T>(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, T!>>! items, System.TimeSpan? expiry = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-static PubSoft.Caching.CachingServiceCollectionExtensions.AddPubSoftInProcessDistributedLock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int maxEntries = 4096) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Caching.CachingServiceCollectionExtensions.AddPubSoftMemoryCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan? cleanupInterval = null, int maxSize = 10000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.CachingServiceCollectionExtensions.AddPubSoftInProcessDistributedLock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int maxEntries = 4096) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.CachingServiceCollectionExtensions.AddPubSoftMemoryCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan? cleanupInterval = null, int maxSize = 10000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -1,4 +1,6 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.NotificationChannelExtensions
+Microsoft.Extensions.DependencyInjection.NotificationServiceCollectionExtensions
 PubSoft.Notifications.DingTalkWebhookChannel
 PubSoft.Notifications.DingTalkWebhookChannel.DingTalkWebhookChannel(System.Net.Http.IHttpClientFactory! httpClientFactory, Microsoft.Extensions.Options.IOptions<PubSoft.Notifications.DingTalkWebhookOptions!>! options, Microsoft.Extensions.Logging.ILogger<PubSoft.Notifications.DingTalkWebhookChannel!>? logger = null) -> void
 PubSoft.Notifications.DingTalkWebhookChannel.Name.get -> string!
@@ -16,7 +18,6 @@ PubSoft.Notifications.DingTalkWebhookOptions.WebhookUrl.set -> void
 PubSoft.Notifications.INotificationChannel
 PubSoft.Notifications.INotificationChannel.Name.get -> string!
 PubSoft.Notifications.INotificationChannel.SendAsync(PubSoft.Notifications.NotificationMessage! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Notifications.NotificationResult!>!
-PubSoft.Notifications.NotificationChannelExtensions
 PubSoft.Notifications.NotificationDispatchReport
 PubSoft.Notifications.NotificationDispatchReport.<Clone>$() -> PubSoft.Notifications.NotificationDispatchReport!
 PubSoft.Notifications.NotificationDispatchReport.Deconstruct(out System.Collections.Generic.IReadOnlyDictionary<string!, PubSoft.Notifications.NotificationResult!>! Results) -> void
@@ -56,7 +57,6 @@ PubSoft.Notifications.NotificationResult.ProviderMessageId.get -> string?
 PubSoft.Notifications.NotificationResult.ProviderMessageId.init -> void
 PubSoft.Notifications.NotificationResult.Success.get -> bool
 PubSoft.Notifications.NotificationResult.Success.init -> void
-PubSoft.Notifications.NotificationServiceCollectionExtensions
 PubSoft.Notifications.NotificationSeverity
 PubSoft.Notifications.NotificationSeverity.Critical = 2 -> PubSoft.Notifications.NotificationSeverity
 PubSoft.Notifications.NotificationSeverity.Info = 0 -> PubSoft.Notifications.NotificationSeverity
@@ -77,15 +77,15 @@ override PubSoft.Notifications.NotificationDispatchReport.ToString() -> string!
 override PubSoft.Notifications.NotificationResult.Equals(object? obj) -> bool
 override PubSoft.Notifications.NotificationResult.GetHashCode() -> int
 override PubSoft.Notifications.NotificationResult.ToString() -> string!
-static PubSoft.Notifications.NotificationChannelExtensions.AddDingTalkNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Notifications.NotificationChannelExtensions.AddDingTalkNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Notifications.DingTalkWebhookOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Notifications.NotificationChannelExtensions.AddPubSoftNotificationChannels(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! notificationsSection) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Notifications.NotificationChannelExtensions.AddTeamsNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Notifications.NotificationChannelExtensions.AddTeamsNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Notifications.TeamsWebhookOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.NotificationChannelExtensions.AddDingTalkNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.NotificationChannelExtensions.AddDingTalkNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Notifications.DingTalkWebhookOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.NotificationChannelExtensions.AddPubSoftNotificationChannels(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! notificationsSection) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.NotificationChannelExtensions.AddTeamsNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.NotificationChannelExtensions.AddTeamsNotificationChannel(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Notifications.TeamsWebhookOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.NotificationServiceCollectionExtensions.AddPubSoftNotifications(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Notifications.NotificationOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Notifications.NotificationDispatchReport.operator !=(PubSoft.Notifications.NotificationDispatchReport? left, PubSoft.Notifications.NotificationDispatchReport? right) -> bool
 static PubSoft.Notifications.NotificationDispatchReport.operator ==(PubSoft.Notifications.NotificationDispatchReport? left, PubSoft.Notifications.NotificationDispatchReport? right) -> bool
 static PubSoft.Notifications.NotificationResult.Fail(string! message) -> PubSoft.Notifications.NotificationResult!
 static PubSoft.Notifications.NotificationResult.Ok(string? providerMessageId = null) -> PubSoft.Notifications.NotificationResult!
 static PubSoft.Notifications.NotificationResult.operator !=(PubSoft.Notifications.NotificationResult? left, PubSoft.Notifications.NotificationResult? right) -> bool
 static PubSoft.Notifications.NotificationResult.operator ==(PubSoft.Notifications.NotificationResult? left, PubSoft.Notifications.NotificationResult? right) -> bool
-static PubSoft.Notifications.NotificationServiceCollectionExtensions.AddPubSoftNotifications(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Notifications.NotificationOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

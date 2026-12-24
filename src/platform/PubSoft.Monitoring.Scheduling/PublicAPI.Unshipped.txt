@@ -1,5 +1,1 @@
 #nullable enable
-*REMOVED*PubSoft.Monitoring.Scheduling.MonitoringSchedulingServiceCollectionExtensions
-*REMOVED*static PubSoft.Monitoring.Scheduling.MonitoringSchedulingServiceCollectionExtensions.AddPubSoftMonitoringScheduling(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Monitoring.Scheduling.AlertProcessorOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-Microsoft.Extensions.DependencyInjection.MonitoringSchedulingServiceCollectionExtensions
-static Microsoft.Extensions.DependencyInjection.MonitoringSchedulingServiceCollectionExtensions.AddPubSoftMonitoringScheduling(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Monitoring.Scheduling.AlertProcessorOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

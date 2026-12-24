@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.MonitoringSchedulingServiceCollectionExtensions
 PubSoft.Monitoring.Scheduling.AlertConditionType
 PubSoft.Monitoring.Scheduling.AlertConditionType.EveryFailure = 6 -> PubSoft.Monitoring.Scheduling.AlertConditionType
 PubSoft.Monitoring.Scheduling.AlertConditionType.FirstFailure = 4 -> PubSoft.Monitoring.Scheduling.AlertConditionType
@@ -81,7 +82,6 @@ PubSoft.Monitoring.Scheduling.JobHealthState
 PubSoft.Monitoring.Scheduling.JobHealthState.Healthy = 0 -> PubSoft.Monitoring.Scheduling.JobHealthState
 PubSoft.Monitoring.Scheduling.JobHealthState.Suspicious = 1 -> PubSoft.Monitoring.Scheduling.JobHealthState
 PubSoft.Monitoring.Scheduling.JobHealthState.Unhealthy = 2 -> PubSoft.Monitoring.Scheduling.JobHealthState
-PubSoft.Monitoring.Scheduling.MonitoringSchedulingServiceCollectionExtensions
 PubSoft.Monitoring.Scheduling.PendingAlertOptions
 PubSoft.Monitoring.Scheduling.PendingAlertOptions.Enabled.get -> bool
 PubSoft.Monitoring.Scheduling.PendingAlertOptions.Enabled.set -> void
@@ -93,4 +93,4 @@ PubSoft.Monitoring.Scheduling.PendingAlertOptions.PendingAlertOptions() -> void
 PubSoft.Monitoring.Scheduling.PendingAlertOptions.RetryInterval.get -> System.TimeSpan
 PubSoft.Monitoring.Scheduling.PendingAlertOptions.RetryInterval.set -> void
 const PubSoft.Monitoring.Scheduling.AlertRuleProcessor.ProcessorName = "AlertRules" -> string!
-static PubSoft.Monitoring.Scheduling.MonitoringSchedulingServiceCollectionExtensions.AddPubSoftMonitoringScheduling(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Monitoring.Scheduling.AlertProcessorOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.MonitoringSchedulingServiceCollectionExtensions.AddPubSoftMonitoringScheduling(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Monitoring.Scheduling.AlertProcessorOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

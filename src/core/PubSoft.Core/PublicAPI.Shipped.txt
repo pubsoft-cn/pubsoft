@@ -1,4 +1,10 @@
 #nullable enable
+PubSoft.Core.ApiLevelAttribute
+PubSoft.Core.ApiLevelAttribute.ApiLevelAttribute(PubSoft.Core.ApiStability stability, string! since) -> void
+PubSoft.Core.ApiLevelAttribute.ScheduledStable.get -> string?
+PubSoft.Core.ApiLevelAttribute.ScheduledStable.init -> void
+PubSoft.Core.ApiLevelAttribute.Since.get -> string!
+PubSoft.Core.ApiLevelAttribute.Stability.get -> PubSoft.Core.ApiStability
 PubSoft.Core.ApiResponse
 PubSoft.Core.ApiResponse.ApiResponse() -> void
 PubSoft.Core.ApiResponse<T>
@@ -11,6 +17,10 @@ PubSoft.Core.ApiResponse<T>.Message.get -> string?
 PubSoft.Core.ApiResponse<T>.Message.set -> void
 PubSoft.Core.ApiResponse<T>.TraceId.get -> string?
 PubSoft.Core.ApiResponse<T>.TraceId.set -> void
+PubSoft.Core.ApiStability
+PubSoft.Core.ApiStability.Experimental = 2 -> PubSoft.Core.ApiStability
+PubSoft.Core.ApiStability.Preview = 1 -> PubSoft.Core.ApiStability
+PubSoft.Core.ApiStability.Stable = 0 -> PubSoft.Core.ApiStability
 PubSoft.Core.BoundedCostAttribute
 PubSoft.Core.BoundedCostAttribute.BoundedCostAttribute(string! reason) -> void
 PubSoft.Core.BoundedCostAttribute.Reason.get -> string!
@@ -80,6 +90,12 @@ PubSoft.Core.PagedResultDto<T>.PagedResultDto() -> void
 PubSoft.Core.PagedResultDto<T>.PagedResultDto(long totalCount, System.Collections.Generic.List<T>! items) -> void
 PubSoft.Core.PagedResultDto<T>.TotalCount.get -> long
 PubSoft.Core.PagedResultDto<T>.TotalCount.set -> void
+PubSoft.Core.RegistersServicesAttribute
+PubSoft.Core.RegistersServicesAttribute.RegistersServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Core.RegistersServicesAttribute.ServiceTypes.get -> System.Type![]!
+PubSoft.Core.RequiresServicesAttribute
+PubSoft.Core.RequiresServicesAttribute.RequiresServicesAttribute(params System.Type![]! serviceTypes) -> void
+PubSoft.Core.RequiresServicesAttribute.ServiceTypes.get -> System.Type![]!
 PubSoft.Core.Result<T>
 PubSoft.Core.Result<T>.Bind<TNext>(System.Func<T, PubSoft.Core.Result<TNext>>! selector) -> PubSoft.Core.Result<TNext>
 PubSoft.Core.Result<T>.Error.get -> PubSoft.Core.ResultError
@@ -115,12 +131,6 @@ PubSoft.Core.Specification<T>.Skip.get -> int
 PubSoft.Core.Specification<T>.Specification() -> void
 PubSoft.Core.Specification<T>.Specification(System.Linq.Expressions.Expression<System.Func<T!, bool>!>! criteria) -> void
 PubSoft.Core.Specification<T>.Take.get -> int
-PubSoft.Registration.RegistersServicesAttribute
-PubSoft.Registration.RegistersServicesAttribute.RegistersServicesAttribute(params System.Type![]! serviceTypes) -> void
-PubSoft.Registration.RegistersServicesAttribute.ServiceTypes.get -> System.Type![]!
-PubSoft.Registration.RequiresServicesAttribute
-PubSoft.Registration.RequiresServicesAttribute.RequiresServicesAttribute(params System.Type![]! serviceTypes) -> void
-PubSoft.Registration.RequiresServicesAttribute.ServiceTypes.get -> System.Type![]!
 const PubSoft.Core.SnowflakeIdGenerator.MaxBorrowMilliseconds = 512 -> int
 const PubSoft.Core.SnowflakeIdGenerator.MaxWorkerId = 31 -> long
 override PubSoft.Core.GateResult.Equals(object? obj) -> bool

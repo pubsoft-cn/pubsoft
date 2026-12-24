@@ -1,5 +1,5 @@
 #nullable enable
-PubSoft.Auditing.Outbox.AuditOutboxServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.AuditOutboxServiceCollectionExtensions
 PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent
 PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent.<Clone>$() -> PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent!
 PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent.AuditSnapshotOutboxEvent(int SchemaVersion, PubSoft.Auditing.AuditRequestSnapshot! Snapshot) -> void
@@ -17,6 +17,6 @@ const PubSoft.Auditing.Outbox.OutboxAuditSnapshotSink<TDbContext>.TargetModule =
 override PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent.Equals(object? obj) -> bool
 override PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent.GetHashCode() -> int
 override PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent.ToString() -> string!
-static PubSoft.Auditing.Outbox.AuditOutboxServiceCollectionExtensions.AddPubSoftAuditOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.AuditOutboxServiceCollectionExtensions.AddPubSoftAuditOutbox<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent.operator !=(PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent? left, PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent? right) -> bool
 static PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent.operator ==(PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent? left, PubSoft.Auditing.Outbox.AuditSnapshotOutboxEvent? right) -> bool

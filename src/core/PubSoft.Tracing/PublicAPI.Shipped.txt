@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.PubSoftTracingServiceCollectionExtensions
 PubSoft.Tracing.PubSoftSpanExporter
 PubSoft.Tracing.PubSoftSpanExporter.DisposeAsync() -> System.Threading.Tasks.ValueTask
 PubSoft.Tracing.PubSoftSpanExporter.DroppedCount.get -> long
@@ -25,7 +26,6 @@ PubSoft.Tracing.PubSoftTracingOptions.ServiceVersion.get -> string?
 PubSoft.Tracing.PubSoftTracingOptions.ServiceVersion.set -> void
 PubSoft.Tracing.PubSoftTracingOptions.ShouldListenTo.get -> System.Func<System.Diagnostics.ActivitySource!, bool>?
 PubSoft.Tracing.PubSoftTracingOptions.ShouldListenTo.set -> void
-PubSoft.Tracing.PubSoftTracingServiceCollectionExtensions
 PubSoft.Tracing.SpanDoc
 PubSoft.Tracing.SpanDoc.Baggage.get -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string?>>?
 PubSoft.Tracing.SpanDoc.Baggage.init -> void
@@ -59,7 +59,7 @@ PubSoft.Tracing.SpanDoc.TraceId.get -> string!
 PubSoft.Tracing.SpanDoc.TraceId.init -> void
 PubSoft.Tracing.TracingFileOutput
 override PubSoft.Tracing.SpanDoc.GetHashCode() -> int
-static PubSoft.Tracing.PubSoftTracingServiceCollectionExtensions.AddPubSoftTracing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Tracing.PubSoftTracingOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PubSoftTracingServiceCollectionExtensions.AddPubSoftTracing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Tracing.PubSoftTracingOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Tracing.SpanDoc.operator !=(PubSoft.Tracing.SpanDoc left, PubSoft.Tracing.SpanDoc right) -> bool
 static PubSoft.Tracing.SpanDoc.operator ==(PubSoft.Tracing.SpanDoc left, PubSoft.Tracing.SpanDoc right) -> bool
 static PubSoft.Tracing.TracingFileOutput.ForDirectory(string! directory, string! serviceName, System.TimeProvider? timeProvider = null) -> System.Func<System.ReadOnlyMemory<byte>, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>!

@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.PubSoftLoggingServiceCollectionExtensions
 PubSoft.Logging.AppLogLevel
 PubSoft.Logging.AppLogLevel.Debug = 1 -> PubSoft.Logging.AppLogLevel
 PubSoft.Logging.AppLogLevel.Error = 4 -> PubSoft.Logging.AppLogLevel
@@ -90,7 +91,6 @@ PubSoft.Logging.LogSinkState.SinkName.get -> string!
 PubSoft.Logging.LogSinkState.SinkName.init -> void
 PubSoft.Logging.LogSinkState.SkippedBatches.get -> long
 PubSoft.Logging.LogSinkState.SkippedBatches.init -> void
-PubSoft.Logging.LoggingServiceCollectionExtensions
 PubSoft.Logging.RollingFileLogSink
 PubSoft.Logging.RollingFileLogSink.RollingFileLogSink(string! directory, string! filePrefix = "app", long maxFileSizeBytes = 33554432, int? retainedFileCountLimit = 31, System.TimeSpan? retainedFileAgeLimit = null, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Logging.RollingFileLogSink.WriteBatchAsync(System.ReadOnlyMemory<PubSoft.Logging.LogEntry> entries, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
@@ -102,6 +102,8 @@ override PubSoft.Logging.LogLevelOverride.ToString() -> string!
 override PubSoft.Logging.LogSinkState.Equals(object? obj) -> bool
 override PubSoft.Logging.LogSinkState.GetHashCode() -> int
 override PubSoft.Logging.LogSinkState.ToString() -> string!
+static Microsoft.Extensions.DependencyInjection.PubSoftLoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogLevel minLevel = PubSoft.Logging.AppLogLevel.Info, bool enableJsonSink = false) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.PubSoftLoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogger! appLogger) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Logging.AppVersion.BuildDate.get -> string?
 static PubSoft.Logging.AppVersion.BuildTime.get -> string?
 static PubSoft.Logging.AppVersion.Full.get -> string!
@@ -117,6 +119,4 @@ static PubSoft.Logging.LogSensitiveData.IsSensitiveKey(string? key) -> bool
 static PubSoft.Logging.LogSensitiveData.RedactValue(string! key, object? value) -> object?
 static PubSoft.Logging.LogSinkState.operator !=(PubSoft.Logging.LogSinkState? left, PubSoft.Logging.LogSinkState? right) -> bool
 static PubSoft.Logging.LogSinkState.operator ==(PubSoft.Logging.LogSinkState? left, PubSoft.Logging.LogSinkState? right) -> bool
-static PubSoft.Logging.LoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogLevel minLevel = PubSoft.Logging.AppLogLevel.Info, bool enableJsonSink = false) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.Logging.LoggingServiceCollectionExtensions.AddPubSoftLogging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, PubSoft.Logging.AppLogger! appLogger) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 virtual PubSoft.Logging.AsyncBackbone<T>.OnProcessingError(System.Exception! exception, int batchCount) -> void

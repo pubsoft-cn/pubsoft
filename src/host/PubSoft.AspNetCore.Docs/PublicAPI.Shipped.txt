@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.ApiDocsExtensions
 PubSoft.AspNetCore.Docs.ApiDocExtraEndpoint
 PubSoft.AspNetCore.Docs.ApiDocExtraEndpoint.ApiDocExtraEndpoint() -> void
 PubSoft.AspNetCore.Docs.ApiDocExtraEndpoint.Auth.get -> string!
@@ -19,7 +20,6 @@ PubSoft.AspNetCore.Docs.ApiDocsCatalogService
 PubSoft.AspNetCore.Docs.ApiDocsCatalogService.ApiDocsCatalogService(Microsoft.AspNetCore.Routing.EndpointDataSource! endpoints, Microsoft.Extensions.Hosting.IHostEnvironment! env, Microsoft.Extensions.Options.IOptions<PubSoft.AspNetCore.Docs.ApiDocsOptions!>! options) -> void
 PubSoft.AspNetCore.Docs.ApiDocsCatalogService.GetCatalog() -> object!
 PubSoft.AspNetCore.Docs.ApiDocsCatalogService.Invalidate() -> void
-PubSoft.AspNetCore.Docs.ApiDocsExtensions
 PubSoft.AspNetCore.Docs.ApiDocsOptions
 PubSoft.AspNetCore.Docs.ApiDocsOptions.ApiDocsOptions() -> void
 PubSoft.AspNetCore.Docs.ApiDocsOptions.AuthDetector.get -> System.Func<Microsoft.AspNetCore.Routing.RouteEndpoint!, string?>?
@@ -51,5 +51,5 @@ PubSoft.AspNetCore.Docs.ApiDocsOptions.RequireAuthorization.get -> bool
 PubSoft.AspNetCore.Docs.ApiDocsOptions.RequireAuthorization.set -> void
 PubSoft.AspNetCore.Docs.ApiDocsOptions.Title.get -> string!
 PubSoft.AspNetCore.Docs.ApiDocsOptions.Title.set -> void
-static PubSoft.AspNetCore.Docs.ApiDocsExtensions.AddPubSoftApiDocs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.Docs.ApiDocsOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static PubSoft.AspNetCore.Docs.ApiDocsExtensions.MapPubSoftApiDocs(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! app) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
+static Microsoft.Extensions.DependencyInjection.ApiDocsExtensions.AddPubSoftApiDocs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.AspNetCore.Docs.ApiDocsOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.ApiDocsExtensions.MapPubSoftApiDocs(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! app) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
