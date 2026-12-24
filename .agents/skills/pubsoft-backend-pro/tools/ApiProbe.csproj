@@ -1,16 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- PubSoft API 面反射探针：版本错位时一次性拿到真实签名，禁止臆测。
-       用法: 把本目录两个文件拷到空目录, dotnet run。
-       钉版只改一处: 命令行 -p:PubSoftVersion=<preflight 报告的实际可得版本> 覆盖,
-       或改下面 PubSoftVersion 默认值——三处 PackageReference 共享同一属性, 无分散钉版。 -->
+       用法: 把本目录两个文件拷到空目录, dotnet run -p:PubSoftVersion=<preflight 报告值> -p:EfCoreVersion=<preflight 第 3 节值>。
+       无默认值是刻意的——preflight 是版本事实的唯一嗓子, 探针不缓存任何版本真相。 -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>disable</Nullable>
     <AssemblyName>ApiProbe</AssemblyName>
-    <PubSoftVersion>0.1.0-alpha.32</PubSoftVersion>
-    <EfCoreVersion>10.0.16</EfCoreVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="PubSoft.AspNetCore" Version="$(PubSoftVersion)" />
@@ -23,4 +20,10 @@
     <PackageReference Include="PubSoft.Messaging.Outbox.EntityFrameworkCore" Version="$(PubSoftVersion)" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
   </ItemGroup>
+  <Target Name="RequirePubSoftVersion" BeforeTargets="CollectPackageReferences" Condition="'$(PubSoftVersion)'==''">
+    <Error Text="PUBSOFT_VERSION_UNSET: 探针版本一律由 preflight 生成——dotnet run -p:PubSoftVersion=&lt;preflight 报告值&gt;, 勿手改本文件" />
+  </Target>
+  <Target Name="RequireEfCoreVersion" BeforeTargets="CollectPackageReferences" Condition="'$(EfCoreVersion)'==''">
+    <Error Text="EFCORE_VERSION_UNSET: 同上——-p:EfCoreVersion=&lt;preflight 第 3 节值&gt;" />
+  </Target>
 </Project>

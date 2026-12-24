@@ -86,7 +86,8 @@ alpha 波顺序（前五步是发布门槛，不允许跳序）：
 3. 人审提交 + push + 打 tag + nuget 发布
 4. **发布后**轮换 API ledger + 抬 `PackageValidationBaselineVersion`（`scripts/rotate-api-ledger.sh`）
 5. wb 专家对齐工序：ApiProbe 对 alpha 新版重测 → cheatsheet/陷阱簿对账 → 钻矩阵复跑 →
-   抬 preflight 基准断言
+   抬 preflight `SKILL_BASELINE`（唯一内容基准点——csproj 钉版已消灭默认值，
+   消费侧靠 fail-closed 阀门+preflight 决策块，分散即漂移的病灶从结构上移除）
 6. 专家包构建上传市场——`packaging/wb-experts/build.py` 有基线互锁门（基准 != 框架版本拒构建），
    对齐工序不完物理上出不了包；市场审核滞后允许，preflight 运行时错配警告是滞后窗口的诚实兜底
 

@@ -50,7 +50,7 @@ else:
         print(f"  ⚠ 版本错位: 技能基准 {SKILL_BASELINE} ≠ 可得 {latest}")
         print("    模板/cheatsheet 的 API 面以 main 为准——错位时禁止臆测，用反射拿真实签名：")
         print(f"    ① cp tools/ApiProbe.csproj tools/Program.cs <空目录>/ && cd <空目录>")
-        print(f"       dotnet run -p:PubSoftVersion={latest}   ← 版本由本预检生成，勿手改 csproj")
+        print(f"       dotnet run -p:PubSoftVersion={latest} -p:EfCoreVersion=<下方第 3 节值>   ← 版本由本预检生成，csproj 无默认值是刻意的")
         print("    ② 或对照 GitHub release 的 breaking manifest 逐个版本核对差异")
         try:
             if lat_num.isdigit() and base_num.isdigit() and int(lat_num) > int(base_num):
@@ -69,10 +69,20 @@ if latest:
         if not m:
             m = re.search(r'Microsoft\.EntityFrameworkCore[^/]*?([0-9]+\.[0-9]+\.[0-9]+)', nuspec)
         if m:
-            print(f"  ✓ PubSoft {latest} 声明 EF Core 依赖 {m.group(1)}——csproj 里 EF/Sqlite 必须钉同一版本")
+            ef_pin = m.group(1)
+            print(f"  ✓ PubSoft {latest} 声明 EF Core 依赖 {ef_pin}——csproj 里 EF/Sqlite 必须钉同一版本")
             print("    不钉 = NuGet nearest-wins 静默抬升，拉到的版本可能不支持你的 TFM（实测: Sqlite 11.x 不吃 net10）")
     except Exception:
         print("  ⚠ nuspec 拉取失败——restore 后自己看 obj/project.assets.json 里 PubSoft 的依赖声明")
+
+# ── 粘贴即用钉版块（csproj 无默认值是刻意的——此处是唯一直接来源）──
+if latest:
+    print("═══ 钉版决策块（复制进 csproj PropertyGroup, 或 -p: 传参）═══")
+    print(f"    <PubSoftVersion>{latest}</PubSoftVersion>")
+    if "ef_pin" in dir():
+        print(f"    <EfCoreVersion>{ef_pin}</EfCoreVersion>")
+    print("  钉版无默认值的设计: 任何默认都会静默过期——照抄吃旧版 API 比编译错误更贵。")
+    print("  未钉直接构建会遇到 PUBSOFT_VERSION_UNSET 阀门——那不是故障, 是设计在拦你。")
 
 print("═══ 4. 平台摩擦预警 ═══")
 msys = os.environ.get("MSYSTEM", "")
