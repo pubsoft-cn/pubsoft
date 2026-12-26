@@ -12,6 +12,7 @@ namespace PubSoft.Core;
 /// fails closed (blocking wait for catch-up, or <see cref="InvalidOperationException"/>
 /// for rollback past the bound).
 /// </remarks>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.12")]
 public sealed class SnowflakeIdGenerator : IIdGenerator
 {
     /// <summary>Largest valid worker id (31).</summary>

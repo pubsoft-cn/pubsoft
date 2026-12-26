@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 namespace PubSoft.Core;
 
 /// <summary>Argument guards for domain invariants; all violations surface as <see cref="DomainException"/>.</summary>
+[ApiLevel(ApiStability.Preview, "0.1.0-alpha.12")]
 public static class Guard
 {
     /// <summary>Throws when <paramref name="value"/> is null; returns the value otherwise.</summary>
@@ -69,6 +70,7 @@ public static class Guard
 }
 
 /// <summary>A domain rule violation; maps to a 4xx response through the exception middleware.</summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.12")]
 public sealed class DomainException : Exception
 {
     /// <summary>Creates the exception with a violation message.</summary>

@@ -9,6 +9,7 @@ namespace PubSoft.Core;
 /// keep the pairing visible to the analyzer.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.27")]
 public sealed class RegistersServicesAttribute(params Type[] serviceTypes) : Attribute
 {
     /// <summary>Service types the annotated method registers.</summary>

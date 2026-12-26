@@ -58,7 +58,7 @@ last-reviewed: 2026-12-25
 - **行为修复：全出站路径取消归因纠正。** 期限超时现在通过共享 core 层 `DeadlineScope` 与调用方取消可区分：韧性管道不再让熔断器对真实下游故障失明，`SchedulerEngine` 不再把超时作业误记为流浪 408，AMQP/MQTT 发布超时不再以与停机取消无差别的裸 `OperationCanceledException` 浮现——outbox 重试策略现在能区分 broker 健康证据与宿主停机。`CancelAfter` 对超过约 49.7 天计时器上限的配置值改为钳制，不再抛 `ArgumentOutOfRangeException`。
 - **新增：outbox 自定义存储缝闭合。** `IOutboxStore` 租约获取与死信标记现在是公开面，自定义存储可驱动完整租约生命周期——零 EF 在场的纯抽象自定义存储跑 `OutboxProcessor` 是受支持形态。
 - **新增：Redis cache/lock/nonce/denylist/refresh-store 族的 DI 解析重载。** 从服务提供器解析依赖的注册重载，简化了与其他 options 绑定服务并排接线时的组装根。
-- **新增：类型级 API 稳定性分层。** 公开类型携带 `[ApiLevel]` 分类（`Stable`/`Preview`/`Experimental`）——消费者可直接在所消费面审计的可见元数据。框架通过内部分析器对自身执行分层代数（PUBSOFT067：`Stable` 类型不得暴露更低稳定性的类型）；采纳按叶子优先渐进推进，尚未标注的类型应按 unrated 而非 stable 对待。升级审计从此分层：`Stable` 面只经文档化波次（如本波）移动，`Experimental` 面可能在波间变形且不入账本。
+- **新增：类型级 API 稳定性分层元数据。** `ApiLevelAttribute` 与 `ApiStability` 引入 `Stable`/`Preview`/`Experimental` 分类模型，作为消费者可在已标注面上直接审计的可见元数据。框架通过内部分析器对自身执行分层代数（PUBSOFT067：`Stable` 类型不得暴露更低稳定性的类型）；采纳按叶子优先渐进推进，尚未标注的类型应按 unrated 而非 stable 对待。升级审计从此分层：`Stable` 面只经文档化波次（如本波）移动，`Experimental` 面可能在波间变形且不入账本。
 - **信息性：capability/integration 层级带秩序现在由架构门执法。** 能力契约（`PubSoft.{Area}`）永不引用集成提供器（`PubSoft.{Area}.{Tech}`），因此实现自定义存储——outbox、缓存、权限、调度——永远不会把 EF Core、Redis 或消息 broker 客户端拖进消费者的依赖图。两条过渡豁免在 `BandPlacementTests` 中连同移除波次登记在案（`PubSoft.Notifications` 内的 webhook 通道；`PubSoft.Authorization` 内的 MVC 权限发现）——它们是框架内部债，非消费者面风险。
 - **信息性：存储契约在框架内部已可执行化。** cache/lock/scheduler/security 存储 conformance suites 把每个内建提供器约束在同一能力的一份机械契约上——Redis、EF Core 与内存实现之间的行为漂移现在由 CI 而非消费者事故捕获。这些套件目前是框架内部测试资产、尚非对外发布的可消费品；它们同时是实现自定义存储者的权威行为参考。
 

@@ -10,6 +10,7 @@ namespace PubSoft.Core;
 /// no-op for weeks.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.27")]
 public sealed class RequiresServicesAttribute(params Type[] serviceTypes) : Attribute
 {
     /// <summary>Service types the annotated method needs registered.</summary>

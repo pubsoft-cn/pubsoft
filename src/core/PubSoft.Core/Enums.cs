@@ -1,6 +1,7 @@
 namespace PubSoft.Core;
 
 /// <summary>Gender marker for identity data.</summary>
+[ApiLevel(ApiStability.Preview, "0.1.0-alpha.12")]
 public enum Gender
 {
     /// <summary>Unspecified.</summary>

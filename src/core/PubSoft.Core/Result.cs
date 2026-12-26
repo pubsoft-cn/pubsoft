@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 namespace PubSoft.Core;
 
 /// <summary>A success-or-typed-error union - the non-throwing alternative to <see cref="DomainException"/>.</summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.12")]
 public readonly struct Result<T>
 {
     private readonly T? _value;
@@ -73,6 +74,7 @@ public readonly struct Result<T>
 }
 
 /// <summary>Failure details carried by <see cref="Result{T}"/>.</summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.12")]
 public readonly struct ResultError(string code, string message)
 {
     /// <summary>Machine-readable failure code.</summary>

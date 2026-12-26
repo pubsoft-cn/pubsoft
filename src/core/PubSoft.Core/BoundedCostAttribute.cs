@@ -7,6 +7,7 @@ namespace PubSoft.Core;
 /// <see cref="Reason"/> is a mandatory constructor argument so the exemption documents itself.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Constructor | AttributeTargets.Property | AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.13")]
 public sealed class BoundedCostAttribute : Attribute
 {
     /// <summary>Declares the bound; <paramref name="reason"/> is mandatory so the exemption documents itself.</summary>

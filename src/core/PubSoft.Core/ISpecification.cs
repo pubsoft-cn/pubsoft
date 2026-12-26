@@ -4,6 +4,7 @@ namespace PubSoft.Core;
 
 /// <summary>Query specification contract consumed by repository implementations.</summary>
 /// <typeparam name="T">The entity type the specification filters and shapes.</typeparam>
+[ApiLevel(ApiStability.Preview, "0.1.0-alpha.12")]
 public interface ISpecification<T>
 {
     /// <summary>Predicate filtering the result set.</summary>
@@ -27,6 +28,7 @@ public interface ISpecification<T>
 }
 
 /// <summary>Base class for building specifications fluently inside derived constructors.</summary>
+[ApiLevel(ApiStability.Preview, "0.1.0-alpha.12")]
 public abstract class Specification<T> : ISpecification<T> where T : class
 {
     /// <summary>Creates a specification without a criteria.</summary>

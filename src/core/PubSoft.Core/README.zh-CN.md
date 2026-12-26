@@ -11,6 +11,10 @@ last-reviewed: 2026-10-13
 
 `PubSoft.Core` 提供框架无关的值类型与通用辅助件。不定义 HTTP 响应处理、持久化或业务专属校验策略。
 
+## API 稳定性
+
+本包所有公开类型都携带 `[ApiLevel]` 元数据。`Stable` 岛覆盖响应/Result envelope、ID 生成契约与默认 Snowflake 实现、允许名单闸原语、有界 jitter/cost 元数据、注册元数据 attribute 与 `DomainException`；这些面在主版本内只能加法演进、不得破坏。`Guard`、`Money`、`Gender` 与 specification 类型仍为 `Preview`，因为其形状与归属边界仍在收敛。`PUBSOFT067` 机械阻止此处的 stable 类型在公开签名中暴露更低稳定性或未评级的 PubSoft 类型。
+
 ## Result 值
 
 当操作的预期失败应以数据形式返回而非抛异常时，使用 `Result<T>`：

@@ -8,6 +8,7 @@ namespace PubSoft.Core;
 /// at construction. Empty-list behavior is explicit via <see cref="GateEmptyPolicy"/> (default
 /// deny). Matching is ordinal.
 /// </summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.18")]
 public sealed class JsonAllowList
 {
     private readonly HashSet<string>? _entries;

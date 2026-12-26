@@ -3,6 +3,7 @@ namespace PubSoft.Core;
 /// <summary>
 /// Monetary value stored in minor units to avoid floating-point precision errors.
 /// </summary>
+[ApiLevel(ApiStability.Preview, "0.1.0-alpha.12")]
 public readonly struct Money : IEquatable<Money>, IComparable<Money>, IComparable
 {
 

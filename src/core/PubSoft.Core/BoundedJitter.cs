@@ -5,6 +5,7 @@ namespace PubSoft.Core;
 /// (1 - ratio) to (1 + ratio) band around the base delay, so a fleet of replicas facing the same
 /// outage does not retry in lockstep while the delay never collapses to zero or explodes.
 /// </summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.24")]
 public static class BoundedJitter
 {
     /// <summary>

@@ -6,6 +6,7 @@ namespace PubSoft.Core;
 /// </summary>
 /// <param name="Allowed">Whether the candidate passed the gate.</param>
 /// <param name="Reason">Denial reason - diagnostic text, not shown to end users.</param>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.18")]
 public sealed record GateResult(bool Allowed, string? Reason = null)
 {
     /// <summary>Admits the candidate.</summary>

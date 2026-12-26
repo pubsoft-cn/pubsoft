@@ -1,6 +1,7 @@
 namespace PubSoft.Core;
 
 /// <summary>Generic API envelope: code + data + message + trace id.</summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.12")]
 public class ApiResponse<T>
 {
     /// <summary>Result code; 0 on success, nonzero on failure.</summary>
@@ -27,6 +28,7 @@ public class ApiResponse<T>
 }
 
 /// <summary>Non-generic envelope for responses without a payload.</summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.12")]
 public class ApiResponse : ApiResponse<object>
 {
     /// <summary>Creates a success envelope without payload.</summary>

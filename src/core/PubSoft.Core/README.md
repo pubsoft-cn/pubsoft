@@ -12,6 +12,10 @@ last-reviewed: 2026-10-13
 
 `PubSoft.Core` contains framework-neutral value types and helpers for common application code. It does not define HTTP response handling, persistence, or business-specific validation policy.
 
+## API Stability
+
+Every public type in this package carries `[ApiLevel]` metadata. The `Stable` island covers the response/result envelopes, ID-generation contract and default Snowflake implementation, allow-list gate primitives, bounded-jitter/cost metadata, registration-metadata attributes, and `DomainException`; these surfaces may evolve additively but not break within the major version. `Guard`, `Money`, `Gender`, and the specification types remain `Preview` while their shape and ownership boundaries converge. `PUBSOFT067` mechanically prevents a stable type here from exposing a less-stable or unrated PubSoft type in its public signature.
+
 ## Result Values
 
 Use `Result<T>` when an operation returns an expected failure as data rather than throwing for it:

@@ -7,6 +7,7 @@ namespace PubSoft.Core;
 /// construction - a malformed entry is a configuration defect and throws. Empty-list behavior
 /// is explicit via <see cref="GateEmptyPolicy"/> (default deny).
 /// </summary>
+[ApiLevel(ApiStability.Stable, "0.1.0-alpha.18")]
 public sealed class IpAllowList
 {
     private readonly HashSet<IPAddress> _addresses = new();
