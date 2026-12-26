@@ -46,7 +46,7 @@ services.AddScoped<IOutboxDispatcher, BillingDispatcher>();
 services.AddPubSoftOutboxWorker();
 ```
 
-`AddPubSoftOutbox<TDbContext>` registers `IOutboxPublisher`, `IOutboxStore`, `IInboxMessageProcessor`, and the dispatch processor over `TDbContext`. The worker and the dispatcher stay opt-in — see the abstraction package readme for worker semantics, tenant scopes, and serializer configuration.
+`AddPubSoftOutbox<TDbContext>` registers `IOutboxPublisher`, `IOutboxStore`, `IInboxMessageProcessor`, and the dispatch processor over `TDbContext`. The id-generator dependency is alias-aware: a host-registered concrete `SnowflakeIdGenerator` is reused automatically (never created, never guessed), an explicit `IIdGenerator` registration always wins, and a missing registration fails with assembly guidance rather than a bare resolution error. The worker and the dispatcher stay opt-in — see the abstraction package readme for worker semantics, tenant scopes, and serializer configuration.
 
 ## Options
 

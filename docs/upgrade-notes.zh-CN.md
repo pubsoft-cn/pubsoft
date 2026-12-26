@@ -40,6 +40,8 @@ last-reviewed: 2026-12-25
 - **死 denylist 键配置的注册期校验。** `DenylistCheckJti`/`DenylistSubjectClaimType` 脱离同 scheme 的 `CheckDenylist` 单设时，所有 bearer 路径注册期即失败——派生只在 denylist 检查内运行，该组合此前是静默死配置。
 - **新包：`PubSoft.Auditing.AspNetCore`——审计查询端点。** `AddPubSoftAuditQuery<TDbContext>()`（EF 包）注册读侧；`app.MapPubSoftAuditLogs<TDbContext>("/{domain}/audit-logs")` 映射严格解析的 list/detail 端点，返回约定 builder 供宿主挂授权。手抄审计 controller 的宿主可替换；注意 wire 与遗留信封不同：裸 JSON camelCase、无 `code=0` 包装、敏感载荷捕获（`detail`/body/变更 properties）除非启用 `ExposeSensitivePayloads` 否则缺席、跨租户读是静态按端点的 `IncludeAllTenants` 选项而非运行时分支。
 
+- **新增：审计与 outbox EF 注册的 `IIdGenerator` 装配别名感知。** 注册具体 `SnowflakeIdGenerator` 的宿主（直接或经 `AddPubSoftIdGenerator`）不再需手工桥接行把同一实例别名为 `PubSoft.Core.IIdGenerator`——审计持久化与 outbox 注册自动复用具体注册。桥接是纯别名：永不创建、永不猜测 worker id；显式 `IIdGenerator` 注册恒优先（与注册顺序无关）；全无注册时解析失败给出指向 `AddPubSoftIdGenerator` 的装配指引而非裸服务解析错误。迁移：既有正确装配不受影响；手工桥接行可删可留——语义相同。
+
 ## 0.1.0-alpha.33
 
 - **破坏性（编译期，机械迁移）：注册与管道扩展移出 `PubSoft.*`，迁入消费者隐式命名空间。** `IServiceCollection`/`IMvcBuilder`/`IHttpClientBuilder`/`IHealthChecksBuilder`/`AuthenticationBuilder` 上的扩展现在住在 `Microsoft.Extensions.DependencyInjection`；`IApplicationBuilder`/`WebApplication`/`IEndpointRouteBuilder` 上的扩展住在 `Microsoft.AspNetCore.Builder`——这两个命名空间在每个 web 项目都被隐式导入，组装根从此需要零条 PubSoft using。**迁移方向是删除而不是添加**：把 `Program.cs` 与映射/端点文件中只为解析扩展而存在的 `using PubSoft.*;` 删掉，不要新增 using。类型级 using（options 类型、载荷、实体类型）保持包命名空间不变、仍然必需。逐类型移动全账以 CP0001 诊断抑制形式记录在各项目的 `CompatibilitySuppressions.xml` 中——它同时是二进制中间层权威的迁移清单。

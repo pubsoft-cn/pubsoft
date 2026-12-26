@@ -13,7 +13,10 @@ public static class AuditPersistenceServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the EF audit sink on <typeparamref name="TDbContext"/>. Requires a registered
-    /// <see cref="PubSoft.Core.IIdGenerator"/>. Also enrolls a startup validator that fails loud
+    /// <see cref="PubSoft.Core.IIdGenerator"/>; a host-registered concrete
+    /// <see cref="SnowflakeIdGenerator"/> is aliased to it automatically (never created, never
+    /// guessed - use <c>AddPubSoftIdGenerator</c> when the host has no generator yet). Also
+    /// enrolls a startup validator that fails loud
     /// when the audit entities are not mapped in the model (missing
     /// <c>ConfigurePubSoftAuditPersistence</c> in <c>OnModelCreating</c>) or when a registered
     /// <see cref="ISaveChangesHook"/> cannot reach the context constructor - both otherwise
@@ -24,6 +27,16 @@ public static class AuditPersistenceServiceCollectionExtensions
         where TDbContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(services);
+        // Alias-only bridge: a host that registered a concrete SnowflakeIdGenerator for business
+        // ids should not hand-copy the interface alias. This never creates a generator and never
+        // guesses a worker id - the factory resolves whatever is registered and otherwise fails
+        // with assembly guidance instead of a bare service-resolution error.
+        services.TryAddSingleton<IIdGenerator>(provider =>
+            provider.GetService<SnowflakeIdGenerator>()
+            ?? throw new InvalidOperationException(
+                "PubSoft.Core.IIdGenerator is required for snowflake audit ids but nothing is registered. " +
+                "Register one with services.AddPubSoftIdGenerator(workerId) or its configuration-bound overload; " +
+                "a host-registered concrete SnowflakeIdGenerator is aliased automatically."));
         services.AddScoped<IAuditSnapshotSink, EfCoreAuditSnapshotSink<TDbContext>>();
         services.AddScoped<IAuditLogWriter, AuditLogWriter>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AuditPersistenceStartupValidator<TDbContext>>());

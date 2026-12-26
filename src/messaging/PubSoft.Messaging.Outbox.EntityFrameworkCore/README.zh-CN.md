@@ -46,7 +46,7 @@ services.AddScoped<IOutboxDispatcher, BillingDispatcher>();
 services.AddPubSoftOutboxWorker();
 ```
 
-`AddPubSoftOutbox<TDbContext>` 在 `TDbContext` 上注册 `IOutboxPublisher`、`IOutboxStore`、`IInboxMessageProcessor` 与调度处理器。worker 与 dispatcher 保持 opt-in——worker 语义、租户作用域与序列化器配置见抽象包 README。
+`AddPubSoftOutbox<TDbContext>` 在 `TDbContext` 上注册 `IOutboxPublisher`、`IOutboxStore`、`IInboxMessageProcessor` 与调度处理器。id 生成器依赖是别名感知的：宿主已注册的具体 `SnowflakeIdGenerator` 被自动复用（永不创建、永不猜测），显式注册的 `IIdGenerator` 恒优先，全无注册时失败并给出装配指引而非裸解析错误。worker 与 dispatcher 保持 opt-in——worker 语义、租户作用域与序列化器配置见抽象包 README。
 
 ## 选项
 
