@@ -1,1 +1,41 @@
 #nullable enable
+Microsoft.AspNetCore.Builder.ClientCapabilityEndpointRouteBuilderExtensions
+Microsoft.Extensions.DependencyInjection.ClientCapabilityAspNetCoreServiceCollectionExtensions
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.<Clone>$() -> PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata!
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.Action.get -> string!
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.Action.init -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.ClientCapabilityActionMetadata(string! Action) -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.Deconstruct(out string! Action) -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.Equals(PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata? other) -> bool
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEndpointFilter
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEndpointFilter.ClientCapabilityEndpointFilter(string! action) -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEndpointFilter.InvokeAsync(Microsoft.AspNetCore.Http.EndpointFilterInvocationContext! context, Microsoft.AspNetCore.Http.EndpointFilterDelegate! next) -> System.Threading.Tasks.ValueTask<object?>
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.CallerTypeClaimType.get -> string?
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.CallerTypeClaimType.set -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.ClientCapabilityEnforcementOptions() -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.ClientCodeClaimType.get -> string!
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.ClientCodeClaimType.set -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.MachineCallerTypeValue.get -> string?
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.MachineCallerTypeValue.set -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.Posture.get -> PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementPosture
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions.Posture.set -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptionsValidation
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptionsValidation.ClientCapabilityEnforcementOptionsValidation() -> void
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptionsValidation.Validate(string? name, PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementPosture
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementPosture.All = 0 -> PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementPosture
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementPosture.MachineOnly = 1 -> PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementPosture
+PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityGate
+PubSoft.ClientCapabilities.AspNetCore.RequireClientCapabilityAttribute
+PubSoft.ClientCapabilities.AspNetCore.RequireClientCapabilityAttribute.OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext! context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate! next) -> System.Threading.Tasks.Task!
+PubSoft.ClientCapabilities.AspNetCore.RequireClientCapabilityAttribute.RequireClientCapabilityAttribute(string! action) -> void
+override PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.Equals(object? obj) -> bool
+override PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.GetHashCode() -> int
+override PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.ToString() -> string!
+static Microsoft.AspNetCore.Builder.ClientCapabilityEndpointRouteBuilderExtensions.RequireClientCapability(this Microsoft.AspNetCore.Builder.RouteHandlerBuilder! builder, string! action) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
+static Microsoft.Extensions.DependencyInjection.ClientCapabilityAspNetCoreServiceCollectionExtensions.AddPubSoftClientCapabilityEnforcement(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.operator !=(PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata? left, PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata? right) -> bool
+static PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata.operator ==(PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata? left, PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityActionMetadata? right) -> bool
+static PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityGate.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! action, PubSoft.ClientCapabilities.IClientCapabilityEvaluator! evaluator, PubSoft.ClientCapabilities.AspNetCore.ClientCapabilityEnforcementOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.ClientCapabilities.ClientCapabilityDenial?>!

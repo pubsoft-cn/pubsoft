@@ -1,1 +1,28 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.ClientCapabilitiesEntityFrameworkCoreServiceCollectionExtensions
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.ActionsJson.get -> string!
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.ActionsJson.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.ClientCapabilityGrantRecord() -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.ClientCode.get -> string!
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.ClientCode.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.CreatedAt.get -> System.DateTimeOffset
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.CreatedAt.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.DimensionsJson.get -> string?
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.DimensionsJson.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.Id.get -> long
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.Id.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.IsEnabled.get -> bool
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.IsEnabled.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.Remark.get -> string?
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.Remark.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.UpdatedAt.get -> System.DateTimeOffset
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityGrantRecord.UpdatedAt.set -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityStateModelBuilderExtensions
+PubSoft.ClientCapabilities.EntityFrameworkCore.EfCoreClientCapabilityGrantStore<TDbContext>
+PubSoft.ClientCapabilities.EntityFrameworkCore.EfCoreClientCapabilityGrantStore<TDbContext>.DeleteAsync(string! clientCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.ClientCapabilities.EntityFrameworkCore.EfCoreClientCapabilityGrantStore<TDbContext>.EfCoreClientCapabilityGrantStore(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, PubSoft.Core.IIdGenerator! idGenerator, PubSoft.Caching.ICache? cache = null, Microsoft.Extensions.Options.IOptions<PubSoft.ClientCapabilities.ClientCapabilityOptions!>? options = null, System.TimeProvider? timeProvider = null, Microsoft.Extensions.Logging.ILogger<PubSoft.ClientCapabilities.EntityFrameworkCore.EfCoreClientCapabilityGrantStore<TDbContext!>!>? logger = null) -> void
+PubSoft.ClientCapabilities.EntityFrameworkCore.EfCoreClientCapabilityGrantStore<TDbContext>.GetAsync(string! clientCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.ClientCapabilities.ClientCapabilityGrant?>!
+PubSoft.ClientCapabilities.EntityFrameworkCore.EfCoreClientCapabilityGrantStore<TDbContext>.UpsertAsync(PubSoft.ClientCapabilities.ClientCapabilityGrant! grant, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Microsoft.Extensions.DependencyInjection.ClientCapabilitiesEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreClientCapabilityStore<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.ClientCapabilities.EntityFrameworkCore.ClientCapabilityStateModelBuilderExtensions.ConfigurePubSoftClientCapabilityState(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!

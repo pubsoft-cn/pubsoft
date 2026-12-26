@@ -1,2 +1,1 @@
 #nullable enable
-static Microsoft.Extensions.DependencyInjection.TokenServiceCollectionExtensions.AddPubSoftTokens(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! sectionName = "Tokens") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

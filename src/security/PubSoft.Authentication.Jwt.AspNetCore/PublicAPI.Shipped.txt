@@ -5,13 +5,29 @@ Microsoft.Extensions.DependencyInjection.JwtBearerAuthenticationExtensions
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Audience.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Audience.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.CheckDenylist.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.CheckDenylist.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.CheckRevocationEpoch.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.CheckRevocationEpoch.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.ClientIdClaimType.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.ClientIdClaimType.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.DenylistCheckJti.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.DenylistCheckJti.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.DenylistSubjectClaimType.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.DenylistSubjectClaimType.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.DenylistSubjectKeyPrefix.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.DenylistSubjectKeyPrefix.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.DualJwtOptions() -> void
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Issuer.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.Issuer.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.NameClaimType.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.NameClaimType.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.RoleClaimType.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.RoleClaimType.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SecretKey.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SecretKey.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SymmetricKeyId.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.DualJwtOptions.SymmetricKeyId.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.JwksKeyProvider(Microsoft.Extensions.Options.IOptions<PubSoft.Authentication.Jwt.AspNetCore.JwksOptions!>! options, Microsoft.Extensions.Caching.Memory.IMemoryCache! cache, Microsoft.Extensions.Logging.ILogger<PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider!>! logger, System.Net.Http.IHttpClientFactory! httpClientFactory) -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksKeyProvider.ResolveSigningKeyAsync(string! keyId, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.IdentityModel.Tokens.SecurityKey?>!
@@ -27,6 +43,16 @@ PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Audience.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Audience.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CacheMinutes.get -> int
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CacheMinutes.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CheckDenylist.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CheckDenylist.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CheckRevocationEpoch.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.CheckRevocationEpoch.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.DenylistCheckJti.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.DenylistCheckJti.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.DenylistSubjectClaimType.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.DenylistSubjectClaimType.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.DenylistSubjectKeyPrefix.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.DenylistSubjectKeyPrefix.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FailureCacheSeconds.get -> int
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FailureCacheSeconds.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.FetchTimeoutSeconds.get -> int
@@ -36,6 +62,10 @@ PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.Issuer.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.JwksOptions() -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.JwksUri.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.JwksUri.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.NameClaimType.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.NameClaimType.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.RoleClaimType.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.JwksOptions.RoleClaimType.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics.Collect() -> System.Collections.Generic.IEnumerable<PubSoft.Monitoring.StartupDiagnosticsEntry>!
 PubSoft.Authentication.Jwt.AspNetCore.JwtPostureStartupDiagnostics.JwtPostureStartupDiagnostics(PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions! options) -> void
@@ -48,8 +78,16 @@ PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.BackchannelTimeout
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.BackchannelTimeout.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.CheckDenylist.get -> bool
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.CheckDenylist.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.CheckRevocationEpoch.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.CheckRevocationEpoch.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.ClockSkew.get -> System.TimeSpan
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.ClockSkew.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.DenylistCheckJti.get -> bool
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.DenylistCheckJti.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.DenylistSubjectClaimType.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.DenylistSubjectClaimType.set -> void
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.DenylistSubjectKeyPrefix.get -> string!
+PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.DenylistSubjectKeyPrefix.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.Issuer.get -> string!
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.Issuer.set -> void
 PubSoft.Authentication.Jwt.AspNetCore.PubSoftJwtBearerOptions.JwksJson.get -> string!

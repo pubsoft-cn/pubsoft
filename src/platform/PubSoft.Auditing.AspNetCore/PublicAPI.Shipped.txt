@@ -1,1 +1,84 @@
 #nullable enable
+Microsoft.AspNetCore.Builder.AuditLogsEndpointRouteBuilderExtensions
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.AuditEntityChangeDto() -> void
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.ChangedAt.get -> System.DateTimeOffset
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.ChangedAt.init -> void
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.EntityId.get -> string!
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.EntityId.init -> void
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.EntityType.get -> string!
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.EntityType.init -> void
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.Id.get -> long
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.Id.init -> void
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.Kind.get -> PubSoft.Auditing.AuditChangeKind
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.Kind.init -> void
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.PropertiesJson.get -> string?
+PubSoft.Auditing.AspNetCore.AuditEntityChangeDto.PropertiesJson.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.AuditLogDetailDto() -> void
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.Detail.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.Detail.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.EntityChanges.get -> System.Collections.Generic.IReadOnlyList<PubSoft.Auditing.AspNetCore.AuditEntityChangeDto!>!
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.EntityChanges.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.RequestBody.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.RequestBody.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.ResponseBody.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogDetailDto.ResponseBody.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Action.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Action.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.AuditLogItemDto() -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Category.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Category.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.ClientIp.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.ClientIp.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.DurationMilliseconds.get -> long
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.DurationMilliseconds.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.FailureCode.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.FailureCode.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.HttpMethod.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.HttpMethod.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Id.get -> long
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Id.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.IsAdministrator.get -> bool?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.IsAdministrator.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.RequestPath.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.RequestPath.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.StartedAt.get -> System.DateTimeOffset
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.StartedAt.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.StatusCode.get -> int
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.StatusCode.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.SubjectId.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.SubjectId.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.SubjectName.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.SubjectName.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Success.get -> bool
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.Success.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TargetId.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TargetId.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TargetName.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TargetName.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TargetType.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TargetType.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TenantId.get -> long?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TenantId.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TraceId.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.TraceId.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.UserAgent.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.UserAgent.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogPageDto
+PubSoft.Auditing.AspNetCore.AuditLogPageDto.AuditLogPageDto() -> void
+PubSoft.Auditing.AspNetCore.AuditLogPageDto.Items.get -> System.Collections.Generic.IReadOnlyList<PubSoft.Auditing.AspNetCore.AuditLogItemDto!>!
+PubSoft.Auditing.AspNetCore.AuditLogPageDto.Items.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogPageDto.TotalCount.get -> long
+PubSoft.Auditing.AspNetCore.AuditLogPageDto.TotalCount.init -> void
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.AuditQueryEndpointOptions() -> void
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.ExposeSensitivePayloads.get -> bool
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.ExposeSensitivePayloads.set -> void
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.IncludeAllTenants.get -> bool
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.IncludeAllTenants.set -> void
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.MaxKeywordLength.get -> int
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.MaxKeywordLength.set -> void
+PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions.Validate() -> PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions!
+static Microsoft.AspNetCore.Builder.AuditLogsEndpointRouteBuilderExtensions.MapPubSoftAuditLogs<TDbContext>(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern, System.Action<PubSoft.Auditing.AspNetCore.AuditQueryEndpointOptions!>? configure = null) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!

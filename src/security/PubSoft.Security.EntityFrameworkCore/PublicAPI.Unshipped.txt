@@ -1,17 +1,1 @@
 #nullable enable
-PubSoft.Security.EntityFrameworkCore.EfCoreSubjectRevocationEpochStore<TDbContext>
-PubSoft.Security.EntityFrameworkCore.EfCoreSubjectRevocationEpochStore<TDbContext>.EfCoreSubjectRevocationEpochStore(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, PubSoft.Core.IIdGenerator! idGenerator, System.TimeProvider? timeProvider = null) -> void
-PubSoft.Security.EntityFrameworkCore.EfCoreSubjectRevocationEpochStore<TDbContext>.GetEpochAsync(string! subjectKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
-PubSoft.Security.EntityFrameworkCore.EfCoreSubjectRevocationEpochStore<TDbContext>.PruneExpiredAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
-PubSoft.Security.EntityFrameworkCore.EfCoreSubjectRevocationEpochStore<TDbContext>.SetEpochAsync(string! subjectKey, System.DateTimeOffset epoch, System.DateTimeOffset expiresAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.Epoch.get -> System.DateTimeOffset
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.Epoch.set -> void
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.ExpiresAt.get -> System.DateTimeOffset
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.ExpiresAt.set -> void
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.Id.get -> long
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.Id.set -> void
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.SubjectKey.get -> string!
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.SubjectKey.set -> void
-PubSoft.Security.EntityFrameworkCore.SubjectRevocationEpochRecord.SubjectRevocationEpochRecord() -> void
-static Microsoft.Extensions.DependencyInjection.SecurityEntityFrameworkCoreServiceCollectionExtensions.AddPubSoftEfCoreSubjectRevocationEpochStore<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

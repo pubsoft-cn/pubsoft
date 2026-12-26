@@ -118,6 +118,7 @@ static PubSoft.Authentication.Jwt.JwtSigning.ImportPublicJwk(Microsoft.IdentityM
 static PubSoft.Authentication.Jwt.JwtSigning.ImportRsaPublicKey(string! keyId, System.Security.Cryptography.RSA! publicKey) -> PubSoft.Authentication.Jwt.RsaSigningKeyMaterial!
 static PubSoft.Authentication.Jwt.JwtSigning.ImportSymmetricKey(string! keyId, System.ReadOnlySpan<byte> keyBytes) -> PubSoft.Authentication.Jwt.SymmetricSigningKeyMaterial!
 static PubSoft.Authentication.Jwt.JwtSigning.ImportSymmetricKey(string! keyId, string! key) -> PubSoft.Authentication.Jwt.SymmetricSigningKeyMaterial!
+static PubSoft.Authentication.Jwt.JwtSigning.ResolveSymmetricKeyBytes(string! keyText) -> byte[]!
 static PubSoft.Authentication.Jwt.JwtSigning.ValidateAccessToken(string! token, string! issuer, string! audience, PubSoft.Authentication.Jwt.IJwtSigningKeyMaterial! keyMaterial, System.TimeProvider? timeProvider = null, System.TimeSpan? clockSkew = null) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static PubSoft.Authentication.Jwt.JwtSigning.ValidateAccessToken(string! token, string! issuer, string! audience, System.Collections.Generic.IReadOnlyCollection<PubSoft.Authentication.Jwt.IJwtSigningKeyMaterial!>! keys, System.TimeProvider? timeProvider = null, System.TimeSpan? clockSkew = null) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static PubSoft.Authentication.Jwt.JwtSigning.ValidatePublicJwk(Microsoft.IdentityModel.Tokens.JsonWebKey! publicKey) -> void

@@ -44,6 +44,8 @@ PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.IncludeTotalCount.get -
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.IncludeTotalCount.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.Keyword.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.Keyword.set -> void
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordIncludeDetail.get -> bool
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordIncludeDetail.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordMatch.get -> PubSoft.Auditing.EntityFrameworkCore.AuditKeywordMatch
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordMatch.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.PathPrefix.get -> string?
@@ -66,6 +68,7 @@ PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.TraceId.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.TraceId.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryService<TDbContext>
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryService<TDbContext>.AuditLogQueryService(TDbContext! dbContext) -> void
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryService<TDbContext>.GetAsync(long id, bool includeAllTenants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord?>!
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryService<TDbContext>.GetListAsync(PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter! filter, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Core.PagedResultDto<PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord!>!>!
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryService<TDbContext>.GetListAsync(string? entityType = null, string? subjectId = null, bool? success = null, System.DateTimeOffset? startedAfter = null, System.DateTimeOffset? startedBefore = null, string? category = null, string? action = null, string? targetType = null, string? traceId = null, string? keyword = null, int skip = 0, int take = 20, bool includeAllTenants = false, bool includeTotalCount = true, PubSoft.Auditing.EntityFrameworkCore.AuditKeywordMatch keywordMatch = PubSoft.Auditing.EntityFrameworkCore.AuditKeywordMatch.Substring, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Core.PagedResultDto<PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord!>!>!
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord
@@ -129,5 +132,6 @@ PubSoft.Auditing.EntityFrameworkCore.EfCoreAuditSnapshotSink<TDbContext>.EfCoreA
 PubSoft.Auditing.EntityFrameworkCore.EfCoreAuditSnapshotSink<TDbContext>.WriteAsync(PubSoft.Auditing.AuditRequestSnapshot! snapshot, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 const PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryService<TDbContext>.MaxSkip = 10000 -> int
 static Microsoft.Extensions.DependencyInjection.AuditPersistenceServiceCollectionExtensions.AddPubSoftAuditChangeCapture(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Auditing.AuditChangeCollectorOptions!>? configure = null, System.Action<PubSoft.Auditing.AuditScopeOptions!>? configureScope = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.AuditPersistenceServiceCollectionExtensions.AddPubSoftAuditQuery<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.AuditPersistenceServiceCollectionExtensions.AddPubSoftEfCoreAuditPersistence<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Auditing.EntityFrameworkCore.AuditPersistenceModelBuilderExtensions.ConfigurePubSoftAuditPersistence(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> Microsoft.EntityFrameworkCore.ModelBuilder!

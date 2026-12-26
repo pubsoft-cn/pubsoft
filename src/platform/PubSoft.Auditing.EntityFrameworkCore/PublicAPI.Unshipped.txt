@@ -1,5 +1,1 @@
 #nullable enable
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordIncludeDetail.get -> bool
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordIncludeDetail.set -> void
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryService<TDbContext>.GetAsync(long id, bool includeAllTenants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord?>!
-static Microsoft.Extensions.DependencyInjection.AuditPersistenceServiceCollectionExtensions.AddPubSoftAuditQuery<TDbContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
