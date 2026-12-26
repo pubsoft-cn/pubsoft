@@ -20,3 +20,9 @@ public sealed class MemoryRefreshTokenFamilyStoreConformanceTests : RefreshToken
 {
     protected override IRefreshTokenFamilyStore? TryCreateStore() => new MemoryRefreshTokenFamilyStore();
 }
+
+/// <summary>Conformance wiring: the in-process subject revocation epoch store is always available.</summary>
+public sealed class MemorySubjectRevocationEpochStoreConformanceTests : SubjectRevocationEpochStoreConformance
+{
+    protected override ISubjectRevocationEpochStore? TryCreateStore() => new MemorySubjectRevocationEpochStore();
+}

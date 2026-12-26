@@ -39,6 +39,10 @@ The same durability caveat applies as for nonces: acknowledged writes lost to Re
 
 `AddPubSoftRedisTokenDenylist` registers the shared `ITokenDenylist` — the revocation source of truth for multi-instance validators. Each deny entry is a hash key under `{KeyPrefix}{tokenId}` that expires at the denied token's own expiry, so the list self-cleans. The durability caveat applies again: a Redis failover that loses acknowledged writes can resurrect a revoked token until its TTL ends. Pair with `PubSoftJwtBearerOptions.CheckDenylist` in `PubSoft.Authentication.Jwt.AspNetCore` for the per-request check.
 
+## Subject Revocation Epochs
+
+`AddPubSoftRedisSubjectRevocationEpochStore` registers the shared `ISubjectRevocationEpochStore` — session revocation (password change, account disable, logout-everywhere) for multi-instance validators. Each marker lives under `{KeyPrefix}{subjectKey}` with the epoch as its value and expires at the configured deadline; writes are monotone compare-and-set so concurrent revocations converge on the later epoch. The keyspace is disjoint from the token denylist's — the two revocation semantics never collide even under the same prefix. Pair with `CheckRevocationEpoch` in `PubSoft.Authentication.Jwt.AspNetCore` and with refresh-family revocation on the write side.
+
 ## Operational Boundaries
 
 Redis is part of the request authorization path. Connection errors propagate; the adapter does not fall back to `MemoryNonceStore`. Configure the multiplexer with the deployment's authentication, TLS, timeouts, and network policy. Cancellation stops waiting for the Redis operation but cannot roll back a command already sent; a canceled reservation may therefore consume that nonce until expiry, which is fail-closed for replay protection.
@@ -51,8 +55,8 @@ The integration test uses two independent clients against a three-primary Redis 
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
-- `Microsoft.Extensions.DependencyInjection`: `RedisNonceStoreServiceCollectionExtensions` `RedisRefreshTokenFamilyStoreServiceCollectionExtensions` `RedisTokenDenylistServiceCollectionExtensions`
-- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisRefreshTokenFamilyStore` `RedisRefreshTokenFamilyStoreOptions` `RedisTokenDenylist` `RedisTokenDenylistOptions`
+- `Microsoft.Extensions.DependencyInjection`: `RedisNonceStoreServiceCollectionExtensions` `RedisRefreshTokenFamilyStoreServiceCollectionExtensions` `RedisSubjectRevocationEpochStoreServiceCollectionExtensions` `RedisTokenDenylistServiceCollectionExtensions`
+- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisRefreshTokenFamilyStore` `RedisRefreshTokenFamilyStoreOptions` `RedisSubjectRevocationEpochStore` `RedisSubjectRevocationEpochStoreOptions` `RedisTokenDenylist` `RedisTokenDenylistOptions`
 
 <!-- pubsoft:api-surface:start -->
 
@@ -64,11 +68,12 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 |---|---|
 | `AddPubSoftRedisNonceStore` |
 | `AddPubSoftRedisRefreshTokenFamilyStore` |
+| `AddPubSoftRedisSubjectRevocationEpochStore` |
 | `AddPubSoftRedisTokenDenylist` |
 
 **(options & records)**
 
-`Database`, `KeyPrefix`, `MaxNonceLength`, `MaxRevocationScanKeys`, `MaxScopeLength`, `MaxSubjectLength`, `MaxTokenIdLength`, `RevocationScanFallbackEnabled`, `RevocationScanPageSize`, `SaveMaxAttempts`, `SaveRetryInitialDelay`, `SaveRetryMaxDelay`
+`Database`, `KeyPrefix`, `MaxNonceLength`, `MaxRevocationScanKeys`, `MaxScopeLength`, `MaxSubjectKeyLength`, `MaxSubjectLength`, `MaxTokenIdLength`, `RevocationScanFallbackEnabled`, `RevocationScanPageSize`, `SaveMaxAttempts`, `SaveRetryInitialDelay`, `SaveRetryMaxDelay`
 
 <!-- pubsoft:api-surface:end -->
 

@@ -54,6 +54,16 @@ public static class SecurityStateModelBuilderExtensions
         denyBuilder.HasIndex(record => record.TokenId).IsUnique();
         denyBuilder.HasIndex(record => record.ExpiresAt);
 
+        var epochBuilder = modelBuilder.Entity<SubjectRevocationEpochRecord>();
+        epochBuilder.ToTable("PubSoftSubjectRevocationEpochs");
+        epochBuilder.HasKey(record => record.Id);
+        epochBuilder.Property(record => record.Id).ValueGeneratedNever();
+        epochBuilder.Property(record => record.SubjectKey).HasMaxLength(256).IsRequired();
+        epochBuilder.Property(record => record.Epoch).HasConversion(UtcTicksConverter);
+        epochBuilder.Property(record => record.ExpiresAt).HasConversion(UtcTicksConverter);
+        epochBuilder.HasIndex(record => record.SubjectKey).IsUnique();
+        epochBuilder.HasIndex(record => record.ExpiresAt);
+
         return modelBuilder;
     }
 }

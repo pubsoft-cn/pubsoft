@@ -3,6 +3,20 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [Unreleased]
+
+### 安全
+- **主体吊销纪元：全部 bearer 路径的一等会话吊销。** `ISubjectRevocationEpochStore`（memory/Redis/EF 三实现）按主体键记录吊销时刻；新增的 `CheckRevocationEpoch` 选项拒绝 `iat` 不晚于纪元的 token，纪元后重新登录放行——这是永久禁令形态的主体 denylist 条目永不能表达的改密/禁用/全端登出语义。写入单调：回退写为 no-op；并发前向写恒收敛到更晚纪元。纪元检查永不 fail-open：不带可解析 `iat` 的 token 在其主体存在纪元时一律被拒。
+- **铸造 token 现携带 RFC 7519 NumericDate 形状的 `iat`**——`JwtSigning.CreateAccessToken` 拥有签发时刻 claim 并拒绝调用方自带 `iat`：调用方可控的签发时刻会改写吊销时序。
+- **Dual JWT 保留精确线上 claim 名，不再推断方言别名。** 两个 dual scheme 禁用入站重映射，修复了标准 `role` token 从不满足 `IsInRole`、`sub`/tenant claim 却被改写为 .NET 长 URI 的静默错配。升级后角色授权可能从永不命中变为命中——部署前审计签发方 claim 发放与 `[Authorize(Roles=...)]` 用法；subject/tenant 解析必须配置精确线上 claim 名。`roles`/`unique_name`/长 URI claim 作为数据保留，绝不视为别名。
+- **Dual JWT 本地 issuer/audience 缺失或畸形时注册期即失败**——误配宿主不再"健康"启动后在运行时对每张本地 token 回 401；静默 401 事故类现在以启动异常形式显形。
+- **Dual JWT 共享对称密钥 `kid` 钉扎**（`Jwt:SymmetricKeyId`）——钉扎后 kid 不匹配的 token 即使签名有效也被拒绝；未钉扎的遗留姿态不变，但通过 `jwt-local-symmetric-key-id` 启动警告显式声明。
+
+### 新增
+- **Dual JWT 按 scheme 的 `NameClaimType`/`RoleClaimType` 配置**（`Jwt:` 与 `AuthServer:` 节，默认 `name`/`role`，空值注册即失败）——把应用角色发在 `roles` 下的签发方显式 opt-in，不再依赖方言猜测。
+- **Dual JWT 按 scheme 的 token 吊销**（`Jwt:CheckDenylist`/`AuthServer:CheckDenylist`）——验签通过的 token 每次请求按哈希对 `ITokenDenylist` 校验，关闭"已吊销未过期"窗口；注册期与请求期均 fail-closed。
+- **全部 bearer `CheckDenylist` 路径的吊销键派生**——`DenylistCheckJti`（按签发次）与 `DenylistSubjectClaimType`/`DenylistSubjectKeyPrefix`（全主体，覆盖条目写入后才签发的 token）；手工 `OnTokenValidated` 吊销包装器可删除迁用一等配置。
+
 ## [0.1.0-alpha.33] — 2026-12-24
 
 ### 破坏性变更
@@ -140,7 +154,6 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **MQTT 订阅/发布现在固定协议版本 5.0。** `WithSessionExpiryInterval` 是 v5 独有特性——不固定版本时 persistent-session 选项静默无效。仅限 MQTT 3.1.1 的 broker 将拒绝连接；集成矩阵内所有受支持 broker 均已支持 v5。
 - **MQTT options 在构造期校验。** 非法 `BrokerUri` scheme（必须 `mqtt`/`mqtts`）与负重连延迟现在立即抛错，不再表现为晦涩的连接循环行为。
 - **`JwksKeyProvider` 构造函数变更**（以 CP0002 抑制登记）。provider 现在接收 `IHttpClientFactory`，仅在缓存 miss 时创建命名 JWKS 客户端。此前 singleton 捕获单个 `HttpClient` 会把 factory handler 链钉死，使 DNS/连接轮换失效。经 `AddPubSoftDualJwtAuthentication` 的 DI 注册不受影响；直接构造须改传 factory。
-
 
 ### 变更
 - **显式中间件挂载现在优先于自动挂载。** 此前自动挂载实例（以 `Add*` 时 options 前置到管线头部）先执行，显式 `UsePubSoftAudit`/`UsePubSoftRequestSaveChanges` 挂载被当作重复跳过——宿主的显式配置形同虚设。现在自动挂载实例检测到显式挂载即放行请求，文档宣称的"显式 Use 控制顺序与配置"真正成立。

@@ -40,7 +40,13 @@ PBKDF2-HMAC-SHA256，随机 16 字节盐、默认 600,000 迭代。`VerifyAndReh
 
 ## Token 吊销名单
 
-`ITokenDenylist` 是吊销真相源：`DenyAsync` 记录 token id（`TokenDenyIds.ForToken`=原始 token 的 SHA-256，或 jti 等稳定 id）直至该 token 自身过期；`IsDeniedAsync` 响应每次请求的吊销检查。条目随 token 过期自清——名单不会比被吊销的 token 活得更久。过期残留由写入 cadence 清扫回收（每五分钟至多一次全量扫描、摊销在写入路径上，无后台线程），叠加容量触发清扫——空闲压力不再等到硬上限。`AddPubSoftMemoryTokenDenylist` 注册有界进程内实现——仅单实例；多实例部署须注册共享实现（如 `PubSoft.Security.Redis`）。注意：进程内吊销状态不跨重启——重启后已吊销的 access token 在剩余 TTL 内会复活，除非使用共享/持久化 store。
+`ITokenDenylist` 是吊销真相源：`DenyAsync` 记录 token id（`TokenDenyIds.ForToken`=原始 token 的 SHA-256，或 jti 等稳定 id）直至该 token 自身过期；`IsDeniedAsync` 响应每次请求的吊销检查。条目随 token 过期自清——名单不会比被吊销的 token 活得更久。过期残留由写入 cadence 清扫回收（每五分钟至多一次全量扫描、摊销在写入路径上，无后台线程），叠加容量触发清扫——空闲压力不再等到硬上限。`AddPubSoftMemoryTokenDenylist` 注册有界进程内实现——仅单实例；多实例部署须注册共享实现（如 `PubSoft.Security.Redis`）。键命名空间是调用方自选约定，各自表达不同吊销语义：token 哈希拒绝精确单张 token；原始 `jti` 值拒绝单次签发；`sub:42` 类带前缀主体键拒绝呈现该主体的一切 token——包括条目写入后才签发的 token，这是哈希形态永不能覆盖的语义。ASP.NET bearer 适配器（`PubSoft.Authentication.Jwt.AspNetCore`）恒检查哈希，claim 派生键族须显式启用；每个部署选定一套前缀方案并在写入侧与检查侧保持一致。**主体键是永久禁令语义**：被拒的 `sub:42` 连条目写入后新签发的 token 一并杀死——主体在条目过期前永远无法再认证。这是账号删除的正确形态，却是改密、账号禁用、全端登出的错误形态——那些场景里吊销后新登录的会话必须存活，它们属于吊销纪元（见下），绝不属于主体 deny 条目。注意：进程内吊销状态不跨重启——重启后已吊销的 access token 在剩余 TTL 内会复活，除非使用共享/持久化 store。
+
+## 主体吊销纪元
+
+`ISubjectRevocationEpochStore` 是吊销名单的会话吊销对应物：`SetEpochAsync` 为派生主体键（与主体 deny 条目同一 `前缀 + 精确 claim 值` 键族，如 `sub:42`）记录一个吊销时刻，bearer 适配器拒绝一切 `iat` 不晚于该纪元的 token。纪元**之后**签发的 token——重新登录——存活。这就是改密、账号禁用、全端登出背后的 security-stamp 语义：吊销是时间戳比较，不是永久禁令。纪元写入单调——回退写入是 no-op，因为纪元后退会让已被杀死 token 复活。标记会过期：`expiresAt` 必须不短于该主体最长的 refresh 族寿命，否则纪元可能在前纪元 refresh 链仍在流转时提前失效。不带可解析 `iat` 的 token 无法证明自己在纪元之后，凡其主体存在纪元即被拒——纪元检查永不 fail-open。`AddPubSoftMemorySubjectRevocationEpochStore` 注册进程内实现——仅单实例且纪元不跨重启；生产注册共享/持久化实现（`PubSoft.Security.Redis`、`PubSoft.Security.EntityFrameworkCore`）。
+
+吊销 access token 只是会话吊销的一半：前纪元 refresh 族会持续铸出纪元后的 access token 从而击穿纪元。宿主的吊销流程（改密、禁用、强制登出）里每次写纪元必须配对同主体的 `RefreshTokenFamilyService.RevokeSubjectAsync`，让长寿命 refresh 链与 access token 同死。铸造侧开箱自洽：`JwtSigning.CreateAccessToken` 拥有并恒签发 RFC 7519 NumericDate 形状的 `iat`——调用方无法自行注入。
 
 ## 边界
 
@@ -51,5 +57,5 @@ PBKDF2-HMAC-SHA256，随机 16 字节盐、默认 600,000 迭代。`VerifyAndReh
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `RefreshTokenFamilyServiceCollectionExtensions` `TokenDenylistServiceCollectionExtensions`
-- `PubSoft.Security`: `DataMaskingOptions` `DataMaskingService` `HmacSignatureEncoding` `HmacSignatureHeaders` `HmacSignatureOptions` `HmacSignatureResult` `HmacSignatureValidator` `HmacTimestampUnit` `INonceStore` `IRefreshTokenFamilyStore` `ITokenDenylist` `MemoryNonceStore` `MemoryRefreshTokenFamilyStore` `MemoryTokenDenylist` `PasswordHasher` `PasswordVerificationResult` `RateLimitResult` `RateLimiter` `RateLimiterOptions` `RefreshConsumeResult` `RefreshRotationResult` `RefreshRotationVerdict` `RefreshTokenFamilyOptions` `RefreshTokenFamilyRecord` `RefreshTokenFamilyService` `RefreshTokenIssue` `TokenDenyEntry` `TokenDenyIds`
+- `PubSoft.Security`: `ISubjectRevocationEpochStore` `MemorySubjectRevocationEpochStore` `DataMaskingOptions` `DataMaskingService` `HmacSignatureEncoding` `HmacSignatureHeaders` `HmacSignatureOptions` `HmacSignatureResult` `HmacSignatureValidator` `HmacTimestampUnit` `INonceStore` `IRefreshTokenFamilyStore` `ITokenDenylist` `MemoryNonceStore` `MemoryRefreshTokenFamilyStore` `MemoryTokenDenylist` `PasswordHasher` `PasswordVerificationResult` `RateLimitResult` `RateLimiter` `RateLimiterOptions` `RefreshConsumeResult` `RefreshRotationResult` `RefreshRotationVerdict` `RefreshTokenFamilyOptions` `RefreshTokenFamilyRecord` `RefreshTokenFamilyService` `RefreshTokenIssue` `TokenDenyEntry` `TokenDenyIds`
 - `PubSoft.Security.RateLimiter`: `RateLimitStats`

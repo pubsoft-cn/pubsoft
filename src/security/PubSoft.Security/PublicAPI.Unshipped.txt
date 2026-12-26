@@ -1,1 +1,10 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.SubjectRevocationEpochServiceCollectionExtensions
+PubSoft.Security.ISubjectRevocationEpochStore
+PubSoft.Security.ISubjectRevocationEpochStore.GetEpochAsync(string! subjectKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
+PubSoft.Security.ISubjectRevocationEpochStore.SetEpochAsync(string! subjectKey, System.DateTimeOffset epoch, System.DateTimeOffset expiresAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+PubSoft.Security.MemorySubjectRevocationEpochStore
+PubSoft.Security.MemorySubjectRevocationEpochStore.GetEpochAsync(string! subjectKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
+PubSoft.Security.MemorySubjectRevocationEpochStore.MemorySubjectRevocationEpochStore(int maxEntries = 100000, System.TimeProvider? timeProvider = null) -> void
+PubSoft.Security.MemorySubjectRevocationEpochStore.SetEpochAsync(string! subjectKey, System.DateTimeOffset epoch, System.DateTimeOffset expiresAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static Microsoft.Extensions.DependencyInjection.SubjectRevocationEpochServiceCollectionExtensions.AddPubSoftMemorySubjectRevocationEpochStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int maxEntries = 100000) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

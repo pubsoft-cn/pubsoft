@@ -2,7 +2,7 @@
 purpose: PubSoft.Authentication.Jwt 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-25
 ---
 
 # PubSoft.Authentication.Jwt
@@ -83,6 +83,8 @@ var hsParsed = JwtSigning.ValidateAccessToken(hsToken, issuer, audience, sym);
 ```
 
 `SymmetricSigningKeyMaterial` 要求至少 256-bit 密钥材料（`CreateSymmetricKey` 生成 256–1024-bit 随机密钥；`ImportSymmetricKey` 接受字节或文本）。签名算法由所选密钥材料固定——RSA 只收发 RS256，ML-DSA 只收发其精确 `ML-DSA-44/65/87` 算法，对称材料只收发 HS256——非对称端点不能被降级成 HS256 token，反之亦然。验证强制精确 issuer/audience/有效期/`kid`；无自动算法回退、无密钥轮换猜测。`ValidateAccessToken` 暴露 scalar-claim Profile：payload 含重复 JSON object member 或物化出多值 claim type 时直接拒绝，不再静默折叠取值。共享密钥的派生（master/client 密钥层级）归宿主职责。
+
+`CreateAccessToken` 按原样输出 claim 键名，不套用 legacy .NET outbound claim-type 映射。除非长 URI 方言本身就是既定 token 契约，否则应使用精确线上名（例如 `name` 与 `role`）而不是 `ClaimTypes.*`，并让验证侧与 subject 映射始终对齐同一契约。
 
 ### Client Assertion
 

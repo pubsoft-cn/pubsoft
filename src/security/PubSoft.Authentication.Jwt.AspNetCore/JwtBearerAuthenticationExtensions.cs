@@ -37,6 +37,10 @@ public static class JwtBearerAuthenticationExtensions
         if (options.CheckDenylist && !builder.Services.Any(d => d.ServiceType == typeof(PubSoft.Security.ITokenDenylist)))
             throw new InvalidOperationException(
                 "CheckDenylist requires a registered ITokenDenylist; register it (e.g. AddPubSoftMemoryTokenDenylist or AddPubSoftRedisTokenDenylist) before AddPubSoftJwtBearer.");
+        if (options.CheckRevocationEpoch
+            && !builder.Services.Any(d => d.ServiceType == typeof(PubSoft.Security.ISubjectRevocationEpochStore)))
+            throw new InvalidOperationException(
+                "CheckRevocationEpoch requires a registered ISubjectRevocationEpochStore; register it (e.g. AddPubSoftMemorySubjectRevocationEpochStore or AddPubSoftRedisSubjectRevocationEpochStore) before AddPubSoftJwtBearer.");
 
         var allowedAsymmetricAlgorithms = useSymmetricKey
             ? []
@@ -55,33 +59,10 @@ public static class JwtBearerAuthenticationExtensions
 
         return builder.AddJwtBearer(scheme, bearerOptions =>
         {
-            if (options.CheckDenylist)
-            {
-                bearerOptions.Events = new JwtBearerEvents
-                {
-                    OnTokenValidated = async context =>
-                    {
-                        var rawToken = context.SecurityToken switch
-                        {
-                            Microsoft.IdentityModel.JsonWebTokens.JsonWebToken jsonWebToken => jsonWebToken.EncodedToken,
-                            JwtSecurityToken legacyToken => legacyToken.RawData,
-                            _ => null
-                        };
-                        var denylist = context.HttpContext.RequestServices.GetService<PubSoft.Security.ITokenDenylist>();
-                        if (denylist is null || rawToken is not { Length: > 0 })
-                        {
-                            context.Fail("Token denylist is unavailable.");
-                            return;
-                        }
-
-                        var denied = await denylist.IsDeniedAsync(
-                            PubSoft.Security.TokenDenyIds.ForToken(rawToken),
-                            context.HttpContext.RequestAborted).ConfigureAwait(false);
-                        if (denied)
-                            context.Fail("Token is revoked.");
-                    }
-                };
-            }
+            if (options.CheckDenylist || options.CheckRevocationEpoch)
+                bearerOptions.Events = JwtDenylistEvents.Create(
+                    options.DenylistCheckJti, options.DenylistSubjectClaimType, options.DenylistSubjectKeyPrefix,
+                    options.CheckDenylist, options.CheckRevocationEpoch);
 
             bearerOptions.MapInboundClaims = false;
             bearerOptions.RefreshOnIssuerKeyNotFound = true;
@@ -234,6 +215,18 @@ public static class JwtBearerAuthenticationExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(options.RoleClaimType);
         if (options.Issuer.Any(char.IsControl) || options.Audience.Any(char.IsControl))
             throw new ArgumentException("JWT issuer and audience cannot contain control characters.");
+        if (!options.CheckDenylist && options.DenylistCheckJti)
+            throw new ArgumentException(
+                "DenylistCheckJti has no effect without CheckDenylist = true - " +
+                "the jti derivation only runs as part of the denylist check. Enable CheckDenylist or remove the dead configuration.");
+        if (!options.CheckDenylist && !options.CheckRevocationEpoch && !string.IsNullOrWhiteSpace(options.DenylistSubjectClaimType))
+            throw new ArgumentException(
+                "DenylistSubjectClaimType has no effect without CheckDenylist or CheckRevocationEpoch - " +
+                "the subject key derivation only runs as part of those checks. Enable one of them or remove the dead configuration.");
+        if (options.CheckRevocationEpoch && string.IsNullOrWhiteSpace(options.DenylistSubjectClaimType))
+            throw new ArgumentException(
+                "CheckRevocationEpoch requires DenylistSubjectClaimType - the epoch is keyed by the same derived " +
+                "subject key family (DenylistSubjectKeyPrefix + exact claim value); without a subject claim type there is no key to check.");
         if (options.ClockSkew < TimeSpan.Zero || options.ClockSkew > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(options.ClockSkew));
         if (options.BackchannelTimeout <= TimeSpan.Zero || options.BackchannelTimeout > TimeSpan.FromMinutes(2))

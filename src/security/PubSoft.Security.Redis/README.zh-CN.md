@@ -38,6 +38,10 @@ services.AddPubSoftRedisNonceStore(connection, options =>
 
 `AddPubSoftRedisTokenDenylist` 注册共享 `ITokenDenylist`——多实例校验方的吊销真相源。每条 deny 条目是 `{KeyPrefix}{tokenId}` 下的 hash key，随被吊销 token 自身过期自动清除。持久化边界同样适用：Redis 故障切换丢失已确认写，已吊销 token 在剩余 TTL 内可能复活。配合 `PubSoft.Authentication.Jwt.AspNetCore` 的 `PubSoftJwtBearerOptions.CheckDenylist` 做逐请求检查。
 
+## 主体吊销纪元
+
+`AddPubSoftRedisSubjectRevocationEpochStore` 注册共享 `ISubjectRevocationEpochStore`——多实例验证侧的会话吊销（改密、账号禁用、全端登出）。每个标记存于 `{KeyPrefix}{subjectKey}`，值为纪元时间戳，按配置期限过期；写入是 Lua 脚本内的单调比较交换，并发吊销恒收敛到更晚的纪元。键空间与 token 吊销名单不相交——两种吊销语义即使同前缀也永不碰撞。配合 `PubSoft.Authentication.Jwt.AspNetCore` 的 `CheckRevocationEpoch` 使用，写入侧须配对 refresh 族吊销。
+
 ## 运维边界
 
 Redis 位于请求授权路径上——连接错误直接传播，不回退 `MemoryNonceStore`。按部署配置 multiplexer 的认证、TLS、超时与网络策略。取消只停止等待 Redis 操作，无法回滚已发出的命令——被取消的占用可能仍消耗该 nonce 直至过期，对防重放而言这是 fail-closed。
@@ -50,5 +54,5 @@ Redis 提供的是单 nonce key 的原子性，不是跨 Redis 数据丢失或�
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
-- `Microsoft.Extensions.DependencyInjection`: `RedisNonceStoreServiceCollectionExtensions` `RedisRefreshTokenFamilyStoreServiceCollectionExtensions` `RedisTokenDenylistServiceCollectionExtensions`
-- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisRefreshTokenFamilyStore` `RedisRefreshTokenFamilyStoreOptions` `RedisTokenDenylist` `RedisTokenDenylistOptions`
+- `Microsoft.Extensions.DependencyInjection`: `RedisNonceStoreServiceCollectionExtensions` `RedisRefreshTokenFamilyStoreServiceCollectionExtensions` `RedisSubjectRevocationEpochStoreServiceCollectionExtensions` `RedisTokenDenylistServiceCollectionExtensions`
+- `PubSoft.Security.Redis`: `RedisNonceStore` `RedisNonceStoreOptions` `RedisRefreshTokenFamilyStore` `RedisRefreshTokenFamilyStoreOptions` `RedisSubjectRevocationEpochStore` `RedisSubjectRevocationEpochStoreOptions` `RedisTokenDenylist` `RedisTokenDenylistOptions`

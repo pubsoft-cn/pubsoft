@@ -25,6 +25,43 @@ public sealed class JwtSigningTests
     }
 
     [Fact]
+    public void MintedTokensCarryIatAsJsonNumber()
+    {
+        // revocation epochs compare iat against the stored epoch - the claim must ride every minted
+        // token in the RFC 7519 NumericDate shape third-party consumers expect, not as a JSON string
+        using var key = JwtSigning.CreateRsaKey("key-iat");
+        var before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var token = JwtSigning.CreateAccessToken(key, "issuer", "api", new Dictionary<string, string>
+        {
+            ["sub"] = "42"
+        }, TimeSpan.FromMinutes(10));
+
+        var segments = token.Split('.');
+        var raw = System.Text.Encoding.UTF8.GetString(
+            Microsoft.IdentityModel.Tokens.Base64UrlEncoder.DecodeBytes(segments[1]));
+        using var json = System.Text.Json.JsonDocument.Parse(raw);
+        var iatElement = json.RootElement.GetProperty("iat");
+        Assert.Equal(System.Text.Json.JsonValueKind.Number, iatElement.ValueKind);
+        var iat = iatElement.GetInt64();
+        Assert.InRange(iat, before, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+        // and the claim round-trips through validation for consumers of the scalar surface
+        var claims = JwtSigning.ValidateAccessToken(token, "issuer", "api", key);
+        Assert.True(long.TryParse(claims[JwtRegisteredClaimNames.Iat], out var parsed) && parsed == iat);
+    }
+
+
+
+    [Fact]
+    public void CallerSuppliedIatIsRejected()
+    {
+        // the factory owns issuance time - a caller-supplied iat would rewrite revocation-epoch ordering
+        using var key = JwtSigning.CreateRsaKey("key-iat-guard");
+        Assert.Throws<ArgumentException>(() => JwtSigning.CreateAccessToken(key, "issuer", "api",
+            new Dictionary<string, string> { ["iat"] = "1" }, TimeSpan.FromMinutes(10)));
+    }
+
+    [Fact]
     public void ValidationPreservesStandardJwtClaimNames()
     {
         using var key = JwtSigning.CreateRsaKey("key-sub");

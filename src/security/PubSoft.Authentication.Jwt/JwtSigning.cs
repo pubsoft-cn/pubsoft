@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 
@@ -160,6 +161,7 @@ public static class JwtSigning
         return new SymmetricSigningKeyMaterial(keyId, keyBytes.ToArray());
     }
 
+
     /// <summary>Imports a Base64-encoded symmetric (HS256) key. The decoded key material must be 256-1024 bits (32-128 bytes) - measure full-entropy key bytes, never passphrase text. Per RFC 2104 section 3 keys below the hash output length are strongly discouraged; hosts migrating legacy text keys can re-encode them with <c>Convert.ToBase64String(Encoding.UTF8.GetBytes(text))</c>.</summary>
     public static SymmetricSigningKeyMaterial ImportSymmetricKey(string keyId, string key)
     {
@@ -199,12 +201,22 @@ public static class JwtSigning
             throw new ArgumentOutOfRangeException(nameof(lifetime), "JWT lifetime must be positive and no longer than one day.");
 
         var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        if (claims.ContainsKey(JwtRegisteredClaimNames.Iat))
+            throw new ArgumentException(
+                "The iat claim is owned by the minting factory - it is always the actual issuance time. " +
+                "A caller-supplied iat would let arbitrary claims rewrite revocation-epoch ordering.",
+                nameof(claims));
+        // iat rides every token as a JSON number (RFC 7519 NumericDate): revocation epochs compare
+        // issuance time against the stored epoch, and third-party consumers read the standard shape.
         var jwtClaims = claims.Select(pair =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(pair.Key);
             ArgumentNullException.ThrowIfNull(pair.Value);
             return new Claim(pair.Key, pair.Value);
-        });
+        }).Append(new Claim(
+            JwtRegisteredClaimNames.Iat,
+            EpochTime.GetIntDate(now.UtcDateTime).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ClaimValueTypes.Integer64));
         var credentials = new SigningCredentials(keyMaterial.SecurityKey, keyMaterial.Algorithm);
         var token = new JwtSecurityToken(
             issuer,

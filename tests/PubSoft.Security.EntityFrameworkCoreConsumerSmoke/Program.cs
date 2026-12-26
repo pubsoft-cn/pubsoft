@@ -16,6 +16,7 @@ services.AddDbContext<SmokeDbContext>(options => options.UseSqlite(connection));
 services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(1));
 services.AddPubSoftEfCoreRefreshTokenFamilyStore<SmokeDbContext>();
 services.AddPubSoftEfCoreTokenDenylist<SmokeDbContext>();
+services.AddPubSoftEfCoreSubjectRevocationEpochStore<SmokeDbContext>();
 services.AddPubSoftEfCorePermissionGrantProvider<SmokeDbContext>();
 services.AddPubSoftEfCorePermissionGrantManager<SmokeDbContext>();
 
@@ -42,6 +43,17 @@ var denied = await denylist.IsDeniedAsync("token-id-1");
 var unknown = await denylist.IsDeniedAsync("token-id-other");
 if (!denied || unknown || denylist is not EfCoreTokenDenylist<SmokeDbContext>)
     throw new InvalidOperationException("Security EF token denylist consumer check failed.");
+
+var epochStore = provider.GetRequiredService<ISubjectRevocationEpochStore>();
+await epochStore.SetEpochAsync("sub:smoke", now, now.AddDays(31));
+await epochStore.SetEpochAsync("sub:smoke", now.AddMinutes(-5), now.AddDays(31));
+var epoch = await epochStore.GetEpochAsync("sub:smoke");
+var absentEpoch = await epochStore.GetEpochAsync("sub:smoke-other");
+if (epoch is not { } seenEpoch
+    || seenEpoch.ToUnixTimeSeconds() != now.ToUnixTimeSeconds()
+    || absentEpoch is not null
+    || epochStore is not EfCoreSubjectRevocationEpochStore<SmokeDbContext>)
+    throw new InvalidOperationException("Security EF subject revocation epoch consumer check failed.");
 
 await using (var seedScope = provider.CreateAsyncScope())
 {

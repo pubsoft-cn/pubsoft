@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Authentication.Jwt
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-25
 ---
 
 # PubSoft.Authentication.Jwt
@@ -84,6 +84,8 @@ var hsParsed = JwtSigning.ValidateAccessToken(hsToken, issuer, audience, sym);
 ```
 
 `SymmetricSigningKeyMaterial` requires at least 256 bits of key material (`CreateSymmetricKey` generates a random 256–1024-bit key; `ImportSymmetricKey` accepts bytes or text). The signing algorithm is fixed by the selected key material — RSA emits/accepts only RS256, ML-DSA keys emit/accept only their exact `ML-DSA-44/65/87` algorithm, and symmetric material only HS256 — so an asymmetric endpoint cannot be downgraded to an HS256 token or vice versa. Validation enforces exact issuer, audience, lifetime, and `kid`; there is no automatic algorithm fallback and no key rollover guessing. `ValidateAccessToken` exposes a scalar-claim profile: a token containing duplicate JSON object members or materializing multi-valued claim types is rejected rather than silently collapsing values. Derivation of shared secrets (master/client key hierarchies) is a host responsibility.
+
+`CreateAccessToken` emits claim keys exactly as supplied; it does not apply the legacy .NET outbound claim-type mappings. Use exact wire names (for example `name` and `role`) rather than `ClaimTypes.*` unless the long-URI dialect is the intended token contract, and keep validation plus subject mapping aligned with that contract.
 
 ### Client Assertions
 

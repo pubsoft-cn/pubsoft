@@ -3,6 +3,19 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [Unreleased]
+
+### Security
+- **Subject revocation epochs: first-class session revocation across all bearer paths.** `ISubjectRevocationEpochStore` (memory/Redis/EF implementations) records a revocation instant per subject key; the new `CheckRevocationEpoch` option rejects tokens whose `iat` is at or before the epoch while post-epoch re-login passes — the password-change/disable/logout-everywhere semantic that permanent-ban subject denylist entries can never express. Monotone writes make backwards epochs a no-op; concurrent forward writes converge on the later epoch. Epoch checks never fail open: a token without a parseable `iat` is rejected whenever an epoch exists for its subject.
+- **Minted tokens now carry `iat` as an RFC 7519 NumericDate** — `JwtSigning.CreateAccessToken` owns the issuance-time claim and rejects caller-supplied `iat`, because caller-controlled issuance time would rewrite revocation ordering.
+- **Dual JWT preserves exact wire claim names and no longer infers dialect aliases.** Inbound remapping is disabled on both dual schemes, closing the silent mismatch where standard `role` tokens never satisfied `IsInRole` while `sub`/tenant claims were rewritten to long .NET URIs. Role authorization can newly start matching after upgrade — audit issuer claim emission and `[Authorize(Roles=...)]` usage before deploying; subject/tenant resolution must be configured against exact wire claim names. `roles`/`unique_name`/long-URI claims are preserved as data, never treated as aliases.
+- **Dual JWT local issuer/audience fail at registration when missing or malformed** — a misconfigured host no longer boots "healthy" while rejecting every local token at runtime; the silent-401 accident class now surfaces as a startup exception.
+
+### Added
+- **Per-scheme `NameClaimType`/`RoleClaimType` for Dual JWT** (`Jwt:` and `AuthServer:` sections, defaults `name`/`role`, empty values fail registration) — issuers emitting application roles under `roles` opt in explicitly instead of relying on dialect guessing.
+- **Per-scheme token revocation for Dual JWT** via `Jwt:CheckDenylist`/`AuthServer:CheckDenylist` — validated tokens are hash-checked against `ITokenDenylist` per request, closing the revoked-but-unexpired window; fail-closed at registration and per request.
+- **Revocation key derivation for all bearer `CheckDenylist` paths** — `DenylistCheckJti` (per-issuance) and `DenylistSubjectClaimType`/`DenylistSubjectKeyPrefix` (whole-subject, covering tokens minted after the denial entry); hand-rolled `OnTokenValidated` revocation wrappers can be deleted in favor of first-class configuration.
+
 ## [0.1.0-alpha.33] — 2026-12-24
 
 ### Breaking
@@ -140,7 +153,6 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **MQTT subscribers/publishers now pin protocol version 5.0.** `WithSessionExpiryInterval` is a v5-only feature - without the pin, persistent-session options were silently inert. Brokers restricted to MQTT 3.1.1 will refuse the connection; all supported brokers in the integration matrix already speak v5.
 - **MQTT options validate at construction.** Malformed `BrokerUri` schemes (must be `mqtt`/`mqtts`) and negative reconnect delays now throw immediately instead of surfacing as obscure connection-loop behavior.
 - **`JwksKeyProvider` constructor changed** (suppressed as CP0002). The provider now receives `IHttpClientFactory` and creates the named JWKS client only on cache misses. A singleton-captured `HttpClient` pinned the factory handler chain and defeated DNS/connection rotation. DI registration through `AddPubSoftDualJwtAuthentication` is unaffected; direct constructions must pass the factory.
-
 
 ### Changed
 - **Explicit middleware mounts now take precedence over auto-mounts.** Previously the auto-mounted instance (prepended at the pipeline head with the `Add*`-time options) ran first and the explicit `UsePubSoftAudit`/`UsePubSoftRequestSaveChanges` mount was skipped as a duplicate - the host's explicit configuration was dead letter. The auto-mounted instance now detects the explicit mount and passes requests through, so the documented "explicit Use controls ordering and options" story is actually true.

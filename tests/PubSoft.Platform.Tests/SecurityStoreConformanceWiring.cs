@@ -67,3 +67,24 @@ public sealed class RedisRefreshTokenFamilyStoreConformanceTests : RefreshTokenF
         });
     }
 }
+
+/// <summary>Conformance wiring for the Redis subject revocation epoch store over the integration cluster.</summary>
+public sealed class RedisSubjectRevocationEpochStoreConformanceTests : SubjectRevocationEpochStoreConformance
+{
+    private static readonly Lazy<IConnectionMultiplexer?> SharedConnection = new(() =>
+    {
+        var configuration = Environment.GetEnvironmentVariable("PUBSOFT_REDIS");
+        return string.IsNullOrWhiteSpace(configuration) ? null : ConnectionMultiplexer.Connect(configuration);
+    });
+
+    protected override ISubjectRevocationEpochStore? TryCreateStore()
+    {
+        if (SharedConnection.Value is not { } connection)
+            return null;
+
+        return new RedisSubjectRevocationEpochStore(connection, new RedisSubjectRevocationEpochStoreOptions
+        {
+            KeyPrefix = $"pubsoft:test:revepochconf:{Guid.NewGuid():N}:",
+        });
+    }
+}

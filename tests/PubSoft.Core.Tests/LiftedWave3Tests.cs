@@ -79,6 +79,8 @@ public sealed class LiftedWave3Tests
         var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Jwt:Issuer"] = "local-issuer",
+                ["Jwt:Audience"] = "local-aud",
                 ["Jwt:SecretKey"] = Base64Key("k".PadRight(40, 'x')),
                 ["AuthServer:Issuer"] = "https://id.test",
                 ["AuthServer:Audience"] = "expected-aud",

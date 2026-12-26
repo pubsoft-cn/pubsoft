@@ -39,6 +39,19 @@ public static class SecurityEntityFrameworkCoreServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Swaps <see cref="ISubjectRevocationEpochStore"/> for the EF-backed implementation on
+    /// <typeparamref name="TDbContext"/>. Same requirements as the token denylist.
+    /// </summary>
+    public static IServiceCollection AddPubSoftEfCoreSubjectRevocationEpochStore<TDbContext>(this IServiceCollection services)
+        where TDbContext : DbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton(TimeProvider.System);
+        services.Replace(ServiceDescriptor.Singleton<ISubjectRevocationEpochStore, EfCoreSubjectRevocationEpochStore<TDbContext>>());
+        return services;
+    }
+
     /// <summary>Registers the EF permission-grant provider.</summary>
     public static IServiceCollection AddPubSoftEfCorePermissionGrantProvider<TDbContext>(this IServiceCollection services)
         where TDbContext : PubSoftDbContext

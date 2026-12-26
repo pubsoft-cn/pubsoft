@@ -1,4 +1,11 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using PubSoft.Authentication.Jwt;
 using Xunit;
 
 namespace PubSoft.Security.Tests;
@@ -121,6 +128,102 @@ public sealed class TokenDenylistTests
             o.CheckDenylist = true;
         });
         Assert.NotNull(result);
+    }
+
+    [Fact]
+    public void OrdinaryBearerDenylistKeyOptionsWithoutCheckDenylistFailAtRegistration()
+    {
+        var services = new ServiceCollection();
+        var ex = Assert.Throws<ArgumentException>(() =>
+            services.AddAuthentication().AddPubSoftJwtBearer(o =>
+            {
+                o.Issuer = "iss";
+                o.Audience = "aud";
+                o.SymmetricKey = new byte[32];
+                o.DenylistSubjectClaimType = "uid";
+            }));
+        Assert.Contains("CheckDenylist", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OrdinaryBearerDenylistKeyDerivationRejectsSubjectKeyMatches()
+    {
+        // Behavioral evidence for the ordinary bearer wiring - the key-derivation matrix itself
+        // is covered end-to-end in DualJwtWaveTests; this proves AddPubSoftJwtBearer passes the
+        // configured key options into the events it wires.
+        var services = new ServiceCollection()
+            .AddPubSoftMemoryTokenDenylist()
+            .AddLogging();
+        services.AddAuthentication().AddPubSoftJwtBearer(o =>
+        {
+            o.Issuer = "iss";
+            o.Audience = "aud";
+            o.SymmetricKey = new byte[32];
+            o.CheckDenylist = true;
+            o.DenylistCheckJti = true;
+            o.DenylistSubjectClaimType = "uid";
+        });
+        using var sp = services.BuildServiceProvider();
+        var bearerOptions = sp.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+        Assert.NotNull(bearerOptions.Events);
+
+        var denylist = sp.GetRequiredService<ITokenDenylist>();
+        await denylist.DenyAsync(
+            new TokenDenyEntry("sub:42", null, DateTimeOffset.UtcNow.AddMinutes(10), "password changed"),
+            TestContext.Current.CancellationToken);
+
+        using var keyMaterial = JwtSigning.ImportSymmetricKey("k", new byte[32]);
+        var compact = JwtSigning.CreateAccessToken(keyMaterial, "iss", "aud",
+            new Dictionary<string, string> { ["uid"] = "42", ["jti"] = "jwt-1" }, TimeSpan.FromMinutes(5));
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        var scheme = new AuthenticationScheme(JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler));
+        var context = new TokenValidatedContext(httpContext, scheme, bearerOptions)
+        {
+            Principal = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("uid", "42"), new Claim("jti", "jwt-1")], "test")),
+            SecurityToken = new JsonWebToken(compact),
+        };
+
+        await bearerOptions.Events!.OnTokenValidated(context);
+
+        Assert.NotNull(context.Result);
+    }
+
+    [Fact]
+    public async Task OrdinaryBearerDenylistPassesUnmatchedKeys()
+    {
+        var services = new ServiceCollection()
+            .AddPubSoftMemoryTokenDenylist()
+            .AddLogging();
+        services.AddAuthentication().AddPubSoftJwtBearer(o =>
+        {
+            o.Issuer = "iss";
+            o.Audience = "aud";
+            o.SymmetricKey = new byte[32];
+            o.CheckDenylist = true;
+            o.DenylistCheckJti = true;
+            o.DenylistSubjectClaimType = "uid";
+        });
+        using var sp = services.BuildServiceProvider();
+        var bearerOptions = sp.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+
+        using var keyMaterial = JwtSigning.ImportSymmetricKey("k", new byte[32]);
+        var compact = JwtSigning.CreateAccessToken(keyMaterial, "iss", "aud",
+            new Dictionary<string, string> { ["uid"] = "43", ["jti"] = "jwt-2" }, TimeSpan.FromMinutes(5));
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        var scheme = new AuthenticationScheme(JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler));
+        var context = new TokenValidatedContext(httpContext, scheme, bearerOptions)
+        {
+            Principal = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("uid", "43"), new Claim("jti", "jwt-2")], "test")),
+            SecurityToken = new JsonWebToken(compact),
+        };
+
+        await bearerOptions.Events!.OnTokenValidated(context);
+
+        Assert.Null(context.Result);
     }
 
     [Fact]

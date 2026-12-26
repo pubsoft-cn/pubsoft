@@ -75,6 +75,9 @@ public sealed class SecurityStateMySqlWaveTests
     private static EfCoreTokenDenylist<SecurityDbContext> Denylist(ServiceProvider provider)
         => new(provider.GetRequiredService<IServiceScopeFactory>(), new SnowflakeIdGenerator(1));
 
+    private static EfCoreSubjectRevocationEpochStore<SecurityDbContext> Epochs(ServiceProvider provider)
+        => new(provider.GetRequiredService<IServiceScopeFactory>(), new SnowflakeIdGenerator(1));
+
     [MySqlFact]
     public async Task RotateThenReuseRevokesFamily()
     {
@@ -178,6 +181,80 @@ public sealed class SecurityStateMySqlWaveTests
         Assert.Equal(1, await store.PruneExpiredAsync());
     }
 
+    [MySqlFact]
+    public async Task EpochPersistsAcrossStoreInstances()
+    {
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
+        var epoch = DateTimeOffset.UtcNow;
+        await Epochs(provider).SetEpochAsync("sub:mysql-epoch", epoch, epoch.AddDays(31));
+
+        // a fresh store instance over a fresh scope = post-restart read
+        var stored = await Epochs(provider).GetEpochAsync("sub:mysql-epoch");
+        Assert.NotNull(stored);
+        Assert.Equal(epoch.ToUnixTimeSeconds(), stored.Value.ToUnixTimeSeconds());
+        Assert.Null(await Epochs(provider).GetEpochAsync("sub:mysql-never-revoked"));
+    }
+
+    [MySqlFact]
+    public async Task EpochWritesAreMonotone()
+    {
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
+        var later = DateTimeOffset.UtcNow;
+        var earlier = later.AddMinutes(-5);
+        var epochs = Epochs(provider);
+
+        await epochs.SetEpochAsync("sub:mysql-monotone", later, later.AddDays(31));
+        await epochs.SetEpochAsync("sub:mysql-monotone", earlier, earlier.AddDays(31));
+        Assert.Equal(later.ToUnixTimeSeconds(), (await epochs.GetEpochAsync("sub:mysql-monotone"))!.Value.ToUnixTimeSeconds());
+
+        await epochs.SetEpochAsync("sub:mysql-monotone", later.AddMinutes(5), later.AddDays(31));
+        Assert.Equal(later.AddMinutes(5).ToUnixTimeSeconds(), (await epochs.GetEpochAsync("sub:mysql-monotone"))!.Value.ToUnixTimeSeconds());
+    }
+
+    [MySqlFact]
+    public async Task EpochConcurrentForwardWritesConvergeOnLaterEpoch()
+    {
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
+        var baseMoment = DateTimeOffset.UtcNow;
+        var epochs = Epochs(provider);
+
+        // racing revocations from multiple replicas: the later epoch must hold the line
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(index =>
+            Epochs(provider).SetEpochAsync("sub:mysql-race", baseMoment.AddSeconds(index), baseMoment.AddDays(31)).AsTask()));
+
+        Assert.Equal(baseMoment.AddSeconds(7).ToUnixTimeSeconds(),
+            (await epochs.GetEpochAsync("sub:mysql-race"))!.Value.ToUnixTimeSeconds());
+    }
+
+    [MySqlFact]
+    public async Task EpochStopsMatchingAfterExpiry()
+    {
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
+        var epoch = DateTimeOffset.UtcNow.AddSeconds(-5);
+        var epochs = Epochs(provider);
+        await epochs.SetEpochAsync("sub:mysql-expiring", epoch, DateTimeOffset.UtcNow.AddSeconds(2));
+        Assert.NotNull(await epochs.GetEpochAsync("sub:mysql-expiring"));
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.Null(await epochs.GetEpochAsync("sub:mysql-expiring"));
+    }
+
+    [MySqlFact]
+    public async Task PruneExpiredDeletesDeadEpochRows()
+    {
+        await using var fixture = await CreateProviderAsync();
+        var provider = fixture.Provider;
+        var epoch = DateTimeOffset.UtcNow.AddMilliseconds(-500);
+        var epochs = Epochs(provider);
+        await epochs.SetEpochAsync("sub:mysql-prune", epoch, DateTimeOffset.UtcNow.AddMilliseconds(500));
+        await Task.Delay(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, await epochs.PruneExpiredAsync());
+    }
+
     [Fact]
     public void RegistrationsSwapContractImplementations()
     {
@@ -186,8 +263,10 @@ public sealed class SecurityStateMySqlWaveTests
         services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(1));
         services.AddPubSoftEfCoreRefreshTokenFamilyStore<SecurityDbContext>();
         services.AddPubSoftEfCoreTokenDenylist<SecurityDbContext>();
+        services.AddPubSoftEfCoreSubjectRevocationEpochStore<SecurityDbContext>();
         var provider = services.BuildServiceProvider();
         Assert.IsType<EfCoreRefreshTokenFamilyStore<SecurityDbContext>>(provider.GetRequiredService<IRefreshTokenFamilyStore>());
         Assert.IsType<EfCoreTokenDenylist<SecurityDbContext>>(provider.GetRequiredService<ITokenDenylist>());
+        Assert.IsType<EfCoreSubjectRevocationEpochStore<SecurityDbContext>>(provider.GetRequiredService<ISubjectRevocationEpochStore>());
     }
 }

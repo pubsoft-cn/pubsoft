@@ -45,6 +45,13 @@ public static class DualJwtAuthenticationExtensions
                 options.FailureCacheSeconds = bound.FailureCacheSeconds;
                 options.AllowInsecureJwksUri = bound.AllowInsecureJwksUri;
                 options.AllowUnvalidatedAudience = bound.AllowUnvalidatedAudience;
+                options.NameClaimType = bound.NameClaimType;
+                options.RoleClaimType = bound.RoleClaimType;
+                options.CheckDenylist = bound.CheckDenylist;
+                options.DenylistCheckJti = bound.DenylistCheckJti;
+                options.DenylistSubjectClaimType = bound.DenylistSubjectClaimType;
+                options.DenylistSubjectKeyPrefix = bound.DenylistSubjectKeyPrefix;
+                options.CheckRevocationEpoch = bound.CheckRevocationEpoch;
             });
             services.AddOptions<JwksOptions>()
                 .PostConfigure<Microsoft.Extensions.Logging.ILogger<JwksOptions>>((options, logger) =>
@@ -68,13 +75,45 @@ public static class DualJwtAuthenticationExtensions
         if (Encoding.UTF8.GetByteCount(jwtOptions.SecretKey) < 32)
             throw new ArgumentException(
                 "Jwt:SecretKey must contain at least 256 bits (32 bytes) of key material.", nameof(configuration));
+        if (string.IsNullOrWhiteSpace(jwtOptions.NameClaimType))
+            throw new ArgumentException("Jwt:NameClaimType must be a non-empty exact wire claim type.", nameof(configuration));
+        if (string.IsNullOrWhiteSpace(jwtOptions.RoleClaimType))
+            throw new ArgumentException("Jwt:RoleClaimType must be a non-empty exact wire claim type.", nameof(configuration));
+        if (string.IsNullOrWhiteSpace(jwtOptions.Issuer))
+            throw new ArgumentException(
+                "Jwt:Issuer is required - a missing issuer never produces valid tokens, so the host is broken either way; " +
+                "fail here at registration rather than rejecting every request at runtime.", nameof(configuration));
+        if (string.IsNullOrWhiteSpace(jwtOptions.Audience))
+            throw new ArgumentException(
+                "Jwt:Audience is required - audience validation is part of the local scheme's contract, not an optional extra.",
+                nameof(configuration));
+        if (jwtOptions.Issuer.Any(char.IsControl) || jwtOptions.Audience.Any(char.IsControl))
+            throw new ArgumentException("Jwt issuer and audience cannot contain control characters.", nameof(configuration));
+        ValidateDenylistKeyPosture(jwtOptions.CheckDenylist, jwtOptions.DenylistCheckJti,
+            jwtOptions.DenylistSubjectClaimType, "Jwt", jwtOptions.CheckRevocationEpoch);
+        if (jwksOptions is not null)
+            ValidateDenylistKeyPosture(jwksOptions.CheckDenylist, jwksOptions.DenylistCheckJti,
+                jwksOptions.DenylistSubjectClaimType, "AuthServer", jwksOptions.CheckRevocationEpoch);
+        if ((jwtOptions.CheckDenylist || jwksOptions?.CheckDenylist == true)
+            && !services.Any(d => d.ServiceType == typeof(PubSoft.Security.ITokenDenylist)))
+            throw new InvalidOperationException(
+                "CheckDenylist requires a registered ITokenDenylist; register it (e.g. AddPubSoftMemoryTokenDenylist or AddPubSoftRedisTokenDenylist) before AddPubSoftDualJwtAuthentication.");
+        if ((jwtOptions.CheckRevocationEpoch || jwksOptions?.CheckRevocationEpoch == true)
+            && !services.Any(d => d.ServiceType == typeof(PubSoft.Security.ISubjectRevocationEpochStore)))
+            throw new InvalidOperationException(
+                "CheckRevocationEpoch requires a registered ISubjectRevocationEpochStore; register it (e.g. AddPubSoftMemorySubjectRevocationEpochStore or AddPubSoftRedisSubjectRevocationEpochStore) before AddPubSoftDualJwtAuthentication.");
+
+        services.AddSingleton<PubSoft.Monitoring.IStartupDiagnostics>(new DualJwtLocalStartupDiagnostics(jwtOptions));
 
         var baseKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SecretKey));
+        if (!string.IsNullOrWhiteSpace(jwtOptions.SymmetricKeyId))
+            baseKey.KeyId = jwtOptions.SymmetricKeyId;
         var hasClientKeyProvider = services.Any(d => d.ServiceType == typeof(IClientSigningKeyProvider));
         var authBuilder = services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme);
 
         authBuilder.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
         {
+            options.MapInboundClaims = false;
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuer = true,
@@ -84,11 +123,24 @@ public static class DualJwtAuthenticationExtensions
                 ValidIssuer = jwtOptions.Issuer,
                 ValidAudience = jwtOptions.Audience,
                 ValidAlgorithms = ["HS256"],
-                IssuerSigningKey = hasClientKeyProvider ? null : baseKey,
+                // kid pinning semantics: a token without a kid uses the single shared key; a token
+                // carrying one must match the pinned key id exactly when SymmetricKeyId is configured,
+                // while the unpinned legacy posture ignores the header (one key, no selection ambiguity).
+                IssuerSigningKeyResolver = hasClientKeyProvider
+                    ? null
+                    : (_, _, keyId, _) => string.IsNullOrWhiteSpace(keyId)
+                        ? [baseKey]
+                        : baseKey.KeyId is null || string.Equals(baseKey.KeyId, keyId, System.StringComparison.Ordinal)
+                            ? [baseKey]
+                            : Array.Empty<SecurityKey>(),
                 ClockSkew = TimeSpan.FromMinutes(1),
-                NameClaimType = "name",
-                RoleClaimType = "role",
+                NameClaimType = jwtOptions.NameClaimType,
+                RoleClaimType = jwtOptions.RoleClaimType,
             };
+            if (jwtOptions.CheckDenylist || jwtOptions.CheckRevocationEpoch)
+                options.Events = JwtDenylistEvents.Create(
+                    jwtOptions.DenylistCheckJti, jwtOptions.DenylistSubjectClaimType, jwtOptions.DenylistSubjectKeyPrefix,
+                    jwtOptions.CheckDenylist, jwtOptions.CheckRevocationEpoch);
 
             if (hasAuthServer)
             {
@@ -124,7 +176,7 @@ public static class DualJwtAuthenticationExtensions
                 .Configure<IClientSigningKeyProvider>((options, clientKeys) =>
                 {
                     options.TokenValidationParameters ??= new TokenValidationParameters();
-                    options.TokenValidationParameters.IssuerSigningKeyResolver = (_, securityToken, _, _) =>
+                    options.TokenValidationParameters.IssuerSigningKeyResolver = (_, securityToken, keyId, _) =>
                     {
                         // Bearer handler hands JsonWebToken by default; JwtSecurityToken appears
                         // only with UseSecurityTokenValidators = true - read the cid from either.
@@ -142,7 +194,13 @@ public static class DualJwtAuthenticationExtensions
                             var key = clientKeys.GetSigningKeyAsync(clientId, CancellationToken.None).AsTask().GetAwaiter().GetResult(); // pubsoft:exempt PUBSOFT017 "intentional sync bridge - callback is sync by contract"
                             return key is null ? Array.Empty<SecurityKey>() : new SecurityKey[] { key.SecurityKey };
                         }
-                        return new SecurityKey[] { baseKey };
+                        // The shared-key fallback carries the same kid pinning semantics as the
+                        // pure shared-key path - pinning is a property of the key, not of the resolution mode.
+                        return string.IsNullOrWhiteSpace(keyId)
+                            ? new SecurityKey[] { baseKey }
+                            : baseKey.KeyId is null || string.Equals(baseKey.KeyId, keyId, System.StringComparison.Ordinal)
+                                ? new SecurityKey[] { baseKey }
+                                : Array.Empty<SecurityKey>();
                     };
                 });
         }
@@ -155,6 +213,7 @@ public static class DualJwtAuthenticationExtensions
             services.AddOptions<JwtBearerOptions>(AuthServerScheme)
                 .Configure<JwksKeyProvider>((options, keyProvider) =>
                 {
+                    options.MapInboundClaims = false;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,
@@ -165,6 +224,8 @@ public static class DualJwtAuthenticationExtensions
                         ValidateIssuerSigningKey = true,
                         ValidAlgorithms = jwksOptions.AllowedAlgorithms,
                         ClockSkew = TimeSpan.FromMinutes(1),
+                        NameClaimType = jwksOptions.NameClaimType,
+                        RoleClaimType = jwksOptions.RoleClaimType,
                         IssuerSigningKeyResolver = (_, securityToken, kid, _) =>
                         {
                             var algorithm = securityToken switch
@@ -177,6 +238,10 @@ public static class DualJwtAuthenticationExtensions
                             return key is null ? Array.Empty<SecurityKey>() : new[] { key };
                         },
                     };
+                    if (jwksOptions.CheckDenylist || jwksOptions.CheckRevocationEpoch)
+                        options.Events = JwtDenylistEvents.Create(
+                            jwksOptions.DenylistCheckJti, jwksOptions.DenylistSubjectClaimType, jwksOptions.DenylistSubjectKeyPrefix,
+                            jwksOptions.CheckDenylist, jwksOptions.CheckRevocationEpoch);
                 });
         }
 
@@ -205,6 +270,26 @@ public static class DualJwtAuthenticationExtensions
         return options;
     }
 
+    private static void ValidateDenylistKeyPosture(
+        bool checkDenylist, bool denylistCheckJti, string? denylistSubjectClaimType, string section,
+        bool checkRevocationEpoch = false)
+    {
+        if (!checkDenylist && denylistCheckJti)
+            throw new InvalidOperationException(
+                section + ":DenylistCheckJti has no effect without " +
+                section + ":CheckDenylist = true - the jti derivation only runs as part of the denylist check. " +
+                "Enable CheckDenylist or remove the dead configuration.");
+        if (!checkDenylist && !checkRevocationEpoch && !string.IsNullOrWhiteSpace(denylistSubjectClaimType))
+            throw new InvalidOperationException(
+                section + ":DenylistSubjectClaimType has no effect without CheckDenylist or CheckRevocationEpoch - " +
+                "the subject key derivation only runs as part of those checks. Enable one of them or remove the dead configuration.");
+        if (checkRevocationEpoch && string.IsNullOrWhiteSpace(denylistSubjectClaimType))
+            throw new InvalidOperationException(
+                section + ":CheckRevocationEpoch requires " + section + ":DenylistSubjectClaimType - the epoch is keyed " +
+                "by the same derived subject key family (DenylistSubjectKeyPrefix + exact claim value); " +
+                "without a subject claim type there is no key to check.");
+    }
+
     private static void ValidateJwksOptions(JwksOptions options)
     {
         options.AllowedAlgorithms = JwtAsymmetricAlgorithmPolicy.Validate(
@@ -228,6 +313,10 @@ public static class DualJwtAuthenticationExtensions
                 "AuthServer:AllowUnvalidatedAudience = true only as a deliberate compatibility escape hatch.");
         if (options.Audience.Any(char.IsControl))
             throw new InvalidOperationException("AuthServer:Audience cannot contain control characters.");
+        if (string.IsNullOrWhiteSpace(options.NameClaimType))
+            throw new InvalidOperationException("AuthServer:NameClaimType must be a non-empty exact wire claim type.");
+        if (string.IsNullOrWhiteSpace(options.RoleClaimType))
+            throw new InvalidOperationException("AuthServer:RoleClaimType must be a non-empty exact wire claim type.");
     }
 
     private static bool IsLoopbackHost(string host)

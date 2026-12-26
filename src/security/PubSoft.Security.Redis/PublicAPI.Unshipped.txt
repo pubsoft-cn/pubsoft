@@ -1,1 +1,16 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.RedisSubjectRevocationEpochStoreServiceCollectionExtensions
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStore
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStore.GetEpochAsync(string! subjectKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStore.RedisSubjectRevocationEpochStore(StackExchange.Redis.IConnectionMultiplexer! redis, PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions? options = null, System.TimeProvider? timeProvider = null) -> void
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStore.SetEpochAsync(string! subjectKey, System.DateTimeOffset epoch, System.DateTimeOffset expiresAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions.Database.get -> int
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions.Database.set -> void
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions.KeyPrefix.get -> string!
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions.KeyPrefix.set -> void
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions.MaxSubjectKeyLength.get -> int
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions.MaxSubjectKeyLength.set -> void
+PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions.RedisSubjectRevocationEpochStoreOptions() -> void
+static Microsoft.Extensions.DependencyInjection.RedisSubjectRevocationEpochStoreServiceCollectionExtensions.AddPubSoftRedisSubjectRevocationEpochStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, StackExchange.Redis.IConnectionMultiplexer! connection, System.Action<PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RedisSubjectRevocationEpochStoreServiceCollectionExtensions.AddPubSoftRedisSubjectRevocationEpochStore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Security.Redis.RedisSubjectRevocationEpochStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

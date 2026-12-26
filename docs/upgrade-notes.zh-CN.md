@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-12-21
+last-reviewed: 2026-12-25
 ---
 
 # 升级说明
@@ -18,6 +18,18 @@ last-reviewed: 2026-12-21
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
 
+## unreleased
+- **新增：主体吊销纪元——bearer 验证栈全链一等会话吊销。** `ISubjectRevocationEpochStore` 按派生主体键（与主体 deny 条目同一 `前缀 + 精确 claim 值` 键族）记录吊销时刻；普通 bearer 适配器与 dual 双 scheme 新增的 `CheckRevocationEpoch` 选项拒绝一切 `iat` 不晚于该纪元的 token，纪元后的 token——重新登录——放行。这是改密、账号禁用、全端登出背后的 security-stamp 语义，与主体 denylist 条目**不可互换**：deny 掉 `sub:42` 是永久禁令，连条目写入后新签发的 token 一并杀死——拿它做改密会把主体连新会话一起锁死。存储三形态：`AddPubSoftMemorySubjectRevocationEpochStore`（单实例、不持久）、`AddPubSoftRedisSubjectRevocationEpochStore`（多实例）、`AddPubSoftEfCoreSubjectRevocationEpochStore<TDbContext>`（无 Redis 的重启持久化）。纪元写入单调——回退写入是 no-op（后退会让已被杀死 token 复活）；并发前向写恒收敛到更晚纪元。标记会过期：`expiresAt` 须不短于该主体最长 refresh 族寿命。迁移注意：(1) `CheckRevocationEpoch` 要求同 scheme 配置 `DenylistSubjectClaimType`——纪元复用该键族——未注册 store 时注册期 fail-closed；(2) 不签发 `iat` 的签发方所铸 token 在其主体存在纪元时一律被拒——它们无法证明自己在纪元之后——启用前先确认签发方；(3) EF 宿主采用 EF store 时须以宿主自有迁移添加 `PubSoftSubjectRevocationEpochs` 表；(4) 吊销 access token 只是流程的一半——每次写纪元必须配对同主体 `RefreshTokenFamilyService.RevokeSubjectAsync`，否则前纪元 refresh 链持续铸出纪元后 access token，纪元形同虚设。
+- **行为性新增：铸造 token 现携带 RFC 7519 NumericDate 形状的 `iat`。** `JwtSigning.CreateAccessToken` 拥有签发时刻 claim 并以 JSON 数字签发在每张 token 上——纪元比较所依赖的输入。在 claims 字典中自带 `iat` 的调用方现在被 `ArgumentException` 拒绝——调用方可控的 `iat` 会改写吊销时序。读 claim 的消费方会多看到一个标准 claim；验证行为不受影响。
+- **注册校验修订：仅启用 `CheckRevocationEpoch` 时 `DenylistSubjectClaimType` 不再是死配置。** 主体键族同时服务 denylist 与纪元检查；两个检查都未启用时设置该 claim 类型仍是注册失败，`DenylistCheckJti` 仍专属于 `CheckDenylist`。
+- **破坏性安全行为修复：Dual JWT 不再重映射入站 claim，主体呈现改为精确匹配配置而非逐 token 方言推断。** 两个 dual scheme 先前跑在 ASP.NET 默认入站映射下：`sub`/`nameid` 被改写为 .NET 长 name-identifier URI，`tid` 变长 tenant URI，`role`/`roles` 变长 role URI，`unique_name` 变长 name URI——而验证参数仍指向短名，于是 `IsInRole`/`[Authorize(Roles=...)]` 对标准 `role` token 静默永不命中。两个 scheme 现在保留精确线上名。迁移：按映射后长 URI 配置的 subject/tenant 访问器（例如对 `sub` 用 `ClaimTypes.NameIdentifier`、对 `tid` 用 Microsoft 长 tenant URI）必须重配为精确线上名（`sub`、`tid` 或签发方文档载明的 claim）。**角色授权可能从永不命中变为命中**：携带 `role` claim 的 token 此前从不激活 `IsInRole`，当 `role` 是配置类型时现在会——升级前审计 `[Authorize(Roles=...)]`/`User.IsInRole` 用法与签发方 claim 发放，尤其是本地 scheme 的机器 token，防止信息性 role claim 变成非预期授权输入。**加重——共享密钥自签遗产未清零的部署态里，此项审计的对象不是角色用法而是签发面**：任何持有共享密钥的主体都能自铸 token 自封 `role` 穿透全部角色授权判定（自我声明的权限类 claim 穿单个模块，`role` 穿整个授权体系），本变更把这类伪造从配置巧合下的潜伏态变为确定性生效态。缓解与机器凭证收敛同根：签发集中于单一权威、自签面清零、非对称密钥私钥单持。
+- **行为契约：不推断方言别名。** `roles`、`unique_name` 与 .NET 长 URI 作为数据存活，但绝不视为已配置 claim 类型的别名；混用两族的 token 只用精确配置的 claim 决定 `Identity.Name`/`IsInRole`。dual 路径默认值因遗留连续性保持 `name`——注意 `name` 是展示 claim，永不能作为账号关联、审计归因或授权的稳定身份键。
+- **新增：按 scheme 的 `NameClaimType`/`RoleClaimType` 配置。** `Jwt:` 与 `AuthServer:` 节各接受主体呈现用的精确线上 claim 类型（默认 `name`/`role`；空值注册即失败）。把应用角色发在 `roles` 下的签发方（Microsoft Entra 风格）设 `AuthServer:RoleClaimType = "roles"`；多值 claim——含 JSON 数组——每个元素都贡献一个角色值。
+- **破坏性安全加固：本地 `Jwt:Issuer`/`Jwt:Audience` 缺失现在注册期即失败。** 这两个值先前默认为空且启动时从不校验，误配宿主"成功"启动后在运行时对每张本地 token 回无归因 401。注册现在立即抛错，与普通 bearer 适配器对齐。本地 scheme 正常工作的宿主本就已配置两个值、不受影响；升级后开始失败的宿主此前从未成功验证过 token。两值含控制字符同样被拒。
+- **行为加固与新增：共享密钥 `kid` 钉扎（`Jwt:SymmetricKeyId`）。** 配置后，header 携带不同 `kid` 的 token 即使签名有效也被拒绝——对称部署推荐的轮换就绪姿态。留空保持遗留行为：header 被忽略（单共享密钥无选择歧义），`jwt-local-symmetric-key-id` 启动警告显式声明该姿态而非留隐式。与普通 bearer 适配器一致，不带 `kid` header 的 token 在两种姿态下仍解析到唯一密钥——钉扎约束的是声明的 key id，不把 header 变成 mandatory。经 `IClientSigningKeyProvider` 解析的按客户端密钥仍以 `cid` claim 为选择输入、`kid` header 保持信息性，但无 cid 回退共享密钥时应用同样的钉扎语义——钉扎是密钥的属性，不是解析模式的属性。
+- **新增安全加固：按 scheme 吊销（`Jwt:CheckDenylist`/`AuthServer:CheckDenylist`）。** 按 scheme opt-in；启用后每张验签通过的 token 取哈希（SHA-256，永不存原文）逐请求对注册的 `ITokenDenylist` 校验——已吊销未过期的 token 不再放行到过期。未注册 `ITokenDenylist` 时注册期 fail-closed，运行时解析不到 denylist 同样 fail-closed。单实例部署可用 `AddPubSoftMemoryTokenDenylist`；多实例需要共享 Redis/EF store。每张 token 检查增加一次存储往返——这是吊销的刻意成本，也是该检查 opt-in 而非默认的原因。
+- **新增：jti 与全主体拒绝的吊销键派生。** `CheckDenylist` 路径（普通 bearer 与 dual 双 scheme）获得 `DenylistCheckJti` 与 `DenylistSubjectClaimType`/`DenylistSubjectKeyPrefix`：原始 `jti` 值提供按签发次吊销；配置的主体 claim 提供全主体吊销——deny 一次 `sub:42`，呈现该主体的一切 token 失败，包括条目写入后才签发的 token，这是 token 哈希永不能表达的语义。两者默认关；token 哈希检查不变。手工 `OnTokenValidated` 包装器实现 jti/主体键拒绝的宿主可删除并迁用一等配置。
+- **死 denylist 键配置的注册期校验。** `DenylistCheckJti`/`DenylistSubjectClaimType` 脱离同 scheme 的 `CheckDenylist` 单设时，所有 bearer 路径注册期即失败——派生只在 denylist 检查内运行，该组合此前是静默死配置。
 ## 0.1.0-alpha.33
 
 - **破坏性（编译期，机械迁移）：注册与管道扩展移出 `PubSoft.*`，迁入消费者隐式命名空间。** `IServiceCollection`/`IMvcBuilder`/`IHttpClientBuilder`/`IHealthChecksBuilder`/`AuthenticationBuilder` 上的扩展现在住在 `Microsoft.Extensions.DependencyInjection`；`IApplicationBuilder`/`WebApplication`/`IEndpointRouteBuilder` 上的扩展住在 `Microsoft.AspNetCore.Builder`——这两个命名空间在每个 web 项目都被隐式导入，组装根从此需要零条 PubSoft using。**迁移方向是删除而不是添加**：把 `Program.cs` 与映射/端点文件中只为解析扩展而存在的 `using PubSoft.*;` 删掉，不要新增 using。类型级 using（options 类型、载荷、实体类型）保持包命名空间不变、仍然必需。逐类型移动全账以 CP0001 诊断抑制形式记录在各项目的 `CompatibilitySuppressions.xml` 中——它同时是二进制中间层权威的迁移清单。
