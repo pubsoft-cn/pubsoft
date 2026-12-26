@@ -81,7 +81,7 @@ dotnet pack PubSoft.sln --no-restore --configuration Release --nologo -v q
 bash scripts/verify-package-consumer.sh
 bash scripts/verify-aot-consumer.sh
 
-echo "== [6] doc drift (warn) =="
-dotnet run --project tools/PubSoft.DocsTool -c Release -- --check || echo "  (drift warnings — run: dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync)"
+echo "== [6] documentation drift =="
+dotnet run --project tools/PubSoft.DocsTool -c Release --no-build -- --check
 
 echo "ALL GREEN — safe to push"

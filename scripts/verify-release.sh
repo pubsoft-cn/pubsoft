@@ -26,6 +26,8 @@ echo "== public API ledger drift =="
 dotnet format analyzers PubSoft.sln --verify-no-changes --diagnostics RS0016 RS0017 --severity warn
 echo "== release build =="
 dotnet build PubSoft.sln -c Release --no-restore
+echo "== documentation drift =="
+dotnet run --project tools/PubSoft.DocsTool -c Release --no-build -- --check
 
 echo "== [2/8] tests with coverage =="
 rm -rf coverage-results
