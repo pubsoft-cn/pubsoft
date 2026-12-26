@@ -13,6 +13,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **Dual JWT 共享对称密钥 `kid` 钉扎**（`Jwt:SymmetricKeyId`）——钉扎后 kid 不匹配的 token 即使签名有效也被拒绝；未钉扎的遗留姿态不变，但通过 `jwt-local-symmetric-key-id` 启动警告显式声明。
 
 ### 新增
+- **权限模块描述符导出与 attestation**——format v1 wire 契约与共享 canonical 内容 hash：`MapPubSoftPermissionModuleDescriptor` 导出文档供控制面导入/策展，push 注册在 `PermissionModuleRegistrationContext.ContentHash` 携带同一 hash，attested 与策展内容间的漂移可机械检测。
 - **Dual JWT 按 scheme 的 `NameClaimType`/`RoleClaimType` 配置**（`Jwt:` 与 `AuthServer:` 节，默认 `name`/`role`，空值注册即失败）——把应用角色发在 `roles` 下的签发方显式 opt-in，不再依赖方言猜测。
 - **Dual JWT 按 scheme 的 token 吊销**（`Jwt:CheckDenylist`/`AuthServer:CheckDenylist`）——验签通过的 token 每次请求按哈希对 `ITokenDenylist` 校验，关闭"已吊销未过期"窗口；注册期与请求期均 fail-closed。
 - **全部 bearer `CheckDenylist` 路径的吊销键派生**——`DenylistCheckJti`（按签发次）与 `DenylistSubjectClaimType`/`DenylistSubjectKeyPrefix`（全主体，覆盖条目写入后才签发的 token）；手工 `OnTokenValidated` 吊销包装器可删除迁用一等配置。

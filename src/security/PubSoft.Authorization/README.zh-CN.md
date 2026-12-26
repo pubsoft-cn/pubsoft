@@ -92,6 +92,31 @@ public sealed class ReportPermissionModuleSink : IPermissionModuleRegistrationSi
 
 `AddPubSoftPermissionDefinitionStartupCheck()` 在启动 scope 内强制解析一次 `PermissionDefinitionRegistry`。当其他启动路径尚未构造 registry 时使用——重复或非法定义会在宿主启动期爆炸，而不是首次使用时才暴露。
 
+## 描述符导出与 attestation
+
+权限面经两条通道离开宿主，二者共享同一份 wire 契约（format v1）：
+
+- **push**——auto-registrar 启动期把发现的模块分批推入宿主实现的 sink；
+- **pull**——描述符端点把同一权限面导出为携带内容 hash 的文档，供控制面导入与策展管线消费。
+
+```csharp
+services.AddPermissionModuleDiscovery();
+services.Configure<PermissionModuleDescriptorOptions>(o => o.ServiceName = "demo-app");
+
+app.MapPubSoftPermissionModuleDescriptor(
+        "/api/permission-modules/descriptor",
+        o => o.ServiceName = "demo-app")
+    .RequireAuthorization("ops");
+```
+
+`GET` 映射路径应答文档：`formatVersion`/`service`/`generatedAt`/`contentHash`/`modules`，裸 camelCase JSON。发现时 client code 为空的条目解析为配置的服务名——wire 上永不携带内部的空命名空间哨兵值。`contentHash` 是模块集 canonical 序列化的 `sha256:<lowercase hex>`——与输入顺序无关、null 集合与空集合等价。`PermissionModuleDescriptorCanonicalizer` 是产销两侧必须共享的唯一 canonicalizer——任何一侧重造 canonical 形式，hash 都会静默永不匹配。canonical 字节形状本身就是兼容性契约，测试套件中用跨实现参考向量钉死。
+
+hash 是跨两条通道闭合的 attestation 锚。每个 push 注册批次在 `PermissionModuleRegistrationContext.ContentHash` 上携带同一个值——按完全相同的 canonical 投影计算——控制面因此可以把 push attested 内容与策展导入的内容对照，不匹配即漂移。attestation 降级是诚实的、绝不靠猜：模块需要 client-code 解析而未配置服务名时，hash 无法 canonical 化——注册以未 attest 姿态继续（`ContentHash = null`）并发出启动警告，而不是把溯源绑定到编造的身份上。
+
+端点在路由层匿名，本包永不预设权限模型——经返回的约定 builder 挂授权。文档是低敏元数据但仍是侦察面——生产环境不要裸奔。`ServiceName` 缺失或未注册 `AddPermissionModuleDiscovery` 时映射在启动期 fail-closed。扫描本身基于控制器元数据，端点因此要求 MVC 控制器基础设施。
+
+控制面一侧——导入校验、diff/extra 报告、策展成员资格、溯源事件存储——刻意不在本包内：注册表治理是业务职责。本包保证的是两条导出通道产出字节级一致的 canonical 内容，任何建在契约之上的控制面都可以信任 hash 作为跨通道锚。
+
 ## Opt-In Minimal API 强制
 
 注册可信 subject accessor 与宿主提供的 grant/context 服务，然后对 route handler 或 route group 应用 `AddPubSoftPermissionAuthorization()`。只有带 `RequirePermissionAttribute`/`RequireCustomPermissionAttribute`/`RequireExtPermissionAttribute` 元数据的端点才被评估：
@@ -132,5 +157,6 @@ bool allowed = await evaluator.IsGrantedAsync(
 
 _Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
 
+- `Microsoft.AspNetCore.Builder`: `PermissionModuleDescriptorEndpointRouteBuilderExtensions`
 - `Microsoft.Extensions.DependencyInjection`: `PermissionDefinitionStartupCheckExtensions` `PermissionModuleDiscoveryExtensions`
-- `PubSoft.Authorization`: `AutoPermissionOptions` `DiscoveredPermissionModule` `IPermissionDefinitionProvider` `IPermissionGrantProvider` `IPermissionModuleProvider` `IPermissionModuleRegistrationSink` `PermissionAuthorizationService` `PermissionDefinition` `PermissionDefinitionRegistry` `PermissionExemptAttribute` `PermissionFlags` `PermissionGrant` `PermissionModuleAttribute` `PermissionModuleAutoRegistrar` `PermissionModuleAutoRegistrationOptions` `PermissionModuleDiscovery` `PermissionModuleDiscoveryOptions` `PermissionModuleRegistrationContext` `PermissionModuleRegistrationFailureMode` `PermissionModuleRegistrationSinkResolution` `PermissionModuleRegistry` `PermissionRequirementDeriver` `RequireCustomPermissionAttribute` `RequireExtPermissionAttribute` `RequirePermissionAttribute`
+- `PubSoft.Authorization`: `AutoPermissionOptions` `DiscoveredPermissionModule` `IPermissionDefinitionProvider` `IPermissionGrantProvider` `IPermissionModuleProvider` `IPermissionModuleRegistrationSink` `PermissionAuthorizationService` `PermissionDefinition` `PermissionDefinitionRegistry` `PermissionExemptAttribute` `PermissionFlags` `PermissionGrant` `PermissionModuleAttribute` `PermissionModuleAutoRegistrar` `PermissionModuleAutoRegistrationOptions` `PermissionModuleDescriptorCanonicalizer` `PermissionModuleDescriptorDocument` `PermissionModuleDescriptorEndpointOptions` `PermissionModuleDescriptorEntry` `PermissionModuleDescriptorOptions` `PermissionModuleDescriptorProjection` `PermissionModuleDiscovery` `PermissionModuleDiscoveryOptions` `PermissionModuleRegistrationContext` `PermissionModuleRegistrationFailureMode` `PermissionModuleRegistrationSinkResolution` `PermissionModuleRegistry` `PermissionRequirementDeriver` `RequireCustomPermissionAttribute` `RequireExtPermissionAttribute` `RequirePermissionAttribute`

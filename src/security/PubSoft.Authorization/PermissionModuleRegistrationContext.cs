@@ -32,4 +32,16 @@ public sealed record PermissionModuleRegistrationContext
             _clientCode = value;
         }
     }
+
+    /// <summary>
+    /// Canonical content hash of the whole scan this batch belongs to, formatted as
+    /// <c>sha256:&lt;lowercase hex&gt;</c>; identical across every batch of one scan. The hash is the
+    /// attestation anchor of the push channel: it is computed over the same canonical projection as
+    /// the export document, so a control plane can compare push-attested content against curated
+    /// imports - a mismatch is drift. Null when the hash could not be computed canonically (modules
+    /// requiring client-code resolution while no service name is configured) or when the registrar
+    /// was constructed through a legacy constructor; a null hash is an unattested registration, never
+    /// a guess.
+    /// </summary>
+    public string? ContentHash { get; init; }
 }

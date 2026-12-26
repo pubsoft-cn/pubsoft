@@ -14,6 +14,7 @@ public sealed class PermissionModuleAutoRegistrar : IHostedService
     private readonly IServiceScopeFactory? _scopeFactory;
     private readonly IEnumerable<IPermissionModuleRegistrationSink>? _legacySinks;
     private readonly PermissionModuleAutoRegistrationOptions _options;
+    private readonly PermissionModuleDescriptorOptions? _descriptorOptions;
     private readonly ILogger<PermissionModuleAutoRegistrar> _logger;
 
     /// <summary>Creates the scoped auto-registration service used by dependency injection.</summary>
@@ -22,12 +23,28 @@ public sealed class PermissionModuleAutoRegistrar : IHostedService
         PermissionModuleDiscovery discovery,
         IServiceScopeFactory scopeFactory,
         IOptions<PermissionModuleAutoRegistrationOptions> options,
-        ILogger<PermissionModuleAutoRegistrar> logger)
+        ILogger<PermissionModuleAutoRegistrar> logger,
+        IOptions<PermissionModuleDescriptorOptions>? descriptorOptions = null)
     {
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _descriptorOptions = descriptorOptions?.Value;
+    }
+
+    /// <summary>
+    /// Compatibility constructor without descriptor options. Instances created through it cannot
+    /// compute the canonical attestation hash and register unattested; dependency-injected
+    /// registration resolves descriptor options through the primary constructor.
+    /// </summary>
+    public PermissionModuleAutoRegistrar(
+        PermissionModuleDiscovery discovery,
+        IServiceScopeFactory scopeFactory,
+        IOptions<PermissionModuleAutoRegistrationOptions> options,
+        ILogger<PermissionModuleAutoRegistrar> logger)
+        : this(discovery, scopeFactory, options, logger, null)
+    {
     }
 
     /// <summary>
@@ -53,7 +70,8 @@ public sealed class PermissionModuleAutoRegistrar : IHostedService
         try
         {
             var modules = _discovery.Scan();
-            var batches = CreateBatches(modules);
+            var contentHash = ComputeContentHash(modules);
+            var batches = CreateBatches(modules, contentHash);
             if (_scopeFactory is not null)
             {
                 using var scope = _scopeFactory.CreateScope();
@@ -133,7 +151,24 @@ public sealed class PermissionModuleAutoRegistrar : IHostedService
             throw new InvalidOperationException($"Unknown permission module sink resolution '{_options.SinkResolution}'.");
     }
 
-    private static IReadOnlyList<PermissionModuleRegistrationContext> CreateBatches(IReadOnlyList<DiscoveredPermissionModule> modules)
+    private string? ComputeContentHash(IReadOnlyList<DiscoveredPermissionModule> modules)
+    {
+        var serviceName = _descriptorOptions?.ServiceName;
+        if (PermissionModuleDescriptorProjection.RequiresServiceName(modules) && string.IsNullOrWhiteSpace(serviceName))
+        {
+            _logger.LogWarning(
+                "permission module registration is unattested: modules with an empty client code require client-code " +
+                "resolution but PermissionModuleDescriptorOptions.ServiceName is not configured - the canonical content " +
+                "hash cannot be computed and this registration carries no attestation anchor");
+            return null;
+        }
+
+        return PermissionModuleDescriptorCanonicalizer.ComputeModulesHash(
+            PermissionModuleDescriptorProjection.Project(modules, serviceName));
+    }
+
+    private static IReadOnlyList<PermissionModuleRegistrationContext> CreateBatches(
+        IReadOnlyList<DiscoveredPermissionModule> modules, string? contentHash)
     {
         if (modules.Count == 0)
         {
@@ -143,6 +178,7 @@ public sealed class PermissionModuleAutoRegistrar : IHostedService
                 {
                     Modules = Array.Empty<DiscoveredPermissionModule>(),
                     ClientCode = string.Empty,
+                    ContentHash = contentHash,
                 }
             ];
         }
@@ -154,6 +190,7 @@ public sealed class PermissionModuleAutoRegistrar : IHostedService
             {
                 ClientCode = group.Key,
                 Modules = group.ToArray(),
+                ContentHash = contentHash,
             })
             .ToArray();
     }

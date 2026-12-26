@@ -93,6 +93,31 @@ The persistence transaction, idempotence rule, module-row ownership, and meaning
 
 `AddPubSoftPermissionDefinitionStartupCheck()` resolves `PermissionDefinitionRegistry` once inside a startup scope. Use it when no other startup path already constructs the registry; duplicate or invalid definitions then abort host startup instead of surfacing on first use.
 
+## Descriptor Export and Attestation
+
+The permission surface leaves the host through two channels that share one wire contract (format v1):
+
+- **push** — the auto-registrar batches discovered modules into host-implemented sinks at startup;
+- **pull** — the descriptor endpoint exports the same surface as a content-hashed document for control-plane import and curation pipelines.
+
+```csharp
+services.AddPermissionModuleDiscovery();
+services.Configure<PermissionModuleDescriptorOptions>(o => o.ServiceName = "demo-app");
+
+app.MapPubSoftPermissionModuleDescriptor(
+        "/api/permission-modules/descriptor",
+        o => o.ServiceName = "demo-app")
+    .RequireAuthorization("ops");
+```
+
+`GET` on the mapped pattern answers the document: `formatVersion`/`service`/`generatedAt`/`contentHash`/`modules` as bare camelCase JSON. Entries whose discovered client code is empty resolve to the configured service name, so the wire never carries the internal empty-namespace sentinel. `contentHash` is `sha256:<lowercase hex>` over the canonical serialization of the module set — ordering-independent, treating null and empty collections as equivalent. `PermissionModuleDescriptorCanonicalizer` is the single canonicalizer both producer and consumer must share; reimplementing the canonical form on either side makes hashes silently never match. The canonical byte shape is itself a compatibility contract, pinned by a cross-implementation reference vector in the test suite.
+
+The hash is the attestation anchor that closes across both channels. Every push registration batch carries the same value on `PermissionModuleRegistrationContext.ContentHash`, computed over the identical canonical projection — a control plane can therefore compare push-attested content against curated imports, and a mismatch is drift. Attestation degrades honestly rather than guessing: when modules need client-code resolution but no service name is configured, the hash cannot be canonical, so registration proceeds unattested (`ContentHash = null`) with a startup warning instead of binding provenance to a fabricated identity.
+
+The endpoint is anonymous at the routing layer and the package never presumes a permission model — attach authorization through the returned convention builder. The document is low-sensitivity metadata but still a reconnaissance surface; do not expose it unauthenticated in production. Mapping fails closed at startup when `ServiceName` is missing or `AddPermissionModuleDiscovery` was never registered. The scan itself is controller-metadata based, so the endpoint requires MVC controller infrastructure.
+
+The control-plane side — import validation, diff/extra reporting, curation membership, provenance event storage — is deliberately not part of this package: registry governance is a business responsibility. What this package guarantees is that both export channels produce byte-identical canonical content, so any control plane built on the contract can trust the hash as a cross-channel anchor.
+
 ## Opt-In Minimal API Enforcement
 
 Register the trusted subject accessor and host-owned grant/context services, then apply `AddPubSoftPermissionAuthorization()` to a route handler or route group. Only endpoints with `RequirePermissionAttribute`, `RequireCustomPermissionAttribute`, or `RequireExtPermissionAttribute` metadata are evaluated:
@@ -133,8 +158,9 @@ Permission grant persistence/replacement transactions, role membership, anonymou
 
 _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
+- `Microsoft.AspNetCore.Builder`: `PermissionModuleDescriptorEndpointRouteBuilderExtensions`
 - `Microsoft.Extensions.DependencyInjection`: `PermissionDefinitionStartupCheckExtensions` `PermissionModuleDiscoveryExtensions`
-- `PubSoft.Authorization`: `AutoPermissionOptions` `DiscoveredPermissionModule` `IPermissionDefinitionProvider` `IPermissionGrantProvider` `IPermissionModuleProvider` `IPermissionModuleRegistrationSink` `PermissionAuthorizationService` `PermissionDefinition` `PermissionDefinitionRegistry` `PermissionExemptAttribute` `PermissionFlags` `PermissionGrant` `PermissionModuleAttribute` `PermissionModuleAutoRegistrar` `PermissionModuleAutoRegistrationOptions` `PermissionModuleDiscovery` `PermissionModuleDiscoveryOptions` `PermissionModuleRegistrationContext` `PermissionModuleRegistrationFailureMode` `PermissionModuleRegistrationSinkResolution` `PermissionModuleRegistry` `PermissionRequirementDeriver` `RequireCustomPermissionAttribute` `RequireExtPermissionAttribute` `RequirePermissionAttribute`
+- `PubSoft.Authorization`: `AutoPermissionOptions` `DiscoveredPermissionModule` `IPermissionDefinitionProvider` `IPermissionGrantProvider` `IPermissionModuleProvider` `IPermissionModuleRegistrationSink` `PermissionAuthorizationService` `PermissionDefinition` `PermissionDefinitionRegistry` `PermissionExemptAttribute` `PermissionFlags` `PermissionGrant` `PermissionModuleAttribute` `PermissionModuleAutoRegistrar` `PermissionModuleAutoRegistrationOptions` `PermissionModuleDescriptorCanonicalizer` `PermissionModuleDescriptorDocument` `PermissionModuleDescriptorEndpointOptions` `PermissionModuleDescriptorEntry` `PermissionModuleDescriptorOptions` `PermissionModuleDescriptorProjection` `PermissionModuleDiscovery` `PermissionModuleDiscoveryOptions` `PermissionModuleRegistrationContext` `PermissionModuleRegistrationFailureMode` `PermissionModuleRegistrationSinkResolution` `PermissionModuleRegistry` `PermissionRequirementDeriver` `RequireCustomPermissionAttribute` `RequireExtPermissionAttribute` `RequirePermissionAttribute`
 
 <!-- pubsoft:api-surface:start -->
 
@@ -145,10 +171,11 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 | Method |
 |---|---|
 | `AddPubSoftPermissionDefinitionStartupCheck` |
+| `MapPubSoftPermissionModuleDescriptor` |
 
 **(options & records)**
 
-`ApiPaths`, `AvailableFlags`, `ClientCode`, `ClientCodeResolver`, `CustomPermissions`, `CustomPermissionsExtractor`, `Description`, `DisplayName`, `EnforceDerived`, `ExtFlag`, `FailureMode`, `Flags`, `FrontendRoutes`, `IsExtPermission`, `ModuleKey`, `ModuleKeyResolver`, `Modules`, `PinAvailableFlagsResolver`, `PinDescriptionResolver`, `PinDisplayNameResolver`, `PinSortOrderResolver`, `SinkResolution`, `SortOrder`
+`ApiPaths`, `AvailableFlags`, `ClientCode`, `ClientCodeResolver`, `ContentHash`, `CustomPermissions`, `CustomPermissionsExtractor`, `Description`, `DisplayName`, `EnforceDerived`, `ExtFlag`, `FailureMode`, `Flags`, `FormatVersion`, `FrontendRoutes`, `GeneratedAt`, `IsExtPermission`, `ModuleKey`, `ModuleKeyResolver`, `Modules`, `PinAvailableFlagsResolver`, `PinDescriptionResolver`, `PinDisplayNameResolver`, `PinSortOrderResolver`, `Service`, `ServiceName`, `SinkResolution`, `SortOrder`
 
 <!-- pubsoft:api-surface:end -->
 

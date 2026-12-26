@@ -53,7 +53,8 @@ public static class PermissionModuleDiscoveryExtensions
             provider.GetRequiredService<PermissionModuleDiscovery>(),
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<IOptions<PermissionModuleAutoRegistrationOptions>>(),
-            provider.GetRequiredService<ILogger<PermissionModuleAutoRegistrar>>()));
+            provider.GetRequiredService<ILogger<PermissionModuleAutoRegistrar>>(),
+            provider.GetService<IOptions<PermissionModuleDescriptorOptions>>()));
         return services;
     }
 }
