@@ -12,7 +12,7 @@
 """
 import json, os, platform, re, subprocess, sys, urllib.request
 
-SKILL_BASELINE = "alpha.33"   # 本技能 cheatsheet/模板的核对基准——不一致时 API 面以反射实测为准
+SKILL_BASELINE = "alpha.34"   # 本技能 cheatsheet/模板的核对基准——不一致时 API 面以反射实测为准
 
 def sh(cmd):
     try:

@@ -7,7 +7,11 @@ var assemblies = new[]
     "PubSoft.AspNetCore", "PubSoft.EntityFrameworkCore", "PubSoft.Authentication.Jwt.AspNetCore",
     "PubSoft.Authorization", "PubSoft.Domain", "PubSoft.Core", "PubSoft.DependencyInjection",
     "PubSoft.Auditing.EntityFrameworkCore", "PubSoft.Security.EntityFrameworkCore",
-    "PubSoft.Messaging.Outbox", "PubSoft.Messaging.Outbox.EntityFrameworkCore"
+    "PubSoft.Messaging.Outbox", "PubSoft.Messaging.Outbox.EntityFrameworkCore",
+    "PubSoft.Auditing.AspNetCore", "PubSoft.ClientCapabilities",
+    "PubSoft.ClientCapabilities.AspNetCore", "PubSoft.ClientCapabilities.EntityFrameworkCore",
+    "PubSoft.Tokens", "PubSoft.Security", "PubSoft.Security.Redis",
+    "PubSoft.Monitoring", "PubSoft.AspNetCore.Docs"
 };
 
 foreach (var name in assemblies)

@@ -39,6 +39,35 @@ app.Services.ProbeBinaryIntegrity(typeof(中间层锚点类型));
 - 启动诊断新增 warning → 清零或显式豁免，不留背景噪音
 - 新增启动验证器 → staging 先跑——它在启动期拦下的东西过去是生产事故
 
+## alpha.34 迁移 concrete 指引（安全姿态波——三个破坏动作 + 能力矩阵新族）
+
+**alpha.34 是行为语义波，不是迁徙波**——编译面零破坏，破坏全在行为语义。
+三个动作项必须逐宿主审计，跳过即埋雷：
+
+| 变化 | 消费侧动作 |
+|---|---|
+| AMQP outbox `Mandatory` 默认翻 false | **先审拓扑归属再动手**：广播拓扑（消费方自声明绑定，零订阅者正常）删 `Mandatory=false` 覆盖即受益；直连拓扑（平台契约保证每个 routing key 有绑定队列）**必须显式 `Mandatory=true`**——否则不可路由事件静默丢弃。判据问的是"消息没人消费是故障还是常态"，不是"我用了 exchange" |
+| 机器 token `SigningKey` 编码统一 | `Jwt:SecretKey`（验证侧）零动作；机器签发侧值若是**无前缀 base64** 编码材料必须加 `base64:` 前缀，或换用验证侧同款共享原文（推荐终态）。手工 base64 解码接线件可整段删——库内统一了 |
+| dual JWT 精确 claim（不再重映射） | 访问器/授权配置改配精确线上名；**角色授权可能从"永不命中"变"命中"**——依赖角色检查永不生效的隐性安全 posture 会突然变成真实拒绝面。`Jwt:Issuer`/`Jwt:Audience` 缺失现在注册期即炸 |
+
+**升级顺序**：升包 → 编译（应零错误——有错说明撞上了别的东西）→ **配置审计三动作** →
+staging 探针 → 重点回归：机器面调用的授权命中面（角色/claim 语义变精确后第一批
+实弹请求）。本波没有静默行为漂移期——每个破坏点要么编译期响要么启动期响,
+唯一例外是 mandatory 翻转的行为差异只在消息路径显形。
+
+**新能力按需采纳**（全部 additive，不采纳零成本）：
+
+- **client 能力矩阵**（`PubSoft.ClientCapabilities` 三包族）——机器面调用方的 fail-closed
+  授权基础设施：凭证在签发方注册表，能力在目标域。手搓 per-client scope 表 + 闸过滤器的
+  宿主可迁移；**多副本部署必须用共享分布式缓存车道**（memory 车道限单实例——撤权传播
+  是以 TTL 为上界的秒级语义，永不是即时）
+- **主体吊销纪元**——密码改/账号停用/全端登出的 security-stamp 语义；每个纪元写必须配对
+  `RefreshTokenFamilyService.RevokeSubjectAsync`，否则 pre-epoch refresh 链继续铸 post-epoch
+  access token 架空纪元
+- **审计查询端点**（`PubSoft.Auditing.AspNetCore`）+ **权限模块描述符导出**
+- **配置驱动 token 凭证注册**——`AddPubSoftTokens(configuration)` 一行式替代手抄
+  credential 构造块；`IIdGenerator` 装配别名感知——手工桥接行可删
+
 ## alpha.33 迁移 concrete 指引（lift 波——命名空间/包归属大迁徙）
 
 **binary 全 break（CP0001 已登记）——必须全量重编译，不存在混合运行。**

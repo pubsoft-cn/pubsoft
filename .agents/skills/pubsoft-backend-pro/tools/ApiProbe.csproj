@@ -18,6 +18,15 @@
     <PackageReference Include="PubSoft.Security.EntityFrameworkCore" Version="$(PubSoftVersion)" />
     <PackageReference Include="PubSoft.Messaging.Outbox" Version="$(PubSoftVersion)" />
     <PackageReference Include="PubSoft.Messaging.Outbox.EntityFrameworkCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Auditing.AspNetCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.ClientCapabilities" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.ClientCapabilities.AspNetCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.ClientCapabilities.EntityFrameworkCore" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Tokens" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Security" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Security.Redis" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.Monitoring" Version="$(PubSoftVersion)" />
+    <PackageReference Include="PubSoft.AspNetCore.Docs" Version="$(PubSoftVersion)" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
   </ItemGroup>
   <Target Name="RequirePubSoftVersion" BeforeTargets="CollectPackageReferences" Condition="'$(PubSoftVersion)'==''">

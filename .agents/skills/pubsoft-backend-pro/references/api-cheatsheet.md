@@ -111,6 +111,13 @@ services.AddAuthentication().AddPubSoftJwtBearer(o =>
 `ValidateLifetime=true` · `RequireExpirationTime=true` · `ClockSkew` 可配 ·
 `CheckDenylist=true` 时必须先注册 `ITokenDenylist`（`AddPubSoftMemoryTokenDenylist`/`Redis`）否则启动即抛。
 
+
+**主体吊销纪元（alpha.34 新）**——密码改/账号停用/全端登出的 security-stamp 语义:
+`CheckRevocationEpoch` 拒绝 `iat` 早于等于纪元的 token, post-epoch 重登录放行。
+与 denylist 不可互换（deny 是永 ban, 连新 session 一起杀）。**每个纪元写必须配对
+`RefreshTokenFamilyService.RevokeSubjectAsync`**——否则 pre-epoch refresh 链继续铸
+post-epoch access token, 纪元被架空。三 flavor: memory(单实例)/Redis(多实例)/EF(无 Redis 持久)。
+
 ## 账号面装配（login/refresh/logout——组合层全源码核对，深度指南见 identity-surface.md）
 
 ```csharp
@@ -267,6 +274,25 @@ var allowed = new DataScopeAccessEvaluator(dimensions).GetAllowedIds("asset_owne
 与权限位图的分工: 权限位管"能不能做"(操作), 数据范围管"能看哪些行"(可见性), member-scope
 管"行为者即归属人"的个人文档——三者各管一段, 混用即事故。
 
+## 机器面授权（client 能力矩阵 — alpha.34 新族）
+
+```csharp
+// 凭证(调用方是谁)在签发方注册表; 能力(调用方能做什么)在目标域——机器 token 只带纯身份,
+// 授权不再能搭自声明 claim。手搓 per-client scope 表 + 闸过滤器 = 重造本族。
+services.AddPubSoftEfCoreClientCapabilityStore<AppDbContext>();  // EF 提供器; host 迁移建表
+services.AddPubSoftClientCapabilities();                          // 评估器(快照缓存默认 60s)
+services.AddPubSoftClientCapabilityEnforcement();                 // HTTP 闸
+
+// MVC:  [RequireClientCapability("order.query")]   —— 静态动作串, 未登记/停用/空名单/未列动作全拒
+// minimal:  .RequireClientCapability("order.query")
+```
+
+- **维度化检查归服务层, 不打属性闸**——闸固定传 `dimensionValues: null`, 维度化 grant 的
+  调用方会在服务层之前就被拒; 两种形状组合在同一端点是反模式
+- **多副本必须共享分布式缓存车道**——memory 车道限单实例; 撤权是以 TTL 为上界的秒级
+  传播语义, 永不是即时; 实例级 memory 的写失效只覆盖本实例
+- 缓存故障姿态="正确但慢"(穿透存储, 语义不变)——告警看 cache-failed 警告率而非延迟拐点
+
 ## EF Core 持久化
 
 ```csharp
@@ -332,6 +358,12 @@ SaveChanges 写入,与业务写入**非同事务**——设计理由源码落字
    ——正确姿势是 `o.SensitiveProperties.Add(...)`。ExtJson 类聚合列无法按字段
    粒度脱敏——敏感数据进 ExtJson = 审计敞口,要么别放要么整列列名加入敏感集。
 
+
+**查询面（alpha.34 新）**：`services.AddPubSoftAuditQuery<AppDbContext>()`（EF 包）注册读侧,
+`endpoints.MapPubSoftAuditLogs<AppDbContext>("/api/audit-logs", o => …)` 挂严格解析 wire 端点——
+查询参数畸形即 400 problem-details, 不透 storage 异常细节。挂端点前授权 posture 自行决定
+（端点本身不带授权默认——裸挂=匿名可读的取证数据, 是事故不是姿势）。
+
 ## 框架已有类型勿重造（重造=撞名+双份真相——clinic-v1a 实证 CS0104 ×13）
 
 ```
@@ -371,6 +403,7 @@ public readonly struct ResultError(string code, string message)   ← 也是值�
 ## ID / 金额 / 主键纪律
 
 - `IIdGenerator.NextId()`（`PubSoft.Core`）→ Snowflake long，实体配置 `ValueGenerated.Never()`
+- alpha.34 起审计/outbox 装配别名感知——注册了具体 `SnowflakeIdGenerator`（或经 `AddPubSoftIdGenerator`）即自动复用为 `IIdGenerator`，手工桥接行可删；纯别名永不创建/永不猜 worker id
 - 金额统一 `decimal` + `HasPrecision(18, 2)`
 - 禁止 GUID 主键——聚簇索引随机页分裂 + 索引体积翻倍 + 审计放大，实测可达数据体积 90%
 
