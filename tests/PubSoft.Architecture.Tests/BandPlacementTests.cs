@@ -36,6 +36,7 @@ public sealed class BandPlacementTests
     {
         "PubSoft.AspNetCore",
         "PubSoft.AspNetCore.Docs",
+        "PubSoft.Auditing.AspNetCore",
         "PubSoft.Auditing.Outbox",
         "PubSoft.Authentication.Jwt.AspNetCore",
         "PubSoft.Authentication.OAuthProviders",

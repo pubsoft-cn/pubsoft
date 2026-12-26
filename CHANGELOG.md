@@ -15,6 +15,7 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **Per-scheme `NameClaimType`/`RoleClaimType` for Dual JWT** (`Jwt:` and `AuthServer:` sections, defaults `name`/`role`, empty values fail registration) — issuers emitting application roles under `roles` opt in explicitly instead of relying on dialect guessing.
 - **Per-scheme token revocation for Dual JWT** via `Jwt:CheckDenylist`/`AuthServer:CheckDenylist` — validated tokens are hash-checked against `ITokenDenylist` per request, closing the revoked-but-unexpired window; fail-closed at registration and per request.
 - **Revocation key derivation for all bearer `CheckDenylist` paths** — `DenylistCheckJti` (per-issuance) and `DenylistSubjectClaimType`/`DenylistSubjectKeyPrefix` (whole-subject, covering tokens minted after the denial entry); hand-rolled `OnTokenValidated` revocation wrappers can be deleted in favor of first-class configuration.
+- **New package `PubSoft.Auditing.AspNetCore`: audit query endpoints** — strict-parsing tenant-fail-closed list/detail minimal APIs over EF audit persistence, sensitive-payload suppression by default, static per-endpoint cross-tenant posture, host-owned authorization via endpoint conventions; plus `AuditLogQueryService.GetAsync` detail fetch and `AddPubSoftAuditQuery` read-side registration in the EF package.
 
 ## [0.1.0-alpha.33] — 2026-12-24
 

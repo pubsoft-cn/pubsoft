@@ -1,3 +1,4 @@
+using PubSoft.Auditing;
 using PubSoft.Auditing.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PubSoft.Domain;
@@ -141,6 +142,121 @@ public sealed class AuditQueryServiceWaveTests
 
         var all = await s.GetListAsync(includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, all.TotalCount);
+    }
+
+    [Fact]
+    public async Task KeywordHonorsTheDetailInclusionFlag()
+    {
+        var (_, s) = Build(new AuditLogRecord
+        {
+            Id = PubSoft.Testing.TestIds.Next(),
+            RequestPath = "/plain",
+            Success = true,
+            StatusCode = 200,
+            Detail = "unique-payload-token",
+            StartedAt = DateTimeOffset.UtcNow,
+        });
+
+        var inclusive = await s.GetListAsync(new AuditLogQueryFilter
+        {
+            Keyword = "unique-payload-token",
+            IncludeAllTenants = true,
+        }, TestContext.Current.CancellationToken);
+        Assert.Single(inclusive.Items);
+
+        var metadataOnly = await s.GetListAsync(new AuditLogQueryFilter
+        {
+            Keyword = "unique-payload-token",
+            IncludeAllTenants = true,
+            KeywordIncludeDetail = false,
+        }, TestContext.Current.CancellationToken);
+        Assert.Empty(metadataOnly.Items);
+    }
+
+    [Fact]
+    public async Task GetAsyncReturnsRowWithEntityChanges()
+    {
+        var (c, s) = Build();
+        var log = Rec("/detail");
+        log.Id = PubSoft.Testing.TestIds.Next();
+        log.Detail = "payload";
+        log.EntityChanges.Add(new AuditEntityChangeRecord
+        {
+            Id = PubSoft.Testing.TestIds.Next(),
+            AuditLogId = log.Id,
+            EntityType = "Order",
+            EntityId = "42",
+            Kind = AuditChangeKind.Updated,
+            ChangedAt = log.StartedAt,
+            PropertiesJson = "[\"Status\"]",
+        });
+        c.Set<AuditLogRecord>().Add(log);
+        c.SaveChanges();
+
+        var hit = await s.GetAsync(log.Id, includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(hit);
+        Assert.Equal("payload", hit.Detail);
+        var change = Assert.Single(hit.EntityChanges);
+        Assert.Equal("Order", change.EntityType);
+        Assert.Equal(AuditChangeKind.Updated, change.Kind);
+
+        var missing = await s.GetAsync(log.Id + 999, includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Null(missing);
+    }
+
+    [Fact]
+    public async Task GetAsyncWithoutTenantContextReturnsNullUnlessOptedIn()
+    {
+        var (_, s) = Build(Rec("/x", tenant: 5));
+        var rows = await s.GetListAsync(includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
+        var id = rows.Items[0].Id;
+
+        Assert.Null(await s.GetAsync(id, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.NotNull(await s.GetAsync(id, includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GetAsyncInsideTenantScopeCannotReachOtherTenantRows()
+    {
+        // shared-cache sqlite: one store, two tenant-scoped contexts - tenant 9 seeds its own row,
+        // tenant 7 must not reach it
+        var connStr = $"Data Source=auditdetail{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        var keepAlive = new Microsoft.Data.Sqlite.SqliteConnection(connStr);
+        keepAlive.Open();
+        try
+        {
+            var own = Rec("/own", tenant: 7);
+            var foreign = Rec("/foreign", tenant: 9);
+            using (var seed9 = new ScopedCtx9(new DbContextOptionsBuilder<ScopedCtx9>().UseSqlite(connStr).Options))
+            {
+                seed9.Database.EnsureCreated();
+                seed9.Set<AuditLogRecord>().Add(foreign);
+                seed9.SaveChanges();
+            }
+
+            var c = new ScopedCtx(new DbContextOptionsBuilder<ScopedCtx>().UseSqlite(connStr).Options);
+            c.Set<AuditLogRecord>().Add(own);
+            c.SaveChanges();
+            var s = new AuditLogQueryService<ScopedCtx>(c);
+
+            Assert.NotNull(await s.GetAsync(own.Id, cancellationToken: TestContext.Current.CancellationToken));
+            // cross-tenant rows are indistinguishable from missing rows - existence never leaks
+            Assert.Null(await s.GetAsync(foreign.Id, cancellationToken: TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            keepAlive.Dispose();
+        }
+    }
+
+    private sealed class ScopedTenant9 : ITenantContext { public long? TenantId => 9; }
+    private sealed class ScopedCtx9(DbContextOptions<ScopedCtx9> o) : PubSoftDbContext(o, new ScopedTenant9())
+    {
+        protected override void OnModelCreating(ModelBuilder b)
+        {
+            base.OnModelCreating(b);
+            b.ConfigurePubSoftAuditPersistence();
+        }
     }
 
     // R1: under a scoped context, deleting a null-TenantId (host-shared) entity must

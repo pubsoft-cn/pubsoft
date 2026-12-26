@@ -104,13 +104,14 @@ public class AuditLogQueryService<TDbContext>(TDbContext dbContext) where TDbCon
         if (!string.IsNullOrWhiteSpace(filter.Keyword))
         {
             var kw = filter.Keyword.Trim();
+            var includeDetail = filter.KeywordIncludeDetail;
             q = filter.KeywordMatch == AuditKeywordMatch.Prefix
                 ? q.Where(a => (a.RequestPath != null && a.RequestPath.StartsWith(kw))
                     || (a.TargetName != null && a.TargetName.StartsWith(kw))
-                    || (a.Detail != null && a.Detail.StartsWith(kw)))
+                    || (includeDetail && a.Detail != null && a.Detail.StartsWith(kw)))
                 : q.Where(a => (a.RequestPath != null && a.RequestPath.Contains(kw))
                     || (a.TargetName != null && a.TargetName.Contains(kw))
-                    || (a.Detail != null && a.Detail.Contains(kw)));
+                    || (includeDetail && a.Detail != null && a.Detail.Contains(kw)));
         }
 
         var total = filter.IncludeTotalCount
@@ -119,5 +120,26 @@ public class AuditLogQueryService<TDbContext>(TDbContext dbContext) where TDbCon
         var items = await q.OrderByDescending(a => a.StartedAt).ThenByDescending(a => a.Id)
             .Skip(skip).Take(take).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new PagedResultDto<AuditLogRecord> { Items = items, TotalCount = total };
+    }
+
+    /// <summary>Single-row detail fetch including entity changes, under the same tenant fail-closed
+    /// discipline as the list query: scoped to the ambient tenant when one is present, empty (null)
+    /// without a tenant context unless <paramref name="includeAllTenants"/> explicitly opts into the
+    /// platform-level cross-tenant read. A cross-tenant hit is indistinguishable from a missing row -
+    /// the endpoint layer can therefore answer 404 without leaking existence across tenants.</summary>
+    public async Task<AuditLogRecord?> GetAsync(
+        long id,
+        bool includeAllTenants = false,
+        CancellationToken cancellationToken = default)
+    {
+        var q = dbContext.Set<AuditLogRecord>().AsNoTracking()
+            .Where(a => a.Id == id);
+        var tid = dbContext.CurrentTenantId;
+        if (tid.HasValue) q = q.Where(a => a.TenantId == tid);
+        else if (includeAllTenants) q = q.IgnoreScopeFilters();
+        else return null;
+
+        return await q.Include(a => a.EntityChanges)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
     }
 }

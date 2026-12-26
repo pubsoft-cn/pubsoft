@@ -145,6 +145,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Messaging.Outbox.En
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Auditing.EntityFrameworkCore", "src\platform\PubSoft.Auditing.EntityFrameworkCore\PubSoft.Auditing.EntityFrameworkCore.csproj", "{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PubSoft.Auditing.AspNetCore", "src\platform\PubSoft.Auditing.AspNetCore\PubSoft.Auditing.AspNetCore.csproj", "{2B0F180B-2796-4507-ADA8-A437C0E755C7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -899,6 +901,18 @@ Global
 		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|x64.Build.0 = Release|Any CPU
 		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|x86.ActiveCfg = Release|Any CPU
 		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB}.Release|x86.Build.0 = Release|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Debug|x64.Build.0 = Debug|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Debug|x86.Build.0 = Debug|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Release|x64.ActiveCfg = Release|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Release|x64.Build.0 = Release|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Release|x86.ActiveCfg = Release|Any CPU
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -972,5 +986,6 @@ Global
 		{ED368D20-7B24-4A70-ABDF-A34612DD0119} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{9579CDD2-DDB5-4AE3-89D1-2D053F5CE728} = {1AB6002E-85EB-C75A-9828-95B8B8565E80}
 		{60E34DF3-13A8-4F1F-B974-4FDF38E19DBB} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{2B0F180B-2796-4507-ADA8-A437C0E755C7} = {4DF80442-A1E5-CC28-AE7B-27B5F9BFE52B}
 	EndGlobalSection
 EndGlobal

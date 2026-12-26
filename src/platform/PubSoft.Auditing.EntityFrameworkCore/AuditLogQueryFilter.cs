@@ -46,4 +46,10 @@ public sealed class AuditLogQueryFilter
     public bool IncludeTotalCount { get; set; } = true;
     /// <summary>Substring (unindexable) or prefix (indexable) keyword matching.</summary>
     public AuditKeywordMatch KeywordMatch { get; set; } = AuditKeywordMatch.Substring;
+    /// <summary>Whether the keyword filter also searches the free-form <c>Detail</c> payload.
+    /// Detail can carry sensitive capture content: a caller allowed to read row metadata but not
+    /// payloads would otherwise hold a boolean extraction oracle - one probe per guess. HTTP
+    /// endpoint surfaces suppressing payloads pass false here; direct consumers keep the
+    /// capable default.</summary>
+    public bool KeywordIncludeDetail { get; set; } = true;
 }

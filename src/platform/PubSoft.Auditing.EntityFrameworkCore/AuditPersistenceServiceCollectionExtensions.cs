@@ -29,6 +29,24 @@ public static class AuditPersistenceServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AuditPersistenceStartupValidator<TDbContext>>());
         return services;
     }
+    /// <summary>
+    /// Registers the read-side audit query service for <typeparamref name="TDbContext"/> - list and
+    /// detail queries with tenant fail-closed scoping. Enrolls the same startup validator as the
+    /// write side (deduplicated when both are registered): a read-only host whose model misses the
+    /// audit entities would otherwise serve empty pages with no error. Independent of
+    /// <c>AddPubSoftEfCoreAuditPersistence</c> so query-only hosts (read replicas, reporting
+    /// surfaces) do not pay for the write pipeline.
+    /// </summary>
+    [RegistersServices(typeof(AuditLogQueryService<>))]
+    public static IServiceCollection AddPubSoftAuditQuery<TDbContext>(this IServiceCollection services)
+        where TDbContext : PubSoftDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddScoped<AuditLogQueryService<TDbContext>>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AuditPersistenceStartupValidator<TDbContext>>());
+        return services;
+    }
+
     /// <summary>Registers the audit change-capture hook.</summary>
     [PubSoft.Core.RegistersServices(typeof(IAuditChangeCollector), typeof(IAuditScope), typeof(ISaveChangesHook))]
     public static IServiceCollection AddPubSoftAuditChangeCapture(

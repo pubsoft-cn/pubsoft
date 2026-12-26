@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PubSoftDocDiscipline>full</PubSoftDocDiscipline>
+    <PackageId>PubSoft.Auditing.AspNetCore</PackageId>
+    <!-- No published baseline exists for this package yet: package validation downloads the
+         baseline package during restore, which cannot resolve before first publication. The
+         condition re-arms validation automatically once the shared baseline rotates past the
+         introduction release (alpha.33) - i.e. once a published baseline actually exists. -->
+    <EnablePackageValidation Condition="'$(PackageValidationBaselineVersion)' == '0.1.0-alpha.33'">false</EnablePackageValidation>
+    <Description>Minimal-API query endpoints over PubSoft audit persistence - strict parsing, tenant fail-closed scoping, sensitive-payload suppression by default; authorization stays with the host.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PubSoft.Auditing/PubSoft.Auditing.csproj" />
+    <ProjectReference Include="../PubSoft.Auditing.EntityFrameworkCore/PubSoft.Auditing.EntityFrameworkCore.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>
