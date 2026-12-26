@@ -2,14 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using PubSoft.Messaging.Amqp;
 using PubSoft.Messaging.Outbox;
 
-// Options defaults align with the broker contract: durable topic exchange,
-// mandatory flag, 1 MiB cap, 10s confirm timeout.
+// Options defaults align with the pub-sub broadcast contract: durable topic exchange,
+// non-mandatory publishes (zero subscribers is a normal state), 1 MiB cap, 10s confirm timeout.
 var options = new AmqpOutboxOptions();
 if (options.BrokerUri != "amqp://guest:guest@localhost:5672/"
     || options.Exchange != "pubsoft.outbox"
     || options.ExchangeType != RabbitMQ.Client.ExchangeType.Topic
     || options.RoutingKeyPrefix != "outbox."
-    || !options.Mandatory
+    || options.Mandatory
     || options.MaxPayloadBytes != 1_048_576
     || options.PublishTimeout != TimeSpan.FromSeconds(10))
     throw new InvalidOperationException("AmqpOutboxOptions defaults changed.");

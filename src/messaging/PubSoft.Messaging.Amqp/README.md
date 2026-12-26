@@ -21,8 +21,10 @@ Tested against RabbitMQ 4.x. The dispatcher relies on:
 | Feature | Used for |
 |---|---|
 | Publisher confirms | at-least-once delivery — `DispatchAsync` only returns after the broker acks |
-| `mandatory` flag + basic.return | unroutable routing keys fail the dispatch instead of silently dropping the event |
+| pub-sub broadcast semantics (default) | zero subscribers is a normal state — events publish cleanly with no consumer bound yet, exactly like producing to a Kafka topic with no consumer group; opt-in `mandatory` for direct-routing topologies |
 | AMQP headers | `x-outbox-id` / `x-outbox-aggkey` / `x-outbox-correlation-id` — consumer-side `InboxReceipt` dedup key and trace correlation |
+
+Topology semantics: outbox messages are domain events in pub-sub broadcast topology. Consumers own their subscriptions — each consumer declares its own exchange/queue/binding at startup — so "no subscriber for this event type yet" is a normal state, not a misconfiguration. The `Mandatory` default is therefore false: with mandatory=true in this topology the only scenario the flag can ever hit is that normal state, and the cost is a futile retry death loop per unbound event type (a missing binding never heals itself within the retry budget) plus dead-letter noise. Opt into `Mandatory = true` only for direct-routing semantics where the platform contractually guarantees a bound queue for every published routing key — there an unroutable message genuinely is a misconfiguration worth failing loudly. The residual boundary either way: broker ordering delivers basic.return before the confirm for the same publish and confirm tracking surfaces it as a publish failure, but a return escaping that window can only be logged because the row is already confirmed.
 
 Delivery semantics: publisher-confirm at-least-once. `InboxReceipt` prevents
 reprocessing after the receipt and handler's transactional state commit together;
@@ -126,7 +128,7 @@ and manual/weekly AMQP Chaos workflow run it as the heavier reliability tier.
 | Guarantee | Mechanism |
 |---|---|
 | Broker accepted the message | publisher confirms; failures throw and the outbox retries |
-| Unroutable messages are not dropped silently | `mandatory` return → `InvalidOperationException`; a return racing past the confirm window is logged |
+| Unroutable messages surface loudly when the topology calls for it | opt-in `mandatory` return → `InvalidOperationException`; a return racing past the confirm window is logged. Default posture: silent drop is the correct pub-sub semantic — zero subscribers is normal |
 | Consumer dedup | `x-outbox-id` header — identical contract to the MQTT transport (`PubSoft.Messaging.Outbox.OutboxHeaders`) |
 | Publish timeout is a retryable publish failure, never abandonment | publish cancellation is attributed exactly: exceeding `PublishTimeout` throws `TimeoutException` (the outbox retries), while caller cancellation propagates as-is — host shutdown is never misread as broker sickness and a slow broker is never misread as abandonment |
 

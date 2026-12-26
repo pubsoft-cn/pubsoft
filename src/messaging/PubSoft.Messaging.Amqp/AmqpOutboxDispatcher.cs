@@ -16,11 +16,13 @@ namespace PubSoft.Messaging.Amqp;
 /// message delivered; dedup on the consumer side stays the InboxReceipt contract.
 /// </summary>
 /// <remarks>
-/// Messages publish with <see cref="AmqpOutboxOptions.Mandatory"/> so an unroutable routing
-/// key is returned by the broker instead of silently dropped. The broker sends the return
-/// before the confirm, so a returned message id recorded before confirm completion fails the
-/// dispatch for retry. A return that races past that window is logged -- the outbox row was
-/// already confirmed; topology (queue bindings) is a host responsibility.
+/// When <see cref="AmqpOutboxOptions.Mandatory"/> is opted into, an unroutable routing key is
+/// returned by the broker instead of silently dropped; with the default non-mandatory posture
+/// the broker drops subscriber-less events without a return, which is the correct pub-sub
+/// broadcast semantic. The broker sends the return before the confirm, so a returned message
+/// id recorded before confirm completion fails the dispatch for retry. A return that races
+/// past that window is logged -- the outbox row was already confirmed; topology (queue
+/// bindings) is a host responsibility.
 /// Connection recovery is delegated to the RabbitMQ client's automatic recovery: while the
 /// connection is down, publishes fail fast and the outbox retries against the same channel
 /// instance once recovery heals it. The only manual rebuild is a channel that died

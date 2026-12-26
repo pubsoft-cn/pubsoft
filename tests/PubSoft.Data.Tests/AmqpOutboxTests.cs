@@ -33,7 +33,7 @@ public sealed class AmqpOutboxTests
         Assert.Equal("pubsoft.outbox", o.Exchange);
         Assert.Equal(ExchangeType.Topic, o.ExchangeType);
         Assert.Equal("outbox.", o.RoutingKeyPrefix);
-        Assert.True(o.Mandatory);
+        Assert.False(o.Mandatory);
         Assert.Equal(1_048_576, o.MaxPayloadBytes);
         Assert.Equal(TimeSpan.FromSeconds(10), o.PublishTimeout);
     }
@@ -70,7 +70,7 @@ public sealed class AmqpOutboxTests
 
         Assert.Equal("ext.order.created", channel.LastRoutingKey);
         Assert.Equal("pubsoft.outbox", channel.LastExchange);
-        Assert.True(channel.LastMandatory);
+        Assert.False(channel.LastMandatory);
         Assert.True(channel.LastPersistent);
         var headers = channel.LastHeaders!;
         Assert.Equal(msg.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), headers[OutboxHeaders.OutboxMessageId]);
@@ -86,10 +86,25 @@ public sealed class AmqpOutboxTests
     public async Task UnroutableReturnFailsDispatchForRetry()
     {
         var channel = new FakeChannel { ReturnPublishedMessages = true };
-        await using var d = DispatcherFor(channel);
+        await using var d = DispatcherFor(channel, new AmqpOutboxOptions { Mandatory = true });
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken));
         Assert.Contains("unroutable", ex.Message);
+    }
+
+    [Fact]
+    public async Task UnroutableWithDefaultPostureIsAcceptedSilently()
+    {
+        // pub-sub broadcast semantics: zero subscribers is a normal state, not a misconfiguration.
+        // the broker drops the event without a return for non-mandatory publishes, so the dispatch
+        // succeeds - the event was published to whoever cares, and nobody does yet.
+        var channel = new FakeChannel { ReturnPublishedMessages = true };
+        await using var d = DispatcherFor(channel);
+
+        await d.DispatchAsync(Msg("e", "{}"), TestContext.Current.CancellationToken);
+
+        Assert.True(channel.Published);
+        Assert.False(channel.LastMandatory);
     }
 
     [Fact]
@@ -380,7 +395,7 @@ public sealed class AmqpOutboxTests
             LastBody = body;
             LastCorrelationId = basicProperties.CorrelationId;
             LastPersistent = basicProperties.Persistent;
-            if (ReturnPublishedMessages && _returnHandler is { } handler)
+            if (ReturnPublishedMessages && mandatory && _returnHandler is { } handler)
             {
                 var args = new BasicReturnEventArgs(
                     312, "NO_ROUTE", exchange, routingKey, basicProperties, body);
@@ -526,7 +541,23 @@ public sealed class AmqpOutboxIntegrationTests
             BrokerUri = broker,
             Exchange = "pubsoft.test.unbound",
             RoutingKeyPrefix = "no.bound.queue.",
+            Mandatory = true,
         });
         await Assert.ThrowsAsync<InvalidOperationException>(() => d.DispatchAsync(Msg("e", "{}")));
+    }
+
+    [AmqpFact]
+    public async Task UnboundRoutingKeyWithDefaultPostureSucceedsAgainstRealBroker()
+    {
+        // the end-state the flipped default exists for: an event type with no subscribers yet
+        // publishes cleanly instead of burning the retry budget into dead letters
+        var broker = Environment.GetEnvironmentVariable("PUBSOFT_AMQP")!;
+        await using var d = new AmqpOutboxDispatcher(new AmqpOutboxOptions
+        {
+            BrokerUri = broker,
+            Exchange = "pubsoft.test.unbound.default",
+            RoutingKeyPrefix = "no.bound.queue.",
+        });
+        await d.DispatchAsync(Msg("e", "{}"));
     }
 }

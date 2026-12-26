@@ -5,6 +5,9 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### 破坏
+- **AMQP outbox `Mandatory` 默认翻转为 false。** outbox 事件是 pub-sub 广播，零订阅是正常态；先前默认恰恰对该正常态产出徒劳重试死亡循环与死信噪声。直连路由拓扑现在必须显式 opt-in——升级前审计拓扑。
+
 ### 安全
 - **主体吊销纪元：全部 bearer 路径的一等会话吊销。** `ISubjectRevocationEpochStore`（memory/Redis/EF 三实现）按主体键记录吊销时刻；新增的 `CheckRevocationEpoch` 选项拒绝 `iat` 不晚于纪元的 token，纪元后重新登录放行——这是永久禁令形态的主体 denylist 条目永不能表达的改密/禁用/全端登出语义。写入单调：回退写为 no-op；并发前向写恒收敛到更晚纪元。纪元检查永不 fail-open：不带可解析 `iat` 的 token 在其主体存在纪元时一律被拒。
 - **铸造 token 现携带 RFC 7519 NumericDate 形状的 `iat`**——`JwtSigning.CreateAccessToken` 拥有签发时刻 claim 并拒绝调用方自带 `iat`：调用方可控的签发时刻会改写吊销时序。

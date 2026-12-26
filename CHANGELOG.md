@@ -5,6 +5,9 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 
 ## [Unreleased]
 
+### Breaking
+- **AMQP outbox `Mandatory` default flipped to false.** Outbox events are pub-sub broadcasts where zero subscribers is normal; the previous default produced futile retry death loops and dead-letter noise for exactly that normal state. Direct-routing topologies must now opt in explicitly — audit before upgrading.
+
 ### Security
 - **Subject revocation epochs: first-class session revocation across all bearer paths.** `ISubjectRevocationEpochStore` (memory/Redis/EF implementations) records a revocation instant per subject key; the new `CheckRevocationEpoch` option rejects tokens whose `iat` is at or before the epoch while post-epoch re-login passes — the password-change/disable/logout-everywhere semantic that permanent-ban subject denylist entries can never express. Monotone writes make backwards epochs a no-op; concurrent forward writes converge on the later epoch. Epoch checks never fail open: a token without a parseable `iat` is rejected whenever an epoch exists for its subject.
 - **Minted tokens now carry `iat` as an RFC 7519 NumericDate** — `JwtSigning.CreateAccessToken` owns the issuance-time claim and rejects caller-supplied `iat`, because caller-controlled issuance time would rewrite revocation ordering.

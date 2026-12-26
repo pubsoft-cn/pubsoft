@@ -20,8 +20,10 @@ publisher confirm 确认接收后，outbox 行才标记为已投递；
 | 特性 | 用途 |
 |---|---|
 | Publisher confirms | at-least-once 投递——`DispatchAsync` 在 broker ack 前不返回 |
-| `mandatory` 标志 + basic.return | 不可路由的 routing key 使投递失败，而不是静默丢消息 |
+| pub-sub 广播语义（默认） | 零订阅是正常态——事件类型尚无消费者绑定时干净发布，与向无消费组的 Kafka topic 生产同理；直连路由拓扑可 opt-in `mandatory` |
 | AMQP headers | `x-outbox-id` / `x-outbox-aggkey` / `x-outbox-correlation-id`——消费端 `InboxReceipt` 去重键与链路关联 |
+
+拓扑语义：outbox 消息是 pub-sub 广播拓扑下的领域事件。消费方自持订阅——每个消费者启动时自声明 exchange/queue/binding——因此"该事件类型尚无订阅者"是正常态而非误配。`Mandatory` 默认因而为 false：本拓扑下 mandatory=true 唯一可能命中的场景就是那个正常态，代价是每个无绑定事件类型烧光重试预算的徒劳死亡循环（缺失的绑定不会在重试窗口内自愈）加死信噪声。只有直连路由语义——平台为每个发布的 routing key 契约性保证有绑定队列——才 opt-in `Mandatory = true`，那里不可路由消息确属该响亮失败的误配。无论何种姿态的残余边界：broker 对同一 publish 按序先送 basic.return 再送 confirm，confirm 追踪会将其显形为发布失败；逃逸出该窗口的 return 只能记日志——行已确认。
 
 投递语义：publisher-confirm at-least-once。只有 receipt 与 handler 的事务状态
 共同提交时，`InboxReceipt` 才能阻止已提交消息被重复处理；外部副作用仍需自身
@@ -112,7 +114,7 @@ handler。它会变更 Docker 容器状态，因此有意不并入
 | 保障 | 机制 |
 |---|---|
 | broker 已接收消息 | publisher confirms；失败抛异常，outbox 重试 |
-| 不可路由消息不静默丢弃 | `mandatory` return → `InvalidOperationException`；越过 confirm 窗口的 return 记日志 |
+| 不可路由消息在拓扑需要时响亮显形 | opt-in `mandatory` return → `InvalidOperationException`；越过 confirm 窗口的 return 记日志。默认姿态：静默丢弃是正确的 pub-sub 语义——零订阅是正常态 |
 | 消费端去重 | `x-outbox-id` header——与 MQTT 传输同一契约（`PubSoft.Messaging.Outbox.OutboxHeaders`） |
 | 发布超时是可重试的发布失败而非放弃 | 发布取消精确归因：超过 `PublishTimeout` 抛 `TimeoutException`（outbox 重试），调用方取消原样传播——宿主停机不会被误读为 broker 故障，慢 broker 也不会被误读为放弃 |
 
