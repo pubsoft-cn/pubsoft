@@ -126,8 +126,4 @@ opt-out——订阅端默认自行声明 exchange/queue/binding，`DeclareTopolo
 
 ## API surface
 
-<!-- pubsoft:api-surface:start -->
-
-机器维护的公开 API 面（重新生成：`dotnet run --project tools/PubSoft.DocsTool -- --sync`）。
-
-<!-- pubsoft:api-surface:end -->
+机器维护的完整公开 API 面以 [English README](README.md) 中的生成块为准；本地化页面不复制机器块，避免双语漂移。

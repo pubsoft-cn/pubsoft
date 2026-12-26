@@ -137,14 +137,14 @@ Define the retention window from the maximum replay/redelivery window and privac
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxServiceCollectionExtensions`
 - `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

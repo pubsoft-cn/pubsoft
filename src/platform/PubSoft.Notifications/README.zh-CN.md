@@ -74,7 +74,7 @@ if (!result.Success) { /* 应用宿主运维策略；本包不重试 */ }
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `NotificationChannelExtensions` `NotificationServiceCollectionExtensions`
 - `PubSoft.Notifications`: `DingTalkWebhookChannel` `DingTalkWebhookOptions` `INotificationChannel` `NotificationDispatchReport` `NotificationDispatcher` `NotificationMessage` `NotificationOptions` `NotificationResult` `NotificationSeverity` `TeamsWebhookChannel` `TeamsWebhookOptions`

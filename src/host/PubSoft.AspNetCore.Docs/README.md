@@ -296,7 +296,7 @@ requires Node >= 18. PubSoft contributors can use the canonical source copy at
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

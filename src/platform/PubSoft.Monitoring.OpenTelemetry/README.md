@@ -51,14 +51,14 @@ The package does not operate the collector, choose tenant/environment-specific e
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `OpenTelemetryServiceCollectionExtensions`
 - `PubSoft.Monitoring.OpenTelemetry`: `PubSoftOpenTelemetryOptions`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

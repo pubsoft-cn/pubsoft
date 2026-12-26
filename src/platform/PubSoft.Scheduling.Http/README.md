@@ -62,7 +62,7 @@ Job registration, bitmask schedules, engine limits, and state stores live in [Pu
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `HttpExecutorServiceCollectionExtensions`
 - `PubSoft.Scheduling.Http`: `HttpExecutorConfig` `HttpExecutorOptions` `ProbeExecutor` `ResilientExecutor` `TokenRef`
@@ -70,7 +70,7 @@ Redirects are followed manually with per-hop target re-validation. When a redire
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

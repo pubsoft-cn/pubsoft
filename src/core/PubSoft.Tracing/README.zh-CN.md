@@ -61,12 +61,4 @@ drain 并释放。
 
 ## Public API surface
 
-<!-- pubsoft:api-surface:start -->
-
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
-
-**(options & records)**
-
-`BatchSize`, `Capacity`, `Directory`, `DroppedCount`, `IncludeBaggage`, `Output`, `Sampling`, `ServiceName`, `ServiceVersion`, `ShouldListenTo`
-
-<!-- pubsoft:api-surface:end -->
+机器维护的完整公开 API 面以 [English README](README.md) 中的生成块为准；本地化页面不复制机器块，避免双语漂移。

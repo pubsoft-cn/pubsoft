@@ -2,14 +2,14 @@
 purpose: security and trust-boundary analysis — enforced vs. host-owned
 audience: integrating hosts, auditors, reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-18
+last-reviewed: 2026-12-26
 ---
 
 # PubSoft Security and Trust-Boundary Analysis
 
 **English** | [简体中文](security-boundary-analysis.zh-CN.md)
 
-Review baseline: `main` / `origin/main`, commit `81a7f52` (2026-11-04). This document summarizes security mechanisms, trust boundaries, host responsibilities, and evidence gaps supported by the repository. It is not a penetration test or security certification of any production deployment.
+Original review baseline: `main` / `origin/main`, commit `81a7f52` (2026-11-04); revalidated against commit `11c7b79` / `0.1.0-alpha.34` on 2026-12-26. This document summarizes security mechanisms, trust boundaries, host responsibilities, and evidence gaps supported by the repository. It is not a penetration test or security certification of any production deployment.
 
 ## Scope and Interpretation
 
@@ -85,55 +85,64 @@ The following inventory maps security-relevant contracts from the per-project AP
 
 ### Package-by-Package Ledger Reconciliation
 
-This reconciliation is complete at the package level, not at the individual-symbol level. A declaration is counted as a nonblank, noncomment line in the ledger. In this checkout, all 43 `PublicAPI.Shipped.txt` ledgers contain zero declarations; the 43 `PublicAPI.Unshipped.txt` ledgers contain 3,558 declarations. Thus the checked-in ledger snapshot records the listed API contracts as unshipped; this is not a claim about package publication status. The package column is linked to its unshipped ledger. "Analyzed" means the security-relevant contract groups are discussed above or in the cited report sections; "context only" means the package is accounted for but no direct security-specific contract review is claimed.
+This reconciliation is complete at the package level, not at the individual-symbol level. A declaration is a nonblank, noncomment ledger line. At the alpha.34 baseline the `src` package ledgers have been rotated: `PublicAPI.Shipped.txt` is the authoritative public-surface baseline and the corresponding unshipped ledgers are empty. `PubSoft.Analyzers` is repo-internal, non-packable tooling and intentionally remains represented by its unshipped ledger. The package column links to the ledger that represents the current authoritative surface. "Analyzed" means the security-relevant contract groups are discussed above or in the cited report sections; "context only" means the package is accounted for but no direct security-specific contract review is claimed.
 
 | Package / ledger | Reconciliation in this report |
 |---|---|
-| [PubSoft.Analyzers](../tools/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | Context only: build-time diagnostics; no runtime trust boundary assessed. |
-| [PubSoft.Contracts](../src/core/PubSoft.Contracts/PublicAPI.Unshipped.txt) | Analyzed: DTO/property metadata and descriptive `IsEncrypted` boundary. |
-| [PubSoft.Core](../src/core/PubSoft.Core/PublicAPI.Unshipped.txt) | Context only: general primitives; no package-specific security contract claimed. |
-| [PubSoft.Cryptography](../src/core/PubSoft.Cryptography/PublicAPI.Unshipped.txt) | Analyzed: authenticated encryption, key-ring boundary, compatibility ECB and audit capture. |
-| [PubSoft.DependencyInjection](../src/core/PubSoft.DependencyInjection/PublicAPI.Unshipped.txt) | Context only: registration composition; host owns effective service graph. |
-| [PubSoft.Domain](../src/core/PubSoft.Domain/PublicAPI.Unshipped.txt) | Analyzed: ambient tenant/member scope is covered under tenancy and EF boundaries. |
-| [PubSoft.Events](../src/core/PubSoft.Events/PublicAPI.Unshipped.txt) | Context only: event contracts/dispatch; event authorization and handler trust are application-specific. |
-| [PubSoft.Identity](../src/core/PubSoft.Identity/PublicAPI.Unshipped.txt) | Analyzed by domain: account/credential lifecycle and host identity mapping; see identity boundary details. |
-| [PubSoft.Logging](../src/core/PubSoft.Logging/PublicAPI.Unshipped.txt) | Context only: no dedicated logging API security review; secret and personal-data redaction remains a host obligation. |
-| [PubSoft.Mapping](../src/core/PubSoft.Mapping/PublicAPI.Unshipped.txt) | Context only: mapping configuration can affect property exposure; DTO authorization is host-specific. |
-| [PubSoft.MultiTenancy](../src/core/PubSoft.MultiTenancy/PublicAPI.Unshipped.txt) | Analyzed: management contracts, stable tenant identifiers and absence of built-in admin authorization. |
-| [PubSoft.Resilience](../src/core/PubSoft.Resilience/PublicAPI.Unshipped.txt) | Analyzed by domain: retry/idempotency and in-process breaker considerations; HTTP integration details below. |
-| [PubSoft.Auditing](../src/platform/PubSoft.Auditing/PublicAPI.Unshipped.txt) | Analyzed: value capture, sensitive-property masking and bounded collection. |
-| [PubSoft.Auditing.Outbox](../src/messaging/PubSoft.Auditing.Outbox/PublicAPI.Unshipped.txt) | Analyzed by domain: durable audit delivery/retention is covered under audit and messaging; host schedules and authorizes operations. |
-| [PubSoft.EntityFrameworkCore](../src/platform/PubSoft.EntityFrameworkCore/PublicAPI.Unshipped.txt) | Analyzed: tenant/member/soft-delete filters, explicit bypasses, audit capture and retention. |
-| [PubSoft.AspNetCore](../src/host/PubSoft.AspNetCore/PublicAPI.Unshipped.txt) | Analyzed: auth filters, tenant context, forwarded headers, HMAC, rate limits and audit middleware. |
-| [PubSoft.AspNetCore.Docs](../src/host/PubSoft.AspNetCore.Docs/PublicAPI.Unshipped.txt) | Analyzed by domain: documentation/OpenAPI exposure is a host deployment concern. |
-| [PubSoft.Edge](../src/host/PubSoft.Edge/PublicAPI.Unshipped.txt) | Analyzed: handler schemes, pseudo-paths, diagnostics and OpenAPI exposure. |
-| [PubSoft.Edge.Client](../src/host/PubSoft.Edge.Client/PublicAPI.Unshipped.txt) | Analyzed: client authentication-scheme default and explicit scheme selection. |
-| [PubSoft.Edge.Core](../src/host/PubSoft.Edge.Core/PublicAPI.Unshipped.txt) | Analyzed: handler contracts, session/auth schemes and compatibility paths. |
-| [PubSoft.Messaging](../src/messaging/PubSoft.Messaging/PublicAPI.Unshipped.txt) | Context only: generic message contracts; authorization and data classification depend on consumers. |
-| [PubSoft.Messaging.Mqtt](../src/messaging/PubSoft.Messaging.Mqtt/PublicAPI.Unshipped.txt) | Analyzed: broker credentials, topic/QoS/session/payload controls and delivery semantics. |
-| [PubSoft.Messaging.Outbox](../src/messaging/PubSoft.Messaging.Outbox/PublicAPI.Unshipped.txt) | Analyzed: tenant-scope provider, worker registration, retries and at-least-once side effects. |
-| [PubSoft.Caching](../src/platform/PubSoft.Caching/PublicAPI.Unshipped.txt) | Context only: cache isolation and key namespace are host responsibilities. |
-| [PubSoft.Caching.Redis](../src/platform/PubSoft.Caching.Redis/PublicAPI.Unshipped.txt) | Analyzed: cache namespace and distributed lock fencing/lease semantics. |
-| [PubSoft.Modularity](../src/platform/PubSoft.Modularity/PublicAPI.Unshipped.txt) | Context only: module composition/configuration; no independent security guarantee assessed. |
-| [PubSoft.Monitoring](../src/platform/PubSoft.Monitoring/PublicAPI.Unshipped.txt) | Context only: observability exposure and access policy are host-specific. |
-| [PubSoft.Monitoring.Scheduling](../src/platform/PubSoft.Monitoring.Scheduling/PublicAPI.Unshipped.txt) | Context only: scheduled monitoring registration; operational endpoint authorization is host-specific. |
-| [PubSoft.Notifications](../src/platform/PubSoft.Notifications/PublicAPI.Unshipped.txt) | Analyzed: webhook URL/secret, destination trust, bounded deduplication and dispatch semantics. |
-| [PubSoft.Outbound](../src/platform/PubSoft.Outbound/PublicAPI.Unshipped.txt) | Analyzed: tenant/profile selectors, credentials, transport and retry ownership. |
-| [PubSoft.Resilience.Http](../src/platform/PubSoft.Resilience.Http/PublicAPI.Unshipped.txt) | Analyzed: timeout/retry safety constraints and process-local circuit breaker. |
-| [PubSoft.Scheduling](../src/platform/PubSoft.Scheduling/PublicAPI.Unshipped.txt) | Analyzed by domain: job authoring, permissions and operational bounds are host-owned. |
-| [PubSoft.Scheduling.EntityFrameworkCore](../src/platform/PubSoft.Scheduling.EntityFrameworkCore/PublicAPI.Unshipped.txt) | Analyzed by domain: persisted job configuration and authorization are host responsibilities. |
-| [PubSoft.Scheduling.Http](../src/platform/PubSoft.Scheduling.Http/PublicAPI.Unshipped.txt) | Analyzed: SSRF controls, redirects, proxy/private-network switches and job-supplied credentials. |
-| [PubSoft.Tokens](../src/platform/PubSoft.Tokens/PublicAPI.Unshipped.txt) | Analyzed: machine-token signing keys, HTTP token endpoints, cache identity and opt-in replay; token-response size is not bounded by the package. |
-| [PubSoft.Authentication](../src/security/PubSoft.Authentication/PublicAPI.Unshipped.txt) | Analyzed by domain: authentication abstractions and subject resolution; host identity lifecycle remains external. |
-| [PubSoft.Authentication.Jwt](../src/security/PubSoft.Authentication.Jwt/PublicAPI.Unshipped.txt) | Analyzed: signing algorithms and token claims; see JWT risks and deployment checklist. |
-| [PubSoft.Authentication.Jwt.AspNetCore](../src/security/PubSoft.Authentication.Jwt.AspNetCore/PublicAPI.Unshipped.txt) | Analyzed: bearer/Dual JWT validation, JWKS caching and DI lifecycle findings. |
-| [PubSoft.Authentication.OAuthProviders](../src/security/PubSoft.Authentication.OAuthProviders/PublicAPI.Unshipped.txt) | Analyzed: state/PKCE/redirect inputs, provider credentials and host callback/account-linking boundary. |
-| [PubSoft.Authorization](../src/security/PubSoft.Authorization/PublicAPI.Unshipped.txt) | Analyzed: grant filtering, verifier contracts and explicit endpoint coverage. |
-| [PubSoft.Security](../src/security/PubSoft.Security/PublicAPI.Unshipped.txt) | Analyzed: HMAC, nonce, rate-limit and secret-resolution contracts. |
-| [PubSoft.Security.Redis](../src/security/PubSoft.Security.Redis/PublicAPI.Unshipped.txt) | Analyzed: distributed nonce reservation and Redis availability/failover boundary. |
-| [PubSoft.Testing](../src/testing/PubSoft.Testing/PublicAPI.Unshipped.txt) | Context only: test helpers are not runtime controls or evidence of consumer deployment security. |
+| [PubSoft.Analyzers](../tools/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | Context only: repo-internal build-time diagnostics; no runtime trust boundary assessed. |
+| [PubSoft.Contracts](../src/core/PubSoft.Contracts/PublicAPI.Shipped.txt) | Analyzed: DTO/property metadata and descriptive `IsEncrypted` boundary. |
+| [PubSoft.Core](../src/core/PubSoft.Core/PublicAPI.Shipped.txt) | Context only: general primitives; no package-specific security contract claimed. |
+| [PubSoft.Cryptography](../src/core/PubSoft.Cryptography/PublicAPI.Shipped.txt) | Analyzed: authenticated encryption, key-ring boundary, compatibility ECB and audit capture. |
+| [PubSoft.DependencyInjection](../src/core/PubSoft.DependencyInjection/PublicAPI.Shipped.txt) | Context only: registration composition; host owns effective service graph. |
+| [PubSoft.Domain](../src/core/PubSoft.Domain/PublicAPI.Shipped.txt) | Analyzed: ambient tenant/member scope is covered under tenancy and EF boundaries. |
+| [PubSoft.Events](../src/core/PubSoft.Events/PublicAPI.Shipped.txt) | Context only: event contracts/dispatch; event authorization and handler trust are application-specific. |
+| [PubSoft.Identity](../src/core/PubSoft.Identity/PublicAPI.Shipped.txt) | Analyzed by domain: account/credential lifecycle and host identity mapping; see identity boundary details. |
+| [PubSoft.Logging](../src/core/PubSoft.Logging/PublicAPI.Shipped.txt) | Context only: no dedicated logging API security review; secret and personal-data redaction remains a host obligation. |
+| [PubSoft.Mapping](../src/core/PubSoft.Mapping/PublicAPI.Shipped.txt) | Context only: mapping configuration can affect property exposure; DTO authorization is host-specific. |
+| [PubSoft.MultiTenancy](../src/core/PubSoft.MultiTenancy/PublicAPI.Shipped.txt) | Analyzed: management contracts, stable tenant identifiers and absence of built-in admin authorization. |
+| [PubSoft.Resilience](../src/core/PubSoft.Resilience/PublicAPI.Shipped.txt) | Analyzed by domain: retry/idempotency, in-process breaker state and bounded load-balancer accounting. |
+| [PubSoft.Tracing](../src/core/PubSoft.Tracing/PublicAPI.Shipped.txt) | Context only: trace propagation/redaction and exporter use are host-specific. |
+| [PubSoft.Auditing](../src/platform/PubSoft.Auditing/PublicAPI.Shipped.txt) | Analyzed: value capture, sensitive-property masking and bounded collection. |
+| [PubSoft.Auditing.AspNetCore](../src/platform/PubSoft.Auditing.AspNetCore/PublicAPI.Shipped.txt) | Analyzed by domain: audit query endpoint exposure, query bounds and operator authorization are host responsibilities. |
+| [PubSoft.Auditing.EntityFrameworkCore](../src/platform/PubSoft.Auditing.EntityFrameworkCore/PublicAPI.Shipped.txt) | Analyzed: audit persistence/query models, snapshot capture and retention cleanup. |
+| [PubSoft.EntityFrameworkCore](../src/platform/PubSoft.EntityFrameworkCore/PublicAPI.Shipped.txt) | Analyzed: tenant/member/soft-delete filters, explicit bypasses, audit capture and retention. |
+| [PubSoft.AspNetCore](../src/host/PubSoft.AspNetCore/PublicAPI.Shipped.txt) | Analyzed: auth filters, tenant context, forwarded headers, HMAC, rate limits and audit middleware composition. |
+| [PubSoft.AspNetCore.Docs](../src/host/PubSoft.AspNetCore.Docs/PublicAPI.Shipped.txt) | Analyzed by domain: documentation/OpenAPI exposure is a host deployment concern. |
+| [PubSoft.Edge](../src/host/PubSoft.Edge/PublicAPI.Shipped.txt) | Analyzed: handler schemes, pseudo-paths, diagnostics and OpenAPI exposure. |
+| [PubSoft.Edge.Client](../src/host/PubSoft.Edge.Client/PublicAPI.Shipped.txt) | Analyzed: client authentication-scheme default and explicit scheme selection. |
+| [PubSoft.Edge.Core](../src/host/PubSoft.Edge.Core/PublicAPI.Shipped.txt) | Analyzed: handler contracts, session/auth schemes and compatibility paths. |
+| [PubSoft.Messaging](../src/messaging/PubSoft.Messaging/PublicAPI.Shipped.txt) | Context only: generic message contracts; authorization and data classification depend on consumers. |
+| [PubSoft.Messaging.Amqp](../src/messaging/PubSoft.Messaging.Amqp/PublicAPI.Shipped.txt) | Context only: broker credentials, topology, confirms and redelivery behavior are deployment/provider boundaries; no dedicated security review is claimed here. |
+| [PubSoft.Messaging.Mqtt](../src/messaging/PubSoft.Messaging.Mqtt/PublicAPI.Shipped.txt) | Analyzed: broker credentials, topic/QoS/session/payload controls and delivery semantics. |
+| [PubSoft.Messaging.Outbox](../src/messaging/PubSoft.Messaging.Outbox/PublicAPI.Shipped.txt) | Analyzed: tenant-scope provider, worker registration, retries and at-least-once side effects. |
+| [PubSoft.Messaging.Outbox.EntityFrameworkCore](../src/messaging/PubSoft.Messaging.Outbox.EntityFrameworkCore/PublicAPI.Shipped.txt) | Context only: durable outbox persistence, claiming and cleanup inherit database/tenant boundaries; no dedicated security review is claimed here. |
+| [PubSoft.Caching](../src/platform/PubSoft.Caching/PublicAPI.Shipped.txt) | Analyzed: cache isolation/key namespace remain host responsibilities; in-process cache capacity, factory coordination and invalidation bounds are documented. |
+| [PubSoft.Caching.Redis](../src/platform/PubSoft.Caching.Redis/PublicAPI.Shipped.txt) | Analyzed: cache namespace and distributed lock fencing/lease semantics. |
+| [PubSoft.Modularity](../src/platform/PubSoft.Modularity/PublicAPI.Shipped.txt) | Context only: module composition/configuration; no independent security guarantee assessed. |
+| [PubSoft.Monitoring](../src/platform/PubSoft.Monitoring/PublicAPI.Shipped.txt) | Context only: observability exposure and access policy are host-specific. |
+| [PubSoft.Monitoring.OpenTelemetry](../src/platform/PubSoft.Monitoring.OpenTelemetry/PublicAPI.Shipped.txt) | Context only: exporter endpoints, credentials, cardinality and trace/log redaction are deployment responsibilities. |
+| [PubSoft.Monitoring.Scheduling](../src/platform/PubSoft.Monitoring.Scheduling/PublicAPI.Shipped.txt) | Context only: scheduled monitoring registration; operational endpoint authorization is host-specific. |
+| [PubSoft.Notifications](../src/platform/PubSoft.Notifications/PublicAPI.Shipped.txt) | Analyzed: webhook URL/secret, destination trust, bounded deduplication and dispatch semantics. |
+| [PubSoft.Outbound](../src/platform/PubSoft.Outbound/PublicAPI.Shipped.txt) | Analyzed: tenant/profile selectors, credentials, transport and retry ownership. |
+| [PubSoft.Resilience.Http](../src/platform/PubSoft.Resilience.Http/PublicAPI.Shipped.txt) | Analyzed: timeout/retry safety constraints and process-local circuit breaker. |
+| [PubSoft.Scheduling](../src/platform/PubSoft.Scheduling/PublicAPI.Shipped.txt) | Analyzed by domain: job authoring, permissions and operational bounds are host-owned. |
+| [PubSoft.Scheduling.EntityFrameworkCore](../src/platform/PubSoft.Scheduling.EntityFrameworkCore/PublicAPI.Shipped.txt) | Analyzed by domain: persisted job configuration and authorization are host responsibilities. |
+| [PubSoft.Scheduling.Http](../src/platform/PubSoft.Scheduling.Http/PublicAPI.Shipped.txt) | Analyzed: SSRF controls, redirects, proxy/private-network switches and job-supplied credentials. |
+| [PubSoft.Tokens](../src/platform/PubSoft.Tokens/PublicAPI.Shipped.txt) | Analyzed: machine-token signing keys, HTTP token endpoints, bounded cache identity and opt-in replay; token responses have a fixed byte bound. |
+| [PubSoft.Authentication](../src/security/PubSoft.Authentication/PublicAPI.Shipped.txt) | Analyzed by domain: authentication abstractions and subject resolution; host identity lifecycle remains external. |
+| [PubSoft.Authentication.Jwt](../src/security/PubSoft.Authentication.Jwt/PublicAPI.Shipped.txt) | Analyzed: signing algorithms and token claims; see JWT risks and deployment checklist. |
+| [PubSoft.Authentication.Jwt.AspNetCore](../src/security/PubSoft.Authentication.Jwt.AspNetCore/PublicAPI.Shipped.txt) | Analyzed: bearer/Dual JWT validation, JWKS caching and DI lifecycle findings. |
+| [PubSoft.Authentication.OAuthProviders](../src/security/PubSoft.Authentication.OAuthProviders/PublicAPI.Shipped.txt) | Analyzed: state/PKCE/redirect inputs, provider credentials, query-credential transport boundaries and host callback/account-linking boundary. |
+| [PubSoft.Authorization](../src/security/PubSoft.Authorization/PublicAPI.Shipped.txt) | Analyzed: grant filtering, verifier contracts and explicit endpoint coverage. |
+| [PubSoft.ClientCapabilities](../src/security/PubSoft.ClientCapabilities/PublicAPI.Shipped.txt) | Context only: fail-closed capability evaluation, cache invalidation and revocation propagation are security-critical, but this report does not claim a dedicated review of the package. |
+| [PubSoft.ClientCapabilities.AspNetCore](../src/security/PubSoft.ClientCapabilities.AspNetCore/PublicAPI.Shipped.txt) | Context only: endpoint enforcement metadata, action derivation and gate behavior require dedicated host-route review; no package-level security proof is claimed here. |
+| [PubSoft.ClientCapabilities.EntityFrameworkCore](../src/security/PubSoft.ClientCapabilities.EntityFrameworkCore/PublicAPI.Shipped.txt) | Context only: durable grant persistence inherits DbContext tenant/member boundaries; grant administration authorization remains host-owned and is not separately reviewed here. |
+| [PubSoft.Security](../src/security/PubSoft.Security/PublicAPI.Shipped.txt) | Analyzed: HMAC, nonce, rate-limit and secret-resolution contracts. |
+| [PubSoft.Security.EntityFrameworkCore](../src/security/PubSoft.Security.EntityFrameworkCore/PublicAPI.Shipped.txt) | Context only: durable refresh-family, denylist and revocation-epoch state are security-critical; this report does not claim a dedicated review of their EF implementation. |
+| [PubSoft.Security.Redis](../src/security/PubSoft.Security.Redis/PublicAPI.Shipped.txt) | Analyzed: distributed nonce reservation and Redis availability/failover boundary. |
+| [PubSoft.Testing](../src/testing/PubSoft.Testing/PublicAPI.Shipped.txt) | Context only: test helpers are not runtime controls or evidence of consumer deployment security. |
 
-The reconciliation does not claim that every one of the 3,558 declarations was security-reviewed individually. It establishes package-level accounting and points security-relevant groups to the analysis; "context only" is an explicit limitation, not a clean bill of health. Deployed HTTP endpoints are not enumerable from these library ledgers because consuming hosts define them.
+The reconciliation does not claim that every declaration was security-reviewed individually. It establishes package-level accounting and points security-relevant groups to the analysis; "context only" is an explicit limitation, not a clean bill of health. Deployed HTTP endpoints are not enumerable from these library ledgers because consuming hosts define them.
 
 This inventory makes the responsibility split explicit: the NuGet public API defines available mechanisms and opt-in switches; the consuming host chooses registrations, endpoint coverage, identity/secret providers and middleware order; deployment controls proxy reachability, broker/DB ACLs, egress, TLS and operational monitoring. The API ledgers are useful review inputs, but they are not security specifications and do not prove all combinations are safe.
 

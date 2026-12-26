@@ -47,4 +47,4 @@ services.AddPubSoftClientCapabilities();
 
 ## Public API 面
 
-由 `PublicAPI.Unshipped.txt` 生成——经 DocsTool 同步再生成。
+由包的公共 API 面生成——经 DocsTool 同步再生成。

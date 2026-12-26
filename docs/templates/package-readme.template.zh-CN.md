@@ -37,4 +37,4 @@ last-reviewed: <YYYY-MM-DD>
 
 ## 公共 API 面
 
-由 `PublicAPI.Unshipped.txt` 生成——`dotnet format analyzers` 同步。
+完整机器生成块以英文 `README.md` 为唯一真源；本页链接到英文 README，不复制第二份生成块。

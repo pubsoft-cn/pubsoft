@@ -9,7 +9,7 @@ last-reviewed: 2026-10-13
 
 **English** | [简体中文](https://github.com/pubsoft-cn/pubsoft/blob/main/src/security/PubSoft.Authentication.OAuthProviders/README.zh-CN.md)
 
-OAuth channel provider adapters (namespace `PubSoft.OAuth`) — a uniform contract over 19 vendor login flows.
+OAuth channel provider adapters (namespace `PubSoft.Authentication.OAuthProviders`) — a uniform contract over 19 vendor login flows.
 
 ## Providers
 
@@ -23,14 +23,16 @@ OAuth channel provider adapters (namespace `PubSoft.OAuth`) — a uniform contra
 ```csharp
 public interface IOAuthProvider
 {
-    Task<OAuthUrlResult> GetAuthorizeUrlAsync(OAuthAuthorizeUrlRequest request, CancellationToken ct = default);
-    Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeExchangeRequest request, CancellationToken ct = default);
-    Task<OAuthUserInfoResult> GetUserInfoAsync(OAuthUserInfoRequest request, CancellationToken ct = default);
-    Task<OAuthPhoneNumberResult> GetPhoneNumberAsync(OAuthPhoneNumberRequest request, CancellationToken ct = default);
+    string Provider { get; }
+    bool SupportsChannelType(string channelType);
+    Task<OAuthAuthorizeUrlResult> GetAuthorizeUrlAsync(OAuthAuthorizeUrlRequest request, CancellationToken ct = default);
+    Task<OAuthCodeExchangeResult> ExchangeCodeAsync(string appId, string code, string? channelType = null, CancellationToken ct = default);
+    Task<OAuthUserInfoResult> GetUserInfoAsync(string appId, string accessToken, CancellationToken ct = default);
+    Task<OAuthPhoneResult> GetPhoneNumberAsync(string appId, string code, CancellationToken ct = default);
 }
 ```
 
-`IOAuthProviderRegistry.Resolve(provider, channelType, appId)` selects the provider instance for a channel account.
+`IOAuthProviderRegistry.GetProvider(provider)` selects the provider instance registered for a provider name.
 
 ## Registration
 
@@ -52,7 +54,7 @@ Authorization URLs encode all query values (`app_id`, `state`, `scope`, `redirec
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

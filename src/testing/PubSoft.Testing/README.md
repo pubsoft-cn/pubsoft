@@ -40,13 +40,13 @@ These fakes are intentionally minimal — they do **not** emulate AsyncLocal amb
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `PubSoft.Testing`: `DelegateSaveParticipant` `FixedMemberScopeContext` `FixedTenantContext` `TestIds` `TestTimeProvider`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **(options & records)**
 

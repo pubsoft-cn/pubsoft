@@ -109,7 +109,7 @@ single-flight 刷新默认进程级。容器注册 `IDistributedLock` 后（Redi
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `TokenServiceCollectionExtensions`
 - `PubSoft.Tokens`: `HttpTokenProvider` `ITokenProvider` `MachineTokenCredential` `MachineTokenOptions` `MachineTokenProvider` `TokenCredential` `TokenDelegatingHandler` `TokenHandlerOptions` `TokenManagerOptions` `TokenRequestOptions`

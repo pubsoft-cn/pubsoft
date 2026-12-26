@@ -118,14 +118,14 @@ The default clock skew is five seconds and can be configured from zero through f
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `JwksClientAssertionKeyServiceCollectionExtensions` `JwtIssuerKeyRingServiceCollectionExtensions`
 - `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IClientSigningKeyProvider` `IJwtIssuerKeyRing` `IJwtPublicSigningKeyMaterial` `IJwtSigningKeyMaterial` `JwksClientAssertionKeyOptions` `JwksClientAssertionKeyProvider` `JwtIssuerKeyRingOptions` `JwtIssuerMlDsaKeyOptions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `MlDsaSigningKeyMaterial` `RefreshTokenGenerator` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

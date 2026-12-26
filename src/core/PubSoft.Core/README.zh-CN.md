@@ -57,7 +57,6 @@ DI 注册走 `AddPubSoftIdGenerator`（`PubSoft.DependencyInjection`）：`servi
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
-- `PubSoft.Core`: `ApiLevelAttribute` `ApiResponse` `ApiResponse<T>` `ApiStability` `BoundedCostAttribute` `BoundedJitter` `DomainException` `GateEmptyPolicy` `GateResult` `Gender` `Guard` `IIdGenerator` `ISpecification<T>` `IpAllowList` `JsonAllowList` `Money` `PagedResultDto<T>` `Result<T>` `ResultError` `SnowflakeIdGenerator` `Specification<T>`
-- `PubSoft.Registration`: `RegistersServicesAttribute` `RequiresServicesAttribute`
+- `PubSoft.Core`: `ApiLevelAttribute` `ApiResponse` `ApiResponse<T>` `ApiStability` `BoundedCostAttribute` `BoundedJitter` `DomainException` `GateEmptyPolicy` `GateResult` `Gender` `Guard` `IIdGenerator` `ISpecification<T>` `IpAllowList` `JsonAllowList` `Money` `PagedResultDto<T>` `Result<T>` `ResultError` `SnowflakeIdGenerator` `Specification<T>` `RegistersServicesAttribute` `RequiresServicesAttribute`

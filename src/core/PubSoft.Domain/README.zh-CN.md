@@ -61,6 +61,6 @@ var scope = new DataScopeDimension(
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `PubSoft.Domain`: `AggregateRoot<TKey>` `AmbientMemberScopeContext` `AmbientTenantContext` `AuditedAggregateRoot` `AuditedEntity<TKey>` `CreationAuditedAggregateRoot` `CreationAuditedEntity<TKey>` `DataScopeAccessEvaluator` `DataScopeDimension` `DataScopeDimensionRegistry` `Entity<TKey>` `FullAuditedAggregateRoot` `FullAuditedEntity<TKey>` `IDataScopeDimensionRegistry` `IMemberScopeContext` `IMemberScoped` `IMultiTenant` `IPubSoftSaveParticipant` `IRoleDataScopeProvider` `ISaveChangesBoundary` `ISoftDelete` `ITenantContext` `LegacyIdMap` `PermissionGrantRecord` `PermissionModule` `PermissionRole` `RoleDataScope` `ScopedTenantContext` `SubjectPermissionRole`

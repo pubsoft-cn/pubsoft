@@ -79,7 +79,7 @@ Headers used by convention: `X-Client-Id`, `X-Timestamp`, `X-Nonce`, `X-Signatur
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

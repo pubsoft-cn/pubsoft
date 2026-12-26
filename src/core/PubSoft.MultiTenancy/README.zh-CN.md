@@ -48,6 +48,6 @@ services.AddSingleton<IMemberScopeContext, AmbientMemberScopeContext>();
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `PubSoft.MultiTenancy`: `CreateTenantInput` `ITenantAppService` `Tenant` `TenantDto` `UpdateTenantInput`

@@ -61,14 +61,14 @@ var breaker = new CircuitBreaker
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `PubSoft.Resilience`: `CircuitBreaker` `CircuitBreakerLease` `CircuitBreakerMode` `CircuitBreakerOptions` `DeadlineScope` `LoadBalanceStrategy` `LoadBalancer` `RetryPolicy`
 - `PubSoft.Resilience.CircuitBreaker`: `State`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **(options & records)**
 

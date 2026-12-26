@@ -52,13 +52,13 @@ Handlers run sequentially, but the dispatcher does not wrap them in a transactio
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `PubSoft.Messaging`: `IMessageHandler<TMessage>` `IMessagePublisher` `MessageDispatcher` `MessageEnvelope`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 <!-- pubsoft:api-surface:end -->
 

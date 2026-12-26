@@ -65,11 +65,9 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `SecurityEntityFrameworkCoreServiceCollectionExtensions`
 - `PubSoft.Security.EntityFrameworkCore`: `EfCorePermissionGrantManager<TDbContext>` `EfCorePermissionGrantProvider<TDbContext>` `EfCoreRoleDataScopeProvider<TDbContext>` `PermissionGrantModelBuilderExtensions` `RoleDataScopeModelBuilderExtensions`
 
-<!-- pubsoft:api-surface:start -->
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
-<!-- pubsoft:api-surface:end -->
+机器维护的完整公开 API 面以 [English README](README.md) 中的生成块为准；本地化页面不复制机器块，避免双语漂移。

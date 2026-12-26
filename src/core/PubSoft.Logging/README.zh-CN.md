@@ -111,7 +111,7 @@ MEL category 经桥接后即为日志源，覆盖规则对 `ILogger<T>` category
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `PubSoftLoggingServiceCollectionExtensions`
 - `PubSoft.Logging`: `AppLogLevel` `AppLogger` `AppLoggerProvider` `AppVersion` `AsyncBackbone<T>` `ConsoleLogSink` `ILogSink` `JsonLogSink` `LogContext` `LogEntry` `LogLevelOverride` `LogSensitiveData` `LogSinkQuarantineOptions` `LogSinkState` `RollingFileLogSink`

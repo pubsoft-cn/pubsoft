@@ -136,7 +136,7 @@ await cleanup.DeleteProcessedBeforeAsync(retention, tenantKey: tenant.TenantKey)
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxServiceCollectionExtensions`
 - `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`

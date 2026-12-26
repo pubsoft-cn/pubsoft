@@ -9,7 +9,7 @@ last-reviewed: 2026-10-13
 
 [English](README.md) | **简体中文**
 
-OAuth 渠道 provider 适配器（命名空间 `PubSoft.OAuth`）——各厂商登录流程的统一契约。
+OAuth 渠道 provider 适配器（命名空间 `PubSoft.Authentication.OAuthProviders`）——各厂商登录流程的统一契约。
 
 ## Provider 一览
 
@@ -23,14 +23,16 @@ OAuth 渠道 provider 适配器（命名空间 `PubSoft.OAuth`）——各厂商
 ```csharp
 public interface IOAuthProvider
 {
-    Task<OAuthUrlResult> GetAuthorizeUrlAsync(OAuthAuthorizeUrlRequest request, CancellationToken ct = default);
-    Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeExchangeRequest request, CancellationToken ct = default);
-    Task<OAuthUserInfoResult> GetUserInfoAsync(OAuthUserInfoRequest request, CancellationToken ct = default);
-    Task<OAuthPhoneNumberResult> GetPhoneNumberAsync(OAuthPhoneNumberRequest request, CancellationToken ct = default);
+    string Provider { get; }
+    bool SupportsChannelType(string channelType);
+    Task<OAuthAuthorizeUrlResult> GetAuthorizeUrlAsync(OAuthAuthorizeUrlRequest request, CancellationToken ct = default);
+    Task<OAuthCodeExchangeResult> ExchangeCodeAsync(string appId, string code, string? channelType = null, CancellationToken ct = default);
+    Task<OAuthUserInfoResult> GetUserInfoAsync(string appId, string accessToken, CancellationToken ct = default);
+    Task<OAuthPhoneResult> GetPhoneNumberAsync(string appId, string code, CancellationToken ct = default);
 }
 ```
 
-`IOAuthProviderRegistry.Resolve(provider, channelType, appId)` 为渠道账号选择 provider 实例。
+`IOAuthProviderRegistry.GetProvider(provider)` 按 provider 名称选择已注册的 provider 实例。
 
 ## 注册
 

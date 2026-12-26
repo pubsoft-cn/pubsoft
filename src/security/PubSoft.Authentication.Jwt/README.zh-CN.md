@@ -117,7 +117,7 @@ builder.Services.AddPubSoftJwtIssuerKeyRing(builder.Configuration);
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `JwksClientAssertionKeyServiceCollectionExtensions` `JwtIssuerKeyRingServiceCollectionExtensions`
 - `PubSoft.Authentication.Jwt`: `ClientAssertion` `ClientAssertionPublicKey` `ConfigJwtIssuerKeyRing` `IClientAssertionKeyProvider` `IClientSigningKeyProvider` `IJwtIssuerKeyRing` `IJwtPublicSigningKeyMaterial` `IJwtSigningKeyMaterial` `JwksClientAssertionKeyOptions` `JwksClientAssertionKeyProvider` `JwtIssuerKeyRingOptions` `JwtIssuerMlDsaKeyOptions` `JwtJwksDocument` `JwtJwksKey` `JwtSigning` `MlDsaSigningKeyMaterial` `RefreshTokenGenerator` `RsaSigningKeyMaterial` `SymmetricSigningKeyMaterial`

@@ -109,14 +109,14 @@ Manual entries flow through the same `IAuditSnapshotSink` pipeline as middleware
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `AuditPersistenceServiceCollectionExtensions`
 - `PubSoft.Auditing.EntityFrameworkCore`: `AuditChangeCaptureHook` `AuditEntityChangeRecord` `AuditKeywordMatch` `AuditLogQueryFilter` `AuditLogQueryService<TDbContext>` `AuditLogRecord` `AuditPersistenceModelBuilderExtensions` `AuditRetentionCleanup<TDbContext>` `EfCoreAuditSnapshotSink<TDbContext>`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

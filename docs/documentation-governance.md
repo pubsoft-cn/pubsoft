@@ -2,7 +2,7 @@
 purpose: documentation tier structure, templates, and review discipline for PubSoft
 audience: contributors and reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-10
+last-reviewed: 2026-12-26
 ---
 
 # Documentation Governance
@@ -35,10 +35,13 @@ Every doc carries front-matter: `purpose / audience / owner / last-reviewed`.
 ## Code examples must be trustworthy
 
 README code blocks are claims, not decorations — they must match the shipped
-public API. Direction (adopted from Microsoft Learn): `tests/PubSoft.DocsSnippets`
-compiles the exact snippets READMEs quote (project-referenced, so API drift breaks the
-build); until
-it lands, reviewers verify examples against `PublicAPI.Unshipped.txt` by hand.
+public API. `tests/PubSoft.DocsSnippets` compiles the covered snippets through project
+references, so API drift breaks the build; strict package contract blocks are also
+validated mechanically by `tools/PubSoft.DocsTool`. Machine-owned `pubsoft:api-surface`
+blocks live only in canonical English package READMEs; localized READMEs link to them
+instead of copying a second generated truth. For examples outside those two lanes,
+reviewers verify against the current `PublicAPI.Shipped.txt` /
+`PublicAPI.Unshipped.txt` ledgers by hand.
 
 
 ## Change-trigger matrix

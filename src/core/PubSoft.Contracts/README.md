@@ -37,13 +37,13 @@ The metadata attributes do not perform transport serialization, routing, validat
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `PubSoft.Contracts`: `ApiContractMetadata` `ApiFieldAttribute` `ApiHttpVerb` `ApiOperationAttribute` `CamelCaseNamingPolicy` `EmitBehavior` `FieldSource` `Guard` `IApiRequest` `IApiRequest<TResponse>` `IContractNormalizer` `IContractValidator` `INamingPolicy` `IOutboundEngine` `IOutboundProvider` `IOutboundSdk` `OutboundProviderContext` `PascalCaseNamingPolicy` `SnakeCaseNamingPolicy`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **(options & records)**
 

@@ -89,11 +89,11 @@ The management API is host-owned (see Residual Host Responsibilities), but its s
 
 ## Public API surface
 
-Generated from `PublicAPI.Unshipped.txt` — regenerate via the DocsTool sync.
+Generated from the package public API surface — regenerate via the DocsTool sync.
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

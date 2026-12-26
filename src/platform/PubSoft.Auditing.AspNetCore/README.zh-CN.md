@@ -85,20 +85,6 @@ wire 契约：JSON camelCase；null 字段整体省略。`changeKind` 按名序�
 
 ## 公共 API 面
 
-_由 `PublicAPI.Unshipped.txt` 生成（PublicApiAnalyzers 强制）。_
+_由包的公共 API 面生成（PublicApiAnalyzers 强制）。_
 
-<!-- pubsoft:api-surface:start -->
-
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
-
-**Registration**
-
-| Method |
-|---|---|
-| `MapPubSoftAuditLogs` |
-
-**(options & records)**
-
-`Action`, `Category`, `ChangedAt`, `ClientIp`, `Detail`, `DurationMilliseconds`, `EntityChanges`, `EntityId`, `EntityType`, `ExposeSensitivePayloads`, `FailureCode`, `HttpMethod`, `IncludeAllTenants`, `IsAdministrator`, `Items`, `MaxKeywordLength`, `PropertiesJson`, `RequestBody`, `RequestPath`, `ResponseBody`, `StartedAt`, `StatusCode`, `SubjectId`, `SubjectName`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TenantId`, `TotalCount`, `TraceId`, `UserAgent`
-
-<!-- pubsoft:api-surface:end -->
+机器维护的完整公开 API 面以 [English README](README.md) 中的生成块为准；本地化页面不复制机器块，避免双语漂移。

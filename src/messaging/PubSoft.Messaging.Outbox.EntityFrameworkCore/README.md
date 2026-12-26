@@ -60,13 +60,13 @@ See `OutboxOptions` in the abstraction package — this provider consumes the sa
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxEntityFrameworkCoreServiceCollectionExtensions`
 - `PubSoft.Messaging.Outbox.EntityFrameworkCore`: `EfCoreInboxMessageProcessor<TDbContext>` `EfCoreOutboxPublisher<TDbContext>` `EfCoreOutboxStore<TDbContext>` `InboxRetentionCleanup<TDbContext>` `OutboxModelBuilderExtensions`
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

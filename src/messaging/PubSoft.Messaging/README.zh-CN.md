@@ -51,7 +51,7 @@ handler 按顺序执行，但 dispatcher 不提供事务。后续 handler 失败
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `PubSoft.Messaging`: `IMessageHandler<TMessage>` `IMessagePublisher` `MessageDispatcher` `MessageEnvelope`
 

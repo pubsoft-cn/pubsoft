@@ -155,7 +155,7 @@ bool allowed = await evaluator.IsGrantedAsync(
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.AspNetCore.Builder`: `PermissionModuleDescriptorEndpointRouteBuilderExtensions`
 - `Microsoft.Extensions.DependencyInjection`: `PermissionDefinitionStartupCheckExtensions` `PermissionModuleDiscoveryExtensions`

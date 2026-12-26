@@ -37,4 +37,4 @@ egress policy, retention, etc. Never imply coverage the package does not provide
 
 ## Public API surface
 
-Generated from `PublicAPI.Unshipped.txt` — regenerate via `dotnet format analyzers`.
+Machine-maintained from the compiled public surface — regenerate via `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`.

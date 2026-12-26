@@ -271,7 +271,7 @@ builder.Services.AddPubSoftControllerActivationCheck();
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.AspNetCore.Builder`: `CorrelationIdMiddlewareExtensions` `DevelopmentOnlyEndpointRouteBuilderExtensions` `ExceptionHandlingMiddlewareExtensions` `HealthEndpointRouteBuilderExtensions` `MemberScopeMiddlewareExtensions` `PermissionEndpointFilterExtensions` `PubSoftModuleAspNetCoreExtensions` `SecurityHeadersMiddlewareExtensions` `StartupDiagnosticsRouteBuilderExtensions`
 - `Microsoft.Extensions.DependencyInjection`: `AuditActorServiceCollectionExtensions` `AuditMiddlewareExtensions` `ClientAssertionServiceCollectionExtensions` `ClientCredentialAuthorizationExtensions` `ControllerActivationServiceCollectionExtensions` `DevelopmentOnlyControllerConventionExtensions` `EncryptionDiagnosticsServiceCollectionExtensions` `GatewayRateLimitingExtensions` `HmacValidationServiceCollectionExtensions` `PermissionAuthorizationServiceCollectionExtensions` `PermissionMvcAuthorizationExtensions` `PrincipalSnapshotServiceCollectionExtensions` `PubSoftForwardedHeadersExtensions` `PubSoftRateLimitPolicyExtensions` `PubSoftRateLimitRejectionExtensions` `PubSoftRateLimitingExtensions` `PubSoftRequestSaveChangesExtensions` `PubSoftSecurityExtensions` `RemoteClientCredentialServiceCollectionExtensions` `ServiceDefaultsExtensions` `TenantContextServiceCollectionExtensions`

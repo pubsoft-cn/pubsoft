@@ -57,7 +57,7 @@ app.MapPubSoftHealthEndpoint();
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `MonitoringServiceCollectionExtensions` `StartupDiagnosticsServiceCollectionExtensions`
 - `PubSoft.Monitoring`: `AppHealthCheckResult` `AppHealthStatus` `CachedHealthCheckAggregator` `HealthCheckAggregator` `HttpProbeHealthCheck` `IAppHealthCheck` `IProbeHealthCheck` `IStartupDiagnostics` `MonitoringErrorCategory` `MonitoringMetrics` `MonitoringOptions` `ParallelHealthCheckAggregator` `ProbeHealth` `StartupDiagnosticsCollector` `StartupDiagnosticsEntry` `StartupDiagnosticsHostedService` `StartupDiagnosticsStatus`

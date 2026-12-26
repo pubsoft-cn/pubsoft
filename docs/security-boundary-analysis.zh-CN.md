@@ -2,14 +2,14 @@
 purpose: 安全与信任边界分析——库强制 vs 宿主责任
 audience: 集成宿主、审计、评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-18
+last-reviewed: 2026-12-26
 ---
 
 # PubSoft 安全与信任边界分析
 
 [English](security-boundary-analysis.md) | **简体中文**
 
-评审基线：`main` / `origin/main`，提交 `81a7f52`（2026-11-04）。本文总结仓库证据支持的安全机制、信任边界、宿主责任与证据缺口。它不是对任何生产部署的渗透测试或安全认证。
+原始评审基线：`main` / `origin/main`，提交 `81a7f52`（2026-11-04）；2026-12-26 已按提交 `11c7b79` / `0.1.0-alpha.34` 复核。本文总结仓库证据支持的安全机制、信任边界、宿主责任与证据缺口。它不是对任何生产部署的渗透测试或安全认证。
 
 ## 范围与解读
 
@@ -85,53 +85,62 @@ Scheduled HTTP 与 Outbound 也可以从宿主后台任务直接调用外部系�
 
 ### 逐包台账对账
 
-本对账在包级别完整，而非逐符号级别。一条声明按台账中非空、非注释行计。本检出中所有 `PublicAPI.Shipped.txt` 台账均为零声明；全部 API 契约以未发布形式记录在 `PublicAPI.Unshipped.txt` 台账中。因此检入的台账快照把所列 API 契约记为未发布；这不构成对包发布状态的断言。包列链接到其 unshipped 台账。"已分析"表示其安全相关契约组在上文或所引章节讨论；"仅登记"表示该包已入账但并未声称做了直接的安全契约评审。
+本对账在包级别完整，而非逐符号级别。一条声明按台账中非空、非注释行计。alpha.34 基线时，`src` 包台账已完成轮换：`PublicAPI.Shipped.txt` 是公共面权威基线，对应 unshipped 台账为空。`PubSoft.Analyzers` 是仓库内部、非打包工具，因此仍有意由 unshipped 台账表示。包列链接到代表当前权威面的台账。"已分析"表示其安全相关契约组在上文或所引章节讨论；"仅登记"表示该包已入账但并未声称做了直接的安全契约评审。
 
 | 包 / 台账 | 本报告中的对账 |
 |---|---|
-| [PubSoft.Analyzers](../tools/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | 仅登记：构建期诊断；未评估运行时信任边界。 |
-| [PubSoft.Contracts](../src/core/PubSoft.Contracts/PublicAPI.Unshipped.txt) | 已分析：DTO/属性元数据与描述性 `IsEncrypted` 边界。 |
-| [PubSoft.Core](../src/core/PubSoft.Core/PublicAPI.Unshipped.txt) | 仅登记：通用基元；未声称包级安全契约。 |
-| [PubSoft.Cryptography](../src/core/PubSoft.Cryptography/PublicAPI.Unshipped.txt) | 已分析：认证加密、key-ring 边界、兼容 ECB 与审计捕获。 |
-| [PubSoft.DependencyInjection](../src/core/PubSoft.DependencyInjection/PublicAPI.Unshipped.txt) | 仅登记：注册组合；有效服务图归宿主。 |
-| [PubSoft.Domain](../src/core/PubSoft.Domain/PublicAPI.Unshipped.txt) | 已分析：ambient 租户/成员作用域在租户与 EF 边界下覆盖。 |
-| [PubSoft.Events](../src/core/PubSoft.Events/PublicAPI.Unshipped.txt) | 仅登记：事件契约/分发；事件授权与 handler 信任随应用而定。 |
-| [PubSoft.Identity](../src/core/PubSoft.Identity/PublicAPI.Unshipped.txt) | 按域分析：账号/凭据生命周期与宿主身份映射；见身份边界细节。 |
-| [PubSoft.Logging](../src/core/PubSoft.Logging/PublicAPI.Unshipped.txt) | 仅登记：未做专门的日志 API 安全评审；secret 与个人数据脱敏仍是宿主责任。 |
-| [PubSoft.Mapping](../src/core/PubSoft.Mapping/PublicAPI.Unshipped.txt) | 仅登记：映射配置可能影响属性暴露；DTO 授权随宿主而定。 |
-| [PubSoft.MultiTenancy](../src/core/PubSoft.MultiTenancy/PublicAPI.Unshipped.txt) | 已分析：管理契约、稳定租户标识与缺少内置管理员授权。 |
-| [PubSoft.Resilience](../src/core/PubSoft.Resilience/PublicAPI.Unshipped.txt) | 按域分析：重试/幂等与进程内熔断考量；HTTP 集成细节见下。 |
-| [PubSoft.Auditing](../src/platform/PubSoft.Auditing/PublicAPI.Unshipped.txt) | 已分析：值捕获、敏感属性掩码与有界收集。 |
-| [PubSoft.Auditing.Outbox](../src/messaging/PubSoft.Auditing.Outbox/PublicAPI.Unshipped.txt) | 按域分析：持久审计投递/留存在审计与消息下覆盖；宿主调度并授权操作。 |
-| [PubSoft.EntityFrameworkCore](../src/platform/PubSoft.EntityFrameworkCore/PublicAPI.Unshipped.txt) | 已分析：tenant/member/soft-delete 过滤器、显式旁路、审计捕获与留存。 |
-| [PubSoft.AspNetCore](../src/host/PubSoft.AspNetCore/PublicAPI.Unshipped.txt) | 已分析：认证过滤器、租户上下文、转发头、HMAC、限流与审计中间件。 |
-| [PubSoft.AspNetCore.Docs](../src/host/PubSoft.AspNetCore.Docs/PublicAPI.Unshipped.txt) | 按域分析：文档/OpenAPI 暴露是宿主部署问题。 |
-| [PubSoft.Edge](../src/host/PubSoft.Edge/PublicAPI.Unshipped.txt) | 已分析：handler scheme、伪路径、诊断与 OpenAPI 暴露。 |
-| [PubSoft.Edge.Client](../src/host/PubSoft.Edge.Client/PublicAPI.Unshipped.txt) | 已分析：客户端认证 scheme 默认值与显式 scheme 选择。 |
-| [PubSoft.Edge.Core](../src/host/PubSoft.Edge.Core/PublicAPI.Unshipped.txt) | 已分析：handler 契约、会话/认证 scheme 与兼容路径。 |
-| [PubSoft.Messaging](../src/messaging/PubSoft.Messaging/PublicAPI.Unshipped.txt) | 仅登记：通用消息契约；授权与数据分级取决于消费方。 |
-| [PubSoft.Messaging.Mqtt](../src/messaging/PubSoft.Messaging.Mqtt/PublicAPI.Unshipped.txt) | 已分析：broker 凭据、topic/QoS/会话/载荷控制与投递语义。 |
-| [PubSoft.Messaging.Outbox](../src/messaging/PubSoft.Messaging.Outbox/PublicAPI.Unshipped.txt) | 已分析：租户 scope provider、worker 注册、重试与 at-least-once 副作用。 |
-| [PubSoft.Caching](../src/platform/PubSoft.Caching/PublicAPI.Unshipped.txt) | 仅登记：缓存隔离与键命名空间是宿主责任。 |
-| [PubSoft.Caching.Redis](../src/platform/PubSoft.Caching.Redis/PublicAPI.Unshipped.txt) | 已分析：缓存命名空间与分布式锁 fencing/租约语义。 |
-| [PubSoft.Modularity](../src/platform/PubSoft.Modularity/PublicAPI.Unshipped.txt) | 仅登记：模块组合/配置；未评估独立安全保证。 |
-| [PubSoft.Monitoring](../src/platform/PubSoft.Monitoring/PublicAPI.Unshipped.txt) | 仅登记：可观测性暴露与访问策略随宿主而定。 |
-| [PubSoft.Monitoring.Scheduling](../src/platform/PubSoft.Monitoring.Scheduling/PublicAPI.Unshipped.txt) | 仅登记：定时监控注册；运维端点授权随宿主而定。 |
-| [PubSoft.Notifications](../src/platform/PubSoft.Notifications/PublicAPI.Unshipped.txt) | 已分析：webhook URL/secret、目的地信任、有界去重与分发语义。 |
-| [PubSoft.Outbound](../src/platform/PubSoft.Outbound/PublicAPI.Unshipped.txt) | 已分析：tenant/profile 选择器、凭据、传输与重试归属。 |
-| [PubSoft.Resilience.Http](../src/platform/PubSoft.Resilience.Http/PublicAPI.Unshipped.txt) | 已分析：超时/重试安全约束与进程内熔断。 |
-| [PubSoft.Scheduling](../src/platform/PubSoft.Scheduling/PublicAPI.Unshipped.txt) | 按域分析：任务编写、权限与运行边界归宿主。 |
-| [PubSoft.Scheduling.EntityFrameworkCore](../src/platform/PubSoft.Scheduling.EntityFrameworkCore/PublicAPI.Unshipped.txt) | 按域分析：持久化任务配置与授权是宿主责任。 |
-| [PubSoft.Scheduling.Http](../src/platform/PubSoft.Scheduling.Http/PublicAPI.Unshipped.txt) | 已分析：SSRF 控制、重定向、代理/私网开关与任务供给的凭据。 |
-| [PubSoft.Tokens](../src/platform/PubSoft.Tokens/PublicAPI.Unshipped.txt) | 已分析：机器令牌签名密钥、HTTP 令牌端点、缓存标识与 opt-in 重放；token 响应有界为硬编码 64 KiB。 |
-| [PubSoft.Authentication](../src/security/PubSoft.Authentication/PublicAPI.Unshipped.txt) | 按域分析：认证抽象与 subject 解析；宿主身份生命周期在其之外。 |
-| [PubSoft.Authentication.Jwt](../src/security/PubSoft.Authentication.Jwt/PublicAPI.Unshipped.txt) | 已分析：签名算法与令牌声明；见 JWT 风险与部署清单。 |
-| [PubSoft.Authentication.Jwt.AspNetCore](../src/security/PubSoft.Authentication.Jwt.AspNetCore/PublicAPI.Unshipped.txt) | 已分析：bearer/Dual JWT 校验、JWKS 缓存与 DI 生命周期发现。 |
-| [PubSoft.Authentication.OAuthProviders](../src/security/PubSoft.Authentication.OAuthProviders/PublicAPI.Unshipped.txt) | 已分析：state/PKCE/redirect 输入、provider 凭据与宿主回调/账号绑定边界。 |
-| [PubSoft.Authorization](../src/security/PubSoft.Authorization/PublicAPI.Unshipped.txt) | 已分析：grant 过滤、verifier 契约与显式端点覆盖。 |
-| [PubSoft.Security](../src/security/PubSoft.Security/PublicAPI.Unshipped.txt) | 已分析：HMAC、nonce、限流与 secret 解析契约。 |
-| [PubSoft.Security.Redis](../src/security/PubSoft.Security.Redis/PublicAPI.Unshipped.txt) | 已分析：分布式 nonce 占用与 Redis 可用性/故障转移边界。 |
-| [PubSoft.Testing](../src/testing/PubSoft.Testing/PublicAPI.Unshipped.txt) | 仅登记：测试辅助件不是运行时控制，也不证明消费方部署安全。 |
+| [PubSoft.Analyzers](../tools/PubSoft.Analyzers/PublicAPI.Unshipped.txt) | 仅登记：仓库内部构建期诊断；未评估运行时信任边界。 |
+| [PubSoft.Contracts](../src/core/PubSoft.Contracts/PublicAPI.Shipped.txt) | 已分析：DTO/属性元数据与描述性 `IsEncrypted` 边界。 |
+| [PubSoft.Core](../src/core/PubSoft.Core/PublicAPI.Shipped.txt) | 仅登记：通用基元；未声称包级安全契约。 |
+| [PubSoft.Cryptography](../src/core/PubSoft.Cryptography/PublicAPI.Shipped.txt) | 已分析：认证加密、key-ring 边界、兼容 ECB 与审计捕获。 |
+| [PubSoft.DependencyInjection](../src/core/PubSoft.DependencyInjection/PublicAPI.Shipped.txt) | 仅登记：注册组合；有效服务图归宿主。 |
+| [PubSoft.Domain](../src/core/PubSoft.Domain/PublicAPI.Shipped.txt) | 已分析：ambient 租户/成员作用域在租户与 EF 边界下覆盖。 |
+| [PubSoft.Events](../src/core/PubSoft.Events/PublicAPI.Shipped.txt) | 仅登记：事件契约/分发；事件授权与 handler 信任随应用而定。 |
+| [PubSoft.Identity](../src/core/PubSoft.Identity/PublicAPI.Shipped.txt) | 按域分析：账号/凭据生命周期与宿主身份映射；见身份边界细节。 |
+| [PubSoft.Logging](../src/core/PubSoft.Logging/PublicAPI.Shipped.txt) | 仅登记：未做专门的日志 API 安全评审；secret 与个人数据脱敏仍是宿主责任。 |
+| [PubSoft.Mapping](../src/core/PubSoft.Mapping/PublicAPI.Shipped.txt) | 仅登记：映射配置可能影响属性暴露；DTO 授权随宿主而定。 |
+| [PubSoft.MultiTenancy](../src/core/PubSoft.MultiTenancy/PublicAPI.Shipped.txt) | 已分析：管理契约、稳定租户标识与缺少内置管理员授权。 |
+| [PubSoft.Resilience](../src/core/PubSoft.Resilience/PublicAPI.Shipped.txt) | 按域分析：重试/幂等、进程内熔断状态与有界 load-balancer 记账。 |
+| [PubSoft.Tracing](../src/core/PubSoft.Tracing/PublicAPI.Shipped.txt) | 仅登记：trace 传播/脱敏与 exporter 使用随宿主而定。 |
+| [PubSoft.Auditing](../src/platform/PubSoft.Auditing/PublicAPI.Shipped.txt) | 已分析：值捕获、敏感属性掩码与有界收集。 |
+| [PubSoft.Auditing.AspNetCore](../src/platform/PubSoft.Auditing.AspNetCore/PublicAPI.Shipped.txt) | 按域分析：审计查询端点暴露、查询上限与操作员授权是宿主责任。 |
+| [PubSoft.Auditing.EntityFrameworkCore](../src/platform/PubSoft.Auditing.EntityFrameworkCore/PublicAPI.Shipped.txt) | 已分析：审计持久化/查询模型、快照捕获与留存清理。 |
+| [PubSoft.EntityFrameworkCore](../src/platform/PubSoft.EntityFrameworkCore/PublicAPI.Shipped.txt) | 已分析：tenant/member/soft-delete 过滤器、显式旁路、审计捕获与留存。 |
+| [PubSoft.AspNetCore](../src/host/PubSoft.AspNetCore/PublicAPI.Shipped.txt) | 已分析：认证过滤器、租户上下文、转发头、HMAC、限流与审计中间件组合。 |
+| [PubSoft.AspNetCore.Docs](../src/host/PubSoft.AspNetCore.Docs/PublicAPI.Shipped.txt) | 按域分析：文档/OpenAPI 暴露是宿主部署问题。 |
+| [PubSoft.Edge](../src/host/PubSoft.Edge/PublicAPI.Shipped.txt) | 已分析：handler scheme、伪路径、诊断与 OpenAPI 暴露。 |
+| [PubSoft.Edge.Client](../src/host/PubSoft.Edge.Client/PublicAPI.Shipped.txt) | 已分析：客户端认证 scheme 默认值与显式 scheme 选择。 |
+| [PubSoft.Edge.Core](../src/host/PubSoft.Edge.Core/PublicAPI.Shipped.txt) | 已分析：handler 契约、会话/认证 scheme 与兼容路径。 |
+| [PubSoft.Messaging](../src/messaging/PubSoft.Messaging/PublicAPI.Shipped.txt) | 仅登记：通用消息契约；授权与数据分级取决于消费方。 |
+| [PubSoft.Messaging.Amqp](../src/messaging/PubSoft.Messaging.Amqp/PublicAPI.Shipped.txt) | 仅登记：broker 凭据、拓扑、confirm 与重投递行为是部署/provider 边界；此处不声称做了专项安全评审。 |
+| [PubSoft.Messaging.Mqtt](../src/messaging/PubSoft.Messaging.Mqtt/PublicAPI.Shipped.txt) | 已分析：broker 凭据、topic/QoS/会话/载荷控制与投递语义。 |
+| [PubSoft.Messaging.Outbox](../src/messaging/PubSoft.Messaging.Outbox/PublicAPI.Shipped.txt) | 已分析：租户 scope provider、worker 注册、重试与 at-least-once 副作用。 |
+| [PubSoft.Messaging.Outbox.EntityFrameworkCore](../src/messaging/PubSoft.Messaging.Outbox.EntityFrameworkCore/PublicAPI.Shipped.txt) | 仅登记：持久 outbox 存储、claim 与清理继承数据库/租户边界；此处不声称做了专项安全评审。 |
+| [PubSoft.Caching](../src/platform/PubSoft.Caching/PublicAPI.Shipped.txt) | 已分析：缓存隔离/键命名空间仍是宿主责任；进程内缓存容量、factory 协调与失效边界已文档化。 |
+| [PubSoft.Caching.Redis](../src/platform/PubSoft.Caching.Redis/PublicAPI.Shipped.txt) | 已分析：缓存命名空间与分布式锁 fencing/租约语义。 |
+| [PubSoft.Modularity](../src/platform/PubSoft.Modularity/PublicAPI.Shipped.txt) | 仅登记：模块组合/配置；未评估独立安全保证。 |
+| [PubSoft.Monitoring](../src/platform/PubSoft.Monitoring/PublicAPI.Shipped.txt) | 仅登记：可观测性暴露与访问策略随宿主而定。 |
+| [PubSoft.Monitoring.OpenTelemetry](../src/platform/PubSoft.Monitoring.OpenTelemetry/PublicAPI.Shipped.txt) | 仅登记：exporter 端点、凭据、基数与 trace/log 脱敏是部署责任。 |
+| [PubSoft.Monitoring.Scheduling](../src/platform/PubSoft.Monitoring.Scheduling/PublicAPI.Shipped.txt) | 仅登记：定时监控注册；运维端点授权随宿主而定。 |
+| [PubSoft.Notifications](../src/platform/PubSoft.Notifications/PublicAPI.Shipped.txt) | 已分析：webhook URL/secret、目的地信任、有界去重与分发语义。 |
+| [PubSoft.Outbound](../src/platform/PubSoft.Outbound/PublicAPI.Shipped.txt) | 已分析：tenant/profile 选择器、凭据、传输与重试归属。 |
+| [PubSoft.Resilience.Http](../src/platform/PubSoft.Resilience.Http/PublicAPI.Shipped.txt) | 已分析：超时/重试安全约束与进程内熔断。 |
+| [PubSoft.Scheduling](../src/platform/PubSoft.Scheduling/PublicAPI.Shipped.txt) | 按域分析：任务编写、权限与运行边界归宿主。 |
+| [PubSoft.Scheduling.EntityFrameworkCore](../src/platform/PubSoft.Scheduling.EntityFrameworkCore/PublicAPI.Shipped.txt) | 按域分析：持久化任务配置与授权是宿主责任。 |
+| [PubSoft.Scheduling.Http](../src/platform/PubSoft.Scheduling.Http/PublicAPI.Shipped.txt) | 已分析：SSRF 控制、重定向、代理/私网开关与任务供给的凭据。 |
+| [PubSoft.Tokens](../src/platform/PubSoft.Tokens/PublicAPI.Shipped.txt) | 已分析：机器令牌签名密钥、HTTP 令牌端点、有界缓存标识与 opt-in 重放；token 响应有固定字节上限。 |
+| [PubSoft.Authentication](../src/security/PubSoft.Authentication/PublicAPI.Shipped.txt) | 按域分析：认证抽象与 subject 解析；宿主身份生命周期在其之外。 |
+| [PubSoft.Authentication.Jwt](../src/security/PubSoft.Authentication.Jwt/PublicAPI.Shipped.txt) | 已分析：签名算法与令牌声明；见 JWT 风险与部署清单。 |
+| [PubSoft.Authentication.Jwt.AspNetCore](../src/security/PubSoft.Authentication.Jwt.AspNetCore/PublicAPI.Shipped.txt) | 已分析：bearer/Dual JWT 校验、JWKS 缓存与 DI 生命周期发现。 |
+| [PubSoft.Authentication.OAuthProviders](../src/security/PubSoft.Authentication.OAuthProviders/PublicAPI.Shipped.txt) | 已分析：state/PKCE/redirect 输入、provider 凭据、query 凭据传输边界与宿主回调/账号绑定边界。 |
+| [PubSoft.Authorization](../src/security/PubSoft.Authorization/PublicAPI.Shipped.txt) | 已分析：grant 过滤、verifier 契约与显式端点覆盖。 |
+| [PubSoft.ClientCapabilities](../src/security/PubSoft.ClientCapabilities/PublicAPI.Shipped.txt) | 仅登记：fail-closed capability 评估、缓存失效与撤销传播属于安全关键面，但本文不声称已对该包做专项评审。 |
+| [PubSoft.ClientCapabilities.AspNetCore](../src/security/PubSoft.ClientCapabilities.AspNetCore/PublicAPI.Shipped.txt) | 仅登记：端点强制元数据、action 推导与 gate 行为需要结合宿主路由专项评审；此处不声称包级安全证明。 |
+| [PubSoft.ClientCapabilities.EntityFrameworkCore](../src/security/PubSoft.ClientCapabilities.EntityFrameworkCore/PublicAPI.Shipped.txt) | 仅登记：持久 grant 存储继承 DbContext tenant/member 边界；grant 管理授权仍归宿主，本文未单独评审。 |
+| [PubSoft.Security](../src/security/PubSoft.Security/PublicAPI.Shipped.txt) | 已分析：HMAC、nonce、限流与 secret 解析契约。 |
+| [PubSoft.Security.EntityFrameworkCore](../src/security/PubSoft.Security.EntityFrameworkCore/PublicAPI.Shipped.txt) | 仅登记：持久 refresh-family、denylist 与 revocation-epoch 状态属于安全关键面；本文不声称已评审其 EF 实现。 |
+| [PubSoft.Security.Redis](../src/security/PubSoft.Security.Redis/PublicAPI.Shipped.txt) | 已分析：分布式 nonce 占用与 Redis 可用性/故障转移边界。 |
+| [PubSoft.Testing](../src/testing/PubSoft.Testing/PublicAPI.Shipped.txt) | 仅登记：测试辅助件不是运行时控制，也不证明消费方部署安全。 |
 
 本对账不声称台账中的声明逐条经过安全评审。它确立包级入账并把安全相关组指向分析；"仅登记"是明确的限制声明，不是健康证明。部署的 HTTP 端点无法从这些库台账枚举，因为端点由消费宿主定义。
 

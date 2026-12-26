@@ -67,14 +67,14 @@ When configured, the breaker is keyed by request host. Successful responses clos
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `HttpResilienceServiceCollectionExtensions` `SecureRedirectHttpClientBuilderExtensions`
 - `PubSoft.Resilience.Http`: `BoundedHttpContentExtensions` `HttpResilienceOptions` `HttpResilienceRequestExtensions` `PubSoftHttpResilienceHandler`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

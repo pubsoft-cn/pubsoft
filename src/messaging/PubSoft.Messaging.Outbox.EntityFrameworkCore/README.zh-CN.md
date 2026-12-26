@@ -60,10 +60,9 @@ services.AddPubSoftOutboxWorker();
 
 ## 公开 API 面
 
-_由 `PublicAPI.Unshipped.txt` 生成（PublicApiAnalyzers 强制）。_
+_由包的公共 API 面生成（PublicApiAnalyzers 强制）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxEntityFrameworkCoreServiceCollectionExtensions`
 - `PubSoft.Messaging.Outbox.EntityFrameworkCore`: `EfCoreInboxMessageProcessor<TDbContext>` `EfCoreOutboxPublisher<TDbContext>` `EfCoreOutboxStore<TDbContext>` `InboxRetentionCleanup<TDbContext>` `OutboxModelBuilderExtensions`
 
-<!-- pubsoft:api-surface:start -->
-<!-- pubsoft:api-surface:end -->
+机器维护的完整公开 API 面以 [English README](README.md) 中的生成块为准；本地化页面不复制机器块，避免双语漂移。

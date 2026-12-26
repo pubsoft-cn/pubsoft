@@ -2,7 +2,7 @@
 purpose: PubSoft 文档分层结构、模板与复审纪律
 audience: 贡献者与评审者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-10
+last-reviewed: 2026-12-26
 ---
 
 # 文档治理
@@ -31,9 +31,11 @@ last-reviewed: 2026-12-10
 
 ## 示例代码必须可信
 
-README 代码块是承诺不是装饰——必须与发布的公共 API 一致。方向（取自 Microsoft Learn）：
-`tests/PubSoft.DocsSnippets` 已落地——项目引用编译 README 示例（API 漂移即断构建）；
-落地前评审以 `PublicAPI.Unshipped.txt` 逐块人工核对。
+README 代码块是承诺不是装饰——必须与发布的公共 API 一致。`tests/PubSoft.DocsSnippets`
+通过项目引用编译已覆盖片段，API 漂移即断构建；严格包契约块同时由 `tools/PubSoft.DocsTool`
+机械校验。机器所有的 `pubsoft:api-surface` 块只存在于英文 canonical 包 README；
+本地化 README 链接到它，而不是复制第二份生成真源。两条通道之外的示例，评审按当前
+`PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` 台账逐块人工核对。
 
 
 ## 变更触发矩阵

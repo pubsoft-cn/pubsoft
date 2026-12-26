@@ -70,7 +70,7 @@ Neither implementation provides automatic watch-dog renewal; choose a lease dura
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `CachingServiceCollectionExtensions`
 - `PubSoft.Caching`: `ICache` `IDistributedLock` `IFencedLockHandle` `InProcessDistributedLock` `MemoryCache`
@@ -78,7 +78,7 @@ _Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

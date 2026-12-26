@@ -40,9 +40,8 @@ EF mappings 均为 opt-in，不自行建表/迁移；将相关实体加入宿主
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `PubSoft.Identity`: `IIdentityUser` `IdentityUser` `IdentityUserLogin` `IdentityUserSnapshot`
-`IdentityUserLogin` 存外部登录绑定（provider + provider key → user），对齐标准身份模型；`PubSoft.EntityFrameworkCore.ConfigurePubSoftIdentityUserLogins()` 映射为 `(TenantId, LoginProvider, ProviderKey)` 唯一索引 + `UserId` 查询索引 + `ExtJson` 扩展列。
 
-- `PubSoft.Identity`: `IIdentityUser` `IdentityUser` `IdentityUserSnapshot` `IdentityUserLogin`
+机器维护的完整公开 API 面以 [English README](README.md) 中的生成块为准；本地化页面不复制机器块，避免双语漂移。

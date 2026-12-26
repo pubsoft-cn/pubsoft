@@ -40,6 +40,6 @@ var saver  = new DelegateSaveParticipant(ct => mySave(ct));// IPubSoftSavePartic
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `PubSoft.Testing`: `DelegateSaveParticipant` `FixedMemberScopeContext` `FixedTenantContext` `TestIds` `TestTimeProvider`

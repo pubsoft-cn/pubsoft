@@ -123,14 +123,14 @@ services.AddPubSoftFencedWorker("reconcile-sweep", async (ctx, ct) =>
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt` (enforced by PublicApiAnalyzers)._
+_Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `FencedWorkerServiceCollectionExtensions` `SchedulerServiceCollectionExtensions`
 - `PubSoft.Scheduling`: `ExecutorRegistry` `FencedExecutor` `FencedWorkContext` `FencedWorkerHostedService` `FencedWorkerOptions` `IExecutorRegistry` `IFencedExecutor` `IJobExecutor` `IResultProcessor` `IResultProcessorRegistry` `IStateStore` `JobExecutionContext` `JobMisfirePolicy` `JobResult` `JobRetryPolicy` `LoggingResultProcessor` `MemoryStateStore` `ResultProcessorRegistry` `ScalarStringJsonConverter` `ScheduleMask` `ScheduleMasks` `ScheduledJob` `SchedulerEngine` `SchedulerHostedService` `SchedulerOptions`
 
 <!-- pubsoft:api-surface:start -->
 
-Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -- --sync`).
+Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).
 
 **Registration**
 

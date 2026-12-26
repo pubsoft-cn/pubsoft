@@ -69,7 +69,7 @@ services.AddPubSoftRedisDistributedLock(options => options.KeyPrefix = "myapp:lo
 
 ## Public API surface
 
-_Generated from `PublicAPI.Unshipped.txt`（由 PublicApiAnalyzers 强制执行）。_
+_由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `CachingServiceCollectionExtensions`
 - `PubSoft.Caching`: `ICache` `IDistributedLock` `IFencedLockHandle` `InProcessDistributedLock` `MemoryCache`
