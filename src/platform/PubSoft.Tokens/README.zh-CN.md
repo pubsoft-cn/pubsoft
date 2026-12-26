@@ -53,6 +53,36 @@ POST body 以 JSON 发送。`TokenPath`/`ExpiryPath` 为点分 JSON 路径；动
 
 已选凭证但取不到非空 token 时，`TokenDelegatingHandler` 抛 `HttpRequestException`、不发出受保护请求；完全未选凭证时原样放行——依赖认证才能工作的端点不要依赖该行为。
 
+## 配置驱动注册
+
+`AddPubSoftTokens(configuration)`（默认节名 `Tokens`）从配置绑定全部接线——替代手工构造 credential 字面量的一行式形态：
+
+```jsonc
+{
+  "Tokens": {
+    "Credentials": {
+      "billing-api-v1": {
+        "Url": "https://identity.example.com/oauth/token",
+        "Method": "POST",
+        "Headers": { "X-Client-Id": "client-a", "X-Client-Secret": "…" },
+        "Body": "grant_type=client_credentials",
+        "TokenPath": "access_token",
+        "ExpiryPath": "expires_in",
+        "RefreshBefore": "00:01:00",
+        "Timeout": "00:00:05"
+      }
+    },
+    "Handler": { "DefaultCredentialKey": "billing-api-v1" }
+  }
+}
+```
+
+```csharp
+services.AddPubSoftTokens(configuration);   // 自定义节名用 (configuration, "Identity")
+```
+
+装配期即 fail-closed——而非首个请求时——以下情形注册直接抛错：节内零凭证、`Handler:DefaultCredentialKey` 指向不存在的凭证、显式配置的值不可解析（畸形 `Timeout` 是误配不是默认值）。端点可达性是运行期议题，本包**无回退语义**：端点拒绝或不可达即取币失败；需要自签迁移姿态的宿主在自己的组装根显式选择该注册——库永不静默替换信任模型。`TokenCredential.ConfigureRequest`（client assertion 等签名式调用方认证）保持仅编程接口，因为配置无法产出委托；需要它的宿主对该凭证保留编程注册。绑定使用逐属性显式读取——不引用反射配置 binder，包保持 AOT 安全。密钥仍属密钥管理器而非源码受控配置；配置驱动改变的是*接线住处*，不是密钥应处的位置。
+
 ## 逐请求覆盖
 
 凭证与 header 设置可在单个请求上覆盖：

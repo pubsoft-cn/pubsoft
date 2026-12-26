@@ -24,6 +24,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **全部 bearer `CheckDenylist` 路径的吊销键派生**——`DenylistCheckJti`（按签发次）与 `DenylistSubjectClaimType`/`DenylistSubjectKeyPrefix`（全主体，覆盖条目写入后才签发的 token）；手工 `OnTokenValidated` 吊销包装器可删除迁用一等配置。
 - **新包 `PubSoft.Auditing.AspNetCore`：审计查询端点**——基于 EF 审计持久化的严格解析、租户 fail-closed list/detail minimal API，敏感载荷默认抑制，跨租户姿态为静态按端点决策，授权经端点约定归宿主；EF 包新增 `AuditLogQueryService.GetAsync` detail 获取与 `AddPubSoftAuditQuery` 读侧注册。
 - **审计与 outbox 的 `IIdGenerator` 装配别名感知**——宿主已注册的具体 `SnowflakeIdGenerator` 由 `AddPubSoftEfCoreAuditPersistence`/`AddPubSoftOutbox` 自动复用为接口实现（永不创建、永不猜测 worker id）；显式接口注册恒优先；全无注册时解析失败给出指向 `AddPubSoftIdGenerator` 的装配指引而非裸 DI 错误。消灭每个宿主手工桥接同一实例的接线件。
+- **配置驱动的 token 凭证注册**——`AddPubSoftTokens(configuration)` 一行式绑定凭证与 handler 默认值（`{节}:Credentials:{键}` + `{节}:Handler`），替代各宿主手抄的 credential 构造件；零凭证/悬空默认键/畸形显式值装配期即 fail-closed，绑定逐属性显式读取保持 AOT 安全；库无回退语义——自签迁移姿态由宿主显式选择。
 
 ## [0.1.0-alpha.33] — 2026-12-24
 

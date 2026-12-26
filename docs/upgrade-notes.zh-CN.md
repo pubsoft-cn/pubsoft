@@ -42,6 +42,8 @@ last-reviewed: 2026-12-25
 
 - **新增：审计与 outbox EF 注册的 `IIdGenerator` 装配别名感知。** 注册具体 `SnowflakeIdGenerator` 的宿主（直接或经 `AddPubSoftIdGenerator`）不再需手工桥接行把同一实例别名为 `PubSoft.Core.IIdGenerator`——审计持久化与 outbox 注册自动复用具体注册。桥接是纯别名：永不创建、永不猜测 worker id；显式 `IIdGenerator` 注册恒优先（与注册顺序无关）；全无注册时解析失败给出指向 `AddPubSoftIdGenerator` 的装配指引而非裸服务解析错误。迁移：既有正确装配不受影响；手工桥接行可删可留——语义相同。
 
+- **新增：配置驱动的 token 凭证注册。** `AddPubSoftTokens(configuration)` 一行式绑定凭证与 handler 默认值（`{节}:Credentials:{键}` 条目加 `{节}:Handler`），替代宿主在组装根之间手抄的 credential 构造字面量。装配期 fail-closed 校验在注册时——而非首个请求时——拒绝零凭证节、指向不存在凭证的默认键、不可解析的显式配置值。刻意无回退语义：端点拒绝或不可达即取币失败，自签迁移姿态仍是宿主组装根的显式选择——库永不静默替换信任模型。
+
 ## 0.1.0-alpha.33
 
 - **破坏性（编译期，机械迁移）：注册与管道扩展移出 `PubSoft.*`，迁入消费者隐式命名空间。** `IServiceCollection`/`IMvcBuilder`/`IHttpClientBuilder`/`IHealthChecksBuilder`/`AuthenticationBuilder` 上的扩展现在住在 `Microsoft.Extensions.DependencyInjection`；`IApplicationBuilder`/`WebApplication`/`IEndpointRouteBuilder` 上的扩展住在 `Microsoft.AspNetCore.Builder`——这两个命名空间在每个 web 项目都被隐式导入，组装根从此需要零条 PubSoft using。**迁移方向是删除而不是添加**：把 `Program.cs` 与映射/端点文件中只为解析扩展而存在的 `using PubSoft.*;` 删掉，不要新增 using。类型级 using（options 类型、载荷、实体类型）保持包命名空间不变、仍然必需。逐类型移动全账以 CP0001 诊断抑制形式记录在各项目的 `CompatibilitySuppressions.xml` 中——它同时是二进制中间层权威的迁移清单。

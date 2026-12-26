@@ -54,6 +54,36 @@ The host must register `ICache` before resolving the token provider. `AddTokenHa
 
 If a credential is selected but no non-empty token can be obtained, `TokenDelegatingHandler` throws `HttpRequestException` without sending the protected request. With no credential selected at all, the handler passes the request through unchanged; do not rely on that behavior for an endpoint that requires authentication.
 
+## Configuration-driven registration
+
+`AddPubSoftTokens(configuration)` (section name `Tokens` by default) binds the full wiring from configuration — the one-line replacement for hand-constructed credential literals:
+
+```jsonc
+{
+  "Tokens": {
+    "Credentials": {
+      "billing-api-v1": {
+        "Url": "https://identity.example.com/oauth/token",
+        "Method": "POST",
+        "Headers": { "X-Client-Id": "client-a", "X-Client-Secret": "…" },
+        "Body": "grant_type=client_credentials",
+        "TokenPath": "access_token",
+        "ExpiryPath": "expires_in",
+        "RefreshBefore": "00:01:00",
+        "Timeout": "00:00:05"
+      }
+    },
+    "Handler": { "DefaultCredentialKey": "billing-api-v1" }
+  }
+}
+```
+
+```csharp
+services.AddPubSoftTokens(configuration);   // or (configuration, "Identity") for a custom section
+```
+
+Registration fails closed at assembly time — not first request — when the section yields zero credentials, when `Handler:DefaultCredentialKey` names no configured credential, or when an explicitly configured value is unparseable (a malformed `Timeout` is a misconfiguration, not a default). Endpoint reachability is a runtime concern and there is **no fallback semantics**: when the endpoint refuses or is unreachable the fetch fails, and a host that wants self-signed migration posture chooses that registration explicitly in its own composition root — the library never silently substitutes one trust model for another. `TokenCredential.ConfigureRequest` (client assertions and other signed caller authentication) stays programmatic-only because configuration cannot produce delegates; hosts needing it keep the programmatic registration for that credential. Binding uses explicit reads — the reflection configuration binder is not referenced, keeping the package AOT-safe. Secrets still belong in a secret manager rather than source-controlled configuration; configuration binding changes *where the wiring lives*, not where secrets should.
+
 ## Per-Request Overrides
 
 Credential and header settings may be overridden on an individual request:
