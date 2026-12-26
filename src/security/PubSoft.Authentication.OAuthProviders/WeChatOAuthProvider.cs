@@ -38,7 +38,7 @@ public sealed class WeChatOAuthProvider : OAuthProviderBase
 
         var state = request.State ?? Guid.NewGuid().ToString("N");
         var redirectUri = Uri.EscapeDataString(request.RedirectUri ?? "");
-        var url = $"{baseUrl}?appid={Uri.EscapeDataString(request.AppId)}&redirect_uri={redirectUri}&response_type=code&scope={scope}&state={Uri.EscapeDataString(state)}#wechat_redirect";
+        var url = $"{baseUrl}?appid={Uri.EscapeDataString(request.AppId)}&redirect_uri={redirectUri}&response_type=code&scope={Uri.EscapeDataString(scope)}&state={Uri.EscapeDataString(state)}#wechat_redirect";
 
         return Task.FromResult(new OAuthAuthorizeUrlResult
         {
@@ -57,8 +57,8 @@ public sealed class WeChatOAuthProvider : OAuthProviderBase
             or OAuthChannelTypes.Web;
 
         var url = isOAuth
-            ? $"https://api.weixin.qq.com/sns/oauth2/access_token?appid={config.AppId}&secret={config.AppSecret}&code={Uri.EscapeDataString(code)}&grant_type=authorization_code"
-            : $"https://api.weixin.qq.com/sns/jscode2session?appid={config.AppId}&secret={config.AppSecret}&js_code={Uri.EscapeDataString(code)}&grant_type=authorization_code";
+            ? $"https://api.weixin.qq.com/sns/oauth2/access_token?appid={Uri.EscapeDataString(config.AppId)}&secret={Uri.EscapeDataString(config.AppSecret!)}&code={Uri.EscapeDataString(code)}&grant_type=authorization_code"
+            : $"https://api.weixin.qq.com/sns/jscode2session?appid={Uri.EscapeDataString(config.AppId)}&secret={Uri.EscapeDataString(config.AppSecret!)}&js_code={Uri.EscapeDataString(code)}&grant_type=authorization_code";
 
         var sw = Stopwatch.StartNew();
         // One-time codes can be consumed by the first attempt even when the response is lost -
@@ -85,7 +85,7 @@ public sealed class WeChatOAuthProvider : OAuthProviderBase
 
     public override async Task<OAuthUserInfoResult> GetUserInfoAsync(string appId, string accessToken, CancellationToken ct = default)
     {
-        var url = $"https://api.weixin.qq.com/sns/userinfo?access_token={accessToken}";
+        var url = $"https://api.weixin.qq.com/sns/userinfo?access_token={Uri.EscapeDataString(accessToken)}";
         var response = await FetchJsonAsync(url, ct).ConfigureAwait(false);
         if (response.TryGetProperty("errcode", out var errCode) && errCode.GetInt32() != 0)
             return OAuthUserInfoResult.Fail(GetString(response, "errmsg") ?? "Failed to get user info");
@@ -112,7 +112,7 @@ public sealed class WeChatOAuthProvider : OAuthProviderBase
         var accessToken = tokenResult.AccessToken;
 
         // StringContent keeps a Content-Length - the WeChat WAF rejects chunked POSTs (HTTP 412).
-        var phoneUrl = $"https://api.weixin.qq.com/wxa/business/getuserphonenumber?access_token={accessToken}";
+        var phoneUrl = $"https://api.weixin.qq.com/wxa/business/getuserphonenumber?access_token={Uri.EscapeDataString(accessToken)}";
         string json;
         using (var stream = new MemoryStream())
         {

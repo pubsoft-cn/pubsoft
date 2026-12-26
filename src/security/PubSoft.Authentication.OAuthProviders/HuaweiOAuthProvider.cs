@@ -17,7 +17,7 @@ IOAuthChannelConfigProvider cp, HttpClient hc, ILogger<HuaweiOAuthProvider>? l =
 
     protected override async Task<OAuthUserInfoResult> FetchUserInfoAsync(string accessToken, CancellationToken ct)
     {
-        var url = $"{UserInfoEndpoint}&nsp_token={accessToken}";
+        var url = $"{UserInfoEndpoint}&nsp_token={Uri.EscapeDataString(accessToken)}";
         var response = await FetchJsonAsync(url, ct).ConfigureAwait(false);
         return new OAuthUserInfoResult
         {

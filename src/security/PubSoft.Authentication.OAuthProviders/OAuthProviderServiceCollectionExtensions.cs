@@ -48,6 +48,7 @@ public static class OAuthProviderServiceCollectionExtensions
 
         // WeChat global access_token provider (cached; shared by WeChatOAuthProvider and host code).
         services.AddHttpClient<WeChatAccessTokenProvider>()
+            .RemoveAllLoggers()
             .DisableAutoRedirects()
             .AddPubSoftHttpResilience(opts => ConfigureDefault(opts, configureResilience));
         services.TryAddTransient<IWeChatAccessTokenProvider>(sp => sp.GetRequiredService<WeChatAccessTokenProvider>());
@@ -73,6 +74,7 @@ public static class OAuthProviderServiceCollectionExtensions
         where T : class, IOAuthProvider
     {
         services.AddHttpClient<T>()
+            .RemoveAllLoggers()
             .DisableAutoRedirects()
             .AddPubSoftHttpResilience(opts => ConfigureDefault(opts, configureResilience));
         // AddHttpClient<T> only registers the concrete type - the registry resolves via IEnumerable<IOAuthProvider>.

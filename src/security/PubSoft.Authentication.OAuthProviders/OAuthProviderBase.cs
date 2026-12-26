@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
@@ -104,6 +105,9 @@ public abstract class OAuthProviderBase : IOAuthProvider
     protected async Task<JsonElement> PostJsonAsync(string url, HttpContent body, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = body };
+        // Several compliant-but-non-JSON-by-default token endpoints (notably GitHub) return
+        // form-encoded bodies unless the client states JSON affinity explicitly.
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         // A non-success status is never a successful token/user-info exchange - parsing the
         // error body as if it were a payload can manufacture empty-but-successful results.

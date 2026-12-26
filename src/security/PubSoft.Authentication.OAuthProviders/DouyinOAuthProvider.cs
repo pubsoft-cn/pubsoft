@@ -18,7 +18,7 @@ IOAuthChannelConfigProvider cp, HttpClient hc, ILogger<DouyinOAuthProvider>? l =
 
     protected override async Task<OAuthUserInfoResult> FetchUserInfoAsync(string accessToken, CancellationToken ct)
     {
-        var url = $"{UserInfoEndpoint}?access_token={accessToken}";
+        var url = $"{UserInfoEndpoint}?access_token={Uri.EscapeDataString(accessToken)}";
         var response = await FetchJsonAsync(url, ct).ConfigureAwait(false);
         return new OAuthUserInfoResult
         {

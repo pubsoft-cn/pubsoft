@@ -47,8 +47,22 @@ services.AddPubSoftOAuthProviders<MyChannelConfigProvider>();
 
 ## Boundaries
 
-Providers return raw vendor identity data — user creation, account binding, session/JWT issuance, relay-state machines, and login endpoints are host orchestration. Secrets never enter logs or exception messages. Native-AOT compatible.
+Providers return raw vendor identity data — user creation, account binding, session/JWT issuance, relay-state machines, and login endpoints are host orchestration. WeChat/WeCom access-token caches are process-wide but have fixed distinct-app capacity; at capacity token retrieval still succeeds without caching the new app key. Library-owned logs and exception messages do not include secrets. Native-AOT compatible.
 Authorization URLs encode all query values (`app_id`, `state`, `scope`, `redirect_uri`) per parameter. Provider response bodies are capped at 1 MiB of actual bytes — multi-byte UTF-8 payloads cannot bypass the limit. Generic-provider code exchange and user-info results fail closed when the provider returns no non-empty `OpenId`; an access token by itself is not identity evidence. Non-2xx provider JSON responses are transport/protocol failures and are never parsed as identity payloads.
+
+
+## Credential Transport Boundary
+
+Typed provider clients remove the standard `IHttpClientFactory` logging pipeline (`RemoveAllLoggers()`), and provider-owned log messages use IDs, status, and elapsed time rather than credentials. This does not erase transport facts: reverse proxies, custom handlers, full-URL APM tags, or network captures can still observe query strings. Current transport shapes are:
+
+| Transport shape | Providers/flows |
+|---|---|
+| Client secret in query | WeChat global access-token and code-exchange endpoints; WeCom `gettoken` |
+| User access token in query | WeChat userinfo/phone-number endpoints; WeCom `getuserinfo`; Douyin/Huawei/Xiaomi userinfo; `GenericOAuthProvider` default userinfo implementations that do not override transport (QQ/Gitee/Baidu/Weibo/Apple/Toutiao) |
+| Client secret in POST form | `GenericOAuthProvider` token exchange; Alipay signed gateway form |
+| Bearer header userinfo | GitHub/GitLab/Google/Microsoft/Twitter |
+
+Treat full-URI logging, proxy access logs, APM URL tags, and custom `HttpMessageHandler` pipelines as secret-bearing host responsibilities whenever a query-carried flow is enabled.
 
 ## API surface
 

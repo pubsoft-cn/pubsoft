@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="../../platform/PubSoft.Resilience.Http/PubSoft.Resilience.Http.csproj" />
     <PackageReference Include="Microsoft.Extensions.Http" />
+    <InternalsVisibleTo Include="PubSoft.Security.Tests" />
   </ItemGroup>
 </Project>

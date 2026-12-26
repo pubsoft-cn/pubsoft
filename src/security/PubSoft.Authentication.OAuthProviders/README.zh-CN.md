@@ -47,6 +47,20 @@ services.AddPubSoftOAuthProviders<MyChannelConfigProvider>();
 
 ## 边界
 
-provider 只返回原始厂商身份数据——用户创建、账号绑定、会话/JWT 签发、relay state 机与登录端点均为宿主编排。密钥不进日志与异常消息。兼容 Native AOT。
+provider 只返回原始厂商身份数据——用户创建、账号绑定、会话/JWT 签发、relay state 机与登录端点均为宿主编排。微信/企业微信 access token cache 为进程级共享，但对 distinct app 有固定容量；达到容量后取 token 仍成功，只是新 app key 不写入缓存。库自有日志与异常消息不写密钥。兼容 Native AOT。
 授权 URL 对所有查询值（`app_id`/`state`/`scope`/`redirect_uri`）逐项编码。Provider 响应体按实际字节数限制 1 MiB——多字节 UTF-8 载荷无法绕过限制。generic provider 的 code exchange 与 user-info 在 provider 未返回非空 `OpenId` 时 fail closed——仅有 access token 不是身份证据。非 2xx 的 provider JSON 响应是 transport/protocol failure，绝不会被当作身份载荷解析。
+
+
+## 凭据传输边界
+
+typed provider client 会移除标准 `IHttpClientFactory` 日志管道（`RemoveAllLoggers()`），provider 自有日志只使用 ID、状态与耗时，不写凭据。这不消灭传输事实：反向代理、自定义 handler、APM 的完整 URL tag 或网络抓包仍能观测 query string。当前传输形态：
+
+| 传输形态 | Provider/流程 |
+|---|---|
+| client secret 在 query | 微信全局 access token 与 code exchange 端点；企业微信 `gettoken` |
+| 用户 access token 在 query | 微信 userinfo/手机号端点；企业微信 `getuserinfo`；抖音/华为/小米 userinfo；未覆盖传输方式的 `GenericOAuthProvider` 默认 userinfo（QQ/Gitee/百度/微博/Apple/头条） |
+| client secret 在 POST form | `GenericOAuthProvider` token exchange；支付宝签名网关 form |
+| userinfo 走 Bearer header | GitHub/GitLab/Google/Microsoft/Twitter |
+
+启用 query 承载流程时，完整 URI 日志、代理 access log、APM URL tag 与自定义 `HttpMessageHandler` 管道都必须视为涉密宿主责任边界。
 

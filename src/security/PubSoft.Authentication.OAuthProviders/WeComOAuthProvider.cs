@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
@@ -7,7 +6,7 @@ namespace PubSoft.Authentication.OAuthProviders;
 /// <summary>WeCom (Enterprise WeChat) OAuth provider -- web-auth code -> userid/openid. Flow: code -> access_token (corpid+corpsecret) -> getuserinfo (code). AppId=corpid, AppSecret=corpsecret. - WeCom OAuth provider.</summary>
 public sealed class WeComOAuthProvider : OAuthProviderBase
 {
-    private static readonly ConcurrentDictionary<string, (string token, DateTime expiresAt)> _tokenCache = new(StringComparer.Ordinal);
+    private static readonly BoundedAccessTokenCache _tokenCache = new(256);
     private readonly TimeProvider _timeProvider = TimeProvider.System;
 
     /// <summary>Creates the provider.</summary>
@@ -42,7 +41,7 @@ public sealed class WeComOAuthProvider : OAuthProviderBase
         var config = await ResolveConfigAsync(appId, ct).ConfigureAwait(false);
         var accessToken = await GetAccessTokenAsync(config.AppId, config.AppSecret!, ct).ConfigureAwait(false);
 
-        var url = $"https://qyapi.weixin.qq.com/cgi-bin/auth/getuserinfo?access_token={accessToken}&code={Uri.EscapeDataString(code)}";
+        var url = $"https://qyapi.weixin.qq.com/cgi-bin/auth/getuserinfo?access_token={Uri.EscapeDataString(accessToken)}&code={Uri.EscapeDataString(code)}";
         var sw = Stopwatch.StartNew();
         var response = await FetchJsonAsync(url, ct).ConfigureAwait(false);
         sw.Stop();
@@ -72,10 +71,10 @@ public sealed class WeComOAuthProvider : OAuthProviderBase
 
     private async Task<string> GetAccessTokenAsync(string corpId, string corpSecret, CancellationToken ct)
     {
-        if (_tokenCache.TryGetValue(corpId, out var cached) && cached.expiresAt > _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(5))
-            return cached.token;
+        if (_tokenCache.TryGet(corpId, _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(5), out var cachedToken))
+            return cachedToken;
 
-        var url = $"https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid={corpId}&corpsecret={Uri.EscapeDataString(corpSecret)}";
+        var url = $"https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid={Uri.EscapeDataString(corpId)}&corpsecret={Uri.EscapeDataString(corpSecret)}";
         var response = await FetchJsonAsync(url, ct).ConfigureAwait(false);
         if (response.TryGetProperty("errcode", out var errCode) && errCode.GetInt32() != 0)
             throw new InvalidOperationException($"WeCom failed to get access_token: {GetString(response, "errmsg")}");
@@ -83,7 +82,7 @@ public sealed class WeComOAuthProvider : OAuthProviderBase
         var token = GetString(response, "access_token") ?? "";
         var expiresAt = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(GetInt(response, "expires_in", 7200));
 
-        _tokenCache[corpId] = (token, expiresAt);
+        _tokenCache.Set(corpId, token, expiresAt, _timeProvider.GetUtcNow().UtcDateTime);
         return token;
     }
 }

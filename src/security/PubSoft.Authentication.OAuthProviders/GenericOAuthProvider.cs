@@ -1,3 +1,5 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
 namespace PubSoft.Authentication.OAuthProviders;
@@ -116,9 +118,22 @@ public abstract class GenericOAuthProvider : OAuthProviderBase
     /// <summary>Derived classes may override to map provider-specific user-info fields.</summary>
     protected virtual async Task<OAuthUserInfoResult> FetchUserInfoAsync(string accessToken, CancellationToken ct)
     {
-        var url = $"{UserInfoEndpoint}?access_token={accessToken}";
+        var url = $"{UserInfoEndpoint}?access_token={Uri.EscapeDataString(accessToken)}";
         var response = await FetchJsonAsync(url, ct).ConfigureAwait(false);
+        return MapUserInfo(response);
+    }
 
+    /// <summary>Fetches user info with the access token in an Authorization header rather than the query string.</summary>
+    private protected async Task<OAuthUserInfoResult> FetchBearerUserInfoAsync(string accessToken, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, UserInfoEndpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        var response = await SendJsonAsync(request, ct).ConfigureAwait(false);
+        return MapUserInfo(response);
+    }
+
+    private static OAuthUserInfoResult MapUserInfo(JsonElement response)
+    {
         return new OAuthUserInfoResult
         {
             Success = true,
@@ -156,6 +171,9 @@ IOAuthChannelConfigProvider cp, HttpClient hc, ILogger<GitHubOAuthProvider>? l =
     protected override string TokenEndpoint => "https://github.com/login/oauth/access_token";
     protected override string UserInfoEndpoint => "https://api.github.com/user";
     protected override string DefaultScope => "read:user user:email";
+
+    protected override Task<OAuthUserInfoResult> FetchUserInfoAsync(string accessToken, CancellationToken ct)
+        => FetchBearerUserInfoAsync(accessToken, ct);
 }
 
 /// <summary>Gitee OAuth provider.</summary>
@@ -169,6 +187,7 @@ IOAuthChannelConfigProvider cp, HttpClient hc, ILogger<GiteeOAuthProvider>? l = 
     protected override string TokenEndpoint => "https://gitee.com/oauth/token";
     protected override string UserInfoEndpoint => "https://gitee.com/api/v5/user";
     protected override string DefaultScope => "user_info";
+
 }
 
 /// <summary>Baidu OAuth provider.</summary>
