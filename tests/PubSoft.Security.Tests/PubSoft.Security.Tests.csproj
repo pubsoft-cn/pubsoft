@@ -20,6 +20,9 @@
     <ProjectReference Include="../../src/security/PubSoft.Authentication.Jwt.AspNetCore/PubSoft.Authentication.Jwt.AspNetCore.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authentication.OAuthProviders/PubSoft.Authentication.OAuthProviders.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Authorization/PubSoft.Authorization.csproj" />
+    <ProjectReference Include="../../src/security/PubSoft.ClientCapabilities/PubSoft.ClientCapabilities.csproj" />
+    <ProjectReference Include="../../src/security/PubSoft.ClientCapabilities.AspNetCore/PubSoft.ClientCapabilities.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/security/PubSoft.ClientCapabilities.EntityFrameworkCore/PubSoft.ClientCapabilities.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Security.EntityFrameworkCore/PubSoft.Security.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Security/PubSoft.Security.csproj" />
     <ProjectReference Include="../../src/security/PubSoft.Security.Redis/PubSoft.Security.Redis.csproj" />

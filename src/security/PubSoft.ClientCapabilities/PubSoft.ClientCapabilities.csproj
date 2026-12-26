@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PubSoftDocDiscipline>full</PubSoftDocDiscipline>
+    <PackageId>PubSoft.ClientCapabilities</PackageId>
+    <!-- No published baseline exists for this package yet: package validation downloads the
+         baseline package during restore, which cannot resolve before first publication. The
+         condition re-arms validation automatically once the shared baseline rotates past the
+         introduction release (alpha.33) - i.e. once a published baseline actually exists. -->
+    <EnablePackageValidation Condition="'$(PackageValidationBaselineVersion)' == '0.1.0-alpha.33'">false</EnablePackageValidation>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>Client capability matrix primitives: fail-closed per-client action and dimension authorization for machine-facing surfaces.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <ProjectReference Include="../../core/PubSoft.Core/PubSoft.Core.csproj" />
+    <ProjectReference Include="../../core/PubSoft.DependencyInjection/PubSoft.DependencyInjection.csproj" />
+    <ProjectReference Include="../../platform/PubSoft.Caching/PubSoft.Caching.csproj" />
+  </ItemGroup>
+</Project>

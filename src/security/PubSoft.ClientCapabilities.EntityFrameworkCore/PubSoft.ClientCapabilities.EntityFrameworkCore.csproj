@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PubSoftDocDiscipline>full</PubSoftDocDiscipline>
+    <PackageId>PubSoft.ClientCapabilities.EntityFrameworkCore</PackageId>
+    <!-- No published baseline exists for this package yet: package validation downloads the
+         baseline package during restore, which cannot resolve before first publication. The
+         condition re-arms validation automatically once the shared baseline rotates past the
+         introduction release (alpha.33) - i.e. once a published baseline actually exists. -->
+    <EnablePackageValidation Condition="'$(PackageValidationBaselineVersion)' == '0.1.0-alpha.33'">false</EnablePackageValidation>
+    <Description>EF Core persistence for the PubSoft client capability matrix - host-migrated grant table with write-path cache invalidation.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PubSoft.ClientCapabilities/PubSoft.ClientCapabilities.csproj" />
+    <ProjectReference Include="../../core/PubSoft.Core/PubSoft.Core.csproj" />
+    <ProjectReference Include="../../platform/PubSoft.Caching/PubSoft.Caching.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+</Project>

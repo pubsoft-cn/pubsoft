@@ -1,0 +1,75 @@
+#nullable enable
+Microsoft.Extensions.DependencyInjection.ClientCapabilityServiceCollectionExtensions
+override PubSoft.ClientCapabilities.ClientCapabilityDecision.Equals(object? obj) -> bool
+override PubSoft.ClientCapabilities.ClientCapabilityDecision.GetHashCode() -> int
+override PubSoft.ClientCapabilities.ClientCapabilityDecision.ToString() -> string!
+override PubSoft.ClientCapabilities.ClientCapabilityDenial.Equals(object? obj) -> bool
+override PubSoft.ClientCapabilities.ClientCapabilityDenial.GetHashCode() -> int
+override PubSoft.ClientCapabilities.ClientCapabilityDenial.ToString() -> string!
+override PubSoft.ClientCapabilities.ClientCapabilityGrant.Equals(object? obj) -> bool
+override PubSoft.ClientCapabilities.ClientCapabilityGrant.GetHashCode() -> int
+override PubSoft.ClientCapabilities.ClientCapabilityGrant.ToString() -> string!
+PubSoft.ClientCapabilities.ClientCapabilityCacheKeys
+PubSoft.ClientCapabilities.ClientCapabilityDecision
+PubSoft.ClientCapabilities.ClientCapabilityDecision.<Clone>$() -> PubSoft.ClientCapabilities.ClientCapabilityDecision!
+PubSoft.ClientCapabilities.ClientCapabilityDecision.ClientCapabilityDecision(bool IsAllowed, PubSoft.ClientCapabilities.ClientCapabilityDenial? Denial = null) -> void
+PubSoft.ClientCapabilities.ClientCapabilityDecision.Deconstruct(out bool IsAllowed, out PubSoft.ClientCapabilities.ClientCapabilityDenial? Denial) -> void
+PubSoft.ClientCapabilities.ClientCapabilityDecision.Denial.get -> PubSoft.ClientCapabilities.ClientCapabilityDenial?
+PubSoft.ClientCapabilities.ClientCapabilityDecision.Denial.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityDecision.Equals(PubSoft.ClientCapabilities.ClientCapabilityDecision? other) -> bool
+PubSoft.ClientCapabilities.ClientCapabilityDecision.IsAllowed.get -> bool
+PubSoft.ClientCapabilities.ClientCapabilityDecision.IsAllowed.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityDenial
+PubSoft.ClientCapabilities.ClientCapabilityDenial.<Clone>$() -> PubSoft.ClientCapabilities.ClientCapabilityDenial!
+PubSoft.ClientCapabilities.ClientCapabilityDenial.Action.get -> string!
+PubSoft.ClientCapabilities.ClientCapabilityDenial.Action.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityDenial.ClientCapabilityDenial(string! ClientCode, string! Action, string! Reason) -> void
+PubSoft.ClientCapabilities.ClientCapabilityDenial.ClientCode.get -> string!
+PubSoft.ClientCapabilities.ClientCapabilityDenial.ClientCode.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityDenial.Deconstruct(out string! ClientCode, out string! Action, out string! Reason) -> void
+PubSoft.ClientCapabilities.ClientCapabilityDenial.Equals(PubSoft.ClientCapabilities.ClientCapabilityDenial? other) -> bool
+PubSoft.ClientCapabilities.ClientCapabilityDenial.Reason.get -> string!
+PubSoft.ClientCapabilities.ClientCapabilityDenial.Reason.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityEvaluation
+PubSoft.ClientCapabilities.ClientCapabilityEvaluator
+PubSoft.ClientCapabilities.ClientCapabilityEvaluator.CheckAsync(string! clientCode, string! action, System.Collections.Generic.IReadOnlyDictionary<string!, string?>? dimensionValues = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.ClientCapabilities.ClientCapabilityDecision!>!
+PubSoft.ClientCapabilities.ClientCapabilityEvaluator.ClientCapabilityEvaluator(PubSoft.ClientCapabilities.IClientCapabilityGrantStore! store, PubSoft.Caching.ICache! cache, Microsoft.Extensions.Options.IOptions<PubSoft.ClientCapabilities.ClientCapabilityOptions!>! options, Microsoft.Extensions.Logging.ILogger<PubSoft.ClientCapabilities.ClientCapabilityEvaluator!>? logger = null) -> void
+PubSoft.ClientCapabilities.ClientCapabilityGrant
+PubSoft.ClientCapabilities.ClientCapabilityGrant.<Clone>$() -> PubSoft.ClientCapabilities.ClientCapabilityGrant!
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Actions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Actions.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityGrant.ClientCapabilityGrant() -> void
+PubSoft.ClientCapabilities.ClientCapabilityGrant.ClientCode.get -> string!
+PubSoft.ClientCapabilities.ClientCapabilityGrant.ClientCode.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Dimensions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>?
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Dimensions.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Equals(PubSoft.ClientCapabilities.ClientCapabilityGrant? other) -> bool
+PubSoft.ClientCapabilities.ClientCapabilityGrant.IsEnabled.get -> bool
+PubSoft.ClientCapabilities.ClientCapabilityGrant.IsEnabled.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Remark.get -> string?
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Remark.init -> void
+PubSoft.ClientCapabilities.ClientCapabilityGrant.Validate() -> void
+PubSoft.ClientCapabilities.ClientCapabilityOptions
+PubSoft.ClientCapabilities.ClientCapabilityOptions.CacheKeyPrefix.get -> string!
+PubSoft.ClientCapabilities.ClientCapabilityOptions.CacheKeyPrefix.set -> void
+PubSoft.ClientCapabilities.ClientCapabilityOptions.CacheLifetime.get -> System.TimeSpan
+PubSoft.ClientCapabilities.ClientCapabilityOptions.CacheLifetime.set -> void
+PubSoft.ClientCapabilities.ClientCapabilityOptions.ClientCapabilityOptions() -> void
+PubSoft.ClientCapabilities.IClientCapabilityEvaluator
+PubSoft.ClientCapabilities.IClientCapabilityEvaluator.CheckAsync(string! clientCode, string! action, System.Collections.Generic.IReadOnlyDictionary<string!, string?>? dimensionValues = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.ClientCapabilities.ClientCapabilityDecision!>!
+PubSoft.ClientCapabilities.IClientCapabilityGrantStore
+PubSoft.ClientCapabilities.IClientCapabilityGrantStore.DeleteAsync(string! clientCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.ClientCapabilities.IClientCapabilityGrantStore.GetAsync(string! clientCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.ClientCapabilities.ClientCapabilityGrant?>!
+PubSoft.ClientCapabilities.IClientCapabilityGrantStore.UpsertAsync(PubSoft.ClientCapabilities.ClientCapabilityGrant! grant, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Microsoft.Extensions.DependencyInjection.ClientCapabilityServiceCollectionExtensions.AddPubSoftClientCapabilities(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.ClientCapabilities.ClientCapabilityOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.ClientCapabilities.ClientCapabilityCacheKeys.For(string! cacheKeyPrefix, string! clientCode) -> string!
+static PubSoft.ClientCapabilities.ClientCapabilityDecision.Allow() -> PubSoft.ClientCapabilities.ClientCapabilityDecision!
+static PubSoft.ClientCapabilities.ClientCapabilityDecision.Deny(string! clientCode, string! action, string! reason) -> PubSoft.ClientCapabilities.ClientCapabilityDecision!
+static PubSoft.ClientCapabilities.ClientCapabilityDecision.operator !=(PubSoft.ClientCapabilities.ClientCapabilityDecision? left, PubSoft.ClientCapabilities.ClientCapabilityDecision? right) -> bool
+static PubSoft.ClientCapabilities.ClientCapabilityDecision.operator ==(PubSoft.ClientCapabilities.ClientCapabilityDecision? left, PubSoft.ClientCapabilities.ClientCapabilityDecision? right) -> bool
+static PubSoft.ClientCapabilities.ClientCapabilityDenial.operator !=(PubSoft.ClientCapabilities.ClientCapabilityDenial? left, PubSoft.ClientCapabilities.ClientCapabilityDenial? right) -> bool
+static PubSoft.ClientCapabilities.ClientCapabilityDenial.operator ==(PubSoft.ClientCapabilities.ClientCapabilityDenial? left, PubSoft.ClientCapabilities.ClientCapabilityDenial? right) -> bool
+static PubSoft.ClientCapabilities.ClientCapabilityEvaluation.Evaluate(PubSoft.ClientCapabilities.ClientCapabilityGrant? grant, string! clientCode, string! action, System.Collections.Generic.IReadOnlyDictionary<string!, string?>? dimensionValues = null) -> PubSoft.ClientCapabilities.ClientCapabilityDecision!
+static PubSoft.ClientCapabilities.ClientCapabilityEvaluation.Matches(System.Collections.Generic.IReadOnlyList<string!>! entries, string! value) -> bool
+static PubSoft.ClientCapabilities.ClientCapabilityGrant.operator !=(PubSoft.ClientCapabilities.ClientCapabilityGrant? left, PubSoft.ClientCapabilities.ClientCapabilityGrant? right) -> bool
+static PubSoft.ClientCapabilities.ClientCapabilityGrant.operator ==(PubSoft.ClientCapabilities.ClientCapabilityGrant? left, PubSoft.ClientCapabilities.ClientCapabilityGrant? right) -> bool

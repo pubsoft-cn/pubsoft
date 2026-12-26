@@ -64,6 +64,9 @@
     <PackageVersion Include="PubSoft.Authorization" Version="$(PubSoftVersion)" />
     <PackageVersion Include="PubSoft.Caching.Redis" Version="$(PubSoftVersion)" />
     <PackageVersion Include="PubSoft.Caching" Version="$(PubSoftVersion)" />
+    <PackageVersion Include="PubSoft.ClientCapabilities" Version="$(PubSoftVersion)" />
+    <PackageVersion Include="PubSoft.ClientCapabilities.AspNetCore" Version="$(PubSoftVersion)" />
+    <PackageVersion Include="PubSoft.ClientCapabilities.EntityFrameworkCore" Version="$(PubSoftVersion)" />
     <PackageVersion Include="PubSoft.Contracts" Version="$(PubSoftVersion)" />
     <PackageVersion Include="PubSoft.Core" Version="$(PubSoftVersion)" />
     <PackageVersion Include="PubSoft.Cryptography" Version="$(PubSoftVersion)" />

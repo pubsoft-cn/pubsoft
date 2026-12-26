@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PubSoftDocDiscipline>full</PubSoftDocDiscipline>
+    <PackageId>PubSoft.ClientCapabilities.AspNetCore</PackageId>
+    <!-- No published baseline exists for this package yet: package validation downloads the
+         baseline package during restore, which cannot resolve before first publication. The
+         condition re-arms validation automatically once the shared baseline rotates past the
+         introduction release (alpha.33) - i.e. once a published baseline actually exists. -->
+    <EnablePackageValidation Condition="'$(PackageValidationBaselineVersion)' == '0.1.0-alpha.33'">false</EnablePackageValidation>
+    <Description>ASP.NET Core enforcement for the client capability matrix: MVC filter and minimal-API endpoint filter with configurable caller identity resolution.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PubSoft.ClientCapabilities/PubSoft.ClientCapabilities.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>
