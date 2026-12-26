@@ -143,7 +143,7 @@ Tests cover token caching, dynamic expiry, concurrent refresh within one process
 
 ## Self-signed machine tokens
 
-`MachineTokenProvider` issues HS256 access tokens locally (via `PubSoft.Authentication.Jwt`) and caches them per credential key until `Lifetime - RefreshBefore` — the standard machine-to-machine credential when no external STS is involved. Compose with `TokenDelegatingHandler` for outbound `HttpClient` Bearer injection.
+`MachineTokenProvider` issues HS256 access tokens locally (via `PubSoft.Authentication.Jwt`) and caches them per credential key until `Lifetime - RefreshBefore` — the standard machine-to-machine credential when no external STS is involved. The token cache has a fixed distinct-key capacity; at capacity token issuance still succeeds but the new key is not cached. Compose with `TokenDelegatingHandler` for outbound `HttpClient` Bearer injection.
 
 ```csharp
 // Binds Jwt:Issuer / Jwt:Audience / Jwt:SecretKey (SigningKey is accepted as an alias)

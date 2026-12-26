@@ -21,12 +21,6 @@ public sealed class MemoryCache : ICache, IDisposable
     private readonly object _regexCacheLock = new();
     private readonly TimeProvider _timeProvider = TimeProvider.System;
     private readonly ConcurrentDictionary<string, Regex> _regexCache = new(StringComparer.Ordinal);
-    // Per-key mutation generations coordinate in-flight factory writebacks: explicit host
-    // mutations (set/remove/pattern-remove) increment the key's generation, and a factory
-    // result is written back only if no mutation committed since the factory started. Entries
-    // for keys without in-flight factories are reaped by the cleanup sweep. Expiry and LRU
-    // eviction intentionally do NOT increment - they are not invalidation barriers.
-    private readonly ConcurrentDictionary<string, long> _generations = new(StringComparer.Ordinal);
     private bool _disposed;
 
     /// <summary>Creates the cache.</summary>
@@ -71,7 +65,7 @@ public sealed class MemoryCache : ICache, IDisposable
             if (!_cache.ContainsKey(key) && _cache.Count >= _maxSize) // pubsoft:exempt PUBSOFT012 "ContainsKey guards eviction only - set always writes"
                 EvictLRUEntries();
             _cache[key] = new CacheEntry(value, now, expiry.HasValue ? now.Add(expiry.Value) : null, now);
-            _generations.AddOrUpdate(key, 1L, (_, generation) => generation + 1);
+            InvalidateFactoryRegistrationLocked(key);
         }
         return Task.CompletedTask;
     }
@@ -84,9 +78,9 @@ public sealed class MemoryCache : ICache, IDisposable
         lock (_lock)
         {
             _cache.TryRemove(key, out _);
-            // Increment even when the key was absent: removing a not-yet-populated key is an
+            // Invalidate even when the key was absent: removing a not-yet-populated key is an
             // invalidation barrier and must invalidate in-flight factory writebacks.
-            _generations.AddOrUpdate(key, 1L, (_, generation) => generation + 1);
+            InvalidateFactoryRegistrationLocked(key);
         }
         return Task.CompletedTask;
     }
@@ -111,48 +105,32 @@ public sealed class MemoryCache : ICache, IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         // Single-flight is bounded and remains an optimization, not a semantic. Under
         // saturation, run this factory without registering it rather than growing the table.
-        FactoryRegistration? registration = null;
-        bool runWithoutCoordination;
-        long directSnapshot = 0;
+        // The uncoordinated path cannot observe invalidations, so it never writes back.
+        FactoryRegistration? registration;
         lock (_lock)
         {
             ThrowIfDisposed();
-            runWithoutCoordination = _factoryRegistrations.Count >= MaxInFlightFactories;
-            if (runWithoutCoordination)
-                directSnapshot = _generations.GetOrAdd(key, 0L);
+            // Close the check/act race under the same lock that mutations and factory completion
+            // use: a write that commits before registration is observed here; a write after
+            // registration invalidates the in-flight writeback.
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            if (_cache.TryGetValue(key, out var entry) && !entry.IsExpired(now) && entry.Value is T typedValue)
+            {
+                entry.LastAccessTime = now;
+                return typedValue;
+            }
+            if (_factoryRegistrations.Count >= MaxInFlightFactories)
+                registration = null;
             else
-                registration = _factoryRegistrations.GetOrAdd(key, _ => new FactoryRegistration(
-                    async () => await factory().ConfigureAwait(false),
-                    this,
-                    key));
+                registration = _factoryRegistrations.GetOrAdd(key, _ => new FactoryRegistration(async () => await factory().ConfigureAwait(false), this, key, expiry));
         }
-        if (runWithoutCoordination)
+        if (registration is null)
         {
             var directValue = (T?)await factory().WaitAsync(cancellationToken).ConfigureAwait(false);
-            if (directValue is not null)
-                WriteBackIfUntouched(key, directValue, expiry, directSnapshot);
             return directValue!;
         }
-        var factoryTask = registration!.InFlight;
-        // Registration lives as long as the factory task, not the caller: a cancelled waiter
-        // must not deregister a still-running factory (new callers would then spawn a second
-        // factory for the same key), and a completed/faulted factory must always release the
-        // table slot. Removal is a key+value pair match, so duplicate continuations are safe.
-        _ = factoryTask.Value.ContinueWith( // pubsoft:exempt PUBSOFT062 "cleanup continuation: pair-removal cannot throw; ordering irrelevant"
-            static (_, state) =>
-            {
-                var (table, k, reg) =
-                    ((ConcurrentDictionary<string, FactoryRegistration> Table, string Key, FactoryRegistration Reg))state!;
-                ((ICollection<KeyValuePair<string, FactoryRegistration>>)table)
-                    .Remove(new KeyValuePair<string, FactoryRegistration>(k, reg));
-            },
-            (_factoryRegistrations, key, registration),
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-        var value = (T?)await factoryTask.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
-        if (value is not null)
-            WriteBackIfUntouched(key, value, expiry, registration.GenerationSnapshot);
+
+        var value = (T?)await registration.InFlight.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         return value!;
     }
 
@@ -202,7 +180,7 @@ public sealed class MemoryCache : ICache, IDisposable
                 if (!_cache.ContainsKey(item.Key) && _cache.Count >= _maxSize) // pubsoft:exempt PUBSOFT012 "ContainsKey guards eviction only - set always writes"
                     EvictLRUEntries();
                 _cache[item.Key] = new CacheEntry(item.Value, now, expiryTime, now);
-                _generations.AddOrUpdate(item.Key, 1L, (_, generation) => generation + 1);
+                InvalidateFactoryRegistrationLocked(item.Key);
             }
         }
         return Task.CompletedTask;
@@ -221,7 +199,7 @@ public sealed class MemoryCache : ICache, IDisposable
             foreach (var key in materialized)
             {
                 _cache.TryRemove(key, out _);
-                _generations.AddOrUpdate(key, 1L, (_, generation) => generation + 1);
+                InvalidateFactoryRegistrationLocked(key);
             }
         }
         return Task.CompletedTask;
@@ -243,7 +221,7 @@ public sealed class MemoryCache : ICache, IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (regex.IsMatch(key) && _cache.TryRemove(key, out _))
-                    _generations.AddOrUpdate(key, 1L, (_, generation) => generation + 1);
+                    InvalidateFactoryRegistrationLocked(key);
             }
         }
         return Task.CompletedTask;
@@ -287,13 +265,6 @@ public sealed class MemoryCache : ICache, IDisposable
                 if (pair.Value.IsExpired(_timeProvider.GetUtcNow().UtcDateTime))
                     _cache.TryRemove(pair.Key, out _);
             }
-            // Generation entries only matter while a factory is in flight for the key; without
-            // this sweep they would accumulate with the cardinality of mutated keys.
-            foreach (var key in _generations.Keys)
-            {
-                if (!_factoryRegistrations.ContainsKey(key))
-                    _generations.TryRemove(key, out _);
-            }
         }
     }
 
@@ -322,21 +293,38 @@ public sealed class MemoryCache : ICache, IDisposable
                 .Remove(new KeyValuePair<string, CacheEntry>(candidate.Key, candidate.Entry));
     }
 
-    // Writes the factory result only when no explicit mutation committed for the key since the
-    // snapshot - otherwise the writeback could overwrite a newer value or backfill behind an
-    // invalidation barrier. A skipped writeback only costs one extra factory invocation on the
-    // next read; a wrong writeback serves stale data.
-    private void WriteBackIfUntouched<T>(string key, T value, TimeSpan? expiry, long generationSnapshot) where T : class
+    private void InvalidateFactoryRegistrationLocked(string key)
+    {
+        if (_factoryRegistrations.TryGetValue(key, out var registration))
+            registration.Invalidated = true;
+    }
+
+    // Writeback, invalidation, and registration removal share one lock critical section. A mutation
+    // either lands first and invalidates the registration, or lands after the writeback and therefore
+    // correctly supersedes the cached value. There is no generation side table whose cardinality can
+    // outgrow the bounded coordination table.
+    private void CompleteFactory<T>(string key, T value, TimeSpan? expiry, FactoryRegistration registration) where T : class
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         lock (_lock)
         {
-            if (_disposed) return;
-            if (!_generations.TryGetValue(key, out var current) || current != generationSnapshot)
-                return;
-            if (!_cache.ContainsKey(key) && _cache.Count >= _maxSize) // pubsoft:exempt PUBSOFT012 "ContainsKey guards eviction only - writeback always writes when untouched"
-                EvictLRUEntries();
-            _cache[key] = new CacheEntry(value, now, expiry.HasValue ? now.Add(expiry.Value) : null, now);
+            if (!_disposed && !registration.Invalidated)
+            {
+                if (!_cache.ContainsKey(key) && _cache.Count >= _maxSize) // pubsoft:exempt PUBSOFT012 "ContainsKey guards eviction only - validated writeback always writes"
+                    EvictLRUEntries();
+                _cache[key] = new CacheEntry(value, now, expiry.HasValue ? now.Add(expiry.Value) : null, now);
+            }
+            ((ICollection<KeyValuePair<string, FactoryRegistration>>)_factoryRegistrations)
+                .Remove(new KeyValuePair<string, FactoryRegistration>(key, registration));
+        }
+    }
+
+    private void RemoveFactoryRegistration(string key, FactoryRegistration registration)
+    {
+        lock (_lock)
+        {
+            ((ICollection<KeyValuePair<string, FactoryRegistration>>)_factoryRegistrations)
+                .Remove(new KeyValuePair<string, FactoryRegistration>(key, registration));
         }
     }
 
@@ -423,25 +411,37 @@ public sealed class MemoryCache : ICache, IDisposable
         public int SizeLimit { get; init; }
     }
 
-    // Captures the mutation generation exactly when the factory computation starts, so callers
-    // joining an already-running factory share the correct invalidation baseline rather than
-    // their own later registration time.
+    // The registration itself carries the invalidation state and owns the writeback/removal
+    // completion step. Keeping that state on the bounded registration (instead of a per-key side
+    // table) makes the memory bound independent of distinct-key cardinality.
     private sealed class FactoryRegistration
     {
-        public FactoryRegistration(Func<Task<object?>> factory, MemoryCache owner, string key)
+        public FactoryRegistration(Func<Task<object?>> factory, MemoryCache owner, string key, TimeSpan? expiry)
         {
             InFlight = new Lazy<Task<object?>>(
                 async () =>
                 {
-                    lock (owner._lock)
-                        GenerationSnapshot = owner._generations.GetOrAdd(key, 0L);
-                    return await factory().ConfigureAwait(false);
+                    object? value = null;
+                    var writeBack = false;
+                    try
+                    {
+                        value = await factory().ConfigureAwait(false);
+                        writeBack = value is not null;
+                        return value;
+                    }
+                    finally
+                    {
+                        if (writeBack)
+                            owner.CompleteFactory(key, value!, expiry, this);
+                        else
+                            owner.RemoveFactoryRegistration(key, this);
+                    }
                 },
                 LazyThreadSafetyMode.ExecutionAndPublication);
         }
 
         public Lazy<Task<object?>> InFlight { get; }
-        public long GenerationSnapshot { get; private set; } = -1;
+        public bool Invalidated { get; set; }
     }
 
     private sealed record EvictionCandidate(string Key, CacheEntry Entry, DateTime LastAccessTime);

@@ -14,6 +14,8 @@ public enum LoadBalanceStrategy : byte
 /// <summary>Selects a host from a candidate list, tracking in-flight counts for least-loaded choices.</summary>
 public sealed class LoadBalancer
 {
+    private const int MaxTrackedHosts = 1024;
+
     private int _roundRobinIndex;
     private readonly Dictionary<string, int> _concurrentRequests = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _lock = new();
@@ -34,12 +36,19 @@ public sealed class LoadBalancer
     }
 
     /// <summary>Counts an in-flight request against a host.</summary>
+    /// <remarks>
+    /// The tracked host set is bounded. Once full, increments for already tracked hosts still
+    /// succeed, but a new distinct host fails closed instead of growing process memory with
+    /// caller-controlled cardinality. Hosts return capacity only through paired decrements.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The tracked host capacity is exhausted.</exception>
     public void IncrementRequest(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
         lock (_lock)
         {
-            _concurrentRequests.TryGetValue(host, out var count);
+            if (!_concurrentRequests.TryGetValue(host, out var count) && _concurrentRequests.Count >= MaxTrackedHosts)
+                throw new InvalidOperationException("Load balancer host tracking capacity is exhausted.");
             _concurrentRequests[host] = count + 1;
         }
     }

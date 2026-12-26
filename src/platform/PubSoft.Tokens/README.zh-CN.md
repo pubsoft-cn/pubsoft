@@ -125,7 +125,7 @@ bash scripts/verify-package-consumer.sh
 
 ## 自签机器令牌
 
-`MachineTokenProvider` 本地签发 HS256 access token（走 `PubSoft.Authentication.Jwt`），按 credential key 缓存到 `Lifetime - RefreshBefore`——无外部 STS 场景的标准机到机凭证。配合 `TokenDelegatingHandler` 为出站 `HttpClient` 注入 Bearer。
+`MachineTokenProvider` 本地签发 HS256 access token（走 `PubSoft.Authentication.Jwt`），按 credential key 缓存到 `Lifetime - RefreshBefore`——无外部 STS 场景的标准机到机凭证。token cache 对 distinct key 有固定容量；达到容量后签发仍成功，但新 key 不写入缓存。配合 `TokenDelegatingHandler` 为出站 `HttpClient` 注入 Bearer。
 
 ```csharp
 // 绑定 Jwt:Issuer / Jwt:Audience / Jwt:SecretKey（SigningKey 别名同样接受），

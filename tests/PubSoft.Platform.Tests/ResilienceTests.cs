@@ -344,4 +344,29 @@ public sealed class ResilienceTests
 
         Assert.Equal("idle", balancer.SelectHost(hosts, LoadBalanceStrategy.PowerOfTwoChoices));
     }
+
+    [Fact]
+    public void LoadBalancer_NewHostAtCapacityFailsClosed()
+    {
+        var balancer = new LoadBalancer();
+        for (var index = 0; index < 1024; index++)
+            balancer.IncrementRequest("host:" + index);
+
+        Assert.Throws<InvalidOperationException>(() => balancer.IncrementRequest("host:overflow"));
+    }
+
+    [Fact]
+    public void LoadBalancer_ExistingHostAndDecrementFreedSlotStillWorkAtCapacity()
+    {
+        var balancer = new LoadBalancer();
+        for (var index = 0; index < 1024; index++)
+            balancer.IncrementRequest("host:" + index);
+
+        balancer.IncrementRequest("host:0");
+        balancer.DecrementRequest("host:0");
+        balancer.DecrementRequest("host:0");
+        balancer.IncrementRequest("host:overflow");
+
+        Assert.Throws<InvalidOperationException>(() => balancer.IncrementRequest("host:another-overflow"));
+    }
 }

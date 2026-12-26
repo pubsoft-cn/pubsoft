@@ -1,3 +1,4 @@
+using System.Reflection;
 using PubSoft.Caching;
 using Xunit;
 
@@ -62,5 +63,47 @@ public sealed class MemoryCacheWritebackWaveTests
         await Task.WhenAll(first, second);
 
         Assert.Equal("fresh", await cache.GetAsync<string>("k", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SaturatedCoordinationRunsWithoutCoalescingOrWriteback()
+    {
+        using var cache = new MemoryCache(TimeSpan.FromMinutes(5));
+        var gates = Enumerable.Range(0, 512)
+            .Select(_ => new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously))
+            .ToArray();
+        var pending = gates.Select((gate, index) => cache.GetOrSetAsync<string>(
+                $"held:{index}", () => gate.Task, cancellationToken: TestContext.Current.CancellationToken))
+            .ToArray();
+        try
+        {
+            var overflow = await cache.GetOrSetAsync(
+                "overflow", () => Task.FromResult("computed"), cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal("computed", overflow);
+            Assert.Null(await cache.GetAsync<string>("overflow", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            foreach (var gate in gates)
+                gate.TrySetResult("done");
+            await Task.WhenAll(pending);
+        }
+    }
+
+    [Fact]
+    public async Task MissingKeyCardinalityLeavesNoWritebackMetadataBehind()
+    {
+        using var cache = new MemoryCache(TimeSpan.FromHours(1));
+        for (var index = 0; index < 2_000; index++)
+            await cache.RemoveAsync("missing:" + index, TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(
+            typeof(MemoryCache).GetFields(BindingFlags.Instance | BindingFlags.NonPublic),
+            field => field.Name.Contains("generation", StringComparison.OrdinalIgnoreCase));
+        var registrations = typeof(MemoryCache)
+            .GetField("_factoryRegistrations", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(cache)!;
+        Assert.Equal(0, (int)registrations.GetType().GetProperty("Count")!.GetValue(registrations)!);
     }
 }

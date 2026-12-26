@@ -10,11 +10,14 @@ public sealed class MachineTokenProvider : ITokenProvider, IDisposable
 {
     /// <summary>Keyed-DI service key for resolving this provider when multiple <see cref="ITokenProvider"/> implementations coexist.</summary>
     public const string ServiceKey = "machine";
+
+    private const int MaxCachedTokens = 1024;
     private readonly TimeProvider _timeProvider = TimeProvider.System;
 
     private readonly MachineTokenOptions _options;
     private readonly SymmetricSigningKeyMaterial _keyMaterial;
     private readonly ConcurrentDictionary<string, (string Token, DateTimeOffset ExpiresAt)> _cache = new(StringComparer.Ordinal);
+    private readonly object _cacheWriteGate = new();
 
     /// <summary>Creates the provider.</summary>
     public MachineTokenProvider(IOptions<MachineTokenOptions> options)
@@ -46,7 +49,7 @@ public sealed class MachineTokenProvider : ITokenProvider, IDisposable
             : null;
         var keyMaterial = overrideKeyMaterial ?? _keyMaterial;
         var token = JwtSigning.CreateAccessToken(keyMaterial, _options.Issuer, _options.Audience, claims, _options.Lifetime);
-        _cache[credentialKey] = (token, now.Add(_options.Lifetime));
+        CacheToken(credentialKey, token, now.Add(_options.Lifetime), now);
         return Task.FromResult<string?>(token);
     }
 
@@ -59,4 +62,23 @@ public sealed class MachineTokenProvider : ITokenProvider, IDisposable
 
     /// <inheritdoc />
     public void Dispose() => _keyMaterial.Dispose();
+
+    // Writes are serialized so the cache is a hard bound rather than a statistically bounded
+    // concurrent dictionary. Caching is an optimization: a full table skips the write but never
+    // suppresses token issuance for a configured/allowed key.
+    private void CacheToken(string credentialKey, string token, DateTimeOffset expiresAt, DateTimeOffset utcNow)
+    {
+        lock (_cacheWriteGate)
+        {
+            foreach (var pair in _cache)
+            {
+                if (pair.Value.ExpiresAt <= utcNow)
+                    _cache.TryRemove(pair.Key, out _);
+            }
+
+            if (!_cache.TryGetValue(credentialKey, out _) && _cache.Count >= MaxCachedTokens)
+                return;
+            _cache[credentialKey] = (token, expiresAt);
+        }
+    }
 }

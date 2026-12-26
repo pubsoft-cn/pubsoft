@@ -53,6 +53,12 @@ var breaker = new CircuitBreaker
 - breaker 只跟踪有限 host 集合；达到容量上限后拒绝新 host（`State.Unavailable`），不会自动逐出已有状态
 - 状态在进程内、按 breaker 实例分键——非分布式协调机制
 
+**`LoadBalancer`**——进程内 host 选择，in-flight 计数有界：
+
+- `PowerOfTwoChoices` 读取经配对 `IncrementRequest`/`DecrementRequest` 记录的 in-flight 计数
+- distinct host 集合有固定容量；达到容量后，已跟踪 host 的 increment 仍可成功，新 distinct host 抛出 `InvalidOperationException`，而不是随调用方控制的基数增长内存
+- `Random` 与 `RoundRobin` 选择本身不需要计数，但显式 increment/decrement 仍使用同一个有界表
+
 ## 语义与边界
 
 - 失败分类归调用方——库不猜测哪些异常是瞬时的

@@ -53,6 +53,12 @@ var breaker = new CircuitBreaker
 - The breaker tracks a bounded host set. New hosts are rejected when capacity is full (`State.Unavailable`); tracked state is not automatically evicted
 - State is in-process, keyed per breaker instance — not a distributed coordination mechanism
 
+**`LoadBalancer`** — in-process host selection with bounded in-flight accounting:
+
+- `PowerOfTwoChoices` reads the in-flight counts recorded through paired `IncrementRequest`/`DecrementRequest` calls
+- The distinct-host set has a fixed capacity. Increments for already tracked hosts still succeed at capacity; a new distinct host throws `InvalidOperationException` rather than growing memory with caller-controlled cardinality
+- `Random` and `RoundRobin` selection do not require tracking, but explicit increment/decrement calls still use the same bounded table
+
 ## Semantics and Boundaries
 
 - Failure classification is the caller's job — the library does not guess which exceptions are transient
