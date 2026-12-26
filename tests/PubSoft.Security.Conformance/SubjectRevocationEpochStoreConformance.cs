@@ -89,6 +89,22 @@ public abstract class SubjectRevocationEpochStoreConformance
     }
 
     [Fact]
+    public async Task ConcurrentForwardWrites_ConvergeOnLaterEpoch()
+    {
+        var store = RequireStore();
+        var key = SubjectKey();
+        var baseMoment = DateTimeOffset.UtcNow;
+
+        // racing revocations from multiple replicas: the later epoch must hold the line
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(index =>
+            store.SetEpochAsync(key, baseMoment.AddSeconds(index), baseMoment.AddHours(1), Cancellation).AsTask()));
+
+        var stored = await store.GetEpochAsync(key, Cancellation);
+        Assert.NotNull(stored);
+        Assert.Equal(baseMoment.AddSeconds(7).ToUnixTimeSeconds(), stored.Value.ToUnixTimeSeconds());
+    }
+
+    [Fact]
     public async Task Expiry_IsEnforced()
     {
         var store = RequireStore();

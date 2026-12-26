@@ -57,10 +57,10 @@ public sealed class EfCoreSubjectRevocationEpochStore<TDbContext> : ISubjectRevo
         if (updated > 0)
             return;
 
-        var exists = await context.Set<SubjectRevocationEpochRecord>()
-            .AnyAsync(record => record.SubjectKey == subjectKey, cancellationToken) // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
+        var aheadOrEqual = await context.Set<SubjectRevocationEpochRecord>()
+            .AnyAsync(record => record.SubjectKey == subjectKey && record.Epoch >= epoch, cancellationToken) // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
             .ConfigureAwait(false);
-        if (exists)
+        if (aheadOrEqual)
             return; // a row with an equal or later epoch already holds the line - the backwards write is a no-op
 
         try
