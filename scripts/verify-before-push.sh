@@ -51,7 +51,20 @@ echo "== [4.5] pack-scheme sanity: consumer smoke restore =="
 # restore, not the full smoke run.
 for smoke in tests/PubSoft.PackageConsumerSmoke tests/PubSoft.SecurityConsumerSmoke tests/PubSoft.AotSmoke; do
   [ -d "$smoke" ] || continue
-  dotnet restore "$smoke" --nologo -v q || { echo "FAIL: smoke restore broken in $smoke"; exit 1; }
+  if ! restore_out=$(dotnet restore "$smoke" --nologo -v q 2>&1); then
+    # Waves introducing brand-new PubSoft packages cannot resolve them from nuget.org
+    # before the wave ships - NU1101 for a PubSoft.* id is structural, not a graph
+    # defect, and the packed-consumer gates at 5.5 restore the same projects against
+    # the freshly packed local feed for the real verdict. Every other failure mode
+    # (props-scope leaks, non-PubSoft resolution breakage) stays fatal here.
+    unexpected=$(printf '%s\n' "$restore_out" | grep -E "error" | grep -vE "error NU1101: Unable to find package PubSoft\." || true)
+    if [ -n "$unexpected" ]; then
+      printf '%s\n' "$restore_out"
+      echo "FAIL: smoke restore broken in $smoke"
+      exit 1
+    fi
+    echo "  (in-wave PubSoft packages unresolved from nuget.org in $smoke - expected pre-release; 5.5 closes the graph)"
+  fi
 done
 
 echo "== [5] tests =="
