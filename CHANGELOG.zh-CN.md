@@ -6,6 +6,7 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### 破坏
+- **对称密钥配置编码在签发与验证两侧统一**——`JwtSigning.ResolveSymmetricKeyBytes` 定义单一契约：`base64:` 前缀解码为密钥材料，裸值即原始 UTF-8 密钥文本。机器 token 签发侧采用之（此前独占 Base64——编码值破坏性变更，现需加前缀），bearer 验证侧采用之（裸值语义不变——additive）。同一逻辑共享密钥现可原样穿透两侧。
 - **AMQP outbox `Mandatory` 默认翻转为 false。** outbox 事件是 pub-sub 广播，零订阅是正常态；先前默认恰恰对该正常态产出徒劳重试死亡循环与死信噪声。直连路由拓扑现在必须显式 opt-in——升级前审计拓扑。
 
 ### 安全

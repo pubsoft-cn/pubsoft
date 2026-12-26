@@ -107,6 +107,11 @@ issuer/audience 与验证面 `ValidIssuer`/`ValidAudience` 按序数比较（区
 与验证方必须读同一份配置值，任一侧都不得硬编码字面量。签名密钥需含 256–1024 bit 密钥材料；
 生产密钥走 secret manager，不进源码管控配置。
 
+密钥文本遵循共享配置编码契约（`JwtSigning.ResolveSymmetricKeyBytes`）：`base64:` 前缀将
+余下部分按 Base64 解码为密钥材料——全熵二进制密钥的无损形态；裸值即原始 UTF-8 密钥文本
+本身。承载验证侧（`PubSoft.Authentication.Jwt.AspNetCore` 的 `Jwt:SecretKey`）解析同一契约，
+因此同一逻辑共享密钥可以原样穿透签发与验证两侧——下方示例就是正确接线，不是陷阱。
+
 不走配置绑定、显式给 options 时：
 
 ```csharp

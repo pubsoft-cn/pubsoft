@@ -126,6 +126,13 @@ Issuer and audience are compared ordinally (case-sensitive) against the validato
 values — never hardcode literals on one side. The signing key must hold 256–1024 bits
 of key material; keep production keys in a secret manager, not source-controlled config.
 
+Key text follows the shared configuration-encoding contract (`JwtSigning.ResolveSymmetricKeyBytes`):
+a `base64:` prefix decodes the remainder as Base64 key material — the lossless shape for
+full-entropy binary keys — while a bare value is the raw UTF-8 key text itself. Bearer
+validation (`Jwt:SecretKey` in `PubSoft.Authentication.Jwt.AspNetCore`) resolves the same
+contract, so one logical shared secret passes through signing and validation unchanged —
+the example below is correct wiring, not a trap.
+
 For explicit options instead of configuration binding:
 
 ```csharp

@@ -58,6 +58,8 @@ app.UseAuthorization();
 | 节 | 键 | 行为 |
 |---|---|---|
 | `Jwt:` | `Issuer`、`Audience`、`SecretKey`、`SymmetricKeyId`、`NameClaimType`、`RoleClaimType`、`CheckDenylist`、`DenylistCheckJti`、`DenylistSubjectClaimType`、`DenylistSubjectKeyPrefix`、`CheckRevocationEpoch` | 本地 HS256 bearer——issuer/audience/有效期/密钥全校验，算法固定 HS256 |
+
+`SecretKey` 遵循共享配置编码契约（`JwtSigning.ResolveSymmetricKeyBytes`）：`base64:` 前缀将余下部分按 Base64 解码为密钥材料——全熵二进制密钥的无损形态；裸值即原始 UTF-8 密钥文本本身。机器 token 签发侧（`PubSoft.Tokens`）解析同一契约，因此同一逻辑共享密钥在验证与签发两侧配置完全一致——原样透传就是正确接线。
 | `AuthServer:` | `Issuer`、`JwksUri`、`Audience`、`AllowUnvalidatedAudience`、`CacheMinutes`、`FetchTimeoutSeconds`、`FailureCacheSeconds`、`AllowInsecureJwksUri`、`AllowedAlgorithms`、`NameClaimType`、`RoleClaimType`、`CheckDenylist`、`DenylistCheckJti`、`DenylistSubjectClaimType`、`DenylistSubjectKeyPrefix`、`CheckRevocationEpoch` | 远端 JWKS 的 `AuthServerJwks` scheme——默认 RS256；ML-DSA 只在显式列入白名单时启用 |
 
 - 两个 scheme 都禁用入站 claim 重映射——`sub`、租户与 issuer 自有 claim 全部保持精确线上名，不会在 legacy .NET 长 URI 方言之间来回改写。principal 呈现是精确匹配契约，不是逐 token 的方言推断：`Identity.Name` 只读配置的 `NameClaimType`，`IsInRole`/`[Authorize(Roles=...)]` 只读配置的 `RoleClaimType`（多值 claim——含 JSON 数组——每个元素都算一个角色值）。两者默认沿用 dual 遗留路径的 `name`/`role`——与普通 bearer 默认 `sub` 不同——因为这对 scheme 本来就是 legacy 互通路径。`roles`、`unique_name` 或长 URI 等 claim 会原样保留为数据，但**不**被视为别名：issuer 把应用角色发在 `roles` 下时，必须在该 scheme 显式配置 `RoleClaimType = "roles"`；subject/tenant 解析同样必须配置精确线上 claim 名。`name` 是展示型 claim 而不是稳定身份——账号关联、审计归因、授权决策一律不得拿它当键。

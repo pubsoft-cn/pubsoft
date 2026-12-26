@@ -72,7 +72,11 @@ public static class DualJwtAuthenticationExtensions
                 sp.GetRequiredService<System.Net.Http.IHttpClientFactory>()));
         }
 
-        if (Encoding.UTF8.GetByteCount(jwtOptions.SecretKey) < 32)
+        // Resolve through the shared configuration-text encoding contract: base64: prefix decodes,
+        // bare values are raw UTF-8 key text - identical semantics to machine-token signing keys,
+        // so one logical shared secret configures identically on the validation and signing sides.
+        var secretKeyBytes = JwtSigning.ResolveSymmetricKeyBytes(jwtOptions.SecretKey);
+        if (secretKeyBytes.Length < 32)
             throw new ArgumentException(
                 "Jwt:SecretKey must contain at least 256 bits (32 bytes) of key material.", nameof(configuration));
         if (string.IsNullOrWhiteSpace(jwtOptions.NameClaimType))
@@ -105,7 +109,7 @@ public static class DualJwtAuthenticationExtensions
 
         services.AddSingleton<PubSoft.Monitoring.IStartupDiagnostics>(new DualJwtLocalStartupDiagnostics(jwtOptions));
 
-        var baseKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SecretKey));
+        var baseKey = new SymmetricSecurityKey(secretKeyBytes);
         if (!string.IsNullOrWhiteSpace(jwtOptions.SymmetricKeyId))
             baseKey.KeyId = jwtOptions.SymmetricKeyId;
         var hasClientKeyProvider = services.Any(d => d.ServiceType == typeof(IClientSigningKeyProvider));

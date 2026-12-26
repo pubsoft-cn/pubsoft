@@ -1752,4 +1752,63 @@ public sealed class DualJwtWaveTests
         Assert.Equal(HttpStatusCode.OK, validResponse.StatusCode);
     }
 
+    [Fact]
+    public async Task BareSecretKeyValidatesRawUtf8SignedTokens_SigningCoherence()
+    {
+        // the signer/validator coherence contract end-to-end: an independent issuer signing with the raw
+        // UTF-8 bytes of the shared secret (identity HS256 semantics) validates cleanly against
+        // a host whose bare Jwt:SecretKey is that same text - no manual base64 re-encoding wiring
+        var secret = new string('k', 48);
+        await using var app = await StartProbeAppAsync(BuildConfig(new Dictionary<string, string?>
+        {
+            ["Jwt:Issuer"] = "local-issuer",
+            ["Jwt:Audience"] = "local-api",
+            ["Jwt:SecretKey"] = secret,
+        }));
+        using var client = app.GetTestClient();
+
+        using var key = JwtSigning.ImportSymmetricKey("local-key", Encoding.UTF8.GetBytes(secret));
+        var token = JwtSigning.CreateAccessToken(key, "local-issuer", "local-api",
+            new Dictionary<string, string> { ["sub"] = "42", ["name"] = "alice" }, TimeSpan.FromMinutes(5));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.GetAsync("/probe", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Base64PrefixedSecretKeyValidatesBinaryKeyMaterial()
+    {
+        // full-entropy binary keys become configurable: the base64: prefix decodes to the exact
+        // key bytes the issuer signed with
+        var keyBytes = new byte[48];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(keyBytes);
+        await using var app = await StartProbeAppAsync(BuildConfig(new Dictionary<string, string?>
+        {
+            ["Jwt:Issuer"] = "local-issuer",
+            ["Jwt:Audience"] = "local-api",
+            ["Jwt:SecretKey"] = "base64:" + Convert.ToBase64String(keyBytes),
+        }));
+        using var client = app.GetTestClient();
+
+        using var key = JwtSigning.ImportSymmetricKey("local-key", keyBytes);
+        var token = JwtSigning.CreateAccessToken(key, "local-issuer", "local-api",
+            new Dictionary<string, string> { ["sub"] = "42", ["name"] = "alice" }, TimeSpan.FromMinutes(5));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.GetAsync("/probe", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        // negative control: the same token fails against a host configured with a different key
+        var wrongBytes = new byte[48];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(wrongBytes);
+        await using var wrongApp = await StartProbeAppAsync(BuildConfig(new Dictionary<string, string?>
+        {
+            ["Jwt:Issuer"] = "local-issuer",
+            ["Jwt:Audience"] = "local-api",
+            ["Jwt:SecretKey"] = "base64:" + Convert.ToBase64String(wrongBytes),
+        }));
+        using var wrongClient = wrongApp.GetTestClient();
+        wrongClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var wrongResponse = await wrongClient.GetAsync("/probe", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongResponse.StatusCode);
+    }
 }

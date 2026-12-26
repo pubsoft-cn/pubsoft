@@ -58,6 +58,72 @@ public sealed class MachineTokenAndEfHealthTests
     }
 
     [Fact]
+    public async Task MachineToken_BareTextKeySignsWithRawUtf8Bytes_ValidationCoherence()
+    {
+        // the cross-component coherence contract: a machine token signed with bare configuration
+        // text validates against the raw UTF-8 bytes of that same text - exactly what bearer
+        // validation resolves - so one shared secret passes through signing and validation unchanged
+        var sharedSecret = new string('k', 48);
+        var provider = new MachineTokenProvider(Microsoft.Extensions.Options.Options.Create(new MachineTokenOptions
+        {
+            Issuer = "issuer",
+            Audience = "api",
+            SigningKey = sharedSecret,
+        }));
+
+        var token = await provider.GetTokenAsync("unknown-but-allowed", TestContext.Current.CancellationToken);
+        Assert.Null(token); // guard: unknown keys refused - use the opt-in variant below instead
+
+        var provider2 = new MachineTokenProvider(Microsoft.Extensions.Options.Options.Create(new MachineTokenOptions
+        {
+            Issuer = "issuer",
+            Audience = "api",
+            SigningKey = sharedSecret,
+            AllowUnconfiguredCredentials = true,
+        }));
+        var minted = await provider2.GetTokenAsync("default", TestContext.Current.CancellationToken);
+        Assert.NotNull(minted);
+
+        using var keyMaterial = PubSoft.Authentication.Jwt.JwtSigning.ImportSymmetricKey(
+            "machine", System.Text.Encoding.UTF8.GetBytes(sharedSecret));
+        var claims = PubSoft.Authentication.Jwt.JwtSigning.ValidateAccessToken(minted!, "issuer", "api", keyMaterial);
+        Assert.NotNull(claims);
+    }
+
+    [Fact]
+    public async Task MachineToken_Base64PrefixKeyRoundTripsBinaryMaterial()
+    {
+        var keyBytes = new byte[48];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(keyBytes);
+        var provider = new MachineTokenProvider(Microsoft.Extensions.Options.Options.Create(new MachineTokenOptions
+        {
+            Issuer = "issuer",
+            Audience = "api",
+            SigningKey = "base64:" + System.Convert.ToBase64String(keyBytes),
+            AllowUnconfiguredCredentials = true,
+        }));
+
+        var minted = await provider.GetTokenAsync("default", TestContext.Current.CancellationToken);
+        Assert.NotNull(minted);
+
+        using var keyMaterial = PubSoft.Authentication.Jwt.JwtSigning.ImportSymmetricKey("machine", keyBytes);
+        var claims = PubSoft.Authentication.Jwt.JwtSigning.ValidateAccessToken(minted!, "issuer", "api", keyMaterial);
+        Assert.NotNull(claims);
+    }
+
+    [Fact]
+    public void MachineToken_InvalidBase64AfterPrefixFailsFast()
+    {
+        Assert.Throws<ArgumentException>(() => new MachineTokenProvider(
+            Microsoft.Extensions.Options.Options.Create(new MachineTokenOptions
+            {
+                Issuer = "issuer",
+                Audience = "api",
+                SigningKey = "base64:not-valid!!!",
+            })));
+    }
+
+    [Fact]
     public async Task AddPubSoftMachineTokens_BindsIssuerAudienceFromConfig()
     {
         var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()

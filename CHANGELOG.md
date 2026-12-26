@@ -6,6 +6,7 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 ## [Unreleased]
 
 ### Breaking
+- **Symmetric key configuration encoding unified across signing and validation** — `JwtSigning.ResolveSymmetricKeyBytes` defines one contract: `base64:` prefix decodes to key material, bare values are raw UTF-8 key text. Machine-token signing adopts it (previously Base64-only — breaking for encoded values, now needing the prefix), bearer validation adopts it (bare semantics unchanged — additive). One logical shared secret now passes through both sides unchanged.
 - **AMQP outbox `Mandatory` default flipped to false.** Outbox events are pub-sub broadcasts where zero subscribers is normal; the previous default produced futile retry death loops and dead-letter noise for exactly that normal state. Direct-routing topologies must now opt in explicitly — audit before upgrading.
 
 ### Security
@@ -13,6 +14,7 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **Minted tokens now carry `iat` as an RFC 7519 NumericDate** — `JwtSigning.CreateAccessToken` owns the issuance-time claim and rejects caller-supplied `iat`, because caller-controlled issuance time would rewrite revocation ordering.
 - **Dual JWT preserves exact wire claim names and no longer infers dialect aliases.** Inbound remapping is disabled on both dual schemes, closing the silent mismatch where standard `role` tokens never satisfied `IsInRole` while `sub`/tenant claims were rewritten to long .NET URIs. Role authorization can newly start matching after upgrade — audit issuer claim emission and `[Authorize(Roles=...)]` usage before deploying; subject/tenant resolution must be configured against exact wire claim names. `roles`/`unique_name`/long-URI claims are preserved as data, never treated as aliases.
 - **Dual JWT local issuer/audience fail at registration when missing or malformed** — a misconfigured host no longer boots "healthy" while rejecting every local token at runtime; the silent-401 accident class now surfaces as a startup exception.
+- **Shared symmetric key `kid` pinning for Dual JWT** via `Jwt:SymmetricKeyId` — mismatched-kid tokens are rejected even with a valid signature when pinned; the unpinned legacy posture is unchanged but now stated loudly through a `jwt-local-symmetric-key-id` startup warning.
 
 ### Added
 - **Permission module descriptor export and attestation** — format v1 wire contract with shared canonical content hash: `MapPubSoftPermissionModuleDescriptor` exports the document for control-plane import/curation, and push registration carries the same hash on `PermissionModuleRegistrationContext.ContentHash` so drift between attested and curated content is mechanically detectable.

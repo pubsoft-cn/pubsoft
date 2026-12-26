@@ -50,7 +50,37 @@ public sealed class JwtSigningTests
         Assert.True(long.TryParse(claims[JwtRegisteredClaimNames.Iat], out var parsed) && parsed == iat);
     }
 
+    [Fact]
+    public void ResolveSymmetricKeyBytesTreatsBareTextAsRawUtf8()
+    {
+        // the coherence contract: one logical secret configures identically on the
+        // signing and validation sides - a bare value is the key text itself
+        var bytes = JwtSigning.ResolveSymmetricKeyBytes(new string('k', 48));
+        Assert.Equal(48, bytes.Length);
+        Assert.Equal(bytes, System.Text.Encoding.UTF8.GetBytes(new string('k', 48)));
+    }
 
+    [Fact]
+    public void ResolveSymmetricKeyBytesDecodesBase64Prefix()
+    {
+        var material = new byte[48];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(material);
+        var bytes = JwtSigning.ResolveSymmetricKeyBytes("base64:" + Convert.ToBase64String(material));
+        Assert.Equal(material, bytes);
+    }
+
+    [Fact]
+    public void ResolveSymmetricKeyBytesRejectsInvalidBase64AfterPrefix()
+    {
+        Assert.Throws<ArgumentException>(() => JwtSigning.ResolveSymmetricKeyBytes("base64:not-valid!!!"));
+    }
+
+    [Fact]
+    public void ResolveSymmetricKeyBytesRejectsEmpty()
+    {
+        Assert.Throws<ArgumentException>(() => JwtSigning.ResolveSymmetricKeyBytes(""));
+        Assert.Throws<ArgumentException>(() => JwtSigning.ResolveSymmetricKeyBytes("   "));
+    }
 
     [Fact]
     public void CallerSuppliedIatIsRejected()

@@ -8,7 +8,12 @@ public sealed class MachineTokenOptions
     public required string Issuer { get; set; }
     /// <summary>Token audience.</summary>
     public required string Audience { get; set; }
-    /// <summary>Symmetric signing key (base64).</summary>
+    /// <summary>
+    /// Symmetric signing key as configuration text: a <c>base64:</c> prefix decodes the remainder
+    /// as Base64 key material (the lossless shape for full-entropy binary keys); a bare value is
+    /// the raw UTF-8 key text itself - the same encoding contract the bearer validation side uses,
+    /// so one logical shared secret configures identically on both sides.
+    /// </summary>
     public required string SigningKey { get; set; }
     /// <summary>Default key id.</summary>
     public string KeyId { get; set; } = "machine";
@@ -63,15 +68,18 @@ public sealed class MachineTokenOptions
     {
         if (string.IsNullOrWhiteSpace(key))
             return false;
-        // Match JwtSigning.ImportSymmetricKey(keyId, string) semantics: the string is
-        // Base64-encoded key material, so validation decodes and measures the key bytes
-        // HMAC actually consumes - 256 bits minimum per RFC 2104 section 3.
+        // Measure the key bytes HMAC actually consumes after resolving the configuration-text
+        // encoding (base64: prefix or raw UTF-8) - 256 bits minimum per RFC 2104 section 3.
         try
         {
-            var length = System.Convert.FromBase64String(key).Length;
+            var length = PubSoft.Authentication.Jwt.JwtSigning.ResolveSymmetricKeyBytes(key).Length;
             return length is >= 32 and <= 128;
         }
         catch (System.FormatException)
+        {
+            return false;
+        }
+        catch (System.ArgumentException)
         {
             return false;
         }

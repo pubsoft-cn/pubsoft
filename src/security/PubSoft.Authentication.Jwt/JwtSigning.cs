@@ -161,6 +161,36 @@ public static class JwtSigning
         return new SymmetricSigningKeyMaterial(keyId, keyBytes.ToArray());
     }
 
+    /// <summary>
+    /// Resolves symmetric key material from configuration text, the shared encoding contract for
+    /// every stringly-typed secret surface (machine-token signing keys, bearer validation secrets):
+    /// a <c>base64:</c> prefix decodes the remainder as Base64 key material - the lossless shape for
+    /// full-entropy binary keys - while a bare value is the raw UTF-8 key text itself. One logical
+    /// secret therefore configures identically on the signing and the validation side; passing the
+    /// same value through both never produces the signature mismatch that divergent encodings caused.
+    /// The byte length rules are unchanged: resolved material must be 256-1024 bits.
+    /// </summary>
+    public static byte[] ResolveSymmetricKeyBytes(string keyText)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(keyText);
+        const string prefix = "base64:";
+        if (keyText.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            var encoded = keyText[prefix.Length..];
+            try
+            {
+                return Convert.FromBase64String(encoded);
+            }
+            catch (FormatException ex)
+            {
+                throw new ArgumentException(
+                    "The base64:-prefixed symmetric key is not valid Base64 - either fix the encoding or drop the prefix for raw UTF-8 key text.",
+                    nameof(keyText), ex);
+            }
+        }
+
+        return Encoding.UTF8.GetBytes(keyText);
+    }
 
     /// <summary>Imports a Base64-encoded symmetric (HS256) key. The decoded key material must be 256-1024 bits (32-128 bytes) - measure full-entropy key bytes, never passphrase text. Per RFC 2104 section 3 keys below the hash output length are strongly discouraged; hosts migrating legacy text keys can re-encode them with <c>Convert.ToBase64String(Encoding.UTF8.GetBytes(text))</c>.</summary>
     public static SymmetricSigningKeyMaterial ImportSymmetricKey(string keyId, string key)

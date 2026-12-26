@@ -20,7 +20,7 @@ public sealed class MachineTokenProvider : ITokenProvider, IDisposable
     public MachineTokenProvider(IOptions<MachineTokenOptions> options)
     {
         _options = options.Value;
-        _keyMaterial = JwtSigning.ImportSymmetricKey(_options.KeyId, _options.SigningKey);
+        _keyMaterial = JwtSigning.ImportSymmetricKey(_options.KeyId, JwtSigning.ResolveSymmetricKeyBytes(_options.SigningKey));
     }
 
     /// <inheritdoc />
@@ -42,7 +42,7 @@ public sealed class MachineTokenProvider : ITokenProvider, IDisposable
             ? credential!.Claims
             : new Dictionary<string, string>(StringComparer.Ordinal);
         using var overrideKeyMaterial = credential?.SigningKey is { } key
-            ? JwtSigning.ImportSymmetricKey(credential.KeyId ?? _options.KeyId, key)
+            ? JwtSigning.ImportSymmetricKey(credential.KeyId ?? _options.KeyId, JwtSigning.ResolveSymmetricKeyBytes(key))
             : null;
         var keyMaterial = overrideKeyMaterial ?? _keyMaterial;
         var token = JwtSigning.CreateAccessToken(keyMaterial, _options.Issuer, _options.Audience, claims, _options.Lifetime);
