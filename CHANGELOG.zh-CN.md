@@ -3,9 +3,9 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
-## [Unreleased]
+## [0.1.0-alpha.34] — 2026-12-26
 
-### 破坏
+### 破坏性变更
 - **对称密钥配置编码在签发与验证两侧统一**——`JwtSigning.ResolveSymmetricKeyBytes` 定义单一契约：`base64:` 前缀解码为密钥材料，裸值即原始 UTF-8 密钥文本。机器 token 签发侧采用之（此前独占 Base64——编码值破坏性变更，现需加前缀），bearer 验证侧采用之（裸值语义不变——additive）。同一逻辑共享密钥现可原样穿透两侧。
 - **AMQP outbox `Mandatory` 默认翻转为 false。** outbox 事件是 pub-sub 广播，零订阅是正常态；先前默认恰恰对该正常态产出徒劳重试死亡循环与死信噪声。直连路由拓扑现在必须显式 opt-in——升级前审计拓扑。
 
@@ -25,6 +25,9 @@ PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepacha
 - **新包 `PubSoft.Auditing.AspNetCore`：审计查询端点**——基于 EF 审计持久化的严格解析、租户 fail-closed list/detail minimal API，敏感载荷默认抑制，跨租户姿态为静态按端点决策，授权经端点约定归宿主；EF 包新增 `AuditLogQueryService.GetAsync` detail 获取与 `AddPubSoftAuditQuery` 读侧注册。
 - **审计与 outbox 的 `IIdGenerator` 装配别名感知**——宿主已注册的具体 `SnowflakeIdGenerator` 由 `AddPubSoftEfCoreAuditPersistence`/`AddPubSoftOutbox` 自动复用为接口实现（永不创建、永不猜测 worker id）；显式接口注册恒优先；全无注册时解析失败给出指向 `AddPubSoftIdGenerator` 的装配指引而非裸 DI 错误。消灭每个宿主手工桥接同一实例的接线件。
 - **配置驱动的 token 凭证注册**——`AddPubSoftTokens(configuration)` 一行式绑定凭证与 handler 默认值（`{节}:Credentials:{键}` + `{节}:Handler`），替代各宿主手抄的 credential 构造件；零凭证/悬空默认键/畸形显式值装配期即 fail-closed，绑定逐属性显式读取保持 AOT 安全；库无回退语义——自签迁移姿态由宿主显式选择。
+
+### 变更
+- **依赖波并入本发布（dependabot PR #33-#42）：** OpenTelemetry 族抬至 1.22.0（核心/hosting 扩展/OTLP exporter/AspNetCore/Http instrumentation——`PubSoft.Monitoring.OpenTelemetry` 装配面所承载）；`Microsoft.IdentityModel.Tokens`/`System.IdentityModel.Tokens.Jwt` 同帧抬至 8.26.0——两库共享内部契约且承载 bearer 验证路径；`StackExchange.Redis` 抬至 3.6.0、`RabbitMQ.Client` 抬至 7.3.1。消费方经传递还原获得抬升后底线。
 
 ## [0.1.0-alpha.33] — 2026-12-24
 

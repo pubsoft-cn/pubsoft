@@ -3,7 +3,7 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
-## [Unreleased]
+## [0.1.0-alpha.34] — 2026-12-26
 
 ### Breaking
 - **Symmetric key configuration encoding unified across signing and validation** — `JwtSigning.ResolveSymmetricKeyBytes` defines one contract: `base64:` prefix decodes to key material, bare values are raw UTF-8 key text. Machine-token signing adopts it (previously Base64-only — breaking for encoded values, now needing the prefix), bearer validation adopts it (bare semantics unchanged — additive). One logical shared secret now passes through both sides unchanged.
@@ -25,6 +25,9 @@ versioning follows semver during the 0.x alpha line — breaking changes are cal
 - **New package `PubSoft.Auditing.AspNetCore`: audit query endpoints** — strict-parsing tenant-fail-closed list/detail minimal APIs over EF audit persistence, sensitive-payload suppression by default, static per-endpoint cross-tenant posture, host-owned authorization via endpoint conventions; plus `AuditLogQueryService.GetAsync` detail fetch and `AddPubSoftAuditQuery` read-side registration in the EF package.
 - **Alias-aware `IIdGenerator` assembly for auditing and outbox** — `AddPubSoftEfCoreAuditPersistence`/`AddPubSoftOutbox` now reuse a host-registered concrete `SnowflakeIdGenerator` as the interface implementation automatically (never created, never a guessed worker id); an explicit interface registration always wins, and when nothing is registered resolution fails with assembly guidance pointing at `AddPubSoftIdGenerator` instead of a bare DI error. Eliminates the hand-copied same-instance bridge every host used to wire.
 - **Configuration-driven token credential registration** — `AddPubSoftTokens(configuration)` binds credentials and handler defaults in one line (`{section}:Credentials:{key}` + `{section}:Handler`), replacing the hand-constructed credential literals every host copies; zero credentials, a dangling default key, or a malformed explicit value fail closed at assembly time, binding uses explicit reads so the package stays AOT-safe, and there is no fallback semantics — self-signed migration posture remains an explicit host choice.
+
+### Changed
+- **Dependency wave merged into the release (dependabot PRs #33-#42):** the OpenTelemetry family raised to 1.22.0 (core, hosting extensions, OTLP exporter, AspNetCore/Http instrumentation — the surface `PubSoft.Monitoring.OpenTelemetry` assembles); `Microsoft.IdentityModel.Tokens`/`System.IdentityModel.Tokens.Jwt` raised to 8.26.0 in lockstep — the pair shares internal contracts and carries the bearer validation paths; `StackExchange.Redis` to 3.6.0 and `RabbitMQ.Client` to 7.3.1. Consumers restore the raised floors transitively.
 
 ## [0.1.0-alpha.33] — 2026-12-24
 

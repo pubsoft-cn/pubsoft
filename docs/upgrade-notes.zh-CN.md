@@ -18,7 +18,7 @@ last-reviewed: 2026-12-25
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
 
-## unreleased
+## 0.1.0-alpha.34
 
 - **破坏性行为修复：AMQP outbox `Mandatory` 默认翻转为 false。** outbox 消息是 pub-sub 广播拓扑下的领域事件——消费方自持订阅（每个消费者启动时自声明 exchange/queue/binding），零订阅是正常态，与向无消费组的 Kafka topic 生产同理。先前默认 true 在本拓扑下唯一可能命中的场景就是那个正常态，代价是每个无绑定事件类型的徒劳重试死亡循环（缺失的绑定不会在重试预算内自愈）加死信积压——生产采纳实证中，死信积压正是源于事件尚无订阅者。迁移：跑标准广播拓扑的宿主删除自己的 `Mandatory = false` 覆盖，收益是噪声消灭——无订阅者的事件现在首发即达。真正跑直连路由语义的宿主（平台为每个发布的 routing key 契约性保证有绑定队列）现在必须显式设 `AmqpOutboxOptions.Mandatory = true`，否则不可路由事件将被静默丢弃而非失败重试——升级前审计你的拓扑。注意此裁决接受的失败不对称性：存在但绑错 routing key 的消费者现在静默失败而非响亮——经消费侧 lag/inbox 指标做运维缓解，这是标准 pub-sub 可观测姿态。
 - **新增：主体吊销纪元——bearer 验证栈全链一等会话吊销。** `ISubjectRevocationEpochStore` 按派生主体键（与主体 deny 条目同一 `前缀 + 精确 claim 值` 键族）记录吊销时刻；普通 bearer 适配器与 dual 双 scheme 新增的 `CheckRevocationEpoch` 选项拒绝一切 `iat` 不晚于该纪元的 token，纪元后的 token——重新登录——放行。这是改密、账号禁用、全端登出背后的 security-stamp 语义，与主体 denylist 条目**不可互换**：deny 掉 `sub:42` 是永久禁令，连条目写入后新签发的 token 一并杀死——拿它做改密会把主体连新会话一起锁死。存储三形态：`AddPubSoftMemorySubjectRevocationEpochStore`（单实例、不持久）、`AddPubSoftRedisSubjectRevocationEpochStore`（多实例）、`AddPubSoftEfCoreSubjectRevocationEpochStore<TDbContext>`（无 Redis 的重启持久化）。纪元写入单调——回退写入是 no-op（后退会让已被杀死 token 复活）；并发前向写恒收敛到更晚纪元。标记会过期：`expiresAt` 须不短于该主体最长 refresh 族寿命。迁移注意：(1) `CheckRevocationEpoch` 要求同 scheme 配置 `DenylistSubjectClaimType`——纪元复用该键族——未注册 store 时注册期 fail-closed；(2) 不签发 `iat` 的签发方所铸 token 在其主体存在纪元时一律被拒——它们无法证明自己在纪元之后——启用前先确认签发方；(3) EF 宿主采用 EF store 时须以宿主自有迁移添加 `PubSoftSubjectRevocationEpochs` 表；(4) 吊销 access token 只是流程的一半——每次写纪元必须配对同主体 `RefreshTokenFamilyService.RevokeSubjectAsync`，否则前纪元 refresh 链持续铸出纪元后 access token，纪元形同虚设。
