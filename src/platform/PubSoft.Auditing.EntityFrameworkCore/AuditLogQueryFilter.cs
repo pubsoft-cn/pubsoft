@@ -27,6 +27,12 @@ public sealed class AuditLogQueryFilter
     public string? TargetType { get; set; }
     /// <summary>W3C trace id - the join key back into distributed tracing.</summary>
     public string? TraceId { get; set; }
+    /// <summary>Exact entrypoint-kind filter (for example http/message/job/cli).</summary>
+    public string? EntryPoint { get; set; }
+    /// <summary>Exact operation-name filter.</summary>
+    public string? OperationName { get; set; }
+    /// <summary>Exact opaque upstream correlation id filter.</summary>
+    public string? CorrelationId { get; set; }
     /// <summary>Free-text match across path, target name and detail; shape governed by
     /// <see cref="KeywordMatch"/>.</summary>
     public string? Keyword { get; set; }

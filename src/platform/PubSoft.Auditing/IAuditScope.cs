@@ -9,7 +9,7 @@ public interface IAuditScope
     /// <summary>Whether the scope is currently finalizing (suppresses nested writes).</summary>
     bool IsFinalizing { get; }
 
-    /// <summary>Captures the request facts once; later calls are ignored.</summary>
+    /// <summary>Captures the request facts exactly once; later calls fail fast.</summary>
     void Initialize(AuditRequestContext request);
     /// <summary>Attaches business-operation metadata.</summary>
     void SetBusiness(
@@ -34,6 +34,6 @@ public interface IAuditScope
     /// endpoints opt back into coverage declaratively. The default no-op keeps custom scope
     /// implementations compatible.</summary>
     void RequireRow() { }
-    /// <summary>Freezes the scope into a snapshot; null when disabled.</summary>
+    /// <summary>Freezes the scope into a snapshot; null when disabled or when a successful operation carries no evidence.</summary>
     AuditRequestSnapshot? Finalize(bool success, int statusCode);
 }

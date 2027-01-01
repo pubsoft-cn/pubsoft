@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Auditing.Outbox
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Auditing.Outbox
@@ -18,6 +18,8 @@ services.AddPubSoftAuditOutbox<AppDbContext>();
 
 `AddPubSoftAuditOutbox` selects the audit sink; it does not register the outbox publisher, `AppDbContext`, or `IIdGenerator`. Register `AddPubSoftOutbox<AppDbContext>()` and those dependencies separately. The host also owns dispatcher/worker and consumer registration.
 
+> **Forwarding only — not final audit persistence.** This package contains no built-in consumer or persister for `pubsoft.auditing.snapshot.v1`. Registering the sink means pipeline-composition checks can see an `IAuditSnapshotSink`, but registration alone never writes `PubSoftAuditLogs`: snapshots merely accumulate as outbox rows until a host-owned, idempotent consumer decodes and persists them. If the intent is direct managed audit-table persistence, use `AddPubSoftEfCoreAuditPersistence<AppDbContext>()` from `PubSoft.Auditing.EntityFrameworkCore` instead; otherwise treat the consumer as required host assembly, not an optional optimization. The package deliberately stops at forwarding because transport subscription, inbox dedup, optional custom outbox serialization, and final audit persistence are separate composition decisions.
+
 ## Semantics
 
 - The versioned snapshot payload is staged into an isolated `DbContext` instance built from the same options; `WriteAsync` saves only the outbox row. Pending business changes tracked by the request's shared context are never committed by an audit write — including on the failure path, where committing them would corrupt the unit of work. Audit-outbox rows are independent records and do not share the business transaction.
@@ -27,7 +29,7 @@ services.AddPubSoftAuditOutbox<AppDbContext>();
 
 ## Boundaries
 
-The host owns dispatcher registration, payload privacy/retention review, and consumer idempotency. The direct EF audit sink (`PubSoft.EntityFrameworkCore`) remains available independently — choose one per pipeline.
+The host owns dispatcher registration, payload privacy/retention review, consumer implementation, and consumer idempotency. The direct EF audit sink (`PubSoft.Auditing.EntityFrameworkCore`) remains available independently — choose one per pipeline.
 
 ## API surface
 

@@ -2,7 +2,7 @@
 purpose: EF Core persistence provider for the PubSoft outbox/inbox abstractions
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-23
+last-reviewed: 2026-12-31
 ---
 # PubSoft.Messaging.Outbox.EntityFrameworkCore
 
@@ -46,7 +46,53 @@ services.AddScoped<IOutboxDispatcher, BillingDispatcher>();
 services.AddPubSoftOutboxWorker();
 ```
 
-`AddPubSoftOutbox<TDbContext>` registers `IOutboxPublisher`, `IOutboxStore`, `IInboxMessageProcessor`, and the dispatch processor over `TDbContext`. The id-generator dependency is alias-aware: a host-registered concrete `SnowflakeIdGenerator` is reused automatically (never created, never guessed), an explicit `IIdGenerator` registration always wins, and a missing registration fails with assembly guidance rather than a bare resolution error. The worker and the dispatcher stay opt-in — see the abstraction package readme for worker semantics, tenant scopes, and serializer configuration.
+`AddPubSoftOutbox<TDbContext>` registers `IOutboxPublisher`, `IOutboxStore`, `IInboxMessageProcessor`, `IOutboxDeadLetterOperations`, `EfCoreInboxConsumerStatusQuery<TDbContext>`, and the dispatch processor over `TDbContext`. The id-generator dependency is alias-aware: a host-registered concrete `SnowflakeIdGenerator` is reused automatically (never created, never guessed), an explicit `IIdGenerator` registration always wins, and a missing registration fails with assembly guidance rather than a bare resolution error. The worker and the dispatcher stay opt-in — see the abstraction package readme for worker semantics, tenant scopes, and serializer configuration.
+
+## Operator Queries, Watermarks, and Controlled Requeue
+
+`IOutboxDeadLetterOperations` is metadata-first. List pages never include payloads; payload inspection is a separate operation because payloads can carry business-sensitive data. All operations are scoped to the ambient tenant partition by default (the host partition when `TenantId` is null). Cross-tenant operator visibility requires the explicit `includeAllTenants` argument; missing and cross-tenant rows are intentionally indistinguishable without it.
+
+```csharp
+var page = await deadLetterOperations.QueryDeadLettersAsync(new OutboxDeadLetterQuery
+{
+    EventType = "orders.order-placed.v1",
+    Take = 50
+}, cancellationToken);
+
+var counts = await deadLetterOperations.GetCountsAsync(cancellationToken: cancellationToken);
+
+// Privileged operator path - expose only behind host authorization.
+var payload = await deadLetterOperations.GetPayloadAsync(messageId, cancellationToken: cancellationToken);
+
+var result = await deadLetterOperations.RequeueAsync(
+    messageId,
+    reason: "operator reviewed poison payload after consumer fix",
+    cancellationToken: cancellationToken);
+```
+
+Requeue is controlled, not replay automation: one explicit id, only from `DeadLetter`, one atomic conditional transition to `Pending`, and a mandatory bounded operator reason. The row records `RequeueCount`, `LastRequeuedAt`, and `LastRequeueReason`; `AttemptCount` resets for the new delivery campaign while `LastErrorCode` is retained as evidence of the failed campaign. The next worker poll can claim the row normally. The reason is durable metadata returned by list pages, so keep it operational and never paste payload, secrets, or personal data into it. Hosts still own operator authorization and any business-audit hook around the action.
+
+`EfCoreInboxConsumerStatusQuery<TDbContext>` reads durable successful-processing watermarks from committed inbox receipts:
+
+```csharp
+var watermarks = await inboxStatusQuery.GetWatermarksAsync(
+    "orders-consumer",
+    cancellationToken: cancellationToken);
+```
+
+The result is grouped by tenant partition and is empty when the consumer has no visible receipts — the query does not invent a synthetic zero watermark. `ProcessedCount` and `LastProcessedAtUtc` are operational progress primitives, not a domain-specific freshness SLO. The watermark is retention-bound because it is derived from surviving receipts: `InboxRetentionCleanup` can make an inactive consumer regress to empty. Do not interpret it as a monotone high-watermark table.
+
+Schema migration is host-owned and mandatory for existing outbox tables: `PubSoftOutboxMessages` gains `RequeueCount` (non-nullable integer, existing rows zero), nullable `LastRequeuedAt`, and nullable `LastRequeueReason` (`varchar(256)`). `LastRequeuedAt` is a `bigint` containing UTC ticks, matching the provider's existing timestamp representation. EF inserts carry the mapped columns even when null, so migrate before deploying the upgraded provider.
+
+Canonical MySQL-shaped additive migration:
+
+```sql
+ALTER TABLE `PubSoftOutboxMessages` ADD `LastRequeueReason` varchar(256) NULL;
+ALTER TABLE `PubSoftOutboxMessages` ADD `LastRequeuedAt` bigint NULL;
+ALTER TABLE `PubSoftOutboxMessages` ADD `RequeueCount` int NOT NULL DEFAULT 0;
+```
+
+Apply it per database before routing any upgraded worker/host at that database. Old binaries tolerate the additive columns, so the safe rolling order is schema first, then upgraded workers/hosts.
 
 ## Options
 
@@ -55,7 +101,7 @@ See `OutboxOptions` in the abstraction package — this provider consumes the sa
 ## Residual Host Responsibilities
 
 - Database migration for the outbox/inbox tables remains the host's — the model configuration only maps them.
-- Dead-letter inspection and replay operations are an operational concern the package deliberately does not automate.
+- Operator authorization, payload-access policy, business audit, and replay approval around dead-letter operations remain host-owned; the package supplies primitives but never auto-replays.
 - Retention deletion is never scheduled implicitly; `InboxRetentionCleanup<TDbContext>` is the explicit bounded primitive the host invokes on its own cadence.
 
 ## Public API surface
@@ -63,7 +109,7 @@ See `OutboxOptions` in the abstraction package — this provider consumes the sa
 _Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxEntityFrameworkCoreServiceCollectionExtensions`
-- `PubSoft.Messaging.Outbox.EntityFrameworkCore`: `EfCoreInboxMessageProcessor<TDbContext>` `EfCoreOutboxPublisher<TDbContext>` `EfCoreOutboxStore<TDbContext>` `InboxRetentionCleanup<TDbContext>` `OutboxModelBuilderExtensions`
+- `PubSoft.Messaging.Outbox.EntityFrameworkCore`: `EfCoreInboxConsumerStatusQuery<TDbContext>` `EfCoreInboxMessageProcessor<TDbContext>` `EfCoreOutboxDeadLetterOperations<TDbContext>` `EfCoreOutboxPublisher<TDbContext>` `EfCoreOutboxStore<TDbContext>` `InboxRetentionCleanup<TDbContext>` `OutboxModelBuilderExtensions`
 <!-- pubsoft:api-surface:start -->
 
 Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSoft.DocsTool -c Release -- --sync`).

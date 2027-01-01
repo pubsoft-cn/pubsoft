@@ -2,7 +2,7 @@
 purpose: PubSoft.Messaging.Amqp 包级宿主接入指南
 audience: 接入方宿主开发者
 owner: PubSoft maintainers
-last-reviewed: 2026-12-10
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Messaging.Amqp
@@ -50,8 +50,8 @@ services.AddHostedService(sp => new AmqpInboxSubscriber(
         PrefetchCount = 16,
     },
     sp.GetRequiredService<IServiceScopeFactory>(),      // 逐消息 scope：inbox receipt 与
-    (eventType, payloadJson, scoped, ct) =>             // handler 共享同一 scoped DbContext/租户
-        HandleEventAsync(scoped, eventType, payloadJson, ct)));
+    (message, scoped, ct) =>                            // handler 共享同一 scoped DbContext/租户
+        HandleEventAsync(scoped, message, ct)));
 ```
 
 IServiceScopeFactory 重载为每次投递创建 DI scope、在 scope 内解析
@@ -60,11 +60,28 @@ scoped DbContext，单例订阅者不捕获任何上下文。IInboxMessageProces
 singleton 安全的处理器；从根容器解析 scoped 处理器会在 ValidateScopes 下抛异常，或把
 DbContext 钉在整个进程生命周期上。
 
+context handler 重载接收 `InboxMessageContext`：持久 outbox 消息 id、aggregate key、
+correlation id、事件类型与 payload。旧 `(eventType, payloadJson, ...)` 重载仍作为
+源兼容适配层保留。元数据只是传播证据；租户身份刻意缺席——是否信任或映射 producer
+声称的租户数据是宿主安全决策。
+
+`StatusTracker` 是可选 init 属性，用于进程内消费者诊断：
+
+```csharp
+var tracker = new InboxConsumerStatusTracker("amqp", "order-svc");
+// 由宿主 health/metrics 面注册或暴露 tracker.Snapshot()
+new AmqpInboxSubscriber(options, scopeFactory, handler) { StatusTracker = tracker };
+```
+
+快照统计 received/processed/duplicate/failure/dropped-invalid，并记录时间戳与最近异常
+类型名。它保持低基数且进程内——不是持久水位、不是业务新鲜度 SLO，也绝不携带 payload
+或租户键。
+
 订阅端手动 ack：`IInboxMessageProcessor` 返回（已处理或已登记 receipt）后才 ack。
 handler 或 processor 失败会 reject + `requeue: true`，broker 会重新投递——毒消息
 重投循环用死信 exchange 或 quorum 队列 `x-delivery-limit` 收敛（`QueueType`/
 `DeliveryLimit`/`DeadLetterExchange` 选项）。用 reject 而非 nack，因为 RabbitMQ 4.3
-起 `basic.nack` 重投不再计入 delivery-limit——reject 在所有版本都计数。缺少
+起 `basic.nack` 重投不再计入 delivery-limit——reject 在所有版本都计数。这条 broker DLX/delivery-limit 路径是 consumer-side poison 收敛，与 producer 侧 outbox `DeadLetter` 行不同；后者经 `IOutboxDeadLetterOperations` 检查/重放。缺少
 `x-outbox-id` header 的投递会被 ack 后丢弃（非 outbox 流量）。
 `DeclareTopology = false` 切换为外部托管拓扑——队列须已存在并完成绑定。
 连接级恢复委托给 RabbitMQ.Client automatic recovery；订阅端手写退避只覆盖

@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Messaging.Amqp
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-10
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Messaging.Amqp
@@ -52,8 +52,8 @@ services.AddHostedService(sp => new AmqpInboxSubscriber(
         PrefetchCount = 16,
     },
     sp.GetRequiredService<IServiceScopeFactory>(),        // scope per message: inbox receipt and
-    (eventType, payloadJson, scoped, ct) =>               // handler share one scoped DbContext/tenant
-        HandleEventAsync(scoped, eventType, payloadJson, ct)));
+    (message, scoped, ct) =>                              // handler share one scoped DbContext/tenant
+        HandleEventAsync(scoped, message, ct)));
 ```
 
 The IServiceScopeFactory overload creates a DI scope per delivery, resolves
@@ -63,13 +63,35 @@ subscriber. The IInboxMessageProcessor overload remains for singleton-safe proce
 resolving a scoped processor from the root provider fails under ValidateScopes or pins a
 DbContext for the process lifetime.
 
+The context-handler overload receives `InboxMessageContext` with the durable outbox
+message id, aggregate key, correlation id, event type, and payload. The legacy
+`(eventType, payloadJson, ...)` overloads remain source-compatible adapters. Metadata is
+propagation evidence only; tenant identity is deliberately absent because trusting or
+mapping producer-claimed tenant data is a host security decision.
+
+`StatusTracker` is an optional init property for process-local consumer diagnostics:
+
+```csharp
+var tracker = new InboxConsumerStatusTracker("amqp", "order-svc");
+// register/expose tracker.Snapshot() through the host health or metrics surface
+new AmqpInboxSubscriber(options, scopeFactory, handler) { StatusTracker = tracker };
+```
+
+The snapshot counts received/processed/duplicate/failure/dropped-invalid deliveries and
+records timestamps plus the last exception type name only. It is low-cardinality and
+process-local — not a durable watermark, not a business freshness SLO, and never a payload
+or tenant-key carrier.
+
 The subscriber consumes with manual ack: a delivery is acked only after
 `IInboxMessageProcessor` completes (handled or already receipted). Handler or
 processor failures reject with `requeue: true`, so the broker redelivers — bound
 poison-message redelivery loops with a dead-letter exchange or a quorum-queue
 `x-delivery-limit` (`QueueType`/`DeliveryLimit`/`DeadLetterExchange` options). We
 reject rather than nack because `basic.nack` requeue stopped counting toward the
-limit in RabbitMQ 4.3 — reject is counted on every version. Deliveries without
+limit in RabbitMQ 4.3 — reject is counted on every version. This broker DLX/delivery-limit
+path is consumer-side poison containment and is distinct from producer-side outbox
+`DeadLetter` rows, which are inspected/requeued through `IOutboxDeadLetterOperations`.
+Deliveries without
 an `x-outbox-id` header are acked and dropped (not outbox traffic). `DeclareTopology = false` switches to
 externally-managed topology — the queue must then already exist and be bound.
 Connection-level recovery is delegated to RabbitMQ.Client automatic recovery; the
@@ -154,6 +176,6 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`BindingKey`, `BrokerUri`, `ConsumerName`, `DeadLetterExchange`, `DeadLetterRoutingKey`, `DeclareTopology`, `DeliveryLimit`, `EventTypePrefix`, `Exchange`, `ExchangeType`, `Mandatory`, `MaxPayloadBytes`, `PrefetchCount`, `PublishTimeout`, `Queue`, `QueueType`, `ReconnectDelay`, `ReconnectJitterRatio`, `RoutingKeyPrefix`
+`BindingKey`, `BrokerUri`, `ConsumerName`, `DeadLetterExchange`, `DeadLetterRoutingKey`, `DeclareTopology`, `DeliveryLimit`, `EventTypePrefix`, `Exchange`, `ExchangeType`, `Mandatory`, `MaxPayloadBytes`, `PrefetchCount`, `PublishTimeout`, `Queue`, `QueueType`, `ReconnectDelay`, `ReconnectJitterRatio`, `RoutingKeyPrefix`, `StatusTracker`
 
 <!-- pubsoft:api-surface:end -->

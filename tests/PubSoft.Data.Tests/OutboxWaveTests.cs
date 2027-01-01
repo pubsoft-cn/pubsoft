@@ -31,6 +31,8 @@ public sealed class OutboxWaveTests
         Assert.NotNull(msg!.FindProperty(nameof(OutboxMessage.EventType)));
         Assert.Equal(512, msg.FindProperty(nameof(OutboxMessage.EventType))!.GetMaxLength());
         Assert.True(msg.FindProperty(nameof(OutboxMessage.PayloadJson))!.IsNullable == false);
+        Assert.NotNull(msg.FindProperty(nameof(OutboxMessage.RequeueCount)));
+        Assert.Equal(256, msg.FindProperty(nameof(OutboxMessage.LastRequeueReason))!.GetMaxLength());
         var receipt = ctx.Model.FindEntityType(typeof(InboxReceipt));
         Assert.NotNull(receipt);
     }

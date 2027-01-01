@@ -29,6 +29,10 @@ public sealed class TenantOutboxScopeProvider : IOutboxScopeProvider
             throw new ArgumentException(error, nameof(options));
     }
 
+    internal bool IncludeHostScope => _options.IncludeHostScope;
+
+    internal int MaxTenantsPerPoll => _options.MaxTenantsPerPoll;
+
     /// <inheritdoc />
     public async IAsyncEnumerable<AsyncServiceScope> CreateScopesAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)

@@ -2,7 +2,7 @@
 purpose: PubSoft.Messaging.Mqtt 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-12-02
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Messaging.Mqtt
@@ -17,7 +17,7 @@ PubSoft 事务性 outbox 的 MQTT 传输——`MqttOutboxDispatcher` 将 `Outbox
 
 | 特性 | 用途 |
 |---|---|
-| User Properties | `x-outbox-id` / `x-outbox-aggkey` 头——消费端 `InboxReceipt` 去重键 |
+| User Properties | `x-outbox-id` / `x-outbox-aggkey` / `x-outbox-correlation-id` user property——消费端 `InboxReceipt` 去重键与关联元数据 |
 | Session Expiry Interval | `PersistentSession` 的离线队列持久化（`MqttInboxOptions.SessionExpirySeconds`） |
 | Reason codes | 发布失败映射为类型化错误（`PacketTooLarge`、`NotAuthorized`） |
 
@@ -61,13 +61,22 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
         PersistentSession = true,           // + SessionExpirySeconds（默认 24h）离线持久
     },
     sp.GetRequiredService<IServiceScopeFactory>(),       // 逐消息 scope：inbox receipt 与
-    (eventType, payloadJson, scoped, ct) =>              // handler 共享同一 scoped DbContext/租户
-        HandleEventAsync(scoped, eventType, payloadJson, ct)));
+    (message, scoped, ct) =>                             // handler 共享同一 scoped DbContext/租户
+        HandleEventAsync(scoped, message, ct)));
 ```
 
 投递语义：QoS1 at-least-once。只有 receipt 与 handler 的事务状态共同提交时，
 `InboxReceipt` 才能阻止已提交消息被重复处理；外部副作用仍需自身幂等或 outbox。
 无 offset/回放语义——需要持久事件日志与回放请用专职 MQ（Kafka / NATS JetStream）。
+
+context handler 重载接收 `InboxMessageContext`：持久 outbox 消息 id、aggregate key、
+correlation id、事件类型与 payload。旧 `(eventType, payloadJson, ...)` 重载仍保留源兼容。
+元数据只是传播证据；租户身份刻意缺席——是否信任或映射 producer 声称的租户数据是宿主
+安全决策。
+
+`StatusTracker` 是可选 init 属性，用于低基数进程内消费者诊断
+（`new InboxConsumerStatusTracker("mqtt", "order-svc")`）。它只记录计数、时间戳与异常
+类型名——绝不携带 payload、消息 id、租户键或异常消息——且不是持久水位或业务新鲜度 SLO。
 
 `DispatchAsync` 成功仅表示 *broker* 已受理（PUBACK），不保证当时离线的订阅者
 日后可补收。离线补收需同时满足：broker 支持持久会话 + 订阅端 `PersistentSession
@@ -81,6 +90,8 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
 都完成后才发送 PUBACK/PUBREC。handler 或 inbox 失败时 MQTT 包保持未确认；MQTT
 没有 NACK 包，因此 broker 重投通常依赖重连/会话状态，而不是立即 requeue。
 持续性 poison message 因而可能需要宿主侧运维介入（修复消费者并重连/恢复会话）。
+这里没有 broker 无关的 consumer-side DLQ 可配置；它既不同于 AMQP DLX/delivery-limit
+拓扑，也不同于经 `IOutboxDeadLetterOperations` 检查的 producer 侧 outbox `DeadLetter` 行。
 重连延迟带有有界对称抖动（`ReconnectJitterRatio`，默认 0.2 即 80%-120% 区间），broker 重启后副本群不会同步重连；比率设 0 可恢复固定节拍。
 
 发布取消精确归因：超过 `PublishTimeout` 的发布以 `TimeoutException` 上浮——类型化的发布失败，outbox 会重试——调用方取消则原样传播，宿主停机不会被误读为 broker 故障，慢 broker 也不会被误读为放弃。

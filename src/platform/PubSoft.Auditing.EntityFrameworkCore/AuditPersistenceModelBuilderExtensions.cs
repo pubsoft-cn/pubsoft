@@ -31,9 +31,14 @@ public static class AuditPersistenceModelBuilderExtensions
         builder.HasIndex(record => new { record.TenantId, record.SubjectId, record.StartedAt });
         // Global join key - trace-id lookups are not tenant-prefixed, so a standalone index.
         builder.HasIndex(record => record.TraceId);
+        builder.HasIndex(record => record.CorrelationId);
+        builder.HasIndex(record => new { record.TenantId, record.EntryPoint, record.OperationName, record.StartedAt });
         builder.Property(record => record.StartedAt).HasConversion(UtcTicksConverter);
         builder.Property(record => record.HttpMethod).HasMaxLength(16);
         builder.Property(record => record.RequestPath).HasMaxLength(2_048);
+        builder.Property(record => record.EntryPoint).HasMaxLength(32);
+        builder.Property(record => record.OperationName).HasMaxLength(256);
+        builder.Property(record => record.CorrelationId).HasMaxLength(128);
         builder.Property(record => record.ClientIp).HasMaxLength(128);
         builder.Property(record => record.UserAgent).HasMaxLength(2_048);
         builder.Property(record => record.SubjectId).HasMaxLength(256);

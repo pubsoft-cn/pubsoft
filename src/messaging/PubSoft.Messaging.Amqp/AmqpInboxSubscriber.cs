@@ -28,8 +28,10 @@ public sealed class AmqpInboxSubscriber : BackgroundService
     private readonly AmqpInboxOptions _options;
     private readonly IInboxMessageProcessor? _inbox;
     private readonly Func<string, string, CancellationToken, Task>? _handler;
+    private readonly Func<InboxMessageContext, CancellationToken, Task>? _contextHandler;
     private readonly IServiceScopeFactory? _scopeFactory;
     private readonly Func<string, string, IServiceProvider, CancellationToken, Task>? _scopedHandler;
+    private readonly Func<InboxMessageContext, IServiceProvider, CancellationToken, Task>? _scopedContextHandler;
     private readonly Func<CancellationToken, Task<IConnection>>? _connectionFactory;
     private readonly ILogger<AmqpInboxSubscriber>? _logger;
 
@@ -65,6 +67,46 @@ public sealed class AmqpInboxSubscriber : BackgroundService
     {
     }
 
+    /// <param name="options">Inbox subscriber configuration (broker, queue, binding).</param>
+    /// <param name="inbox">Inbox dedup pipeline. The instance is captured for the subscriber's lifetime.</param>
+    /// <param name="handler">(messageContext, ct) -- invoked once per unique message id with transport-neutral metadata.</param>
+    /// <param name="logger">Optional logger for reconnect and failure diagnostics.</param>
+    public AmqpInboxSubscriber(
+        AmqpInboxOptions options,
+        IInboxMessageProcessor inbox,
+        Func<InboxMessageContext, CancellationToken, Task> handler,
+        ILogger<AmqpInboxSubscriber>? logger = null)
+        : this(options, inbox, handler, logger, connectionFactory: null)
+    {
+    }
+
+    /// <param name="options">Inbox subscriber configuration (broker, queue, binding).</param>
+    /// <param name="scopeFactory">Creates a DI scope per delivered message.</param>
+    /// <param name="handler">(messageContext, scopedProvider, ct) -- invoked once per unique message id with transport-neutral metadata.</param>
+    /// <param name="logger">Optional logger for reconnect and failure diagnostics.</param>
+    public AmqpInboxSubscriber(
+        AmqpInboxOptions options,
+        IServiceScopeFactory scopeFactory,
+        Func<InboxMessageContext, IServiceProvider, CancellationToken, Task> handler,
+        ILogger<AmqpInboxSubscriber>? logger = null)
+        : this(options, scopeFactory, handler, logger, connectionFactory: null)
+    {
+    }
+
+    internal AmqpInboxSubscriber(
+        AmqpInboxOptions options,
+        IServiceScopeFactory scopeFactory,
+        Func<InboxMessageContext, IServiceProvider, CancellationToken, Task> handler,
+        ILogger<AmqpInboxSubscriber>? logger,
+        Func<CancellationToken, Task<IConnection>>? connectionFactory)
+    {
+        _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
+        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        _scopedContextHandler = handler ?? throw new ArgumentNullException(nameof(handler));
+        _logger = logger;
+        _connectionFactory = connectionFactory;
+    }
+
     internal AmqpInboxSubscriber(
         AmqpInboxOptions options,
         IServiceScopeFactory scopeFactory,
@@ -75,6 +117,20 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _scopedHandler = handler ?? throw new ArgumentNullException(nameof(handler));
+        _logger = logger;
+        _connectionFactory = connectionFactory;
+    }
+
+    internal AmqpInboxSubscriber(
+        AmqpInboxOptions options,
+        IInboxMessageProcessor inbox,
+        Func<InboxMessageContext, CancellationToken, Task> handler,
+        ILogger<AmqpInboxSubscriber>? logger,
+        Func<CancellationToken, Task<IConnection>>? connectionFactory)
+    {
+        _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
+        _inbox = inbox ?? throw new ArgumentNullException(nameof(inbox));
+        _contextHandler = handler ?? throw new ArgumentNullException(nameof(handler));
         _logger = logger;
         _connectionFactory = connectionFactory;
     }
@@ -93,6 +149,12 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         _connectionFactory = connectionFactory;
     }
 
+    /// <summary>
+    /// Optional process-local consumer diagnostics recorder. Assign at construction time through an
+    /// object initializer; the snapshot remains low-cardinality and contains no payload or tenant data.
+    /// </summary>
+    public InboxConsumerStatusTracker? StatusTracker { get; init; }
+
     /// <summary>The dedup key: x-outbox-id header (longstr surfaces as byte[]).</summary>
     internal static long? ExtractMessageId(IReadOnlyBasicProperties properties)
     {
@@ -108,6 +170,17 @@ public sealed class AmqpInboxSubscriber : BackgroundService
             _ => raw.ToString()
         };
         return long.TryParse(text, out var id) && id > 0 ? id : null;
+    }
+
+    internal static string? ExtractAggregateKey(IReadOnlyBasicProperties properties)
+        => ExtractHeaderString(properties, OutboxHeaders.OutboxAggregateKey);
+
+    internal static string? ExtractCorrelationId(IReadOnlyBasicProperties properties)
+    {
+        var header = ExtractHeaderString(properties, OutboxHeaders.OutboxCorrelationId);
+        if (!string.IsNullOrWhiteSpace(header))
+            return header;
+        return string.IsNullOrWhiteSpace(properties.CorrelationId) ? null : properties.CorrelationId;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -130,6 +203,21 @@ public sealed class AmqpInboxSubscriber : BackgroundService
                 await Task.Delay(reconnectDelay, stoppingToken).ConfigureAwait(false);
             }
         }
+    }
+
+    private static string? ExtractHeaderString(IReadOnlyBasicProperties properties, string header)
+    {
+        if (properties.Headers is null
+            || !properties.Headers.TryGetValue(header, out var raw)
+            || raw is null)
+            return null;
+        var text = raw switch
+        {
+            byte[] bytes => Encoding.UTF8.GetString(bytes),
+            string value => value,
+            _ => raw.ToString()
+        };
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     private async Task ConsumeLoopAsync(CancellationToken stoppingToken)
@@ -200,6 +288,7 @@ public sealed class AmqpInboxSubscriber : BackgroundService
                         break; // graceful shutdown — fall through to the consumer cancel below
                     }
 
+                    StatusTracker?.RecordHeartbeat();
                     if (channel.IsOpen)
                     {
                         if (!subscription.State.ConsumerCancelled)
@@ -359,12 +448,14 @@ public sealed class AmqpInboxSubscriber : BackgroundService
     {
         try
         {
+            StatusTracker?.RecordReceived();
             var messageId = ExtractMessageId(args.BasicProperties);
             if (messageId is null)
             {
                 // not an outbox message - ack and drop
                 _logger?.LogDebug("AMQP inbox delivery {DeliveryTag} has no {Header}; dropping.",
                     args.DeliveryTag, OutboxHeaders.OutboxMessageId);
+                StatusTracker?.RecordDroppedInvalid();
                 await channel.BasicAckAsync(args.DeliveryTag, multiple: false, stoppingToken).ConfigureAwait(false);
                 return;
             }
@@ -373,25 +464,37 @@ public sealed class AmqpInboxSubscriber : BackgroundService
                 ? args.RoutingKey[_options.EventTypePrefix.Length..]
                 : args.RoutingKey;
             var payload = args.Body.IsEmpty ? "" : Encoding.UTF8.GetString(args.Body.Span);
+            var messageContext = new InboxMessageContext(
+                eventType,
+                payload,
+                messageId.Value,
+                ExtractAggregateKey(args.BasicProperties),
+                ExtractCorrelationId(args.BasicProperties));
             if (_scopeFactory is not null)
             {
                 // Per-message scope: inbox receipt and handler share one scoped DbContext/tenant
                 // context, and the scope is disposed with the delivery - no root-captured context.
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var inbox = scope.ServiceProvider.GetRequiredService<IInboxMessageProcessor>();
-                await inbox.ProcessOnceAsync(
+                var processed = await inbox.ProcessOnceAsync(
                     _options.ConsumerName,
                     messageId.Value,
-                    token => _scopedHandler!(eventType, payload, scope.ServiceProvider, token),
+                    token => _scopedContextHandler is not null
+                        ? _scopedContextHandler(messageContext, scope.ServiceProvider, token)
+                        : _scopedHandler!(eventType, payload, scope.ServiceProvider, token),
                     stoppingToken).ConfigureAwait(false);
+                if (processed) StatusTracker?.RecordProcessed(); else StatusTracker?.RecordDuplicate();
             }
             else
             {
-                await _inbox!.ProcessOnceAsync(
+                var processed = await _inbox!.ProcessOnceAsync(
                     _options.ConsumerName,
                     messageId.Value,
-                    token => _handler!(eventType, payload, token),
+                    token => _contextHandler is not null
+                        ? _contextHandler(messageContext, token)
+                        : _handler!(eventType, payload, token),
                     stoppingToken).ConfigureAwait(false);
+                if (processed) StatusTracker?.RecordProcessed(); else StatusTracker?.RecordDuplicate();
             }
             await channel.BasicAckAsync(args.DeliveryTag, multiple: false, stoppingToken).ConfigureAwait(false);
         }
@@ -401,6 +504,7 @@ public sealed class AmqpInboxSubscriber : BackgroundService
         }
         catch (Exception exception)
         {
+            StatusTracker?.RecordFailure(exception.GetType().Name);
             _logger?.LogError(exception,
                 "AMQP inbox delivery {DeliveryTag} processing failed; rejecting for redelivery.", args.DeliveryTag);
             try

@@ -9,8 +9,13 @@ namespace PubSoft.Core.Tests;
 
 public sealed class InboxProcessorWaveTests
 {
-    private sealed class Tenant : ITenantContext { public long? TenantId => 1; }
-    private sealed class Ctx(DbContextOptions<Ctx> o) : PubSoftDbContext(o, new Tenant())
+    private sealed class Tenant(long? tenantId = 1) : ITenantContext
+    {
+        public long? TenantId { get; } = tenantId;
+    }
+
+    private sealed class Ctx(DbContextOptions<Ctx> options, ITenantContext tenant)
+        : PubSoftDbContext(options, tenant)
     {
         public DbSet<InboxReceipt> Receipts => Set<InboxReceipt>();
         protected override void OnModelCreating(ModelBuilder b)
@@ -22,10 +27,19 @@ public sealed class InboxProcessorWaveTests
 
     private static Ctx Db()
     {
-        var c = new Ctx(new DbContextOptionsBuilder<Ctx>().UseSqlite("Data Source=:memory:").Options);
+        var c = new Ctx(new DbContextOptionsBuilder<Ctx>().UseSqlite("Data Source=:memory:").Options, new Tenant());
         c.Database.OpenConnection();
         c.Database.EnsureCreated();
         return c;
+    }
+
+    private static (Ctx Owner, DbContextOptions<Ctx> Options) SharedDb(long? tenantId, string connectionString)
+    {
+        var options = new DbContextOptionsBuilder<Ctx>().UseSqlite(connectionString).Options;
+        var context = new Ctx(options, new Tenant(tenantId));
+        context.Database.OpenConnection();
+        context.Database.EnsureCreated();
+        return (context, options);
     }
 
     [Fact]
@@ -61,6 +75,51 @@ public sealed class InboxProcessorWaveTests
         Assert.True(await p.ProcessOnceAsync("c1", id, _ => Task.CompletedTask, TestContext.Current.CancellationToken));
         Assert.True(await p.ProcessOnceAsync("c2", id, _ => Task.CompletedTask, TestContext.Current.CancellationToken)); // different consumer → new receipt
         Assert.Equal(2, await ctx.Receipts.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task WatermarkQueryReportsCommittedReceiptProgress()
+    {
+        using var ctx = Db();
+        var processor = new EfCoreInboxMessageProcessor<Ctx>(ctx);
+        await processor.ProcessOnceAsync("c1", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken);
+        await processor.ProcessOnceAsync("c1", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken);
+        await processor.ProcessOnceAsync("c2", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken);
+
+        var query = new EfCoreInboxConsumerStatusQuery<Ctx>(ctx);
+        var watermark = Assert.Single(await query.GetWatermarksAsync("c1", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal("c1", watermark.ConsumerName);
+        Assert.Equal(1, watermark.TenantId);
+        Assert.Equal(2, watermark.ProcessedCount);
+        Assert.True(watermark.LastProcessedAtUtc > DateTimeOffset.UnixEpoch);
+
+        Assert.Empty(await query.GetWatermarksAsync("missing", cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task WatermarkQueryIsTenantFailClosedUntilExplicitOptIn()
+    {
+        var connectionString = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        var (owner, options) = SharedDb(1, connectionString);
+        await using var keepAlive = owner;
+        await using var foreign = new Ctx(options, new Tenant(2));
+        await new EfCoreInboxMessageProcessor<Ctx>(owner).ProcessOnceAsync(
+            "shared-consumer", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken);
+        await new EfCoreInboxMessageProcessor<Ctx>(foreign).ProcessOnceAsync(
+            "shared-consumer", PubSoft.Testing.TestIds.Next(), _ => Task.CompletedTask, TestContext.Current.CancellationToken);
+
+        var ownerRows = await new EfCoreInboxConsumerStatusQuery<Ctx>(owner)
+            .GetWatermarksAsync("shared-consumer", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(1L, Assert.Single(ownerRows).TenantId);
+        var foreignRows = await new EfCoreInboxConsumerStatusQuery<Ctx>(foreign)
+            .GetWatermarksAsync("shared-consumer", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(2L, Assert.Single(foreignRows).TenantId);
+
+        var allRows = await new EfCoreInboxConsumerStatusQuery<Ctx>(foreign)
+            .GetWatermarksAsync("shared-consumer", includeAllTenants: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(2, allRows.Count);
+        Assert.Contains(allRows, row => row.TenantId == 1L);
+        Assert.Contains(allRows, row => row.TenantId == 2L);
     }
 
     [Fact]

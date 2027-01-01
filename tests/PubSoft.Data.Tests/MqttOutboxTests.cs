@@ -11,7 +11,7 @@ namespace PubSoft.Core.Tests;
 
 public sealed class MqttOutboxTests
 {
-    private static OutboxMessage Msg(string eventType, string payloadJson)
+    private static OutboxMessage Msg(string eventType, string payloadJson, string? correlationId = null)
     {
         var msg = (OutboxMessage)typeof(OutboxMessage)
             .GetConstructor(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, Type.EmptyTypes, null)!
@@ -23,6 +23,8 @@ public sealed class MqttOutboxTests
             ("AttemptCount", 0), ("MaxAttempts", 3),
         })
             typeof(OutboxMessage).GetProperty(n)!.SetValue(msg, v);
+        if (correlationId is not null)
+            typeof(OutboxMessage).GetProperty("CorrelationId")!.SetValue(msg, correlationId);
         return msg;
     }
 
@@ -90,19 +92,20 @@ public sealed class MqttOutboxTests
             TopicPrefix = Environment.GetEnvironmentVariable("PUBSOFT_MQTT_PREFIX") ?? "outbox/",
         };
         await using var d = new MqttOutboxDispatcher(opts);
-        var msg = Msg("roundtrip.test", """{"ok":true}""");
+        var msg = Msg("roundtrip.test", """{"ok":true}""", correlationId: "trace-mqtt-1");
         await d.DispatchAsync(msg); // throws unless PUBACK arrives
 
         // PUBACK only proves broker-side acceptance; verify the message actually reaches
         // a subscriber on the expected topic with the payload intact.
-        var received = new TaskCompletionSource<(string Topic, string Payload)>(
+        var received = new TaskCompletionSource<(string Topic, string Payload, IReadOnlyList<MqttUserProperty>? UserProperties)>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var factory = new MqttClientFactory();
         using var subscriber = factory.CreateMqttClient();
         subscriber.ApplicationMessageReceivedAsync += e =>
         {
             received.TrySetResult((e.ApplicationMessage.Topic,
-                Encoding.UTF8.GetString(e.ApplicationMessage.Payload)));
+                Encoding.UTF8.GetString(e.ApplicationMessage.Payload),
+                e.ApplicationMessage.UserProperties));
             return Task.CompletedTask;
         };
         var connectOptions = new MqttClientOptionsBuilder()
@@ -119,6 +122,9 @@ public sealed class MqttOutboxTests
         var result = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(opts.TopicPrefix + "roundtrip.test", result.Topic);
         Assert.Contains("""{"ok":true}""", result.Payload);
+        Assert.Contains(result.UserProperties!, property =>
+            property.Name == MqttInboxHeaders.OutboxCorrelationId
+            && property.ReadValueAsString() == "trace-mqtt-1");
     }
 }
 
@@ -139,16 +145,16 @@ public sealed class MqttInboxTests
     public void InboxCtorValidates()
     {
         Assert.Throws<ArgumentException>(() => new MqttInboxSubscriber(
-            new MqttInboxOptions { ConsumerName = " " }, null!, (_, _, _) => Task.CompletedTask));
+            new MqttInboxOptions { ConsumerName = " " }, (IInboxMessageProcessor)null!, (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentNullException>(() => new MqttInboxSubscriber(
-            new MqttInboxOptions(), null!, (_, _, _) => Task.CompletedTask));
+            new MqttInboxOptions(), (IInboxMessageProcessor)null!, (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MqttInboxSubscriber(
-            new MqttInboxOptions { ConsumerName = "tests", ReconnectJitterRatio = double.NaN }, null!, (_, _, _) => Task.CompletedTask));
+            new MqttInboxOptions { ConsumerName = "tests", ReconnectJitterRatio = double.NaN }, (IInboxMessageProcessor)null!, (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MqttInboxSubscriber(
-            new MqttInboxOptions { ConsumerName = "tests", ReconnectJitterRatio = 1.5 }, null!, (_, _, _) => Task.CompletedTask));
+            new MqttInboxOptions { ConsumerName = "tests", ReconnectJitterRatio = 1.5 }, (IInboxMessageProcessor)null!, (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MqttInboxSubscriber(
             new MqttInboxOptions { ConsumerName = "tests", ReconnectDelay = TimeSpan.FromMilliseconds(-2) },
-            null!, (_, _, _) => Task.CompletedTask));
+            (IInboxMessageProcessor)null!, (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentException>(() => new MqttInboxSubscriber(
             new MqttInboxOptions { BrokerUri = "https://broker:8883" },
             new FakeInboxMessageProcessor((_, _, _, _) => Task.FromResult(true)),
@@ -210,10 +216,14 @@ public sealed class MqttInboxTests
     public async Task MessageWithoutOutboxIdIsAcknowledgedAndDropped()
     {
         var inbox = new FakeInboxMessageProcessor((_, _, _, _) => throw new InvalidOperationException("must not be called"));
+        var tracker = new InboxConsumerStatusTracker("mqtt", "tests");
         var subscriber = new MqttInboxSubscriber(
             new MqttInboxOptions { ConsumerName = "tests" },
             inbox,
-            (_, _, _) => Task.CompletedTask);
+            (_, _, _) => Task.CompletedTask)
+        {
+            StatusTracker = tracker
+        };
         var acknowledgements = 0;
         var args = CreateReceivedArgs(null, (_, _) =>
         {
@@ -225,6 +235,34 @@ public sealed class MqttInboxTests
 
         Assert.False(args.AutoAcknowledge);
         Assert.Equal(1, acknowledgements);
+        Assert.Equal(1, tracker.Snapshot().TotalReceived);
+        Assert.Equal(1, tracker.Snapshot().TotalDroppedInvalid);
+    }
+
+    [Fact]
+    public async Task ContextHandlerReceivesTransportMetadata()
+    {
+        var inbox = new FakeInboxMessageProcessor(async (_, _, handler, ct) => { await handler(ct); return true; });
+        InboxMessageContext? seen = null;
+        var subscriber = new MqttInboxSubscriber(
+            new MqttInboxOptions { ConsumerName = "tests" },
+            inbox,
+            (message, _) =>
+            {
+                seen = message;
+                return Task.CompletedTask;
+            });
+        var args = CreateReceivedArgs(44, (_, _) => Task.CompletedTask,
+            aggregateKey: "aggregate-7", correlationId: "corr-mqtt-7");
+
+        await InvokeHandleAsync(subscriber, args);
+
+        Assert.NotNull(seen);
+        Assert.Equal("tests.event.v1", seen.EventType);
+        Assert.Equal(44, seen.MessageId);
+        Assert.Equal("aggregate-7", seen.AggregateKey);
+        Assert.Equal("corr-mqtt-7", seen.CorrelationId);
+        Assert.Equal("{}", seen.PayloadJson);
     }
 
     [Fact]
@@ -282,7 +320,9 @@ public sealed class MqttInboxTests
 
     private static MqttApplicationMessageReceivedEventArgs CreateReceivedArgs(
         long? messageId,
-        Func<MqttApplicationMessageReceivedEventArgs, CancellationToken, Task> acknowledgeHandler)
+        Func<MqttApplicationMessageReceivedEventArgs, CancellationToken, Task> acknowledgeHandler,
+        string? aggregateKey = null,
+        string? correlationId = null)
     {
         var applicationMessage = new MqttApplicationMessage
         {
@@ -293,6 +333,10 @@ public sealed class MqttInboxTests
         };
         if (messageId.HasValue)
             applicationMessage.UserProperties.Add(new MqttUserProperty(MqttInboxHeaders.OutboxMessageId, new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes(messageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
+        if (aggregateKey is not null)
+            applicationMessage.UserProperties.Add(new MqttUserProperty(MqttInboxHeaders.OutboxAggregateKey, new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes(aggregateKey))));
+        if (correlationId is not null)
+            applicationMessage.UserProperties.Add(new MqttUserProperty(MqttInboxHeaders.OutboxCorrelationId, new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes(correlationId))));
         var publishPacket = new MqttPublishPacket
         {
             Topic = applicationMessage.Topic,

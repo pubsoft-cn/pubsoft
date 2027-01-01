@@ -61,6 +61,12 @@ public sealed class OutboxMessage : IMultiTenant
     public DateTimeOffset? DeliveredAt { get; private set; }
     /// <summary>Error code from the last failed attempt.</summary>
     public string? LastErrorCode { get; private set; }
+    /// <summary>Number of operator-controlled requeues after dead-lettering.</summary>
+    public int RequeueCount { get; private set; }
+    /// <summary>When the latest operator-controlled requeue happened.</summary>
+    public DateTimeOffset? LastRequeuedAt { get; private set; }
+    /// <summary>Operator-supplied reason for the latest requeue.</summary>
+    public string? LastRequeueReason { get; private set; }
 
     /// <summary>
     /// Correlation id propagated from the publishing context -- explicit

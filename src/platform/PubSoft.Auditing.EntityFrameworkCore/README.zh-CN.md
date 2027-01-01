@@ -2,7 +2,7 @@
 purpose: PubSoft.Auditing 的 EF Core 持久化提供器——PubSoftDbContext 上的审计捕获钩子、持久化存储、查询与保留清理
 audience: 集成方宿主开发者
 owner: PubSoft maintainers
-last-reviewed: 2025-12-23
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Auditing.EntityFrameworkCore
@@ -39,6 +39,24 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 `AuditLogRecord.TraceId`（`varchar(64)`，独立索引）存 W3C trace id——审计行可直接按 `trace_id` 与分布式 trace、CDC 事件流 join。存量 `PubSoftAuditLogs` 部署需要宿主补一条加列加索引的迁移。
 
 `AuditLogRecord.RequestBody`/`ResponseBody`（可空 `text`）存放 opt-in 的 body 捕获摘录。EF 的 `INSERT` 语句无论捕获是否启用都会携带全部已映射列，因此存量 `PubSoftAuditLogs` 部署必须在部署升级包之前先执行一次宿主侧迁移补上这两列——与是否打算启用捕获无关。面对未迁移的 schema，每条审计 INSERT 都会失败而业务请求照常继续；唯一信号是每次请求一条 `Audit finalization failed` 警告。新增可空列对旧二进制向后兼容，正确顺序是先迁移、后部署。
+
+`AuditLogRecord.EntryPoint`（`varchar(32)`）、`OperationName`（`varchar(256)`）与 `CorrelationId`（`varchar(128)`，带索引）是一等可空操作元数据，不再过载进 HTTP 字段。HTTP 行使用 `EntryPoint = "http"`，endpoint routing 完成后以路由模板作为 `OperationName`；非 HTTP 行使用 `AuditOperationContext` 显式提供的值。`AuditLogQueryFilter` 与 ASP.NET 查询投影对三者暴露精确匹配过滤。EF 的 `INSERT` 即使在这些列为 null 时也会携带它们，因此存量 `PubSoftAuditLogs` 部署必须先执行宿主侧 additive 迁移（含 `(TenantId, EntryPoint, OperationName, StartedAt)` 索引），再部署升级后的 sink。
+
+canonical MySQL 形态 additive migration：
+
+```sql
+ALTER TABLE `PubSoftAuditLogs` ADD `CorrelationId` varchar(128) NULL;
+ALTER TABLE `PubSoftAuditLogs` ADD `EntryPoint` varchar(32) NULL;
+ALTER TABLE `PubSoftAuditLogs` ADD `OperationName` varchar(256) NULL;
+
+CREATE INDEX `IX_PubSoftAuditLogs_CorrelationId`
+ON `PubSoftAuditLogs` (`CorrelationId`);
+
+CREATE INDEX `IX_PubSoftAuditLogs_TenantId_EntryPoint_OperationName_StartedAt`
+ON `PubSoftAuditLogs` (`TenantId`, `EntryPoint`, `OperationName`, `StartedAt`);
+```
+
+按每个数据库先把迁移执行完，再把升级后的二进制指向该库。旧二进制兼容这些 additive 列，因此滚动部署的安全顺序是先 schema、后升级 host/worker。
 
 Actor 归因经 `AuditMiddlewareOptions.CaptureActor` + 宿主实现的 `IAuditActorAccessor` opt-in——PubSoft 不推断 claim 名或管理员角色；按宿主审查该映射与身份保留策略，不要把身份/管理员数据塞进 `Detail`。
 

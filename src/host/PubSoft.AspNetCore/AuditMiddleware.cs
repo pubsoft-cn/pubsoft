@@ -51,9 +51,13 @@ public sealed class AuditMiddleware
                 : null,
             _options.CaptureUserAgent ? context.Request.Headers.UserAgent.ToString() : null,
             GetActor(services),
-            // The W3C trace id is the join key into tracing/CDC streams; fall back to the
-            // request correlation id when no ambient Activity exists.
-            Activity.Current?.TraceId.ToHexString() ?? context.TraceIdentifier));
+            // TraceId remains W3C-only; the framework request correlation id has a separate
+            // first-class field because it is not guaranteed to be W3C-shaped.
+            Activity.Current?.TraceId.ToHexString())
+        {
+            EntryPoint = AuditEntryPoints.Http,
+            CorrelationId = context.TraceIdentifier
+        });
 
         // Excluded infrastructure paths still initialize the scope - endpoint helpers calling
         // scope methods must not hit an uninitialized cliff - but capture nothing and never
@@ -107,7 +111,11 @@ public sealed class AuditMiddleware
                             ClientIp = _options.CaptureClientIp && context.Connection.RemoteIpAddress is { } lateRemoteIp
                                 ? IpNormalizer.Normalize(lateRemoteIp.ToString())
                                 : null,
-                            Actor = GetActor(services)
+                            Actor = GetActor(services),
+                            CorrelationId = context.TraceIdentifier,
+                            OperationName = context.GetEndpoint() is Microsoft.AspNetCore.Routing.RouteEndpoint routeEndpoint
+                                ? routeEndpoint.RoutePattern.RawText
+                                : null
                         }
                     };
                     await sink.WriteAsync(snapshot, CancellationToken.None).ConfigureAwait(false);

@@ -29,6 +29,22 @@ public sealed class OutboxTailWave2Tests
         s.AddPubSoftOutbox<Ctx>();
         Assert.Contains(s, d => d.ServiceType == typeof(IOutboxStore));
         Assert.Contains(s, d => d.ServiceType == typeof(IOutboxPublisher));
+        Assert.Contains(s, d => d.ServiceType == typeof(IOutboxDeadLetterOperations));
+        Assert.Contains(s, d => d.ServiceType == typeof(EfCoreInboxConsumerStatusQuery<Ctx>));
+    }
+
+
+    [Fact]
+    public async Task AddPubSoftOutboxResolvesOperatorAndWatermarkServices()
+    {
+        var services = new ServiceCollection();
+        services.AddDbContext<Ctx>(o => o.UseSqlite("Data Source=:memory:"));
+        services.AddPubSoftOutbox<Ctx>();
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IOutboxDeadLetterOperations>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<EfCoreInboxConsumerStatusQuery<Ctx>>());
     }
 
     [Fact]
@@ -81,6 +97,9 @@ public sealed class OutboxTailWave2Tests
         Assert.Null(m.NextAttemptAt);
         Assert.Null(m.LeaseExpiresAt);
         Assert.Null(m.LastErrorCode);
+        Assert.Equal(0, m.RequeueCount);
+        Assert.Null(m.LastRequeuedAt);
+        Assert.Null(m.LastRequeueReason);
         Assert.NotEqual(0L, m.Id);
     }
 

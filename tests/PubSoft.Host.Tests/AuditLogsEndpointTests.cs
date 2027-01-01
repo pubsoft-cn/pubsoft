@@ -208,6 +208,34 @@ public sealed class AuditLogsEndpointTests
         Assert.Equal(0, none.RootElement.GetProperty("totalCount").GetInt64());
     }
 
+    [Fact]
+    public async Task OperationMetadataFiltersApplyAndProjectThroughTheWire()
+    {
+        await using var h = await StartAsync();
+        await h.SeedAsync(r =>
+        {
+            r.EntryPoint = "message";
+            r.OperationName = "orders.order-placed.v1";
+            r.CorrelationId = "corr-order-7";
+        });
+        await h.SeedAsync(r =>
+        {
+            r.EntryPoint = "job";
+            r.OperationName = "nightly-cleanup";
+            r.CorrelationId = "corr-job-7";
+        });
+
+        using var doc = await GetJsonAsync(await h.Client.GetAsync(
+            "/audit-logs?entryPoint=message&operationName=orders.order-placed.v1&correlationId=corr-order-7",
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, doc.RootElement.GetProperty("totalCount").GetInt64());
+        var item = Assert.Single(doc.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal("message", item.GetProperty("entryPoint").GetString());
+        Assert.Equal("orders.order-placed.v1", item.GetProperty("operationName").GetString());
+        Assert.Equal("corr-order-7", item.GetProperty("correlationId").GetString());
+    }
+
     [Theory]
     [InlineData("/audit-logs?success=notabool", "success")]
     [InlineData("/audit-logs?skip=-x", "skip")]

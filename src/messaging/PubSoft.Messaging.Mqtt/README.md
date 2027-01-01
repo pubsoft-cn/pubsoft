@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Messaging.Mqtt
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-02
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Messaging.Mqtt
@@ -17,7 +17,7 @@ them through `IInboxMessageProcessor` with `InboxReceipt` dedup.
 
 | Feature | Used for |
 |---|---|
-| User Properties | `x-outbox-id` / `x-outbox-aggkey` headers — consumer-side `InboxReceipt` dedup key |
+| User Properties | `x-outbox-id` / `x-outbox-aggkey` / `x-outbox-correlation-id` user properties — consumer-side `InboxReceipt` dedup key and correlation metadata |
 | Session Expiry Interval | offline-queue durability for `PersistentSession` (`MqttInboxOptions.SessionExpirySeconds`) |
 | Reason codes | publish failures surface as typed errors (`PacketTooLarge`, `NotAuthorized`) |
 
@@ -64,14 +64,25 @@ services.AddHostedService(sp => new MqttInboxSubscriber(
         PersistentSession = true,           // + SessionExpirySeconds (default 24h) for offline durability
     },
     sp.GetRequiredService<IServiceScopeFactory>(),       // scope per message: inbox receipt and
-    (eventType, payloadJson, scoped, ct) =>              // handler share one scoped DbContext/tenant
-        HandleEventAsync(scoped, eventType, payloadJson, ct)));
+    (message, scoped, ct) =>                             // handler share one scoped DbContext/tenant
+        HandleEventAsync(scoped, message, ct)));
 ```
 
 Delivery semantics: QoS1 at-least-once. `InboxReceipt` prevents reprocessing
 after the receipt and handler's transactional state commit together; external
 side effects still need their own idempotency or outbox. No offset/replay — for
 durable event log with replay use a dedicated broker (Kafka / NATS JetStream).
+
+The context-handler overload receives `InboxMessageContext` with the durable outbox
+message id, aggregate key, correlation id, event type, and payload. Legacy
+`(eventType, payloadJson, ...)` overloads remain for source compatibility. Metadata is
+propagation evidence only; tenant identity is deliberately absent because trusting or
+mapping producer-claimed tenant data is a host security decision.
+
+`StatusTracker` is an optional init property for low-cardinality process-local consumer
+diagnostics (`new InboxConsumerStatusTracker("mqtt", "order-svc")`). It records counts,
+timestamps, and exception type names only — never payloads, message ids, tenant keys, or
+exception messages — and is not a durable watermark or business freshness SLO.
 
 A successful `DispatchAsync` means the *broker* accepted the message (PUBACK); it
 does not guarantee a subscriber that was offline can ever receive it. Offline
@@ -89,7 +100,10 @@ only after inbox admission and the application handler complete. A handler or in
 failure leaves the MQTT packet unacknowledged; MQTT has no NACK packet, so broker
 redelivery normally depends on reconnect/session state rather than immediate requeue.
 Persistent poison messages can therefore require host-side operational intervention
-(fixing the consumer and reconnecting/recovering the session). The subscriber does
+(fixing the consumer and reconnecting/recovering the session). There is no broker-independent
+consumer-side DLQ to configure here; this is different both from AMQP DLX/delivery-limit
+topology and from producer-side outbox `DeadLetter` rows inspected through
+`IOutboxDeadLetterOperations`. The subscriber does
 not silently acknowledge-and-drop failed outbox messages. Messages without a valid
 `x-outbox-id` remain a documented fail-fast drop: they cannot be deduplicated safely.
 The reconnect delay carries bounded symmetric jitter (`ReconnectJitterRatio`, default 0.2 = the 80%-120% band) so a replica fleet does not reconnect in lockstep after a broker restart; set the ratio to 0 for a deterministic cadence.
@@ -110,6 +124,6 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`BrokerUri`, `ClientId`, `ConsumerName`, `EventTypePrefix`, `MaxPayloadBytes`, `Password`, `PersistentSession`, `PublishTimeout`, `QualityOfService`, `ReconnectDelay`, `ReconnectJitterRatio`, `SessionExpirySeconds`, `ShareGroup`, `TopicFilter`, `TopicPrefix`, `Username`
+`BrokerUri`, `ClientId`, `ConsumerName`, `EventTypePrefix`, `MaxPayloadBytes`, `Password`, `PersistentSession`, `PublishTimeout`, `QualityOfService`, `ReconnectDelay`, `ReconnectJitterRatio`, `SessionExpirySeconds`, `ShareGroup`, `StatusTracker`, `TopicFilter`, `TopicPrefix`, `Username`
 
 <!-- pubsoft:api-surface:end -->

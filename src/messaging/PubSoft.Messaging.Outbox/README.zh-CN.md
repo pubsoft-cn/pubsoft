@@ -2,7 +2,7 @@
 purpose: PubSoft.Messaging.Outbox 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Messaging.Outbox
@@ -93,7 +93,7 @@ serializer 必须覆盖所有经 outbox 发布的事件类型。实现刻意按�
 
 ## 租户 Scope
 
-worker 只处理当前 scoped `ITenantContext` 可见的行。无 `IOutboxScopeProvider` 时每轮轮询用一个普通 DI scope——即单租户上下文。多租户宿主既可注册自有 provider，也可显式启用 catalog-backed helper：
+worker 只处理当前 scoped `ITenantContext` 可见的行。这是部署关键行为，不是调优细节。无 `IOutboxScopeProvider` 时，每轮轮询用一个普通 DI scope，因此只 drain 该 scope 解析出的单一租户分区；其他分区的行对该 worker 永不可见。catalog-backed helper 的 `IncludeHostScope` 也默认 `false`，除非宿主显式纳入 host 分区或为其运行另一套 topology，否则 host 行不会被 drain。worker 启动时会输出一次 scope topology：单 ambient 分区形态给 warning；catalog helper 输出 `IncludeHostScope`/`MaxTenantsPerPoll`，排除 host 分区时另给 warning；自定义 provider 输出类型并声明覆盖由宿主负责。这里刻意不扫描表并替整个 fleet 判定安全/不安全：自定义 provider 可能有意把租户分区分片到不同副本，对一个 worker 不可见的行仍可能由另一个 worker drain。fleet 级 topology 审查与 backlog/dead-letter 告警必须归宿主。多租户宿主既可注册自有 provider，也可显式启用 catalog-backed helper：
 
 ```csharp
 services.AddScoped<ScopedTenantContext>();
@@ -109,11 +109,26 @@ services.AddPubSoftTenantOutboxScopeProvider(options =>
 
 helper 不负责租户 catalog 授权，也不定义租户生命周期规则。`ITenantAppService.GetListAsync` 仍是宿主实现且未分页的契约，catalog 实现必须保证启用租户规模在运营边界内。自定义租户上下文可替换 `IOutboxTenantScopeInitializer`；自定义发现/授权规则可整体替换 `IOutboxScopeProvider`。
 
+EF provider 还会在 store 认领/完成操作中显式叠加当前租户谓词。租户隔离因此不只依赖宿主 model 是否在基类查询过滤器构建前发现全部 outbox 实体：租户 scope 不能认领或完成 host/其他租户行，host scope 也不能认领租户行。
+
 ## Inbox 与投递语义
 
 `EfCoreInboxMessageProcessor<TDbContext>` 以 `(tenant, consumerName, messageId)` 为 receipt 键。调用时要求干净 DbContext。receipt 插入、handler 的数据库变更与最终保存共享一个事务；handler 失败整体回滚，同一消息可重试。跨部署用稳定 consumer 名。`InboxOutboxDispatcher` 自动把 consumer 名绑定到 Outbox 消息 ID。
 
 各 dispatcher 传输实现为每条外发消息附上 `OutboxHeaders`（`x-outbox-id`、`x-outbox-aggkey`、`x-outbox-correlation-id`）——`PubSoft.Messaging.Mqtt`、`PubSoft.Messaging.Amqp` 及自定义 `IOutboxDispatcher` 共享的传输无关去重/关联契约。
+
+`InboxMessageContext` 是内建 AMQP/MQTT subscriber 暴露的传输无关消费消息信封：事件类型、payload JSON、持久 outbox 消息 id、aggregate key 与 correlation id。租户身份刻意缺席——是否信任或映射 producer 声称的租户元数据是跨服务边界的宿主安全决策，传输层不得自行推断。
+
+`TargetModule` 是另一类 producer 侧元数据。它服务于自定义 `IOutboxDispatcher` 的路由/分发输入与运维取证；内建 AMQP/MQTT dispatcher 既不解释也不传播它。`*` 没有保留通配符语义。事件类型仍是内建传输使用的稳定契约键。
+
+## 运维、死信与消费者健康
+
+producer 侧 outbox dead letter 是持久行，不是仅存于日志的状态。EF provider 暴露 metadata-first 运维面：分页 dead-letter 查询、持久 backlog 计数、显式 payload 查看与受控 requeue。payload 查看独立成操作，因为事件载荷可能携带业务敏感数据。requeue 永不自动执行：必须给显式 id 与运维原因，仅当行仍处于 `DeadLetter` 时生效，并以一次原子状态迁移回到 `Pending`。该动作的操作者授权与业务审计仍是宿主责任。
+
+consumer 侧 poison 处理因传输而异。标准 AMQP subscriber 对失败 reject+requeue，并依赖 broker 拓扑——quorum delivery limit 与 DLX/DLRK——收敛毒消息循环。MQTT 没有 AMQP 式 nack/DLQ；失败包保持未确认，重投取决于 broker/session/reconnect 行为。自定义 direct consumer 不会因为使用这些包就获得统一 DLQ：稳定消息身份、失败分类、死信存储、ack 顺序与 replay 权责都必须是显式设计输入。框架不假装存在一种通用 consumer-side DLQ。
+
+观测保持低基数。`OutboxWorkerStatusTracker` 覆盖 producer 轮询，`InboxConsumerStatusTracker` 可挂到内建 subscriber 记录进程内 received/processed/duplicate/failure/drop 计数，EF provider 另暴露按租户分区的持久 inbox watermark。它们只是运维原语，不是业务 SLO：可接受滞后、停滞水位阈值、升级链路以及“没有新事实”的业务含义都由宿主定义。紧急告警不得依赖它正在监控的同一条 outbox 路径；必须使用直接通知/运维通道，避免 outbox 故障同时沉默自己的告警。
+
 
 Outbox worker 以 lease 领取、分发、再标记已投递。进程可能在外部副作用成功后、记录投递前失败——消息会被再次投递。Inbox 保护其事务内的数据库写入；不能包含邮件、HTTP 调用或其他系统的提交——这些副作用须有自己的幂等键或持久协调策略。
 
@@ -139,7 +154,7 @@ await cleanup.DeleteProcessedBeforeAsync(retention, tenantKey: tenant.TenantKey)
 _由包的公共 API 面生成（由 PublicApiAnalyzers 强制执行）。_
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxServiceCollectionExtensions`
-- `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
+- `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDeadLetterOperations` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxConsumerStatus` `InboxConsumerStatusTracker` `InboxConsumerWatermark` `InboxMessageContext` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxDeadLetterPage` `OutboxDeadLetterQuery` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageCounts` `OutboxMessagePayload` `OutboxMessageStatus` `OutboxMessageSummary` `OutboxOptions` `OutboxProcessor` `OutboxRequeueOutcome` `OutboxRequeueResult` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
 
 ## 验证
 

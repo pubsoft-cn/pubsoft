@@ -46,6 +46,7 @@ public sealed class AuditMiddlewareTests
         var sink = new TestAuditSnapshotSink();
         using var services = CreateServices(scope, sink);
         var context = CreateContext(services);
+        context.TraceIdentifier = "corr-req-8";
         var middleware = new AuditMiddleware(_ =>
         {
             scope.SetBusiness(action: "Read");
@@ -56,11 +57,13 @@ public sealed class AuditMiddlewareTests
         var traceId = activity.TraceId.ToHexString();
         await middleware.InvokeAsync(context);
 
-        Assert.Equal(traceId, Assert.Single(sink.Snapshots).Request.TraceId);
+        var snapshot = Assert.Single(sink.Snapshots);
+        Assert.Equal(traceId, snapshot.Request.TraceId);
+        Assert.Equal("corr-req-8", snapshot.Request.CorrelationId);
     }
 
     [Fact]
-    public async Task MiddlewareFallsBackToRequestCorrelationIdWithoutActivity()
+    public async Task MiddlewareKeepsRequestCorrelationIdSeparateFromW3cTraceId()
     {
         var scope = new AuditScope(new AuditChangeCollector());
         var sink = new TestAuditSnapshotSink();
@@ -75,7 +78,9 @@ public sealed class AuditMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        Assert.Equal("corr-req-7", Assert.Single(sink.Snapshots).Request.TraceId);
+        var snapshot = Assert.Single(sink.Snapshots);
+        Assert.Null(snapshot.Request.TraceId);
+        Assert.Equal("corr-req-7", snapshot.Request.CorrelationId);
     }
 
     [Fact]

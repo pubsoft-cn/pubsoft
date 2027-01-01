@@ -50,6 +50,8 @@ public sealed class MqttOutboxDispatcher : IOutboxDispatcher, IAsyncDisposable
         mqtt.UserProperties = [new MqttUserProperty(MqttInboxHeaders.OutboxMessageId, System.Text.Encoding.UTF8.GetBytes(message.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)))];
         if (message.AggregateKey is { } agg)
             mqtt.UserProperties.Add(new MqttUserProperty(MqttInboxHeaders.OutboxAggregateKey, System.Text.Encoding.UTF8.GetBytes(agg)));
+        if (message.CorrelationId is { } correlationId)
+            mqtt.UserProperties.Add(new MqttUserProperty(MqttInboxHeaders.OutboxCorrelationId, System.Text.Encoding.UTF8.GetBytes(correlationId)));
 
         using var scope = DeadlineScope.Create(_options.PublishTimeout, cancellationToken);
         MqttClientPublishResult result;

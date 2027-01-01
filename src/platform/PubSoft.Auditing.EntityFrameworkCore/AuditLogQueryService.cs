@@ -94,6 +94,12 @@ public class AuditLogQueryService<TDbContext>(TDbContext dbContext) where TDbCon
             q = q.Where(a => a.TargetType == filter.TargetType.Trim()); // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
         if (!string.IsNullOrWhiteSpace(filter.TraceId))
             q = q.Where(a => a.TraceId == filter.TraceId.Trim()); // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
+        if (!string.IsNullOrWhiteSpace(filter.EntryPoint))
+            q = q.Where(a => a.EntryPoint == filter.EntryPoint.Trim()); // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
+        if (!string.IsNullOrWhiteSpace(filter.OperationName))
+            q = q.Where(a => a.OperationName == filter.OperationName.Trim()); // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
+        if (!string.IsNullOrWhiteSpace(filter.CorrelationId))
+            q = q.Where(a => a.CorrelationId == filter.CorrelationId.Trim()); // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
         if (!string.IsNullOrWhiteSpace(filter.HttpMethod))
             q = q.Where(a => a.HttpMethod == filter.HttpMethod.Trim().ToUpperInvariant()); // pubsoft:exempt PUBSOFT004 "EF Core cannot translate string.Equals with StringComparison - == is the translatable form"
         if (!string.IsNullOrWhiteSpace(filter.PathPrefix))

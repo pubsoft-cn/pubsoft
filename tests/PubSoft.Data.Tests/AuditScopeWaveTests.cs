@@ -29,6 +29,39 @@ public sealed class AuditScopeWaveTests
     }
 
     [Fact]
+    public void DisabledInitializedMutationsAreNoOps()
+    {
+        var s = Scope(enabled: false);
+        s.Initialize(Req());
+        s.SetBusiness(category: "c", action: "a");
+        s.SetRequestBody("request");
+        s.SetResponseBody("response");
+        s.RequireRow();
+        s.MarkFailure("E42");
+        s.MarkFailure(new string('x', 129));
+        s.MarkFailure("bad\ncode");
+        Assert.Null(s.Finalize(false, 500));
+    }
+
+    [Fact]
+    public void DisabledUninitializedMutationsStillThrow()
+    {
+        var s = Scope(enabled: false);
+        Assert.Throws<InvalidOperationException>(() => s.SetBusiness(action: "x"));
+        Assert.Throws<InvalidOperationException>(() => s.MarkFailure("E42"));
+    }
+
+    [Fact]
+    public void DisabledFinalizedMutationsStillThrow()
+    {
+        var s = Scope(enabled: false);
+        s.Initialize(Req());
+        Assert.Null(s.Finalize(true, 200));
+        Assert.Throws<InvalidOperationException>(() => s.SetBusiness(action: "late"));
+        Assert.Throws<InvalidOperationException>(() => s.MarkFailure("late"));
+    }
+
+    [Fact]
     public void FinalizeCapturesBusiness()
     {
         var s = Scope();

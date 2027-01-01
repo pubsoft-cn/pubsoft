@@ -82,6 +82,8 @@ public sealed class AuditScope : IAuditScope
         lock (_gate)
         {
             EnsureMutable();
+            if (!_options.Enabled)
+                return;
             _business = new AuditBusinessContext(
                 category ?? _business.Category,
                 action ?? _business.Action,
@@ -98,6 +100,8 @@ public sealed class AuditScope : IAuditScope
         lock (_gate)
         {
             EnsureMutable();
+            if (!_options.Enabled)
+                return;
             _requestBody = requestBody;
         }
     }
@@ -108,6 +112,8 @@ public sealed class AuditScope : IAuditScope
         lock (_gate)
         {
             EnsureMutable();
+            if (!_options.Enabled)
+                return;
             _responseBody = responseBody;
         }
     }
@@ -118,6 +124,8 @@ public sealed class AuditScope : IAuditScope
         lock (_gate)
         {
             EnsureMutable();
+            if (!_options.Enabled)
+                return;
             _rowRequired = true;
         }
     }
@@ -125,13 +133,14 @@ public sealed class AuditScope : IAuditScope
     /// <inheritdoc />
     public void MarkFailure(string? failureCode = null)
     {
-        if (failureCode is { Length: > MaximumFailureCodeLength }
-            || failureCode?.Any(char.IsControl) == true)
-            throw new ArgumentException("Failure codes must be at most 128 non-control characters.", nameof(failureCode));
-
         lock (_gate)
         {
             EnsureMutable();
+            if (!_options.Enabled)
+                return;
+            if (failureCode is { Length: > MaximumFailureCodeLength }
+                || failureCode?.Any(char.IsControl) == true)
+                throw new ArgumentException("Failure codes must be at most 128 non-control characters.", nameof(failureCode));
             _failureCode = failureCode ?? "RequestFailed";
         }
     }
@@ -179,8 +188,6 @@ public sealed class AuditScope : IAuditScope
             throw new InvalidOperationException("The audit scope has not been initialized.");
         if (_finalizing)
             throw new InvalidOperationException("The audit scope has already been finalized.");
-        if (!_options.Enabled)
-            throw new InvalidOperationException("The audit scope is disabled.");
     }
 
     private static bool HasBusiness(AuditBusinessContext business)

@@ -73,7 +73,7 @@ Both paths run the same registration check at pipeline build time: mounting the 
 
 Client IP and actor are captured again while the pipeline unwinds, immediately before the snapshot is written. The auto-mounted head instance therefore records values populated by downstream forwarded-header and authentication middleware instead of freezing the pre-processing values.
 
-Every snapshot also carries the ambient W3C `Activity` trace id (falling back to the request correlation id) — it needs no opt-in, and it is the join key that correlates audit rows with distributed traces and CDC event streams.
+Every snapshot carries the ambient W3C `Activity` trace id when one exists. `HttpContext.TraceIdentifier` is captured separately as `CorrelationId`; it is not a `TraceId` fallback. Neither value needs opt-in, and together they correlate audit rows with distributed traces, request logs, and CDC event streams.
 
 `UsePubSoftCorrelationId` resolves the inbound `traceparent` (trace id **and** caller span id), echoes the id on the response, and publishes an ambient fallback triple for non-HTTP flows. `CorrelationPropagationHandler` stamps outbound HTTP with `00-{traceId}-{spanId}-{flags}` taken from `Activity.Current` — the ASP.NET server span — so every downstream `psid` points at a span this service actually emitted; the ambient triple is only the fallback when no W3C activity exists. Pair with `PubSoft.Tracing` to persist the span docs these ids join on.
 

@@ -38,7 +38,7 @@ public sealed class AmqpInboxTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AmqpInboxSubscriber(
             new AmqpInboxOptions { PrefetchCount = 0 }, new FakeInbox(), (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentNullException>(() => new AmqpInboxSubscriber(
-            new AmqpInboxOptions(), null!, (_, _, _) => Task.CompletedTask));
+            new AmqpInboxOptions(), (IInboxMessageProcessor)null!, (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AmqpInboxSubscriber(
             new AmqpInboxOptions { ReconnectJitterRatio = double.NaN }, new FakeInbox(), (_, _, _) => Task.CompletedTask));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AmqpInboxSubscriber(
@@ -69,6 +69,62 @@ public sealed class AmqpInboxTests
     public void ExtractMessageIdReturnsNullWithoutHeaders()
     {
         Assert.Null(AmqpInboxSubscriber.ExtractMessageId(new BasicProperties()));
+    }
+
+    [Fact]
+    public void ExtractMetadataReadsHeadersAndCorrelationFallback()
+    {
+        var properties = new BasicProperties
+        {
+            CorrelationId = "basic-corr",
+            Headers = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                [OutboxHeaders.OutboxAggregateKey] = Encoding.UTF8.GetBytes("aggregate-7"),
+                [OutboxHeaders.OutboxCorrelationId] = Encoding.UTF8.GetBytes("header-corr")
+            }
+        };
+
+        Assert.Equal("aggregate-7", AmqpInboxSubscriber.ExtractAggregateKey(properties));
+        Assert.Equal("header-corr", AmqpInboxSubscriber.ExtractCorrelationId(properties));
+        properties.Headers.Remove(OutboxHeaders.OutboxCorrelationId);
+        Assert.Equal("basic-corr", AmqpInboxSubscriber.ExtractCorrelationId(properties));
+    }
+
+    [Fact]
+    public async Task ContextHandlerReceivesTransportMetadata()
+    {
+        var channel = new FakeChannel();
+        var inbox = new FakeInbox();
+        InboxMessageContext? seen = null;
+        var (connection, _) = CreateConnection(channel);
+        using var subscriber = new AmqpInboxSubscriber(
+            new AmqpInboxOptions
+            {
+                ConsumerName = "order-svc",
+                ReconnectDelay = TimeSpan.FromMilliseconds(10)
+            },
+            inbox,
+            (message, _) =>
+            {
+                seen = message;
+                return Task.CompletedTask;
+            },
+            logger: null,
+            connectionFactory: _ => Task.FromResult(connection));
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await channel.WaitForConsumeAsync();
+        await channel.DeliverAsync(15, "outbox.order.created", 45, """{"id":45}""",
+            aggregateKey: "order-45", correlationId: "corr-amqp-45");
+        await channel.WaitForAckAsync();
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(seen);
+        Assert.Equal("order.created", seen.EventType);
+        Assert.Equal(45, seen.MessageId);
+        Assert.Equal("order-45", seen.AggregateKey);
+        Assert.Equal("corr-amqp-45", seen.CorrelationId);
+        Assert.Equal("""{"id":45}""", seen.PayloadJson);
     }
 
     [Fact]
@@ -140,6 +196,49 @@ public sealed class AmqpInboxTests
 
         Assert.Empty(inbox.Calls);
         Assert.Equal(3UL, channel.Acks.Single());
+    }
+
+    [Fact]
+    public async Task StatusTrackerRecordsProcessedDuplicateAndInvalidOutcomes()
+    {
+        var channel = new FakeChannel();
+        var inbox = new FakeInbox();
+        var tracker = new InboxConsumerStatusTracker("amqp", "order-svc");
+        var (connection, _) = CreateConnection(channel);
+        using var subscriber = new AmqpInboxSubscriber(
+            new AmqpInboxOptions
+            {
+                ConsumerName = "order-svc",
+                ReconnectDelay = TimeSpan.FromMilliseconds(10)
+            },
+            inbox,
+            (_, _, _) => Task.CompletedTask,
+            logger: null,
+            connectionFactory: _ => Task.FromResult(connection))
+        {
+            StatusTracker = tracker
+        };
+
+        await subscriber.StartAsync(TestContext.Current.CancellationToken);
+        await channel.WaitForConsumeAsync();
+        await channel.DeliverAsync(20, "outbox.e", 100, "{}");
+        while (channel.Acks.Count < 1) await Task.Delay(10, TestContext.Current.CancellationToken);
+        inbox.Result = false;
+        await channel.DeliverAsync(21, "outbox.e", 100, "{}");
+        while (channel.Acks.Count < 2) await Task.Delay(10, TestContext.Current.CancellationToken);
+        await channel.DeliverAsync(22, "outbox.e", outboxId: null, payload: "{}");
+        while (channel.Acks.Count < 3) await Task.Delay(10, TestContext.Current.CancellationToken);
+        await subscriber.StopAsync(TestContext.Current.CancellationToken);
+
+        var status = tracker.Snapshot();
+        Assert.Equal(3, status.TotalReceived);
+        Assert.Equal(1, status.TotalProcessed);
+        Assert.Equal(1, status.TotalDuplicates);
+        Assert.Equal(1, status.TotalDroppedInvalid);
+        Assert.Equal(0, status.TotalFailures);
+        Assert.NotNull(status.LastProcessedUtc);
+        Assert.NotNull(status.LastDuplicateUtc);
+        Assert.NotNull(status.LastDroppedInvalidUtc);
     }
 
     [Fact]
@@ -566,17 +665,27 @@ public sealed class AmqpInboxTests
         public Task CancelConsumerAsync()
             => _consumer!.HandleBasicCancelAsync("test-consumer", CancellationToken.None);
 
-        public Task DeliverAsync(ulong deliveryTag, string routingKey, long? outboxId, string payload)
+        public Task DeliverAsync(
+            ulong deliveryTag,
+            string routingKey,
+            long? outboxId,
+            string payload,
+            string? aggregateKey = null,
+            string? correlationId = null)
         {
             var properties = new BasicProperties();
+            var headers = new Dictionary<string, object?>(StringComparer.Ordinal);
             if (outboxId is { } id)
             {
-                properties.Headers = new Dictionary<string, object?>(StringComparer.Ordinal)
-                {
-                    [OutboxHeaders.OutboxMessageId] = Encoding.UTF8.GetBytes(
-                        id.ToString(System.Globalization.CultureInfo.InvariantCulture))
-                };
+                headers[OutboxHeaders.OutboxMessageId] = Encoding.UTF8.GetBytes(
+                    id.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
+            if (aggregateKey is not null)
+                headers[OutboxHeaders.OutboxAggregateKey] = Encoding.UTF8.GetBytes(aggregateKey);
+            if (correlationId is not null)
+                headers[OutboxHeaders.OutboxCorrelationId] = Encoding.UTF8.GetBytes(correlationId);
+            if (headers.Count > 0)
+                properties.Headers = headers;
             return _consumer!.HandleBasicDeliverAsync(
                 "test-consumer", deliveryTag, redelivered: false,
                 "pubsoft.outbox", routingKey, properties,

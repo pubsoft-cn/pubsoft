@@ -25,7 +25,8 @@ public sealed class EfCoreOutboxStore<TDbContext> : IOutboxStore
     public async Task<IReadOnlyList<OutboxMessage>> ClaimBatchAsync(CancellationToken cancellationToken = default)
     {
         var now = _timeProvider.GetUtcNow();
-        var messages = _dbContext.Set<OutboxMessage>();
+        var messages = _dbContext.Set<OutboxMessage>()
+            .Where(message => message.TenantId == _dbContext.CurrentTenantId);
         var exhaustedLeaseIds = await messages
             .Where(message => message.Status == OutboxMessageStatus.Processing
                 && message.LeaseExpiresAt != null
@@ -130,7 +131,8 @@ public sealed class EfCoreOutboxStore<TDbContext> : IOutboxStore
     {
         var now = _timeProvider.GetUtcNow();
         var updated = await _dbContext.Set<OutboxMessage>()
-            .Where(message => message.Id == messageId
+            .Where(message => message.TenantId == _dbContext.CurrentTenantId
+                && message.Id == messageId
                 && message.Status == OutboxMessageStatus.Processing
                 && message.LeaseToken == leaseToken
                 && message.LeaseExpiresAt != null
@@ -155,7 +157,8 @@ public sealed class EfCoreOutboxStore<TDbContext> : IOutboxStore
         ValidateErrorCode(errorCode);
         var now = _timeProvider.GetUtcNow();
         var attempt = await _dbContext.Set<OutboxMessage>()
-            .Where(message => message.Id == messageId
+            .Where(message => message.TenantId == _dbContext.CurrentTenantId
+                && message.Id == messageId
                 && message.Status == OutboxMessageStatus.Processing
                 && message.LeaseToken == leaseToken
                 && message.LeaseExpiresAt != null
@@ -170,7 +173,8 @@ public sealed class EfCoreOutboxStore<TDbContext> : IOutboxStore
         var deadLetter = attempt.AttemptCount >= attempt.MaxAttempts;
         var nextAttempt = deadLetter ? (DateTimeOffset?)null : now + GetRetryDelay(attempt.AttemptCount);
         var updated = await _dbContext.Set<OutboxMessage>()
-            .Where(message => message.Id == messageId
+            .Where(message => message.TenantId == _dbContext.CurrentTenantId
+                && message.Id == messageId
                 && message.Status == OutboxMessageStatus.Processing
                 && message.LeaseToken == leaseToken
                 && message.LeaseExpiresAt != null

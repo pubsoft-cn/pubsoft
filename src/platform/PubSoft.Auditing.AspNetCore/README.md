@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Auditing.AspNetCore
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-26
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Auditing.AspNetCore
@@ -59,6 +59,7 @@ app.MapPubSoftAuditLogs<OrdersDbContext>("/orders/audit-logs").RequireAuthorizat
 | `success` | `true`/`false` | outcome filter |
 | `startedAfter` / `startedBefore` | ISO-8601 | time range; inverted ranges answer 400 |
 | `category` / `action` / `targetType` / `traceId` / `httpMethod` / `pathPrefix` | string | exact matches; `pathPrefix` is a prefix match on the request path |
+| `entryPoint` / `operationName` / `correlationId` | string | exact matches; `correlationId` is an opaque upstream token separate from W3C `traceId` |
 | `keyword` | string | `pathPrefix`-style match over path/target-name/detail, capped at `MaxKeywordLength` (default 200) — longer answers 400 |
 | `keywordMatch` | enum name | `Substring` (default, unindexable) or `Prefix` (indexable) |
 | `skip` / `take` | integer | offset paging, clamped to 0-10000 / 1-100 |
@@ -98,6 +99,6 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Action`, `Category`, `ChangedAt`, `ClientIp`, `Detail`, `DurationMilliseconds`, `EntityChanges`, `EntityId`, `EntityType`, `ExposeSensitivePayloads`, `FailureCode`, `HttpMethod`, `IncludeAllTenants`, `IsAdministrator`, `Items`, `MaxKeywordLength`, `PropertiesJson`, `RequestBody`, `RequestPath`, `ResponseBody`, `StartedAt`, `StatusCode`, `SubjectId`, `SubjectName`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TenantId`, `TotalCount`, `TraceId`, `UserAgent`
+`Action`, `Category`, `ChangedAt`, `ClientIp`, `CorrelationId`, `Detail`, `DurationMilliseconds`, `EntityChanges`, `EntityId`, `EntityType`, `EntryPoint`, `ExposeSensitivePayloads`, `FailureCode`, `HttpMethod`, `IncludeAllTenants`, `IsAdministrator`, `Items`, `MaxKeywordLength`, `OperationName`, `PropertiesJson`, `RequestBody`, `RequestPath`, `ResponseBody`, `StartedAt`, `StatusCode`, `SubjectId`, `SubjectName`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TenantId`, `TotalCount`, `TraceId`, `UserAgent`
 
 <!-- pubsoft:api-surface:end -->

@@ -22,6 +22,12 @@ public class AuditLogItemDto
     public string? HttpMethod { get; init; }
     /// <summary>Request path.</summary>
     public string? RequestPath { get; init; }
+    /// <summary>Entrypoint kind when recorded.</summary>
+    public string? EntryPoint { get; init; }
+    /// <summary>Stable operation name when recorded.</summary>
+    public string? OperationName { get; init; }
+    /// <summary>Opaque upstream correlation id when recorded.</summary>
+    public string? CorrelationId { get; init; }
     /// <summary>Client IP.</summary>
     public string? ClientIp { get; init; }
     /// <summary>User agent header.</summary>

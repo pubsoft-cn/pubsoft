@@ -2,7 +2,7 @@
 purpose: PubSoft.Auditing.AspNetCore 的包级宿主指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护者
-last-reviewed: 2026-12-26
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Auditing.AspNetCore
@@ -59,6 +59,7 @@ app.MapPubSoftAuditLogs<OrdersDbContext>("/orders/audit-logs").RequireAuthorizat
 | `success` | `true`/`false` | 结果过滤 |
 | `startedAfter` / `startedBefore` | ISO-8601 | 时间区间；倒置回 400 |
 | `category` / `action` / `targetType` / `traceId` / `httpMethod` / `pathPrefix` | string | 精确匹配；`pathPrefix` 为请求路径前缀匹配 |
+| `entryPoint` / `operationName` / `correlationId` | string | 精确匹配；`correlationId` 是独立于 W3C `traceId` 的不透明上游令牌 |
 | `keyword` | string | 路径/目标名/detail 的关键词匹配，上限 `MaxKeywordLength`（默认 200）——超长回 400 |
 | `keywordMatch` | 枚举名 | `Substring`（默认，不可索引）或 `Prefix`（可索引） |
 | `skip` / `take` | integer | 偏移分页，clamp 至 0-10000 / 1-100 |

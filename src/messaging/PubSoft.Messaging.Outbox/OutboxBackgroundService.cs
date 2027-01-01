@@ -15,6 +15,7 @@ public sealed class OutboxBackgroundService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        LogScopeTopology();
         while (!stoppingToken.IsCancellationRequested)
         {
             var delivered = 0;
@@ -82,5 +83,35 @@ public sealed class OutboxBackgroundService(
                 }
             }
         }
+    }
+
+    private void LogScopeTopology()
+    {
+        if (logger is null)
+            return;
+        if (outboxScopeProvider is null)
+        {
+            logger.LogWarning(
+                "Outbox worker scope topology: one ambient tenant partition per poll; tenant enumeration is disabled. Rows outside that partition are invisible to this worker - correct only for single-partition hosts or when another worker drains them.");
+            return;
+        }
+
+        if (outboxScopeProvider is TenantOutboxScopeProvider tenantProvider)
+        {
+            logger.LogInformation(
+                "Outbox worker scope topology: catalog tenant enumeration enabled; IncludeHostScope={IncludeHostScope}; MaxTenantsPerPoll={MaxTenantsPerPoll}.",
+                tenantProvider.IncludeHostScope,
+                tenantProvider.MaxTenantsPerPoll);
+            if (!tenantProvider.IncludeHostScope)
+            {
+                logger.LogWarning(
+                    "Outbox host partition is not included in tenant enumeration; host-scope rows require IncludeHostScope=true or another worker topology.");
+            }
+            return;
+        }
+
+        logger.LogInformation(
+            "Outbox worker scope topology: custom provider {ProviderType}; partition coverage is host-owned.",
+            outboxScopeProvider.GetType().Name);
     }
 }

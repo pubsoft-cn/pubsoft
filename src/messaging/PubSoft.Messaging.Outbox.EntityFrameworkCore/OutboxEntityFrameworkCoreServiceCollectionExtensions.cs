@@ -36,6 +36,8 @@ public static class OutboxEntityFrameworkCoreServiceCollectionExtensions
             provider.GetService<IOutboxEventSerializer>()));
         services.TryAddScoped<IOutboxStore, EfCoreOutboxStore<TDbContext>>();
         services.TryAddScoped<IInboxMessageProcessor, EfCoreInboxMessageProcessor<TDbContext>>();
+        services.TryAddScoped<EfCoreInboxConsumerStatusQuery<TDbContext>>();
+        services.TryAddScoped<IOutboxDeadLetterOperations, EfCoreOutboxDeadLetterOperations<TDbContext>>();
         services.TryAddScoped<OutboxProcessor>();
         services.TryAddSingleton<OutboxWorkerStatusTracker>();
         return services;

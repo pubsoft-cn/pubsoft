@@ -32,12 +32,14 @@ public static class OutboxModelBuilderExtensions
         builder.Property(message => message.NextAttemptAt).HasConversion(UtcTicksConverter);
         builder.Property(message => message.LeaseExpiresAt).HasConversion(UtcTicksConverter);
         builder.Property(message => message.DeliveredAt).HasConversion(UtcTicksConverter);
+        builder.Property(message => message.LastRequeuedAt).HasConversion(UtcTicksConverter);
         builder.Property(message => message.EventType).HasMaxLength(512).IsRequired();
         builder.Property(message => message.PayloadJson).IsRequired();
         builder.Property(message => message.TargetModule).HasMaxLength(128);
         builder.Property(message => message.AggregateKey).HasMaxLength(256);
         builder.Property(message => message.CorrelationId).HasMaxLength(128);
         builder.Property(message => message.LastErrorCode).HasMaxLength(128);
+        builder.Property(message => message.LastRequeueReason).HasMaxLength(256);
     }
 
     private static void ConfigureInboxReceipt(EntityTypeBuilder<InboxReceipt> builder)

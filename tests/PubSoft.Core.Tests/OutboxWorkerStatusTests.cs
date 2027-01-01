@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using PubSoft.Domain;
 using PubSoft.EntityFrameworkCore;
 using PubSoft.Messaging.Outbox;
@@ -43,6 +45,61 @@ public sealed class OutboxWorkerStatusTests
         Assert.Throws<ArgumentOutOfRangeException>(() => tracker.RecordBatchCompleted(0, -1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => tracker.RecordBatchCompleted(0, 0, -1));
         Assert.Throws<ArgumentException>(() => tracker.RecordPollFailure(""));
+    }
+
+    [Fact]
+    public async Task WorkerLogsSingleAmbientScopeTopologyAsAWarning()
+    {
+        await using var provider = new ServiceCollection().BuildServiceProvider();
+        var logger = new RecordingLogger<OutboxBackgroundService>();
+        var worker = new OutboxBackgroundService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new OutboxOptions { PollInterval = TimeSpan.FromHours(1) },
+            logger);
+
+        await worker.StartAsync(TestContext.Current.CancellationToken);
+        await WaitForLogAsync(logger, entry =>
+            entry.Level == LogLevel.Warning
+            && entry.Message.Contains("one ambient tenant partition", StringComparison.Ordinal)
+            && entry.Message.Contains("tenant enumeration is disabled", StringComparison.Ordinal));
+        await worker.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(logger.Entries, entry =>
+            entry.Level == LogLevel.Warning
+            && entry.Message.Contains("one ambient tenant partition", StringComparison.Ordinal)
+            && entry.Message.Contains("tenant enumeration is disabled", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WorkerLogsCatalogTenantTopologyAndHostPartitionExclusion()
+    {
+        await using var provider = new ServiceCollection().BuildServiceProvider();
+        var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
+        var tenantProvider = new TenantOutboxScopeProvider(
+            scopeFactory,
+            new ScopedTenantOutboxScopeInitializer(),
+            new TenantOutboxScopeOptions { IncludeHostScope = false, MaxTenantsPerPoll = 7 });
+        var logger = new RecordingLogger<OutboxBackgroundService>();
+        var worker = new OutboxBackgroundService(
+            scopeFactory,
+            new OutboxOptions { PollInterval = TimeSpan.FromHours(1) },
+            logger,
+            tenantProvider);
+
+        await worker.StartAsync(TestContext.Current.CancellationToken);
+        await WaitForLogAsync(logger, entry =>
+            entry.Level == LogLevel.Information
+            && entry.Message.Contains("catalog tenant enumeration enabled", StringComparison.Ordinal));
+        await worker.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(logger.Entries, entry =>
+            entry.Level == LogLevel.Information
+            && entry.Message.Contains("catalog tenant enumeration enabled", StringComparison.Ordinal)
+            && entry.Message.Contains("IncludeHostScope=False", StringComparison.Ordinal)
+            && entry.Message.Contains("MaxTenantsPerPoll=7", StringComparison.Ordinal));
+        Assert.Contains(logger.Entries, entry =>
+            entry.Level == LogLevel.Warning
+            && entry.Message.Contains("host partition is not included", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -227,6 +284,35 @@ public sealed class OutboxWorkerStatusTests
         {
             await worker.StopAsync(TestContext.Current.CancellationToken);
         }
+    }
+
+    private static async Task WaitForLogAsync(
+        RecordingLogger<OutboxBackgroundService> logger,
+        Func<(LogLevel Level, string Message), bool> predicate)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (logger.Entries.Any(predicate))
+                return;
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+        Assert.Fail("Timed out waiting for the expected outbox worker topology log.");
+    }
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public ConcurrentBag<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => Entries.Add((logLevel, formatter(state, exception)));
     }
 
     private sealed class ThrowingOutboxStore : IOutboxStore

@@ -15,6 +15,12 @@ public sealed class AuditLogRecord : IMultiTenant
     public string? HttpMethod { get; set; }
     /// <summary>Request path.</summary>
     public string? RequestPath { get; set; }
+    /// <summary>Entrypoint kind (http/message/job/cli or host-defined low-cardinality token).</summary>
+    public string? EntryPoint { get; set; }
+    /// <summary>Stable low-cardinality operation name.</summary>
+    public string? OperationName { get; set; }
+    /// <summary>Opaque upstream correlation id; unlike TraceId it is not required to be W3C-shaped.</summary>
+    public string? CorrelationId { get; set; }
     /// <summary>Client IP.</summary>
     public string? ClientIp { get; set; }
     /// <summary>User agent header.</summary>

@@ -42,6 +42,9 @@ public sealed class MessagingOutboxWaveTests
         Assert.NotNull(typeof(InboxOutboxDispatcher));
         Assert.NotNull(typeof(OutboxBackgroundService));
         Assert.NotNull(typeof(InboxRetentionCleanup<>));
+        Assert.NotNull(typeof(IOutboxDeadLetterOperations));
+        Assert.NotNull(typeof(EfCoreOutboxDeadLetterOperations<>));
+        Assert.NotNull(typeof(EfCoreInboxConsumerStatusQuery<>));
         Assert.NotNull(typeof(IOutboxScopeProvider));
         Assert.NotNull(typeof(IOutboxDispatcher));
         Assert.NotNull(typeof(MessageDispatcher));

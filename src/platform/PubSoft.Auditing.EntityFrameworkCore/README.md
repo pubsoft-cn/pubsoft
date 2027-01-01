@@ -2,7 +2,7 @@
 purpose: EF Core persistence provider for PubSoft.Auditing - audit capture hook, durable storage, query, and retention on PubSoftDbContext
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2025-12-23
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Auditing.EntityFrameworkCore
@@ -41,6 +41,24 @@ For durable EF storage, expose `DbSet<AuditLogRecord>` and `DbSet<AuditEntityCha
 `AuditLogRecord.TraceId` (`varchar(64)`, standalone index) stores the W3C trace id so audit rows join directly with distributed traces and CDC event streams by `trace_id`. Existing `PubSoftAuditLogs` deployments need one host-owned migration adding the column and its index.
 
 `AuditLogRecord.RequestBody`/`ResponseBody` (nullable `text`) store the opt-in body-capture excerpts. Because EF `INSERT` statements carry every mapped column whether or not capture is enabled, existing `PubSoftAuditLogs` deployments must apply one host-owned migration adding both columns before deploying the upgraded package — independent of capture intent. Against an unmigrated schema every audit insert fails while business requests continue; the only signal is the per-request `Audit finalization failed` warning. Adding nullable columns is backward compatible with the old binary, so migrate first, then deploy.
+
+`AuditLogRecord.EntryPoint` (`varchar(32)`), `OperationName` (`varchar(256)`), and `CorrelationId` (`varchar(128)`, indexed) are first-class nullable operation metadata rather than overloaded HTTP fields. HTTP rows use `EntryPoint = "http"` and, once endpoint routing has run, the route pattern as `OperationName`; non-HTTP rows receive the explicit values supplied to `AuditOperationContext`. `AuditLogQueryFilter` and the ASP.NET query projection expose exact-match filters for all three. Because EF `INSERT` statements carry these columns even when they are null, existing `PubSoftAuditLogs` deployments need the host-owned additive migration (including the `(TenantId, EntryPoint, OperationName, StartedAt)` index) before deploying the upgraded sink.
+
+Canonical MySQL-shaped additive migration:
+
+```sql
+ALTER TABLE `PubSoftAuditLogs` ADD `CorrelationId` varchar(128) NULL;
+ALTER TABLE `PubSoftAuditLogs` ADD `EntryPoint` varchar(32) NULL;
+ALTER TABLE `PubSoftAuditLogs` ADD `OperationName` varchar(256) NULL;
+
+CREATE INDEX `IX_PubSoftAuditLogs_CorrelationId`
+ON `PubSoftAuditLogs` (`CorrelationId`);
+
+CREATE INDEX `IX_PubSoftAuditLogs_TenantId_EntryPoint_OperationName_StartedAt`
+ON `PubSoftAuditLogs` (`TenantId`, `EntryPoint`, `OperationName`, `StartedAt`);
+```
+
+Apply it per database before routing any upgraded binary at that database. Old binaries tolerate the additive columns, so the safe rolling order is schema first, then upgraded hosts/workers.
 
 Authenticated actor attribution is opt-in through `AuditMiddlewareOptions.CaptureActor` and a host-implemented `IAuditActorAccessor`; PubSoft does not infer claim names or administrator roles. Review that mapping and the identity retention policy per host. Do not place identity or administrator data in `Detail` as a workaround.
 
@@ -129,7 +147,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`Action`, `AuditLog`, `AuditLogId`, `Category`, `ChangedAt`, `ChangeKind`, `ClientIp`, `Detail`, `DurationMilliseconds`, `EntityId`, `EntityType`, `FailureCode`, `HttpMethod`, `IncludeAllTenants`, `IncludeTotalCount`, `IsAdministrator`, `Keyword`, `KeywordIncludeDetail`, `KeywordMatch`, `PathPrefix`, `PropertiesJson`, `RequestBody`, `RequestPath`, `ResponseBody`, `StartedAfter`, `StartedAt`, `StartedBefore`, `StatusCode`, `SubjectId`, `SubjectName`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TenantId`, `TraceId`, `UserAgent`
+`Action`, `AuditLog`, `AuditLogId`, `Category`, `ChangedAt`, `ChangeKind`, `ClientIp`, `CorrelationId`, `Detail`, `DurationMilliseconds`, `EntityId`, `EntityType`, `EntryPoint`, `FailureCode`, `HttpMethod`, `IncludeAllTenants`, `IncludeTotalCount`, `IsAdministrator`, `Keyword`, `KeywordIncludeDetail`, `KeywordMatch`, `OperationName`, `PathPrefix`, `PropertiesJson`, `RequestBody`, `RequestPath`, `ResponseBody`, `StartedAfter`, `StartedAt`, `StartedBefore`, `StatusCode`, `SubjectId`, `SubjectName`, `Success`, `TargetId`, `TargetName`, `TargetType`, `TenantId`, `TraceId`, `UserAgent`
 
 <!-- pubsoft:api-surface:end -->
 

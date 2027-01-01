@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Messaging.Outbox
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Messaging.Outbox
@@ -94,7 +94,7 @@ The serializer must cover every event type published through the outbox. It inte
 
 ## Tenant Scopes
 
-The worker processes only rows visible to the current scoped `ITenantContext`. With no `IOutboxScopeProvider`, each poll uses one ordinary DI scope and therefore one tenant context. Multi-tenant hosts can either register their own provider or opt into the catalog-backed helper:
+The worker processes only rows visible to the current scoped `ITenantContext`. This is deployment-critical behavior, not a tuning detail. With no `IOutboxScopeProvider`, each poll uses one ordinary DI scope and therefore drains only the single tenant partition resolved in that scope; rows in every other partition are invisible to that worker. The catalog-backed helper also defaults `IncludeHostScope = false`, so host rows are not drained unless the host opts into the host partition or runs another topology for it. At startup the worker logs its scope topology once: a warning for the single-ambient-partition shape, the catalog helper's `IncludeHostScope`/`MaxTenantsPerPoll` values with a warning when the host partition is excluded, or the custom-provider type whose coverage is host-owned. It deliberately does not probe the table and declare the fleet safe or unsafe: custom providers may intentionally shard tenant partitions across replicas, so rows invisible to one worker can still be drained by another. Hosts must own fleet-level topology review plus backlog/dead-letter alerting. Multi-tenant hosts can either register their own provider or opt into the catalog-backed helper:
 
 ```csharp
 services.AddScoped<ScopedTenantContext>();
@@ -110,11 +110,26 @@ services.AddPubSoftTenantOutboxScopeProvider(options =>
 
 The helper does not authorize the tenant catalog or define tenant lifecycle rules. `ITenantAppService.GetListAsync` is still a host-implemented, unpaged contract, so the catalog implementation must keep the enabled fleet within operational bounds. Custom tenant context implementations can replace `IOutboxTenantScopeInitializer`; custom discovery/authorization rules can replace `IOutboxScopeProvider` entirely.
 
+The EF provider also applies the ambient tenant predicate explicitly in store claim/completion operations. Tenant isolation therefore does not depend solely on whether a host model discovered every outbox entity before the base query filters were built; a tenant scope cannot claim or complete host/foreign-tenant rows, and the host scope cannot claim tenant rows.
+
 ## Inbox and Delivery Semantics
 
 `EfCoreInboxMessageProcessor<TDbContext>` uses `(tenant, consumerName, messageId)` as its receipt key. It requires a clean DbContext when called. The receipt insert, handler's database changes, and final save share a transaction; handler failure rolls them all back, so the same message can be retried. Use a stable consumer name across deployments. `InboxOutboxDispatcher` binds that consumer name to the Outbox message ID automatically.
 
 Dispatcher transports attach `OutboxHeaders` (`x-outbox-id`, `x-outbox-aggkey`, `x-outbox-correlation-id`) to every published message — the transport-agnostic dedup/correlation contract shared by `PubSoft.Messaging.Mqtt`, `PubSoft.Messaging.Amqp`, and any custom `IOutboxDispatcher`.
+
+`InboxMessageContext` is the transport-neutral consumed-message envelope exposed by the built-in AMQP/MQTT subscribers: event type, payload JSON, durable outbox message id, aggregate key, and correlation id. Tenant identity is deliberately absent: trusting or mapping producer-claimed tenant metadata across a service boundary is a host security decision, not something the transport may infer.
+
+`TargetModule` is different producer-side metadata. It is a routing/dispatch input for custom `IOutboxDispatcher` implementations and operator forensics; the built-in AMQP/MQTT dispatchers neither interpret nor propagate it. `*` has no reserved wildcard semantics. Event type remains the stable contract key used by the built-in transports.
+
+## Operations, Dead Letters, and Consumer Health
+
+Producer-side outbox dead letters are durable rows, not a log-only state. The EF provider exposes a metadata-first operator surface for paged dead-letter query, durable backlog counts, explicit payload inspection, and controlled requeue. Payload access is separate because event payloads can carry business-sensitive data. Requeue is never automatic: it requires an explicit id and operator reason, applies only while the row is still `DeadLetter`, and performs one atomic transition back to `Pending`. Hosts remain responsible for operator authorization and business audit around that action.
+
+Consumer-side poison handling is transport-specific. Standard AMQP subscribers reject failures for redelivery and rely on broker topology — quorum delivery limits and DLX/DLRK — to bound poison loops. MQTT has no AMQP-style nack or DLQ; failed packets remain unacknowledged and redelivery depends on broker/session/reconnect behavior. Custom direct consumers do not acquire a universal DLQ merely by using these packages: stable message identity, failure classification, dead-letter storage, ack ordering, and replay authority must be explicit design inputs. The framework does not pretend one universal consumer-side DLQ exists.
+
+Observability is low-cardinality by design. `OutboxWorkerStatusTracker` covers producer polling, `InboxConsumerStatusTracker` can be attached to built-in subscribers for process-local received/processed/duplicate/failure/drop counts, and the EF provider exposes durable inbox watermarks grouped by tenant partition. These are operational primitives, not business SLOs: hosts define acceptable lag, stale-watermark thresholds, escalation, and the meaning of “no new facts”. Urgent alerting must not depend on the same outbox path it monitors; use a direct notification/operations channel so an outbox outage cannot silence its own alarm.
+
 
 The Outbox worker claims with a lease, dispatches, then marks the row delivered. A process can fail after an external side effect succeeds but before delivery is recorded, so the message may be delivered again. Inbox protects database writes in its transaction; it cannot include an email, HTTP call, or another system's commit. Give those effects their own idempotency key or durable coordination strategy.
 
@@ -140,7 +155,7 @@ Define the retention window from the maximum replay/redelivery window and privac
 _Generated from the package public API surface (enforced by PublicApiAnalyzers)._
 
 - `Microsoft.Extensions.DependencyInjection`: `OutboxServiceCollectionExtensions`
-- `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageStatus` `OutboxOptions` `OutboxProcessor` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
+- `PubSoft.Messaging.Outbox`: `IInboxMessageProcessor` `IOutboxDeadLetterOperations` `IOutboxDispatcher` `IOutboxEventSerializer` `IOutboxPublisher` `IOutboxScopeProvider` `IOutboxStore` `IOutboxTenantScopeInitializer` `InboxConsumerStatus` `InboxConsumerStatusTracker` `InboxConsumerWatermark` `InboxMessageContext` `InboxOutboxDispatcher` `InboxReceipt` `OutboxBackgroundService` `OutboxDeadLetterPage` `OutboxDeadLetterQuery` `OutboxEventJsonSerializer` `OutboxHeaders` `OutboxMessage` `OutboxMessageCounts` `OutboxMessagePayload` `OutboxMessageStatus` `OutboxMessageSummary` `OutboxOptions` `OutboxProcessor` `OutboxRequeueOutcome` `OutboxRequeueResult` `OutboxWorkerStatus` `OutboxWorkerStatusTracker` `ScopedTenantOutboxScopeInitializer` `TenantOutboxScopeOptions` `TenantOutboxScopeProvider`
 
 <!-- pubsoft:api-surface:start -->
 
@@ -155,7 +170,7 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`AggregateKey`, `AttemptCount`, `BaseRetryDelay`, `BatchSize`, `ConsecutivePollFailures`, `ConsumerName`, `CorrelationId`, `DeliveredAt`, `EventType`, `IncludeHostScope`, `LastBatchClaimedCount`, `LastBatchDeliveredCount`, `LastErrorCode`, `LastErrorType`, `LastPollCompletedUtc`, `LastPollStartedUtc`, `LeaseDuration`, `LeaseExpiresAt`, `LeaseToken`, `MaxAttempts`, `MaximumPayloadCharacters`, `MaxRetryDelay`, `MaxTenantsPerPoll`, `MessageId`, `NextAttemptAt`, `OccurredAt`, `PayloadJson`, `PollInterval`, `ProcessedAt`, `Status`, `TargetModule`, `TenantId`, `TenantKey`, `TotalDelivered`, `TotalDispatchFailures`, `TotalPolls`
+`AggregateKey`, `AttemptCount`, `BaseRetryDelay`, `BatchSize`, `ConsecutiveFailures`, `ConsecutivePollFailures`, `ConsumerName`, `CorrelationId`, `CurrentStatus`, `DeadLetter`, `Delivered`, `DeliveredAt`, `EventType`, `IncludeAllTenants`, `IncludeHostScope`, `IncludeTotalCount`, `Items`, `LastBatchClaimedCount`, `LastBatchDeliveredCount`, `LastDroppedInvalidUtc`, `LastDuplicateUtc`, `LastErrorCode`, `LastErrorType`, `LastFailureUtc`, `LastHeartbeatUtc`, `LastPollCompletedUtc`, `LastPollStartedUtc`, `LastProcessedAtUtc`, `LastProcessedUtc`, `LastReceivedUtc`, `LastRequeuedAt`, `LastRequeueReason`, `LeaseDuration`, `LeaseExpiresAt`, `LeaseToken`, `MaxAttempts`, `MaximumPayloadCharacters`, `MaxRetryDelay`, `MaxTenantsPerPoll`, `MessageId`, `NextAttemptAt`, `OccurredAfter`, `OccurredAt`, `OccurredBefore`, `Outcome`, `PayloadJson`, `Pending`, `PollInterval`, `ProcessedAt`, `ProcessedCount`, `Processing`, `RequeueCount`, `RetryScheduled`, `StartedAtUtc`, `Status`, `TargetModule`, `TenantId`, `TenantKey`, `TotalCount`, `TotalDelivered`, `TotalDispatchFailures`, `TotalDroppedInvalid`, `TotalDuplicates`, `TotalFailures`, `TotalPolls`, `TotalProcessed`, `TotalReceived`, `Transport`
 
 <!-- pubsoft:api-surface:end -->
 

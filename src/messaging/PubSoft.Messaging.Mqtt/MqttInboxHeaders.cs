@@ -10,4 +10,6 @@ public static class MqttInboxHeaders
     public const string OutboxMessageId = OutboxHeaders.OutboxMessageId;
     /// <summary>OutboxMessage.AggregateKey -- optional ordering/ownership hint.</summary>
     public const string OutboxAggregateKey = OutboxHeaders.OutboxAggregateKey;
+    /// <summary>OutboxMessage.CorrelationId -- opaque upstream correlation carried across the bus hop.</summary>
+    public const string OutboxCorrelationId = OutboxHeaders.OutboxCorrelationId;
 }

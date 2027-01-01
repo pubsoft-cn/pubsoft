@@ -22,8 +22,10 @@ public sealed class MqttInboxSubscriber : BackgroundService
     private readonly MqttInboxOptions _options;
     private readonly IInboxMessageProcessor? _inbox;
     private readonly Func<string, string, CancellationToken, Task>? _handler;
+    private readonly Func<InboxMessageContext, CancellationToken, Task>? _contextHandler;
     private readonly IServiceScopeFactory? _scopeFactory;
     private readonly Func<string, string, IServiceProvider, CancellationToken, Task>? _scopedHandler;
+    private readonly Func<InboxMessageContext, IServiceProvider, CancellationToken, Task>? _scopedContextHandler;
     private readonly ILogger<MqttInboxSubscriber>? _logger;
 
     /// <param name="options">Inbox subscriber configuration (broker, topic filter, session).</param>
@@ -64,6 +66,44 @@ public sealed class MqttInboxSubscriber : BackgroundService
         _logger = logger;
     }
 
+    /// <param name="options">Inbox subscriber configuration (broker, topic filter, session).</param>
+    /// <param name="inbox">Inbox dedup pipeline. The instance is captured for the subscriber's lifetime.</param>
+    /// <param name="handler">(messageContext, ct) -- invoked once per unique message id with transport-neutral metadata.</param>
+    /// <param name="logger">Optional logger - subscription rejections are surfaced as errors.</param>
+    public MqttInboxSubscriber(
+        MqttInboxOptions options,
+        IInboxMessageProcessor inbox,
+        Func<InboxMessageContext, CancellationToken, Task> handler,
+        ILogger<MqttInboxSubscriber>? logger = null)
+    {
+        _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
+        _inbox = inbox ?? throw new ArgumentNullException(nameof(inbox));
+        _contextHandler = handler ?? throw new ArgumentNullException(nameof(handler));
+        _logger = logger;
+    }
+
+    /// <param name="options">Inbox subscriber configuration (broker, topic filter, session).</param>
+    /// <param name="scopeFactory">Creates a DI scope per delivered message.</param>
+    /// <param name="handler">(messageContext, scopedProvider, ct) -- invoked once per unique message id with transport-neutral metadata.</param>
+    /// <param name="logger">Optional logger - subscription rejections are surfaced as errors.</param>
+    public MqttInboxSubscriber(
+        MqttInboxOptions options,
+        IServiceScopeFactory scopeFactory,
+        Func<InboxMessageContext, IServiceProvider, CancellationToken, Task> handler,
+        ILogger<MqttInboxSubscriber>? logger = null)
+    {
+        _options = (options ?? throw new ArgumentNullException(nameof(options))).CloneAndValidate();
+        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        _scopedContextHandler = handler ?? throw new ArgumentNullException(nameof(handler));
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Optional process-local consumer diagnostics recorder. Assign at construction time through an
+    /// object initializer; the snapshot remains low-cardinality and contains no payload or tenant data.
+    /// </summary>
+    public InboxConsumerStatusTracker? StatusTracker { get; init; }
+
     // Subscription rejection does not throw - it surfaces as per-item reason codes in the
     // result. Success codes are GrantedQoS0/1/2 (0-2); anything else means the broker refused
     // the subscription (ACL, invalid filter) and no message will ever arrive.
@@ -82,9 +122,15 @@ public sealed class MqttInboxSubscriber : BackgroundService
 
     internal static long? ExtractMessageId(MqttApplicationMessage message)
     {
-        var prop = message.UserProperties?.FirstOrDefault(p => string.Equals(p.Name, MqttInboxHeaders.OutboxMessageId, System.StringComparison.Ordinal));
+        var prop = UserProperty(message, MqttInboxHeaders.OutboxMessageId);
         return prop is not null && long.TryParse(prop.ReadValueAsString(), out var id) && id > 0 ? id : null;
     }
+
+    internal static string? ExtractAggregateKey(MqttApplicationMessage message)
+        => UserPropertyString(message, MqttInboxHeaders.OutboxAggregateKey);
+
+    internal static string? ExtractCorrelationId(MqttApplicationMessage message)
+        => UserPropertyString(message, MqttInboxHeaders.OutboxCorrelationId);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -116,7 +162,10 @@ public sealed class MqttInboxSubscriber : BackgroundService
                 }
                 // idle until disconnected or stopped
                 while (client.IsConnected && !stoppingToken.IsCancellationRequested)
+                {
+                    StatusTracker?.RecordHeartbeat();
                     await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken).ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception) when (!stoppingToken.IsCancellationRequested) // pubsoft:exempt PUBSOFT045 "broker lost — backoff then the loop reconnects"
@@ -124,6 +173,15 @@ public sealed class MqttInboxSubscriber : BackgroundService
                 await Task.Delay(BoundedJitter.Apply(_options.ReconnectDelay, _options.ReconnectJitterRatio), stoppingToken).ConfigureAwait(false);
             }
         }
+    }
+
+    private static MqttUserProperty? UserProperty(MqttApplicationMessage message, string name)
+        => message.UserProperties?.FirstOrDefault(p => string.Equals(p.Name, name, System.StringComparison.Ordinal));
+
+    private static string? UserPropertyString(MqttApplicationMessage message, string name)
+    {
+        var value = UserProperty(message, name)?.ReadValueAsString();
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
     private Task ConnectAsync(IMqttClient client, CancellationToken ct)
@@ -147,9 +205,11 @@ public sealed class MqttInboxSubscriber : BackgroundService
         e.AutoAcknowledge = false;
         try
         {
+            StatusTracker?.RecordReceived();
             var messageId = ExtractMessageId(e.ApplicationMessage);
             if (messageId is null)
             {
+                StatusTracker?.RecordDroppedInvalid();
                 await e.AcknowledgeAsync(ct).ConfigureAwait(false);
                 return;
             }
@@ -158,31 +218,45 @@ public sealed class MqttInboxSubscriber : BackgroundService
                 ? e.ApplicationMessage.Topic[_options.EventTypePrefix.Length..]
                 : e.ApplicationMessage.Topic;
             var payload = e.ApplicationMessage.Payload.IsEmpty ? "" : Encoding.UTF8.GetString(e.ApplicationMessage.Payload);
+            var messageContext = new InboxMessageContext(
+                eventType,
+                payload,
+                messageId.Value,
+                ExtractAggregateKey(e.ApplicationMessage),
+                ExtractCorrelationId(e.ApplicationMessage));
             if (_scopeFactory is not null)
             {
                 // Per-message scope: inbox receipt and handler share one scoped DbContext/tenant
                 // context, and the scope is disposed with the delivery - no root-captured context.
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var inbox = scope.ServiceProvider.GetRequiredService<IInboxMessageProcessor>();
-                await inbox.ProcessOnceAsync(
+                var processed = await inbox.ProcessOnceAsync(
                     _options.ConsumerName,
                     messageId.Value,
-                    token => _scopedHandler!(eventType, payload, scope.ServiceProvider, token),
+                    token => _scopedContextHandler is not null
+                        ? _scopedContextHandler(messageContext, scope.ServiceProvider, token)
+                        : _scopedHandler!(eventType, payload, scope.ServiceProvider, token),
                     ct).ConfigureAwait(false);
+                if (processed) StatusTracker?.RecordProcessed(); else StatusTracker?.RecordDuplicate();
             }
             else
             {
-                await _inbox!.ProcessOnceAsync(
+                var processed = await _inbox!.ProcessOnceAsync(
                     _options.ConsumerName,
                     messageId.Value,
-                    token => _handler!(eventType, payload, token),
+                    token => _contextHandler is not null
+                        ? _contextHandler(messageContext, token)
+                        : _handler!(eventType, payload, token),
                     ct).ConfigureAwait(false);
+                if (processed) StatusTracker?.RecordProcessed(); else StatusTracker?.RecordDuplicate();
             }
             e.IsHandled = true;
             await e.AcknowledgeAsync(ct).ConfigureAwait(false);
         }
-        catch
+        catch (Exception exception)
         {
+            if (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+                StatusTracker?.RecordFailure(exception.GetType().Name);
             e.ProcessingFailed = true;
             throw;
         }

@@ -1,1 +1,5 @@
 #nullable enable
+PubSoft.Messaging.Amqp.AmqpInboxSubscriber.AmqpInboxSubscriber(PubSoft.Messaging.Amqp.AmqpInboxOptions! options, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, System.Func<PubSoft.Messaging.Outbox.InboxMessageContext!, System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Amqp.AmqpInboxSubscriber!>? logger = null) -> void
+PubSoft.Messaging.Amqp.AmqpInboxSubscriber.AmqpInboxSubscriber(PubSoft.Messaging.Amqp.AmqpInboxOptions! options, PubSoft.Messaging.Outbox.IInboxMessageProcessor! inbox, System.Func<PubSoft.Messaging.Outbox.InboxMessageContext!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Amqp.AmqpInboxSubscriber!>? logger = null) -> void
+PubSoft.Messaging.Amqp.AmqpInboxSubscriber.StatusTracker.get -> PubSoft.Messaging.Outbox.InboxConsumerStatusTracker?
+PubSoft.Messaging.Amqp.AmqpInboxSubscriber.StatusTracker.init -> void
