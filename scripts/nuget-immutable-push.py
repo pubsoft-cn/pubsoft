@@ -317,16 +317,17 @@ def push_file(publish_url: str, path: Path, api_key: str | None, timeout: float)
         "Content-Type: application/octet-stream\r\n\r\n"
     ).encode("ascii") + payload + f"\r\n--{boundary}--\r\n".encode("ascii")
     try:
-        with urllib.request.urlopen(
-            request(
-                publish_url,
-                api_key,
-                method="PUT",
-                data=data,
-                content_type=f"multipart/form-data; boundary={boundary}",
-            ),
-            timeout=timeout,
-        ) as response:
+        push_request = request(
+            publish_url,
+            api_key,
+            method="PUT",
+            data=data,
+            content_type=f"multipart/form-data; boundary={boundary}",
+        )
+        # nuget.org requires third-party push clients to declare protocol 4.1.0;
+        # other feeds simply ignore the header.
+        push_request.add_header("X-NuGet-Protocol-Version", "4.1.0")
+        with urllib.request.urlopen(push_request, timeout=timeout) as response:
             return response.status in (200, 201, 202), response.status, f"HTTP {response.status}"
     except urllib.error.HTTPError as exc:
         detail = ""

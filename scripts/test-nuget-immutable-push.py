@@ -26,6 +26,7 @@ class FakeFeed:
         self.push_bodies: list[bytes] = []
         self.push_auth: list[str | None] = []
         self.push_content_types: list[str | None] = []
+        self.push_protocol_versions: list[str | None] = []
         self.push_endpoints: list[str] = []
         self.symbol_files: set[str] = set()
 
@@ -65,6 +66,7 @@ class FakeFeed:
                 outer.push_endpoints.append(self.path)
                 body = self.rfile.read(int(self.headers["Content-Length"]))
                 outer.push_auth.append(self.headers.get("X-NuGet-ApiKey"))
+                outer.push_protocol_versions.append(self.headers.get("X-NuGet-Protocol-Version"))
                 content_type = self.headers.get("Content-Type", "")
                 outer.push_content_types.append(content_type)
                 type_match = re.match(r'^multipart/form-data; boundary=(.+)$', content_type)
@@ -210,6 +212,7 @@ def main() -> int:
             assert feed.push_auth == ["fake-key", "fake-key"]
             assert feed.push_endpoints == ["/api/v2/package", "/api/v2/symbolpackage"]
             assert feed.push_content_types[0].startswith("multipart/form-data; boundary=")
+            assert feed.push_protocol_versions == ["4.1.0", "4.1.0"]
 
             second = run_push(feed.url, [package])
             assert second.returncode == 0, second.stderr + second.stdout
