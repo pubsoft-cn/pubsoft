@@ -3,7 +3,7 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
-## [0.1.0-alpha.35] — Unreleased
+## [0.1.0-alpha.35] — 2027-01-01
 
 ### 破坏性变更
 - **外部登录绑定改为 app-scoped。** `IdentityUserLogin` 携带类型化 `AppId`/`UnionId`；EF mapping 用 `(TenantId, LoginProvider, AppId, ProviderKey)` 唯一索引替换 `(TenantId, LoginProvider, ProviderKey)`，并新增 `(TenantId, LoginProvider, UnionId)` 相关查询索引。既有表需要宿主迁移，迁移期 `AppId` 空字符串是显式 legacy/unknown 哨兵；provider key 仍是 app-scoped openid，union id 只做跨应用相关键。

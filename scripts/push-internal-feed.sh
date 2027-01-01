@@ -1,42 +1,57 @@
 #!/usr/bin/env bash
-# Push all packed PubSoft nupkgs to the internal feed (BaGet-compatible v2 API).
+# Push all packed PubSoft nupkgs to the internal feed with immutable-version semantics.
 # Usage:   PUBSOFT_NUGET_URL="http://host:port" NUGET_API_KEY="..." bash scripts/push-internal-feed.sh [pack_dir]
-# Pack first: dotnet pack PubSoft.sln -c Release -o feed   (or scripts/pack-dev.sh)
+# Pack first: scripts/pack-dev.sh [pack_dir]  (or the tag release workflow).
 #
-# Same-version overwrite guard: a wave version that was already pushed from this
-# directory is refused. Repacking under an identical version and pushing again
-# leaves consumers holding whichever binary their cache resolved first -
-# untraceable. Repack with a fresh stamp instead (pack-dev.sh [dir] [label]).
+# The push is hash-aware and wave-atomic at preflight time: every package is probed
+# before anything is uploaded. Missing versions are pushed; identical NuGet package
+# content is an idempotent success; same-version different-content aborts the wave.
 set -euo pipefail
 
-NUGET_URL="${PUBSOFT_NUGET_URL:?set PUBSOFT_NUGET_URL (e.g. https://your-internal-feed:port)}"
+NUGET_URL="${PUBSOFT_NUGET_URL:?set PUBSOFT_NUGET_URL (feed root or .../v3/index.json)}"
 API_KEY="${NUGET_API_KEY:?set NUGET_API_KEY}"
 PACK_DIR="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/feed}"
 LEDGER="$PACK_DIR/.pushed-waves"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-first_package="$(ls "$PACK_DIR"/PubSoft.*.nupkg 2>/dev/null | head -1 | xargs -r basename || true)"
-wave="$(printf '%s' "${first_package%.nupkg}" | \
-  grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$' || true)"
-if [ -n "$wave" ] && grep -qxF "$wave" "$LEDGER" 2>/dev/null; then
-  echo "REFUSED: wave ${wave} was already pushed from ${PACK_DIR}." >&2
-  echo "Same-version repush leaves consumers with untraceable binaries; repack with a fresh stamp." >&2
+shopt -s nullglob
+pkgs=("$PACK_DIR"/PubSoft.*.nupkg)
+if ((${#pkgs[@]} == 0)); then
+  echo "no PubSoft.*.nupkg in $PACK_DIR - run scripts/pack-dev.sh or dotnet pack -o $PACK_DIR first" >&2
   exit 1
 fi
 
-ok=0; fail=0
-for f in "$PACK_DIR"/PubSoft.*.nupkg; do
-  code=$(curl -s -o /dev/null -w "%{http_code}" -X PUT \
-    -H "X-NuGet-ApiKey: ${API_KEY}" \
-    -H "Content-Type: application/octet-stream" \
-    --data-binary "@${f}" "${NUGET_URL}/api/v2/package/")
-  if [ "$code" = "200" ] || [ "$code" = "201" ]; then
-    ok=$((ok+1))
-  else
-    echo "FAIL($code): $(basename "$f")"; fail=$((fail+1))
+# PubSoft ships lockstep waves. Refuse mixed-version directories up front so a stale
+# artifact cannot silently join the wave and make the local audit ledger meaningless.
+wave=""
+for pkg in "${pkgs[@]}"; do
+  base="$(basename "$pkg" .nupkg)"
+  if [[ ! "$base" =~ \.([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?)$ ]]; then
+    echo "cannot parse package wave version from $(basename "$pkg")" >&2
+    exit 1
+  fi
+  pkg_wave="${BASH_REMATCH[1]}"
+  if [ -z "$wave" ]; then
+    wave="$pkg_wave"
+  elif [ "$pkg_wave" != "$wave" ]; then
+    echo "mixed package versions in $PACK_DIR ($wave and $pkg_wave); use a fresh single-wave directory" >&2
+    exit 1
   fi
 done
-echo "=== pushed: ${ok} ok, ${fail} fail ==="
-if [ "$fail" -eq 0 ] && [ -n "$wave" ]; then
-  echo "$wave" >> "$LEDGER"
-fi
-[ "$fail" -eq 0 ]
+
+# Release-stream pushes are tag artifacts, not ad-hoc local packs. Dev waves carry their
+# own collision-proof stamp; every non-dev wave must prove that its version tag exists and
+# points at this checkout before its bytes may leave the machine.
+case "$wave" in
+  *.dev.*) ;;
+  *) bash "$ROOT/scripts/assert-release-version.sh" "$wave" ;;
+esac
+
+NUGET_PUSH_API_KEY="$API_KEY" python3 "$ROOT/scripts/nuget-immutable-push.py" \
+  --feed-url "$NUGET_URL" \
+  --hash-manifest "$PACK_DIR/SHA256SUMS" \
+  "${pkgs[@]}"
+
+# Audit ledger only - the remote probe above is the enforcement mechanism. Keeping
+# the ledger still helps local forensics answer which waves this directory pushed.
+grep -qxF "$wave" "$LEDGER" 2>/dev/null || echo "$wave" >> "$LEDGER"

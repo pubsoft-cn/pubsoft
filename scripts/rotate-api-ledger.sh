@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 rotated=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for unshipped in $(fd 'PublicAPI.Unshipped.txt' src); do
+for unshipped in $(find src -name PublicAPI.Unshipped.txt -print | sort); do
   dir=$(dirname "$unshipped")
   shipped="$dir/PublicAPI.Shipped.txt"
   all_unshipped="$tmp/unshipped.all"

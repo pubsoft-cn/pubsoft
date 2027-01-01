@@ -4,17 +4,28 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FEED="${PUBSOFT_LOCAL_FEED:-/tmp/pubsoft-aot-feed}"
+# Fresh feed by default: a stable directory accumulates older/stale packages, and the
+# floating smoke restore must prove the artifacts packed in this verification run rather
+# than whichever high-sorting wave happened to survive there. PUBSOFT_LOCAL_FEED remains
+# an explicit debugging override whose hygiene is caller-owned.
+FEED_CLEANUP=""
+if [ -n "${PUBSOFT_LOCAL_FEED:-}" ]; then
+    FEED="$PUBSOFT_LOCAL_FEED"
+else
+    FEED="$(mktemp -d)"
+    FEED_CLEANUP="$FEED"
+fi
 NUGET_CONFIG="$(mktemp --suffix=.config)"
 OUT_DIR="$(mktemp -d)"
 PKG_CACHE="$(mktemp -d)"
-trap 'rm -f "$NUGET_CONFIG"; rm -rf "$OUT_DIR" "$PKG_CACHE"' EXIT
+trap 'rm -f "$NUGET_CONFIG"; rm -rf "$OUT_DIR" "$PKG_CACHE"; if [ -n "$FEED_CLEANUP" ]; then rm -rf "$FEED_CLEANUP"; fi' EXIT
 
 if ! command -v clang >/dev/null 2>&1 && ! command -v gcc >/dev/null 2>&1 && ! command -v cc >/dev/null 2>&1; then
     echo "No native toolchain (clang/gcc/cc) found; skipping Native AOT smoke."
     exit 0
 fi
 
+. "$ROOT/scripts/deterministic-pack-env.sh"
 dotnet pack "$ROOT/PubSoft.sln" -c Release -o "$FEED" --nologo >/dev/null
 
 cat > "$NUGET_CONFIG" <<XML

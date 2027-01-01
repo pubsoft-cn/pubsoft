@@ -11,21 +11,26 @@
          collide with the eventual stable public version. Bump the counter per
          validation drop; drop the suffix entirely for the public stable release. -->
     <!-- Two streams: external (alpha.*, nuget.org) and dev (internal feed).
-         PubSoftVersion is the canonical release version - central package pins
-         and in-repo package references resolve it. Dev builds stamp artifacts
-         dev.yyyymmdd.<stamp>: -p:PubSoftDevStamp=... supplies a single stamp
-         for the whole wave (pack scripts use seconds-of-day); without it each
-         project falls back to its own tick stamp, so always pass the shared
-         stamp when packing the full solution. -->
-    <PubSoftVersion>0.1.0-alpha.34</PubSoftVersion>
+         PubSoftVersion is the next release slot - post-release bookkeeping moves it
+         forward immediately so an accidental main-branch pack cannot recreate an
+         already immutable published version. Central package pins and in-repo package
+         references resolve it. Dev builds append a
+         .dev.<stamp> prerelease tail to the last released alpha base: this keeps
+         internal waves after that alpha but below the next alpha in SemVer order
+         (unlike a bare dev.* stream, which sorts above alpha.*). pack-dev.sh
+         supplies the base and one shared stamp for the whole wave; without it
+         each project falls back to its own tick stamp, so always use the script
+         when packing the full solution. -->
+    <PubSoftVersion>0.1.0-alpha.35</PubSoftVersion>
     <!-- Binary-compatibility gate: pack-time validation diffs the produced assemblies
          against the last published release on nuget.org. Any vanished or changed public
          signature fails the pack (CP000x) unless explicitly suppressed in that project's
          CompatibilitySuppressions.xml - in alpha breaks are allowed, but every break must
          be named in a committed suppression entry, which doubles as the breaking-change
          manifest for downstream binary middle layers. Bump the baseline at each release. -->
-    <PubSoftPackageVersion Condition="'$(PubSoftStream)' == 'dev'">0.1.0-dev.$([System.DateTime]::UtcNow.ToString(yyyyMMdd)).$(PubSoftDevStamp)</PubSoftPackageVersion>
-    <PubSoftDevStamp Condition="'$(PubSoftDevStamp)' == ''">$([System.DateTime]::UtcNow.TimeOfDay.Ticks)</PubSoftDevStamp>
+    <PubSoftDevBaseVersion Condition="'$(PubSoftDevBaseVersion)' == ''">$(PubSoftVersion)</PubSoftDevBaseVersion>
+    <PubSoftDevStamp Condition="'$(PubSoftDevStamp)' == ''">$([System.DateTime]::UtcNow.ToString(yyyyMMdd)).$([System.DateTime]::UtcNow.TimeOfDay.Ticks)</PubSoftDevStamp>
+    <PubSoftPackageVersion Condition="'$(PubSoftStream)' == 'dev'">$(PubSoftDevBaseVersion).dev.$(PubSoftDevStamp)</PubSoftPackageVersion>
     <PubSoftPackageVersion Condition="'$(PubSoftStream)' != 'dev'">$(PubSoftVersion)</PubSoftPackageVersion>
     <Version>$(PubSoftPackageVersion)</Version>
     <RepositoryType>git</RepositoryType>

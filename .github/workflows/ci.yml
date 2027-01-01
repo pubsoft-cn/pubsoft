@@ -64,6 +64,8 @@ jobs:
           EOF
       - name: Verify API generator scripts
         run: bash scripts/verify-apihandoff.sh
+      - name: Verify immutable NuGet push guard
+        run: python3 scripts/test-nuget-immutable-push.py
       - name: Restore
         run: dotnet restore PubSoft.sln
       - name: Format check
@@ -92,7 +94,9 @@ jobs:
           path: coverage-report
           retention-days: 14
       - name: Pack
-        run: dotnet pack PubSoft.sln --no-restore --configuration Release
+        run: |
+          . scripts/deterministic-pack-env.sh
+          dotnet pack PubSoft.sln --no-restore --configuration Release
       - name: Verify packed package consumer
         run: bash scripts/verify-package-consumer.sh
       - name: Verify Native AOT consumer

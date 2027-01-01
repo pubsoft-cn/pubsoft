@@ -44,6 +44,7 @@ echo "== [4/8] coverage gate =="
 bash scripts/check-coverage.sh
 
 echo "== [5/8] pack =="
+. scripts/deterministic-pack-env.sh
 dotnet pack PubSoft.sln --no-restore --configuration Release
 
 echo "== [6/8] package consumer smoke =="

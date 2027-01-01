@@ -36,6 +36,9 @@ fi
 echo "== [1.6] API generator script fixture gate =="
 bash scripts/verify-apihandoff.sh
 
+echo "== [1.7] immutable NuGet push guard harness =="
+python3 scripts/test-nuget-immutable-push.py
+
 echo "== [2] format check =="
 dotnet format PubSoft.sln --verify-no-changes --no-restore
 
@@ -77,6 +80,7 @@ echo "== [5.5] pack + packed-consumer gates (mirrors CI per-push hard gates) =="
 # discovery (e.g. nuspec verification and package-validation API compat only fail
 # inside pack, never in build/test). The consumer scripts repack internally with
 # isolated caches - incremental, and the price of an honest mirror.
+. scripts/deterministic-pack-env.sh
 dotnet pack PubSoft.sln --no-restore --configuration Release --nologo -v q
 bash scripts/verify-package-consumer.sh
 bash scripts/verify-aot-consumer.sh

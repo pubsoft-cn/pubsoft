@@ -45,8 +45,9 @@ jobs:
     needs: amqp-chaos
     runs-on: ubuntu-latest
     # Approval gate — the GitHub "release" environment's required reviewers
-    # must approve before any package leaves. Also matched by the nuget.org
-    # trusted-publishing policy's Environment field.
+    # must approve before the publish job starts. This is publication authorization;
+    # provenance/pack/consumer-smoke ordering inside the job still gates the push.
+    # Also matched by the nuget.org trusted-publishing policy's Environment field.
     environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -57,28 +58,16 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Configure NuGet mirror
-        # Route restore through the internal baget mirror when configured - absorbs
-        # nuget.org transient failures. Runtime-written only; nuget.org stays as
-        # fallback source for packages the mirror does not carry.
-        env:
-          PUBSOFT_NUGET_URL: ${{ secrets.PUBSOFT_NUGET_URL }}
-        run: |
-          if [ -z "$PUBSOFT_NUGET_URL" ]; then exit 0; fi
-          url="${PUBSOFT_NUGET_URL%/}"
-          case "$url" in */v3/index.json) ;; *) url="$url/v3/index.json";; esac
-          cat > NuGet.config <<EOF
-          <?xml version="1.0" encoding="utf-8"?>
-          <configuration>
-            <packageSources>
-              <add key="baget-mirror" value="$url" />
-              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-            </packageSources>
-          </configuration>
-          EOF
+      - name: Verify release tag provenance
+        run: bash scripts/assert-release-version.sh "${GITHUB_REF_NAME#v}"
 
       - name: Pack
-        run: dotnet pack PubSoft.sln -c Release -o feed
+        # Pack once with pinned archive timestamps and normalized source paths; every
+        # publish target receives these exact tested bytes, and a same-source rebuild
+        # is bit-reproducible.
+        run: |
+          . scripts/deterministic-pack-env.sh
+          dotnet pack PubSoft.sln -c Release -o feed
 
       - name: Verify package consumer smoke
         run: bash scripts/verify-package-consumer.sh feed
@@ -95,8 +84,11 @@ jobs:
           user: pubsoft
 
       - name: Push to nuget.org
-        # nuget/login outputs a short-lived API key — pass it explicitly.
-        run: dotnet nuget push feed/PubSoft.*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        # nuget/login outputs a short-lived API key. The wrapper probes remote package
+        # identity before pushing: identical NuGet content is idempotent, different bits are fatal.
+        env:
+          NUGET_ORG_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: bash scripts/push-nuget-org.sh feed
 
       - name: Create GitHub release with breaking-change manifest
         env:
@@ -110,7 +102,7 @@ jobs:
             body="$body"$'\n\n'"$manifest"
           fi
           gh release create "$tag" --title "$tag" --notes "$body" --prerelease || echo "release already exists - skipping"
-          gh release upload "$tag" sbom/*.sbom.json --clobber
+          gh release upload "$tag" sbom/*.sbom.json feed/SHA256SUMS --clobber
 
       - name: Push to internal feed (optional)
         env:

@@ -7,14 +7,35 @@ consumer_project="$repo_root/tests/PubSoft.PackageConsumerSmoke/PubSoft.PackageC
 # tests/Directory.Build.targets, so the loop can glob the smoke projects directly.
 mapfile -t consumer_projects < <(find "$repo_root/tests" -mindepth 2 -maxdepth 2 \
   -name "*ConsumerSmoke.csproj" ! -name "PubSoft.PackageConsumerSmoke.csproj" | sort)
-feed="$(mktemp -d)"
+
+# Optional argv[1] is a prepacked feed. Release pipelines use this so the packages
+# they publish are exactly the bytes the consumer smoke exercised; local runs omit
+# the argument and get a fresh deterministic pack in a temporary feed.
+prepacked_feed="${1:-}"
 packages="$(mktemp -d)"
 nuget_config="$(mktemp)"
-trap 'rm -rf "$feed" "$packages" "$nuget_config"' EXIT
+feed_cleanup=""
+if [ -n "$prepacked_feed" ]; then
+  feed="$(cd "$prepacked_feed" && pwd)"
+else
+  feed="$(mktemp -d)"
+  feed_cleanup="$feed"
+fi
+trap 'if [ -n "$feed_cleanup" ]; then rm -rf "$feed_cleanup"; fi; rm -rf "$packages" "$nuget_config"' EXIT
 
-dotnet restore "$repo_root/PubSoft.sln"
-dotnet pack "$repo_root/PubSoft.sln" -c Release -o "$feed" --no-restore
-cat > "$nuget_config" <<EOF
+shopt -s nullglob
+if [ -n "$prepacked_feed" ]; then
+  packed=("$feed"/PubSoft.*.nupkg)
+  if [ "${#packed[@]}" -eq 0 ]; then
+    echo "FAIL: prepacked feed contains no PubSoft.*.nupkg: $feed" >&2
+    exit 1
+  fi
+else
+  . "$repo_root/scripts/deterministic-pack-env.sh"
+  dotnet restore "$repo_root/PubSoft.sln"
+  dotnet pack "$repo_root/PubSoft.sln" -c Release -o "$feed" --no-restore
+fi
+cat > "$nuget_config" <<NUGETXML
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
@@ -31,7 +52,7 @@ cat > "$nuget_config" <<EOF
     </packageSource>
   </packageSourceMapping>
 </configuration>
-EOF
+NUGETXML
 
 NUGET_PACKAGES="$packages" dotnet restore "$consumer_project" --configfile "$nuget_config"
 NUGET_PACKAGES="$packages" dotnet run --project "$consumer_project" -c Release --no-restore

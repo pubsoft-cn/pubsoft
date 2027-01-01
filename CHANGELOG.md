@@ -3,7 +3,7 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
-## [0.1.0-alpha.35] — Unreleased
+## [0.1.0-alpha.35] — 2027-01-01
 
 ### Breaking
 - **External-login bindings are app-scoped.** `IdentityUserLogin` carries typed `AppId`/`UnionId`; the EF mapping replaces the `(TenantId, LoginProvider, ProviderKey)` unique index with `(TenantId, LoginProvider, AppId, ProviderKey)` and adds a `(TenantId, LoginProvider, UnionId)` correlation index. Existing tables require a host-owned migration using the empty-string `AppId` legacy/unknown sentinel; provider keys remain app-scoped openids and union ids are correlation keys only.

@@ -8,7 +8,7 @@ prev="${1:?usage: api-breaking-manifest.sh <previous-tag>}"
 found=0
 echo "## Breaking-change manifest (vs $prev)"
 echo
-for shipped in $(fd 'PublicAPI.Shipped.txt' src | sort); do
+for shipped in $(find src -name PublicAPI.Shipped.txt -print | sort); do
   pkg=$(basename "$(dirname "$shipped")")
   # Published surface at a tag = shipped + unshipped union: rotation happens
   # post-tag, so a release tag always carries its newest API in Unshipped.
@@ -24,5 +24,5 @@ for shipped in $(fd 'PublicAPI.Shipped.txt' src | sort); do
   echo '```'
   echo
 done
-[ "$found" = 0 ] && echo "No vanished or changed public signatures - binary-safe wave for recompiled middle layers."
+[ "$found" = 0 ] && echo "No vanished or changed public signatures detected. This only means recompilation is not forced by IL shape; it does not make mixed-version deployments or behavioral/schema migrations safe."
 exit 0
