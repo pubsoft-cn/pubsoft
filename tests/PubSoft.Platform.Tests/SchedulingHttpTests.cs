@@ -107,10 +107,12 @@ public sealed class SchedulingHttpTests
     [Fact]
     public async Task ResilientExecutorDeadlineWinningOverCallerCancellationCountsAsHostFailure()
     {
-        // The caller cancels strictly before the job deadline (50ms vs 200ms), but the inner
-        // handler holds its cancellation observation back until the deadline has also fired.
-        // Attribution reads token state when the cancellation surfaces - deadline evidence
-        // must win, or correlated caller timeouts would mask every slow host from the circuit.
+        // Drive the ordering with gates rather than timer margins: the caller source is not
+        // armed, so the first cancellation observed by the handler can only be the deadline.
+        // Once that is proven, cancel the caller as well and release the late exception;
+        // attribution must still prefer the already-fired deadline over correlated caller cancellation.
+        var firstCancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLateCancellation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new RecordingHandler(async cancellationToken =>
         {
             try
@@ -122,10 +124,8 @@ public sealed class SchedulingHttpTests
                 // Swallowed on purpose: the cancellation is delivered late, after the deadline.
             }
 
-            // Generous margin: the deadline must have fired before this throw surfaces even
-            // when timer callbacks starve under parallel test load - a narrow margin turns
-            // the attribution assertion into a wall-clock race and the test into a flake.
-            await Task.Delay(TimeSpan.FromMilliseconds(1500));
+            firstCancellationObserved.TrySetResult();
+            await releaseLateCancellation.Task;
             throw new OperationCanceledException(cancellationToken);
         });
         var executor = CreateResilient(handler, new HttpExecutorOptions
@@ -138,9 +138,13 @@ public sealed class SchedulingHttpTests
             Url = "https://service.test/slow",
             Timeout = TimeSpan.FromMilliseconds(200)
         });
-        using var callerCancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        using var callerCancellation = new CancellationTokenSource();
 
-        var result = await executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), callerCancellation.Token);
+        var execution = executor.ExecuteAsync(job, new JobExecutionContext(default, false, null), callerCancellation.Token);
+        await firstCancellationObserved.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        callerCancellation.Cancel();
+        releaseLateCancellation.TrySetResult();
+        var result = await execution;
 
         Assert.False(result.Success);
         Assert.Equal("timeout", result.ErrorMessage);
