@@ -1,1 +1,2 @@
 #nullable enable
+const PubSoft.Edge.EdgeSubCodes.SessionClientMismatch = "edge.session-client-mismatch" -> string!

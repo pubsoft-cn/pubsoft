@@ -8,7 +8,7 @@ public sealed class RemoteEdgeSignKeyOptions
     /// <summary>
     /// Fetches this service's registered edge sign keys from the credential registry.
     /// Return null when the registry is unavailable - the provider keeps the last good pool.
-    /// Required at registration.
+    /// Legacy bundle shape; configure exactly one of this delegate or <see cref="FetchClientPolicies"/>.
     /// </summary>
     /// <remarks>
     /// The registry call typically authenticates the caller itself (self-scoped: a service may
@@ -18,8 +18,18 @@ public sealed class RemoteEdgeSignKeyOptions
     public Func<CancellationToken, Task<IReadOnlyList<EdgeSignKeyEntry>?>>? FetchKeys { get; set; }
 
     /// <summary>
+    /// Fetches the authoritative registered-client policy bundle. This is the target-shape
+    /// replacement for <see cref="FetchKeys"/>: entries can represent public clients without
+    /// signing material and carry an explicit allowed-scheme set. Configure exactly one of
+    /// <see cref="FetchKeys"/> (legacy single-pin bundles) and this delegate.
+    /// </summary>
+    public Func<CancellationToken, Task<IReadOnlyList<EdgeClientPolicy>?>>? FetchClientPolicies { get; set; }
+
+    /// <summary>
     /// Local fallback sign keys (clientId -> secretKey) - dev/emergency hotfix source seeded
     /// before the first fetch and re-merged on every refresh. Registry entries win on conflict.
+    /// In client-policy mode a local key is an explicitly trusted emergency client limited to Hmac;
+    /// in legacy mode it preserves the historical unpinned non-MD5 behavior.
     /// </summary>
     public IDictionary<string, string>? LocalKeys { get; set; }
 
@@ -48,7 +58,10 @@ public sealed class RemoteEdgeSignKeyOptions
 
     internal void Validate()
     {
-        ArgumentNullException.ThrowIfNull(FetchKeys);
+        if (FetchKeys is null && FetchClientPolicies is null)
+            throw new ArgumentNullException(nameof(FetchKeys), "Either FetchKeys (legacy) or FetchClientPolicies must be configured.");
+        if (FetchKeys is not null && FetchClientPolicies is not null)
+            throw new ArgumentException("Configure either FetchKeys (legacy) or FetchClientPolicies, not both; mixing them can split key material from the authoritative client policy.", nameof(FetchClientPolicies));
         if (RefreshInterval <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(RefreshInterval), "RefreshInterval must be positive.");
         if (RefreshOnMissTimeout <= TimeSpan.Zero)

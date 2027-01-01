@@ -48,6 +48,8 @@ public static class EdgeSubCodes
     public const string MissingSessionKey = "edge.missing-session-key";
     /// <summary>sessionKey expired or does not exist.</summary>
     public const string SessionInvalid = "edge.session-invalid";
+    /// <summary>The session was issued to a different clientId than the request envelope carries.</summary>
+    public const string SessionClientMismatch = "edge.session-client-mismatch";
     /// <summary>Exception during authentication.</summary>
     public const string AuthError = "edge.auth-error";
 

@@ -13,6 +13,12 @@ public sealed record EdgeSession
     /// <summary>Backend token bound to the session (never exposed to the caller).</summary>
     public string Token { get; init; } = string.Empty;
 
+    /// <summary>Edge clientId this session was issued to.</summary>
+    public string ClientId { get; init; } = string.Empty;
+
+    /// <summary>Channel/application id this login belongs to, when the client topology has one.</summary>
+    public string? AppId { get; init; }
+
     /// <summary>User id.</summary>
     public string? UserId { get; init; }
 
@@ -188,6 +194,8 @@ public sealed class EdgeSessionManager
         {
             SessionKey = sessionKey,
             Token = token,
+            ClientId = clientId,
+            AppId = appId,
             UserId = userId,
             MemberId = memberId,
             OpenId = openId,

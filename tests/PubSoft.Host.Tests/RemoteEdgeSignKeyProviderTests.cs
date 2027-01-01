@@ -80,7 +80,7 @@ public sealed class RemoteEdgeSignKeyProviderTests
         var provider = Provider(ct => Task.FromResult<IReadOnlyList<EdgeSignKeyEntry>?>(
         [
             new("a", "k", "HMAC"), new("b", "k", "session"), new("c", "k", "SessionKey"),
-            new("d", "k", "none"), new("e", "k", "bogus"),
+            new("d", "k", "none"),
         ]));
         WaitLoaded(provider);
 
@@ -88,7 +88,126 @@ public sealed class RemoteEdgeSignKeyProviderTests
         Assert.Equal(EdgeAuthScheme.Session, provider.GetAllowedScheme("b"));
         Assert.Equal(EdgeAuthScheme.Session, provider.GetAllowedScheme("c"));
         Assert.Equal(EdgeAuthScheme.None, provider.GetAllowedScheme("d"));
-        Assert.Null(provider.GetAllowedScheme("e"));
+    }
+
+    [Fact]
+    public void UnknownLegacySchemePinInvalidatesBundleWithoutDroppingLastGoodPool()
+    {
+        var calls = 0;
+        var provider = Provider(ct =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult<IReadOnlyList<EdgeSignKeyEntry>?>(
+                calls == 1 ? [new("app-1", "key-1")] : [new("app-1", "key-1", "bogus")]);
+        }, refreshInterval: TimeSpan.FromMilliseconds(50));
+        WaitLoaded(provider);
+        Assert.Equal("key-1", provider.GetSecretKey("app-1"));
+
+        for (var i = 0; i < 250 && provider.LastFetchError is null; i++)
+            Thread.Sleep(20);
+
+        Assert.NotNull(provider.LastFetchError);
+        Assert.Contains("not a known edge auth scheme", provider.LastFetchError, StringComparison.Ordinal);
+        Assert.Equal("key-1", provider.GetSecretKey("app-1"));
+        provider.Dispose();
+    }
+
+
+    [Fact]
+    public void ClientPoliciesAreServedWithIndependentSecretAndSchemeAxes()
+    {
+        var provider = PolicyProvider(ct => Task.FromResult<IReadOnlyList<EdgeClientPolicy>?>(
+        [
+            new("public-client", [EdgeAuthScheme.None, EdgeAuthScheme.Session]),
+            new("trusted-client", [EdgeAuthScheme.Hmac], "trusted-key"),
+            new("disabled-client", [EdgeAuthScheme.None], enabled: false),
+        ]));
+        WaitLoaded(provider);
+
+        var publicPolicy = provider.GetClientPolicy("public-client");
+        Assert.NotNull(publicPolicy);
+        Assert.Null(provider.GetSecretKey("public-client"));
+        Assert.Equal([EdgeAuthScheme.None, EdgeAuthScheme.Session], publicPolicy!.AllowedSchemes.ToArray());
+
+        var trustedPolicy = provider.GetClientPolicy("trusted-client");
+        Assert.NotNull(trustedPolicy);
+        Assert.Equal("trusted-key", provider.GetSecretKey("trusted-client"));
+        Assert.Equal([EdgeAuthScheme.Hmac], trustedPolicy!.AllowedSchemes.ToArray());
+        Assert.Equal(EdgeAuthScheme.Hmac, provider.GetAllowedScheme("trusted-client"));
+        Assert.Null(provider.GetAllowedScheme("public-client")); // multi-scheme policies cannot project to the legacy single pin
+        Assert.False(provider.GetClientPolicy("disabled-client")!.Enabled);
+        provider.Dispose();
+    }
+
+    [Fact]
+    public void ClientPolicyModeRejectsInvalidBundlesWithoutDroppingLastGoodPool()
+    {
+        var calls = 0;
+        var provider = PolicyProvider(ct =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult<IReadOnlyList<EdgeClientPolicy>?>(
+                calls == 1
+                    ? [new("trusted-client", [EdgeAuthScheme.Hmac], "trusted-key")]
+                    : [new("broken-client", [EdgeAuthScheme.Hmac], null)]);
+        }, refreshInterval: TimeSpan.FromMilliseconds(50));
+        WaitLoaded(provider);
+        Assert.Equal("trusted-key", provider.GetSecretKey("trusted-client"));
+
+        for (var i = 0; i < 250 && provider.LastFetchError is null; i++)
+            Thread.Sleep(20);
+
+        Assert.NotNull(provider.LastFetchError);
+        Assert.Contains("requires non-empty secret material", provider.LastFetchError, StringComparison.Ordinal);
+        Assert.Equal("trusted-key", provider.GetSecretKey("trusted-client"));
+        provider.Dispose();
+    }
+
+    [Fact]
+    public void ClientPolicyConstructorRejectsInvalidSecretAndSchemeShapes()
+    {
+        Assert.Throws<ArgumentException>(() => new EdgeClientPolicy("secret-without-signature", [EdgeAuthScheme.None], "secret"));
+        Assert.Throws<ArgumentException>(() => new EdgeClientPolicy("empty-schemes", [], null));
+        Assert.Throws<ArgumentException>(() => new EdgeClientPolicy("unknown-scheme", [(EdgeAuthScheme)99], null));
+        Assert.Throws<ArgumentException>(() => new EdgeClientPolicy("signing-without-secret", [EdgeAuthScheme.Hmac], null));
+        Assert.Throws<ArgumentException>(() => new EdgeClientPolicy("whitespace-secret", [EdgeAuthScheme.Hmac], "   "));
+        Assert.Throws<ArgumentException>(() => new EdgeClientPolicy(" padded-client", [EdgeAuthScheme.None], null));
+        AssertInvalidPolicyRejected(null);
+    }
+
+    [Fact]
+    public void ClientPolicyModeTreatsLocalKeysAsTrustedHmacFallback()
+    {
+        var provider = PolicyProvider(ct => Task.FromResult<IReadOnlyList<EdgeClientPolicy>?>([]),
+            localKeys: new Dictionary<string, string> { ["ops-client"] = "local-key" });
+        WaitLoaded(provider);
+
+        var policy = provider.GetClientPolicy("ops-client");
+        Assert.NotNull(policy);
+        Assert.Equal([EdgeAuthScheme.Hmac], policy!.AllowedSchemes.ToArray());
+        Assert.Equal("local-key", provider.GetSecretKey("ops-client"));
+        provider.Dispose();
+    }
+
+
+
+    [Fact]
+    public void ClientPolicyEqualityTreatsAllowedSchemesAsASet()
+    {
+        var left = new EdgeClientPolicy("public-client", [EdgeAuthScheme.None, EdgeAuthScheme.Session]);
+        var right = new EdgeClientPolicy("public-client", [EdgeAuthScheme.Session, EdgeAuthScheme.None, EdgeAuthScheme.Session]);
+
+        Assert.Equal(left, right);
+        Assert.Equal(left.GetHashCode(), right.GetHashCode());
+    }
+
+    [Fact]
+    public void ClientPolicyDiagnosticRepresentationRedactsSigningMaterial()
+    {
+        var rendered = new EdgeClientPolicy("trusted", [EdgeAuthScheme.Hmac], "super-secret").ToString();
+
+        Assert.DoesNotContain("super-secret", rendered, StringComparison.Ordinal);
+        Assert.Contains("<redacted>", rendered, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -108,9 +227,15 @@ public sealed class RemoteEdgeSignKeyProviderTests
         using var provider = services.BuildServiceProvider();
         Assert.IsType<RemoteEdgeSignKeyProvider>(provider.GetRequiredService<IEdgeSignKeyProvider>());
         Assert.IsType<RemoteEdgeSignKeyProvider>(provider.GetRequiredService<IEdgeSchemePolicy>());
+        Assert.IsType<RemoteEdgeSignKeyProvider>(provider.GetRequiredService<IEdgeClientPolicyProvider>());
         Assert.IsType<RemoteEdgeSignKeyProvider>(provider.GetRequiredService<IEdgeSignKeyPoolStatus>());
 
         Assert.Throws<ArgumentNullException>(() => new ServiceCollection().AddRemoteEdgeSignKeys(_ => { }));
+        Assert.Throws<ArgumentException>(() => new ServiceCollection().AddRemoteEdgeSignKeys(o =>
+        {
+            o.FetchKeys = ct => Task.FromResult<IReadOnlyList<EdgeSignKeyEntry>?>([]);
+            o.FetchClientPolicies = ct => Task.FromResult<IReadOnlyList<EdgeClientPolicy>?>([]);
+        }));
     }
 
     [Fact]
@@ -253,6 +378,30 @@ public sealed class RemoteEdgeSignKeyProviderTests
             LocalKeys = localKeys,
             RefreshInterval = refreshInterval ?? TimeSpan.FromMinutes(10),
         });
+
+
+    private static RemoteEdgeSignKeyProvider PolicyProvider(
+        Func<CancellationToken, Task<IReadOnlyList<EdgeClientPolicy>?>> fetch,
+        IDictionary<string, string>? localKeys = null,
+        TimeSpan? refreshInterval = null)
+        => new(new RemoteEdgeSignKeyOptions
+        {
+            FetchClientPolicies = fetch,
+            LocalKeys = localKeys,
+            RefreshInterval = refreshInterval ?? TimeSpan.FromMinutes(10),
+        });
+
+    private static void AssertInvalidPolicyRejected(EdgeClientPolicy? invalidPolicy)
+    {
+        var provider = PolicyProvider(ct => Task.FromResult<IReadOnlyList<EdgeClientPolicy>?>([invalidPolicy!]));
+        for (var i = 0; i < 100 && provider.LastFetchError is null; i++)
+            Thread.Sleep(10);
+
+        Assert.NotNull(provider.LastFetchError);
+        Assert.Equal(EdgeSignKeyPoolSource.Degraded, provider.Source);
+        Assert.Null(provider.GetClientPolicy(invalidPolicy?.ClientId ?? "null-entry"));
+        provider.Dispose();
+    }
 
     private static void WaitLoaded(RemoteEdgeSignKeyProvider provider)
     {

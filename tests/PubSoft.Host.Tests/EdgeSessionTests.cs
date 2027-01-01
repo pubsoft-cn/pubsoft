@@ -17,6 +17,8 @@ public sealed class EdgeSessionTests
         Assert.Equal("jwt-token", session!.Token);
         Assert.Equal("u1", session.UserId);
         Assert.Equal("m1", session.MemberId);
+        Assert.Equal("client1", session.ClientId);
+        Assert.Equal("app1", session.AppId);
         Assert.Contains("admin", session.Roles);
     }
 

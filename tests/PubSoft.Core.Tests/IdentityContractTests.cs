@@ -132,6 +132,83 @@ public class IdentityContractTests
         Assert.Single(await otherTenant.Users.Where(user => user.Id == 102).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
+
+    [Fact]
+    public void AppScopedLoginCarriesAppAndUnionMetadataWhileLegacyStartsUnknown()
+    {
+        var scoped = IdentityUserLogin.CreateAppScoped(
+            201, 51, "demo-provider", "demo-app", "app-open-id",
+            unionId: "union-1", providerDisplayName: "Demo user", tenantId: 7);
+        var legacy = new IdentityUserLogin(202, 51, "demo-provider", "legacy-open-id", tenantId: 7);
+
+        Assert.Equal("demo-app", scoped.AppId);
+        Assert.Equal("app-open-id", scoped.ProviderKey);
+        Assert.Equal("union-1", scoped.UnionId);
+        Assert.Equal(string.Empty, legacy.AppId);
+        Assert.Null(legacy.UnionId);
+
+        legacy.CompleteAppScope("legacy-app", "legacy-union");
+        Assert.Equal("legacy-app", legacy.AppId);
+        Assert.Equal("legacy-union", legacy.UnionId);
+        Assert.Throws<InvalidOperationException>(() => legacy.CompleteAppScope("other-app"));
+
+        legacy.SetUnionId("corrected-union");
+        Assert.Equal("corrected-union", legacy.UnionId);
+    }
+
+    [Fact]
+    public void CompleteAppScopeIsAtomicWhenUnionMetadataIsInvalid()
+    {
+        var legacy = new IdentityUserLogin(203, 51, "demo-provider", "legacy-open-id");
+
+        Assert.Throws<ArgumentException>(() => legacy.CompleteAppScope("legacy-app", " "));
+        Assert.Equal(string.Empty, legacy.AppId);
+        Assert.Null(legacy.UnionId);
+    }
+
+    [Fact]
+    public void AppScopedLoginRejectsBlankOrOversizedChannelMetadata()
+    {
+        Assert.Throws<ArgumentException>(() => IdentityUserLogin.CreateAppScoped(
+            201, 51, "demo-provider", " ", "app-open-id"));
+        Assert.Throws<ArgumentException>(() => IdentityUserLogin.CreateAppScoped(
+            201, 51, "demo-provider", new string('a', 129), "app-open-id"));
+        Assert.Throws<ArgumentException>(() => IdentityUserLogin.CreateAppScoped(
+            201, 51, "demo-provider", "demo-app", "app-open-id", unionId: " "));
+        Assert.Throws<ArgumentException>(() => IdentityUserLogin.CreateAppScoped(
+            201, 51, "demo-provider", "demo-app", "app-open-id", unionId: new string('u', 257)));
+    }
+
+    [Fact]
+    public async Task EfIdentityLoginMappingEnforcesAppScopedProviderKeyUniqueness()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var options = new DbContextOptionsBuilder<IdentityLoginDbContext>().UseSqlite(connection).Options;
+        await using var context = new IdentityLoginDbContext(options, new TestTenantContext(7));
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+
+        context.Logins.Add(IdentityUserLogin.CreateAppScoped(
+            301, 51, "demo-provider", "app-a", "same-openid", unionId: "union-1", tenantId: 7));
+        context.Logins.Add(IdentityUserLogin.CreateAppScoped(
+            302, 52, "demo-provider", "app-b", "same-openid", unionId: "union-1", tenantId: 7));
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        context.Logins.Add(IdentityUserLogin.CreateAppScoped(
+            303, 53, "demo-provider", "app-a", "same-openid", tenantId: 7));
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+        context.Entry(context.Logins.Local.Single(login => login.Id == 303)).State = EntityState.Detached;
+
+        // One legacy unknown-scope row may coexist during migration; inside this non-null
+        // tenant scope, unknown-scope rows remain unique among themselves instead of weakening
+        // the old provider-key invariant. Nullable host-scope tenant keys need provider-specific
+        // normalization before a SQL unique index can make the same hard guarantee.
+        context.Logins.Add(new IdentityUserLogin(304, 54, "demo-provider", "same-openid", tenantId: 7));
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        context.Logins.Add(new IdentityUserLogin(305, 55, "demo-provider", "same-openid", tenantId: 7));
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+    }
+
     private sealed class IdentityDbContext(
         DbContextOptions<IdentityDbContext> options,
         ITenantContext tenantContext) : PubSoftDbContext(options, tenantContext)
@@ -142,6 +219,20 @@ public class IdentityContractTests
         {
             base.OnModelCreating(modelBuilder);
             modelBuilder.ConfigurePubSoftIdentityUsers();
+        }
+    }
+
+
+    private sealed class IdentityLoginDbContext(
+        DbContextOptions<IdentityLoginDbContext> options,
+        ITenantContext tenantContext) : PubSoftDbContext(options, tenantContext)
+    {
+        public DbSet<IdentityUserLogin> Logins => Set<IdentityUserLogin>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.ConfigurePubSoftIdentityUserLogins();
         }
     }
 

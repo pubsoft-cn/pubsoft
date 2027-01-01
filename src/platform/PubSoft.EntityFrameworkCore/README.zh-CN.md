@@ -2,7 +2,7 @@
 purpose: PubSoft.EntityFrameworkCore 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.EntityFrameworkCore
@@ -94,6 +94,10 @@ services.AddDbContext<MyDbContext>((sp, o) =>
 `IQueryable<T>.ToPagedResultAsync(pageIndex, pageSize, maxPageSize = 200, ct)` 执行统一分页约定——`pageIndex` 下限 1、`pageSize` 收敛到 [1, `maxPageSize`]——返回 `PagedResultDto<T>`（`LongCountAsync` + `Skip`/`Take` + `ToListAsync`）。调用前必须先 `OrderBy`，无序 `Skip`/`Take` 结果不确定。需要不同上限的调用方传 `maxPageSize`；clamp 策略本身不可配。
 
 
+
+## Identity 映射
+
+`ConfigurePubSoftIdentityUserLogins()` 把外部登录绑定映射为 app-scoped 事实。关系模型中 `AppId` 必填，空字符串是显式 legacy/unknown 哨兵；逻辑唯一查找元组为 `(TenantId, LoginProvider, AppId, ProviderKey)`。非唯一 `(TenantId, LoginProvider, UnionId)` 索引支持跨应用相关查询。由于 `TenantId` 可空，可移植 SQL 并不保证多行 host-scope（`NULL`）在该唯一索引中冲突；依赖 null/host 作用域且需要唯一索引充当硬并发闸的宿主，必须补充 provider 专属的租户键归一化。迁移早期无 `AppId` 表时，宿主应以空字符串默认值加列，再显式回填/分类 legacy 行，并在 provider 专属迁移中重建唯一索引。不要为了逃避迁移把 appId/unionId 继续塞进 `ExtJson`——它们是查询键，不是不透明元数据。
 
 ## Public API surface
 

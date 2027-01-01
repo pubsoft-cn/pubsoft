@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Edge
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-18
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Edge
@@ -59,6 +59,7 @@ Errors are layered open-platform style (alipay/淘宝 open-gateway convention): 
 | `edge.invalid-signature` | signature verification failed | check key pair/canonicalization; no blind retry |
 | `edge.nonce-reused` | nonce already consumed — replay | security signal; investigate, never retry the same nonce |
 | `edge.session-invalid` | sessionKey expired or unknown | re-login, then retry once |
+| `edge.session-client-mismatch` | sessionKey was issued to a different clientId | do not reuse sessions across clients; re-login under the correct client |
 | `edge.scheme-not-accepted` / `edge.unknown-scheme` / `edge.client-not-configured` | scheme/client configuration mismatch | fix client configuration |
 | `edge.rate-limited` / `edge.failure-rate-limited` | total / failure limit hit | back off per `Retry-After`; failure-limit additionally means stop hammering broken calls |
 | `edge.sign-service-not-configured` / `edge.nonce-store-not-configured` / `edge.session-service-not-configured` | host wiring missing | server-side bug — escalate to the host operator |
@@ -70,18 +71,42 @@ Business handlers throw `EdgeException(code, message, subCode, subMessage)` — 
 
 | Scheme | Credential | Use |
 |---|---|---|
-| `hmac` | HMAC-SHA256 signature | Third-party apps, devices (default) |
-| `session` | sessionKey | Mini-program/H5 after login |
-| `md5` | MD5 signature | Legacy clients unable to use HMAC |
+| `hmac` | HMAC-SHA256 signature | Trusted third-party apps, controlled devices, service-to-service edge callers |
+| `session` | sessionKey | Mini-program/H5/public clients after login |
+| `none` | — | Login/bootstrap/public endpoints only |
+| `md5` | MD5 signature | Legacy clients unable to use HMAC; time-boxed migration only |
 
-`md5` is compatibility-only and fail-closed by default: the gateway accepts it only when `IEdgeSchemePolicy` explicitly pins that client to `EdgeAuthScheme.Md5`. An absent or unconstrained policy does not enable it.
+Admission is decided on two independent axes:
+
+1. **Handler declaration** — `IEdgeHandler.Schemes` (or `[EdgeScheme(...)]`) states which credential shapes are semantically acceptable for that method.
+2. **Client registration policy** — `IEdgeClientPolicyProvider` returns an `EdgeClientPolicy` whose `AllowedSchemes` states which credential shapes that registered client may use.
+
+The effective surface is the intersection. A client policy cannot widen a handler declaration, and a handler declaration cannot widen a client registration. `md5` is doubly explicit: it must be present on both sides.
+
+`EdgeClientPolicy` separates registration from signing material:
+
+```csharp
+new EdgeClientPolicy("public-client", [EdgeAuthScheme.None, EdgeAuthScheme.Session]);
+new EdgeClientPolicy("trusted-client", [EdgeAuthScheme.Hmac], "server-held-secret");
+```
+
+A public client can therefore allow `none`/`session` without pretending that a distributed HMAC secret is a security boundary. The constructor is fail-closed: an empty scheme set, an undefined scheme, HMAC/MD5 without secret material, or secret material on a non-signing policy is invalid. `Enabled=false` rejects every scheme. Diagnostic rendering redacts `SecretKey`.
+
+`none` is not client authentication. A public clientId is useful for governance, quota classification, audit, and capability narrowing, but it is not proof of caller identity; business identity must come from the session or another verified credential.
+
+Unknown clientIds are an explicit migration decision:
+
+- `EdgeUnknownClientBehavior.LegacyOpen` (alpha migration default) preserves unpinned legacy behavior for non-MD5 schemes and logs a warning so client inventory is visible.
+- `EdgeUnknownClientBehavior.Reject` is the target production posture.
+- MD5 requires explicit registration in both modes.
 
 **Replay protection (required):** signed requests (`hmac`/`md5`) must carry a unique `nonce`; the gateway atomically consumes each nonce through `INonceStore` and rejects replays inside the signature window. Register a store in the host - `PubSoft.Security.MemoryNonceStore` for single-node deployments or a distributed implementation (e.g. Redis-backed) for multi-node gateways. Without a registered store, signature verification fails closed.
-| `none` | — | Login/public endpoints |
 
 ## Sessions
 
 `EdgeSessionManager` issues `{clientId}:{appId}:{guid}` keys; `IEdgeSessionStore` is the pluggable store (in-memory default — use a distributed store for multi-instance). Register a `TimeProvider` in DI to share one clock with session expiry validation and tests; otherwise both use `TimeProvider.System`.
+
+Sessions now persist the issuing `ClientId` and login `AppId` as typed fields. The gateway rejects a sessionKey presented under a different envelope clientId with `edge.session-client-mismatch`; handlers read the server-authoritative login application through `EdgeContext.AppId` (or `EdgeContext.Session.AppId`) instead of trusting an appId supplied in business parameters or reverse-parsing the sessionKey string.
 
 For backward compatibility, `AddEdgeInMemorySession`/`AddEdgeSession<TStore>` use sliding renewal: every successful validation extends the expiry by the configured window. If the session is backed by a fixed-lifetime backend token, prefer the fixed-window registrations instead:
 
@@ -93,25 +118,33 @@ builder.Services.AddEdgeFixedWindowSession<MyDistributedEdgeSessionStore>(TimeSp
 
 Fixed-window validation never extends the original absolute expiry. The host must keep the backend token lifetime at least as long as the whole session window (or shorten the session window); otherwise a still-valid sessionKey can expose an already-expired backend credential. Manual `EdgeSessionManager` construction can express the same posture with `SlidingRenewalEnabled = false`. Multi-instance gateways must back either mode with a distributed `IEdgeSessionStore`; the in-memory store is process-local and does not survive restart. A sessionKey remains a bearer credential for its whole window: unlike refresh-token rotation there is no reuse detection, so keep it inside TLS, revoke it on logout or suspicion, and add host-side anomaly monitoring (parallel use, impossible network movement, unexpected client/app combinations) where the threat model requires it.
 
-## Remote sign keys
+## Remote client policies and sign keys
 
-`AddRemoteEdgeSignKeys` registers a singleton `RemoteEdgeSignKeyProvider` implementing both `IEdgeSignKeyProvider` and `IEdgeSchemePolicy` — for hosts that hold edge sign keys in a remote credential registry instead of static configuration:
+`AddRemoteEdgeSignKeys` registers a singleton `RemoteEdgeSignKeyProvider` implementing `IEdgeSignKeyProvider`, the legacy `IEdgeSchemePolicy`, the target-shape `IEdgeClientPolicyProvider`, and `IEdgeSignKeyPoolStatus`. It is for hosts that hold edge credentials in a remote registry instead of static configuration.
+
+Target-shape registration uses client policies:
 
 ```csharp
 builder.Services.AddRemoteEdgeSignKeys(o =>
 {
-    o.FetchKeys = ct => registry.GetMyEdgeCredentialsAsync(ct); // host-injected; return null on outage
-    o.LocalKeys = builder.Configuration.GetSection("Edge:SignKeys")
-        .Get<Dictionary<string, string>>();                      // optional fallback
+    o.FetchClientPolicies = ct => registry.GetMyEdgeClientPoliciesAsync(ct); // host-injected; null on outage
+    o.LocalKeys = builder.Configuration.GetSection("Edge:TrustedFallbackKeys")
+        .Get<Dictionary<string, string>>();                                   // optional trusted Hmac fallback
 });
 ```
 
-- `FetchKeys` (required) — pulls this service's `EdgeSignKeyEntry` bundle (`ClientId`/`SecretKey`/optional `Scheme` pin). The registry call typically authenticates the caller itself (self-scoped); supply that credential inside the delegate — PubSoft does not bind to a registry SDK.
-- Refresh: once at startup, then every `RefreshInterval` (default 5 min). A failed or null fetch keeps the last good pool. Registry entries win over `LocalKeys` on conflict.
-- Until the first successful fetch, a key miss triggers a synchronous pull (bounded by `RefreshOnMissTimeout`, default 10 s; disable via `RefreshOnMiss=false`) — prevents cold-start rejections. `RefreshOnMissTimeout` bounds **every registry fetch itself** (including background refreshes and the wait for an in-flight refresh): on timeout the lookup fails closed, the overrunning delegate is cooperatively cancelled and abandoned (its late result discarded in favor of the next scheduled refresh), so a wedged registry client can neither block lookups indefinitely nor wedge key rotation. Hosts with a legitimately slow registry should raise the value.
-- `Scheme` pins map to `IEdgeSchemePolicy` (`hmac`/`md5`/`session`/`none`; unknown values leave non-MD5 schemes unconstrained). Unknown clientIds return null and the gateway fails closed. `md5` is accepted only for an explicit `md5` pin, never merely because the policy is absent or unconstrained.
-- Degradation is observable: the provider also implements `IEdgeSignKeyPoolStatus` (`Source` = `LocalFallback`/`Remote`/`Degraded`, `LastFetchSucceededUtc`, `LastFetchError`). `Degraded` is reported after **any** failed/timed-out fetch — including an initial registry outage where no remote bundle was ever loaded (`LocalFallback` is only the startup state before the first fetch outcome) — while a persistent outage keeps serving the last good pool or the local fallback keys by design. Wire the status into readiness checks to make the degraded state visible instead of relying on a warning log.
-- Note: entries hold plaintext symmetric keys — this is key *escrow* for third-party signing protocols, not service-to-service authentication. Key rotation propagates within one `RefreshInterval`.
+Configure exactly one fetch shape:
+
+- `FetchClientPolicies` (target) — returns `EdgeClientPolicy` entries with independent `AllowedSchemes`, `SecretKey`, and `Enabled` axes. In this mode a local fallback key is treated as an explicitly trusted emergency client limited to `hmac`.
+- `FetchKeys` (legacy migration) — returns `EdgeSignKeyEntry` (`ClientId`/`SecretKey`/optional single `Scheme` pin). A missing/empty legacy pin keeps the historical unpinned non-MD5 shape `[hmac, session, none]`; an explicit pin becomes a singleton set. An unrecognized non-empty pin invalidates the bundle rather than silently widening admission. Secret material is dropped from the modern projection for `none`/`session`-only pins because those schemes do not use it.
+
+The registry call typically authenticates the caller itself (self-scoped); supply that credential inside the delegate — PubSoft does not bind to a registry SDK. Refresh happens once at startup and then every `RefreshInterval` (default 5 min). A failed, null, or invalid bundle keeps the last good pool; registry entries win over `LocalKeys` on conflict.
+
+Until the first successful fetch, a key miss triggers a synchronous pull (bounded by `RefreshOnMissTimeout`, default 10 s; disable via `RefreshOnMiss=false`) — prevents cold-start rejections. `RefreshOnMissTimeout` bounds **every registry fetch itself** (including background refreshes and the wait for an in-flight refresh): on timeout the lookup fails closed, the overrunning delegate is cooperatively cancelled and abandoned (its late result discarded in favor of the next scheduled refresh), so a wedged registry client can neither block lookups indefinitely nor wedge key rotation. Hosts with a legitimately slow registry should raise the value.
+
+Degradation is observable through `IEdgeSignKeyPoolStatus` (`Source` = `LocalFallback`/`Remote`/`Degraded`, `LastFetchSucceededUtc`, `LastFetchError`). `Degraded` is reported after **any** failed/timed-out fetch — including an initial registry outage where no remote bundle was ever loaded (`LocalFallback` is only the startup state before the first fetch outcome) — while a persistent outage keeps serving the last good pool or local fallback keys by design. Wire the status into readiness checks to make the degraded state visible instead of relying on a warning log.
+
+Note: signature entries hold plaintext symmetric keys — this is key *escrow* for third-party signing protocols, not service-to-service authentication. Key rotation propagates within one `RefreshInterval`.
 
 ## OpenAPI (opt-in)
 
@@ -137,6 +170,7 @@ app.MapEdgeOpenApi("/rpc");
 
 - `Edge:Gateway:TimestampToleranceSeconds` — signature timestamp window (default 300, 0 disables)
 - `Edge:Gateway:EnablePseudoPaths` — accept `POST /rpc/{method}` pseudo-paths (default false)
+- `Edge:Gateway:UnknownClientBehavior` — `LegacyOpen` migration mode (default) or target `Reject` for unregistered clientIds
 - `Edge:Gateway:MaxEnvelopeBytes` — request envelope size cap (default 1 MiB); oversized envelopes are rejected with 10413 before parsing, bounding pre-authentication JSON parse memory/CPU — size it for the largest legitimate params payload
 - `Edge:RateLimit:*` — per-clientId/scheme/IP limits + failure limiting; `QueueLimit` holds a bounded number of excess requests in FIFO order for future windows instead of rejecting them immediately. Envelope clientId/method are **unauthenticated input**: `PerIpPermitLimit`/`PerIpFailurePermitLimit` (default 2000/100) are unconditional per-IP aggregate ceilings bounding the product of any clientId/method rotation; `MaxClientIdsPerIp` (default 32) bounds the distinct clientIds one IP may claim before falling back to shared IP+scheme buckets; `MaxPartitions` (default 50000) caps the counter dictionaries — at capacity unseen partitions share a single overflow bucket, so memory stays bounded even under distributed rotation. Per-IP accounting depends on `UseForwardedHeaders` restoring the real client IP ahead of the middleware when deployed behind a trusted proxy; tune the ceilings for shared-egress/NAT topologies
 - `Edge:OpenApi:*` — document/UI paths (default `/edge/openapi.json` + `/edge/docs`), title, clientId example
@@ -149,6 +183,6 @@ Machine-maintained public surface (regenerate: `dotnet run --project tools/PubSo
 
 **(options & records)**
 
-`ClientId`, `ClientIdExample`, `ClientIdWindowSeconds`, `ClientPermitLimit`, `Description`, `DevelopmentOnly`, `DocumentPath`, `Enabled`, `EnablePseudoPaths`, `ExpiresAt`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `FetchKeys`, `HelpLink`, `HmacPermitLimit`, `HResult`, `HttpContext`, `IsVerified`, `LastFetchSucceededUtc`, `LocalKeys`, `MaxClientIdsPerIp`, `MaxEnvelopeBytes`, `MaxPartitions`, `MaxTrackedIps`, `Md5PermitLimit`, `MemberId`, `NoneFailurePermitLimit`, `NonePermitLimit`, `OpenId`, `PerIpFailurePermitLimit`, `PerIpPermitLimit`, `QueueLimit`, `RefreshInterval`, `RefreshOnMiss`, `RefreshOnMissTimeout`, `RequestId`, `Roles`, `Scheme`, `SecretKey`, `Session`, `SessionKey`, `SessionPermitLimit`, `SlidingRenewalEnabled`, `Source`, `SwaggerUiBundleUrl`, `SwaggerUiCssUrl`, `TenantId`, `TimestampToleranceSeconds`, `Title`, `Token`, `UiEnabled`, `UiPath`, `UserId`, `Version`, `WindowSeconds`
+`AppId`, `ClientId`, `ClientIdExample`, `ClientIdWindowSeconds`, `ClientPermitLimit`, `Description`, `DevelopmentOnly`, `DocumentPath`, `Enabled`, `EnablePseudoPaths`, `ExpiresAt`, `FailurePermitLimit`, `FailureRateLimitEnabled`, `FailureWindowSeconds`, `FetchClientPolicies`, `FetchKeys`, `HelpLink`, `HmacPermitLimit`, `HResult`, `HttpContext`, `IsVerified`, `LastFetchSucceededUtc`, `LocalKeys`, `MaxClientIdsPerIp`, `MaxEnvelopeBytes`, `MaxPartitions`, `MaxTrackedIps`, `Md5PermitLimit`, `MemberId`, `NoneFailurePermitLimit`, `NonePermitLimit`, `OpenId`, `PerIpFailurePermitLimit`, `PerIpPermitLimit`, `QueueLimit`, `RefreshInterval`, `RefreshOnMiss`, `RefreshOnMissTimeout`, `RequestId`, `Roles`, `Scheme`, `SecretKey`, `Session`, `SessionKey`, `SessionPermitLimit`, `SlidingRenewalEnabled`, `Source`, `SwaggerUiBundleUrl`, `SwaggerUiCssUrl`, `TenantId`, `TimestampToleranceSeconds`, `Title`, `Token`, `UiEnabled`, `UiPath`, `UnknownClientBehavior`, `UserId`, `Version`, `WindowSeconds`
 
 <!-- pubsoft:api-surface:end -->

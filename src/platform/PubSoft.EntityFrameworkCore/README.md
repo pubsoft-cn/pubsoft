@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.EntityFrameworkCore
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.EntityFrameworkCore
@@ -98,6 +98,10 @@ Commands at or above `SlowQueryThreshold` log a warning with elapsed time and tr
 `IQueryable<T>.ToPagedResultAsync(pageIndex, pageSize, maxPageSize = 200, ct)` runs the shared paging convention - `pageIndex` floors at 1, `pageSize` clamps to [1, `maxPageSize`] - and returns `PagedResultDto<T>` (`LongCountAsync` + `Skip`/`Take` + `ToListAsync`). Apply `OrderBy` before calling; unordered `Skip`/`Take` is not deterministic. Callers needing a different ceiling pass `maxPageSize`; the clamp policy itself is not configurable.
 
 
+
+## Identity mappings
+
+`ConfigurePubSoftIdentityUserLogins()` maps external-login bindings as app-scoped facts. `AppId` is required in the relational model and the empty string is the explicit legacy/unknown sentinel; the logical unique lookup tuple is `(TenantId, LoginProvider, AppId, ProviderKey)`. A non-unique `(TenantId, LoginProvider, UnionId)` index supports cross-application correlation lookups. Because `TenantId` is nullable, portable SQL does not guarantee that multiple host-scope (`NULL`) rows conflict in that unique index; hosts relying on null/host scope must add provider-specific tenant-key normalization when the index must be a hard race guard. Hosts migrating pre-`AppId` tables should add the column with an empty-string default, backfill or deliberately classify legacy rows, then recreate the unique index in a provider-specific migration. Do not move appId/unionId into `ExtJson` to avoid that migration - they are query keys, not opaque metadata.
 
 ## Public API surface
 

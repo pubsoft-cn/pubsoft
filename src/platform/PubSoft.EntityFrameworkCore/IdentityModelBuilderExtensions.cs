@@ -30,7 +30,7 @@ public static class IdentityModelBuilderExtensions
         return modelBuilder;
     }
 
-    /// <summary>Maps <see cref="IdentityUserLogin"/> -- external provider bindings, unique on (provider, providerKey).</summary>
+    /// <summary>Maps <see cref="IdentityUserLogin"/> -- external provider bindings, unique on (provider, appId, providerKey).</summary>
     public static ModelBuilder ConfigurePubSoftIdentityUserLogins(
         this ModelBuilder modelBuilder,
         string tableName = "pubsoft_identity_user_login")
@@ -43,10 +43,13 @@ public static class IdentityModelBuilderExtensions
         logins.HasKey(login => login.Id);
         logins.Property(login => login.UserId).IsRequired();
         logins.Property(login => login.LoginProvider).HasMaxLength(64).IsRequired();
+        logins.Property(login => login.AppId).HasMaxLength(128).IsRequired();
         logins.Property(login => login.ProviderKey).HasMaxLength(256).IsRequired();
+        logins.Property(login => login.UnionId).HasMaxLength(256);
         logins.Property(login => login.ProviderDisplayName).HasMaxLength(128);
         logins.Property(login => login.ExtJson);
-        logins.HasIndex(login => new { login.TenantId, login.LoginProvider, login.ProviderKey }).IsUnique();
+        logins.HasIndex(login => new { login.TenantId, login.LoginProvider, login.AppId, login.ProviderKey }).IsUnique();
+        logins.HasIndex(login => new { login.TenantId, login.LoginProvider, login.UnionId });
         logins.HasIndex(login => login.UserId);
         return modelBuilder;
     }

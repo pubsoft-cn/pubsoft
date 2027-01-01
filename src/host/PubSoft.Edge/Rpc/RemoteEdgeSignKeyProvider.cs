@@ -3,25 +3,35 @@ using Microsoft.Extensions.Logging;
 namespace PubSoft.Edge;
 
 /// <summary>
-/// <see cref="IEdgeSignKeyProvider"/> + <see cref="IEdgeSchemePolicy"/> that periodically pulls
-/// this service's edge sign-key bundle from a credential registry and merges it over optional
+/// <see cref="IEdgeSignKeyProvider"/> + client policy provider that periodically pulls
+/// this service's edge credential bundle from a registry and merges it over optional
 /// local fallback keys (registry wins on conflict).
 /// </summary>
 /// <remarks>
+/// The target-shape bundle is <see cref="RemoteEdgeSignKeyOptions.FetchClientPolicies"/>:
+/// registered clients carry an explicit allowed-scheme set and may have no signing secret.
+/// The legacy <see cref="RemoteEdgeSignKeyOptions.FetchKeys"/> shape is adapted for migration:
+/// a missing/empty legacy pin keeps the historical unpinned non-MD5 behavior, while an
+/// unrecognized non-empty pin invalidates the bundle instead of silently widening admission.
 /// Refresh semantics: initial fetch starts at construction and repeats every
 /// <see cref="RemoteEdgeSignKeyOptions.RefreshInterval"/>; a failed fetch keeps the last good
 /// pool. Until the first successful fetch, a key miss triggers a synchronous pull when
 /// <see cref="RemoteEdgeSignKeyOptions.RefreshOnMiss"/> is enabled. Unknown clientIds return
-/// null - the gateway then fails closed.
+/// null - gateway unknown-client behavior decides whether that means legacy-open or reject.
 /// </remarks>
-public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchemePolicy, IEdgeSignKeyPoolStatus, IDisposable
+public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchemePolicy, IEdgeClientPolicyProvider, IEdgeSignKeyPoolStatus, IDisposable
 {
+    private static readonly EdgeAuthScheme[] LegacyUnpinnedSchemes =
+        [EdgeAuthScheme.Hmac, EdgeAuthScheme.Session, EdgeAuthScheme.None];
+    private static readonly EdgeAuthScheme[] LocalTrustedSchemes = [EdgeAuthScheme.Hmac];
+
     private readonly RemoteEdgeSignKeyOptions _options;
     private readonly ILogger<RemoteEdgeSignKeyProvider>? _logger;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly Timer _refreshTimer;
+    private readonly bool _useClientPolicies;
 
-    private volatile Dictionary<string, (string Key, string? Scheme)> _keys;
+    private volatile Dictionary<string, EdgeClientPolicy> _clients;
     private volatile bool _remoteLoaded;
     private volatile bool _lastFetchFailed;
     private volatile string? _lastFetchError;
@@ -35,8 +45,9 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
         _options = options;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _useClientPolicies = options.FetchClientPolicies is not null;
 
-        _keys = LocalKeyMap();
+        _clients = LocalPolicyMap();
         _ = RefreshAsync(); // pubsoft:exempt PUBSOFT062 "RefreshAsync catches all fetch failures into degraded-state fields"
         _refreshTimer = new Timer(_ => _ = RefreshAsync(), null, _options.RefreshInterval, _options.RefreshInterval); // pubsoft:exempt PUBSOFT062 "RefreshAsync catches all fetch failures into degraded-state fields"
     }
@@ -59,28 +70,33 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
     /// <inheritdoc />
     public string? GetSecretKey(string clientId)
     {
-        if (!_keys.TryGetValue(clientId, out var entry))
+        var policy = GetClientPolicy(clientId);
+        return string.IsNullOrEmpty(policy?.SecretKey) ? null : policy.SecretKey;
+    }
+
+    /// <inheritdoc />
+    public EdgeClientPolicy? GetClientPolicy(string clientId)
+    {
+        if (string.IsNullOrWhiteSpace(clientId))
+            return null;
+        if (!_clients.TryGetValue(clientId, out var policy))
         {
             if (!_remoteLoaded && _options.RefreshOnMiss)
                 RefreshAsync(waitForLock: true).GetAwaiter().GetResult(); // pubsoft:exempt PUBSOFT017 "synchronous SPI; first-miss pull is bounded by RefreshOnMissTimeout"
-            _keys.TryGetValue(clientId, out entry);
+            _clients.TryGetValue(clientId, out policy);
         }
-        return entry.Key;
+        return policy;
     }
 
     /// <inheritdoc />
     public EdgeAuthScheme? GetAllowedScheme(string clientId)
     {
-        if (!_keys.TryGetValue(clientId, out var entry) || entry.Scheme is null)
-            return null;
-        return entry.Scheme.Trim().ToLowerInvariant() switch
-        {
-            "hmac" => EdgeAuthScheme.Hmac,
-            "md5" => EdgeAuthScheme.Md5,
-            "session" or "sessionkey" => EdgeAuthScheme.Session,
-            "none" => EdgeAuthScheme.None,
-            _ => null,
-        };
+        // Legacy single-pin projection: only a singleton modern policy can be represented.
+        // Multi-scheme public-client policies intentionally project to null for old readers.
+        var policy = GetClientPolicy(clientId);
+        return policy is { AllowedSchemes.Count: 1 }
+            ? policy.AllowedSchemes.First()
+            : null;
     }
 
     /// <inheritdoc />
@@ -114,7 +130,9 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
                 return;
 
             timeoutCts = new CancellationTokenSource(fetchBudget, _timeProvider);
-            var fetchTask = _options.FetchKeys!(timeoutCts.Token);
+            Task fetchTask = _useClientPolicies
+                ? _options.FetchClientPolicies!(timeoutCts.Token)
+                : _options.FetchKeys!(timeoutCts.Token);
             var completed = await Task.WhenAny(fetchTask, Task.Delay(fetchBudget, _timeProvider)).ConfigureAwait(false);
             if (completed != fetchTask)
             {
@@ -124,27 +142,48 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
                 await timeoutCts.CancelAsync().ConfigureAwait(false);
                 _lastFetchFailed = true;
                 _lastFetchError = $"fetch did not complete within {fetchBudget.TotalSeconds:0.#} seconds";
-                _logger?.LogWarning("Edge sign-key fetch timed out after {Timeout} - keeping the last good pool", fetchBudget);
+                _logger?.LogWarning("Edge credential fetch timed out after {Timeout} - keeping the last good pool", fetchBudget);
                 _ = ReleaseLockWhenFetchCompletesAsync(fetchTask, timeoutCts); // pubsoft:exempt PUBSOFT062 "continuation only observes the zombie, disposes the cts and releases the lock"
                 timeoutCts = null; // ownership moved to the hand-off continuation
                 lockHandedOff = true;
                 return;
             }
 
-            var entries = await fetchTask.ConfigureAwait(false);
-            if (entries is null)
+            var merged = LocalPolicyMap();
+            if (_useClientPolicies)
             {
-                _lastFetchFailed = true;
-                _lastFetchError = "fetch returned no entries";
-                return;
+                var entries = await ((Task<IReadOnlyList<EdgeClientPolicy>?>)fetchTask).ConfigureAwait(false);
+                if (entries is null)
+                {
+                    _lastFetchFailed = true;
+                    _lastFetchError = "fetch returned no client policies";
+                    return;
+                }
+
+                foreach (var entry in entries)
+                {
+                    if (entry is null)
+                        throw new InvalidDataException("client policy bundle contains a null entry");
+                    var normalized = NormalizeClientPolicy(entry);
+                    merged[normalized.ClientId] = normalized;
+                }
+            }
+            else
+            {
+                var entries = await ((Task<IReadOnlyList<EdgeSignKeyEntry>?>)fetchTask).ConfigureAwait(false);
+                if (entries is null)
+                {
+                    _lastFetchFailed = true;
+                    _lastFetchError = "fetch returned no entries";
+                    return;
+                }
+
+                foreach (var entry in entries)
+                    if (!string.IsNullOrWhiteSpace(entry.ClientId) && !string.IsNullOrWhiteSpace(entry.SecretKey))
+                        merged[entry.ClientId] = LegacyPolicy(entry);
             }
 
-            var merged = LocalKeyMap();
-            foreach (var entry in entries)
-                if (!string.IsNullOrWhiteSpace(entry.ClientId) && !string.IsNullOrWhiteSpace(entry.SecretKey))
-                    merged[entry.ClientId] = (entry.SecretKey, entry.Scheme);
-
-            _keys = merged;
+            _clients = merged;
             _remoteLoaded = true;
             _lastFetchFailed = false;
             _lastFetchError = null;
@@ -154,7 +193,7 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
         {
             _lastFetchFailed = true;
             _lastFetchError = ex.Message;
-            _logger?.LogWarning(ex, "Failed to pull the edge sign-key bundle - keeping the last good pool");
+            _logger?.LogWarning(ex, "Failed to pull the edge credential bundle - keeping the last good pool");
         }
         finally
         {
@@ -186,14 +225,61 @@ public sealed class RemoteEdgeSignKeyProvider : IEdgeSignKeyProvider, IEdgeSchem
         }
     }
 
-    private Dictionary<string, (string Key, string? Scheme)> LocalKeyMap()
+    private Dictionary<string, EdgeClientPolicy> LocalPolicyMap()
     {
-        var map = new Dictionary<string, (string Key, string? Scheme)>(StringComparer.Ordinal);
+        var map = new Dictionary<string, EdgeClientPolicy>(StringComparer.Ordinal);
+        var localSchemes = _useClientPolicies ? LocalTrustedSchemes : LegacyUnpinnedSchemes;
         if (_options.LocalKeys is not null)
             foreach (var kv in _options.LocalKeys)
                 if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
-                    map[kv.Key] = (kv.Value, null);
+                    map[kv.Key] = new EdgeClientPolicy(kv.Key, localSchemes, kv.Value);
         return map;
     }
 
+    private static EdgeClientPolicy LegacyPolicy(EdgeSignKeyEntry entry)
+    {
+        var pinned = ParseLegacyScheme(entry.Scheme);
+        // In the legacy key-table shape every row carried a secret even when its pin did not
+        // use signing material. The modern policy axes separate those facts: none/session-only
+        // clients intentionally project without a secret instead of falsely looking trusted.
+        var usesSignatureMaterial = pinned is null or EdgeAuthScheme.Hmac or EdgeAuthScheme.Md5;
+        return new EdgeClientPolicy(
+            entry.ClientId,
+            pinned.HasValue ? [pinned.Value] : LegacyUnpinnedSchemes,
+            usesSignatureMaterial ? entry.SecretKey : null);
+    }
+
+    private static EdgeAuthScheme? ParseLegacyScheme(string? scheme)
+    {
+        if (string.IsNullOrWhiteSpace(scheme))
+            return null;
+        return scheme.Trim().ToLowerInvariant() switch
+        {
+            "hmac" => EdgeAuthScheme.Hmac,
+            "md5" => EdgeAuthScheme.Md5,
+            "session" or "sessionkey" => EdgeAuthScheme.Session,
+            "none" => EdgeAuthScheme.None,
+            _ => throw new InvalidDataException($"legacy edge scheme pin '{scheme}' is not a known edge auth scheme"),
+        };
+    }
+
+    private static EdgeClientPolicy NormalizeClientPolicy(EdgeClientPolicy policy)
+    {
+        if (string.IsNullOrWhiteSpace(policy.ClientId))
+            throw new InvalidDataException("client policy bundle contains an entry without a clientId");
+        if (policy.AllowedSchemes is null || policy.AllowedSchemes.Count == 0)
+            throw new InvalidDataException($"clientId={policy.ClientId} has an empty allowed-scheme set");
+        var schemes = policy.AllowedSchemes.Distinct().ToArray();
+        if (schemes.Any(scheme => !Enum.IsDefined(scheme)))
+            throw new InvalidDataException($"clientId={policy.ClientId} carries an unknown edge auth scheme value");
+
+        var secretKey = policy.SecretKey is { Length: 0 } ? null : policy.SecretKey;
+        var usesSignatureScheme = schemes.Any(scheme => scheme is EdgeAuthScheme.Hmac or EdgeAuthScheme.Md5);
+        if (usesSignatureScheme && secretKey is null)
+            throw new InvalidDataException($"clientId={policy.ClientId} allows a signature scheme without signing material");
+        if (!usesSignatureScheme && secretKey is not null)
+            throw new InvalidDataException($"clientId={policy.ClientId} carries signing material but does not allow a signature scheme");
+
+        return new EdgeClientPolicy(policy.ClientId, schemes, secretKey, policy.Enabled);
+    }
 }

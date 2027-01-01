@@ -127,22 +127,63 @@ public sealed class EdgeGatewayMiddleware
             return;
         }
 
-        // Per-client scheme pinning (registered clients cannot downgrade to a weaker scheme).
-        // MD5 is a legacy compatibility scheme and requires an explicit per-client pin even when
-        // other schemes remain unpinned; absence of policy must not silently enable it.
-        var schemePolicy = context.RequestServices.GetService<IEdgeSchemePolicy>();
-        var allowedScheme = schemePolicy?.GetAllowedScheme(request.ClientId);
-        if (request.Scheme == EdgeAuthScheme.Md5 && allowedScheme != EdgeAuthScheme.Md5)
+        // Client-policy admission: the target contract is an explicit per-client allowed-scheme
+        // set. The effective admission surface is client policy ∩ handler declaration; neither
+        // side alone is sufficient. When only the legacy single-pin provider exists, preserve its
+        // migration semantics. MD5 always requires explicit client-side allowance.
+        EdgeClientPolicy? clientPolicy = null;
+        var clientPolicyProvider = context.RequestServices.GetService<IEdgeClientPolicyProvider>();
+        if (clientPolicyProvider is not null)
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
-                "scheme=md5 requires an explicit per-client policy pin", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
-            return;
+            clientPolicy = clientPolicyProvider.GetClientPolicy(request.ClientId);
+            if (clientPolicy is null)
+            {
+                if (_options.UnknownClientBehavior == EdgeUnknownClientBehavior.Reject)
+                {
+                    await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                        "clientId is not registered", EdgeSubCodes.ClientNotConfigured)).ConfigureAwait(false);
+                    return;
+                }
+                if (request.Scheme == EdgeAuthScheme.Md5)
+                {
+                    await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                        "scheme=md5 requires an explicit per-client policy allowance", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
+                    return;
+                }
+                logger?.LogWarning(
+                    "Edge clientId {ClientId} is not registered; LegacyOpen migration mode admitted scheme {Scheme}. Inventory the client and switch UnknownClientBehavior to Reject.",
+                    request.ClientId, request.Scheme);
+            }
+            else
+            {
+                var allowedSchemes = clientPolicy.AllowedSchemes;
+                if (!clientPolicy.Enabled || allowedSchemes is null || allowedSchemes.Count == 0 || !allowedSchemes.Contains(request.Scheme))
+                {
+                    await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                        "clientId is disabled or does not accept this scheme", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
+                    return;
+                }
+            }
         }
-        if (allowedScheme.HasValue && request.Scheme != allowedScheme.Value)
+        else
         {
-            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
-                $"clientId={request.ClientId} only accepts scheme={allowedScheme.Value}", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
-            return;
+            // Per-client scheme pinning (registered clients cannot downgrade to a weaker scheme).
+            // MD5 is a legacy compatibility scheme and requires an explicit per-client pin even when
+            // other schemes remain unpinned; absence of policy must not silently enable it.
+            var schemePolicy = context.RequestServices.GetService<IEdgeSchemePolicy>();
+            var allowedScheme = schemePolicy?.GetAllowedScheme(request.ClientId);
+            if (request.Scheme == EdgeAuthScheme.Md5 && allowedScheme != EdgeAuthScheme.Md5)
+            {
+                await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                    "scheme=md5 requires an explicit per-client policy pin", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
+                return;
+            }
+            if (allowedScheme.HasValue && request.Scheme != allowedScheme.Value)
+            {
+                await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized,
+                    $"clientId={request.ClientId} only accepts scheme={allowedScheme.Value}", EdgeSubCodes.SchemeNotAccepted)).ConfigureAwait(false);
+                return;
+            }
         }
 
         var handlerSchemes = GetHandlerSchemes(handler);
@@ -157,7 +198,7 @@ public sealed class EdgeGatewayMiddleware
         EdgeContext edgeContext;
         try
         {
-            edgeContext = await AuthenticateAsync(context, request, signKeyProvider, logger, _timeProvider, _options.TimestampToleranceSeconds).ConfigureAwait(false);
+            edgeContext = await AuthenticateAsync(context, request, signKeyProvider, logger, _timeProvider, _options.TimestampToleranceSeconds, clientPolicy).ConfigureAwait(false);
             if (!edgeContext.IsVerified && request.Scheme != EdgeAuthScheme.None)
             {
                 // Failure response was already written by AuthenticateAsync.
@@ -187,7 +228,8 @@ public sealed class EdgeGatewayMiddleware
     private static async Task<EdgeContext> AuthenticateAsync(
         HttpContext context, EdgeRpcRequest request,
         IEdgeSignKeyProvider? signKeyProvider, ILogger? logger,
-        TimeProvider? timeProvider = null, long timestampToleranceSeconds = 0)
+        TimeProvider? timeProvider = null, long timestampToleranceSeconds = 0,
+        EdgeClientPolicy? clientPolicy = null)
     {
         var baseContext = new EdgeContext
         {
@@ -204,7 +246,7 @@ public sealed class EdgeGatewayMiddleware
 
             case EdgeAuthScheme.Hmac:
             case EdgeAuthScheme.Md5:
-                return await AuthenticateSignatureAsync(context, request, signKeyProvider, baseContext, logger, timeProvider ?? TimeProvider.System, timestampToleranceSeconds).ConfigureAwait(false);
+                return await AuthenticateSignatureAsync(context, request, signKeyProvider, baseContext, logger, timeProvider ?? TimeProvider.System, timestampToleranceSeconds, clientPolicy).ConfigureAwait(false);
 
             case EdgeAuthScheme.Session:
                 return await AuthenticateSessionAsync(context, request, baseContext, logger).ConfigureAwait(false);
@@ -218,16 +260,29 @@ public sealed class EdgeGatewayMiddleware
     private static async Task<EdgeContext> AuthenticateSignatureAsync(
         HttpContext context, EdgeRpcRequest request,
         IEdgeSignKeyProvider? signKeyProvider, EdgeContext baseContext, ILogger? logger,
-        TimeProvider timeProvider, long timestampToleranceSeconds)
+        TimeProvider timeProvider, long timestampToleranceSeconds, EdgeClientPolicy? clientPolicy)
     {
-        if (signKeyProvider is null)
+        string? secretKey;
+        var showSignDebug = false;
+        if (clientPolicy is not null)
         {
-            logger?.LogError("IEdgeSignKeyProvider not registered");
-            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.InternalError, "Signing service not configured", EdgeSubCodes.SignServiceNotConfigured)).ConfigureAwait(false);
-            return baseContext with { IsVerified = false };
+            // Once a client registration is authoritative, its key axis is authoritative too:
+            // absence of key material must fail closed rather than fall through to a stale
+            // secondary key provider.
+            secretKey = clientPolicy.SecretKey;
+        }
+        else
+        {
+            if (signKeyProvider is null)
+            {
+                logger?.LogError("IEdgeSignKeyProvider not registered");
+                await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.InternalError, "Signing service not configured", EdgeSubCodes.SignServiceNotConfigured)).ConfigureAwait(false);
+                return baseContext with { IsVerified = false };
+            }
+            secretKey = signKeyProvider.GetSecretKey(request.ClientId);
+            showSignDebug = signKeyProvider.ShowSignDebug;
         }
 
-        var secretKey = signKeyProvider.GetSecretKey(request.ClientId);
         if (string.IsNullOrEmpty(secretKey))
         {
             await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, $"clientId not configured: {request.ClientId}", EdgeSubCodes.ClientNotConfigured)).ConfigureAwait(false);
@@ -248,7 +303,7 @@ public sealed class EdgeGatewayMiddleware
         var result = EdgeSigner.Verify(request, secretKey);
         if (!result.Success)
         {
-            var msg = signKeyProvider.ShowSignDebug && result.SignPayload is not null
+            var msg = showSignDebug && result.SignPayload is not null
                 ? $"{result.ErrorMessage}, signing payload: {result.SignPayload}"
                 : result.ErrorMessage ?? "Signature verification failed";
             await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, msg, EdgeSubCodes.InvalidSignature)).ConfigureAwait(false);
@@ -295,6 +350,11 @@ public sealed class EdgeGatewayMiddleware
         if (session is null)
         {
             await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, "sessionKey expired or does not exist", EdgeSubCodes.SessionInvalid)).ConfigureAwait(false);
+            return baseContext with { IsVerified = false };
+        }
+        if (!string.Equals(session.ClientId, request.ClientId, StringComparison.Ordinal))
+        {
+            await WriteResponseAsync(context, request, EdgeRpcResponse.ErrorWithSub(EdgeErrorCodes.Unauthorized, "sessionKey belongs to a different clientId", EdgeSubCodes.SessionClientMismatch)).ConfigureAwait(false);
             return baseContext with { IsVerified = false };
         }
 

@@ -33,6 +33,9 @@ public sealed record EdgeContext
     /// <summary>Current open id (Session scheme).</summary>
     public string? OpenId => Session?.OpenId;
 
+    /// <summary>Channel/application id bound to the session at login time.</summary>
+    public string? AppId => Session?.AppId;
+
     /// <summary>Current tenant id.</summary>
     public string? TenantId => Session?.TenantId;
 
