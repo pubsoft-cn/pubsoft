@@ -11,12 +11,12 @@ last-reviewed: 2027-01-01
 
 | 流 | 渠道 | 面向 |
 |---|---|---|
-| `0.1.0-alpha.*` | nuget.org + 内部源 | 外部消费、正式发布 |
-| `<last-alpha>.dev.yyyymmdd.<seconds>.g<commit>[...]` | 仅内部源 | 内部迭代；永不上 nuget.org |
+| `0.1.0-alpha.*` | nuget.org | 外部消费、正式发布 |
+| `<last-alpha>.dev.yyyymmdd.<seconds>.g<commit>[...]` | 仅内部源 | 内部业务验证；永不上 nuget.org |
 
 内部 dev 流现在以最近发布的 alpha 为基底（例如 `0.1.0-alpha.34.dev...`）。这个排序是刻意的：高于该 alpha、低于下一个 alpha。旧的裸 `0.1.0-dev.*` 在 NuGet prerelease 词法排序中高于整条 alpha 线，可能劫持浮动 restore；不要再发布或消费该形态，内部源中存量裸 dev 条目应隔离处理，不能视为 alpha 谱系的一部分。
 
-消费内部 dev 包需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
+内部源仅用于 dev 业务验证。它可能作为镜像基础设施缓存公开包，但该缓存不是 release 分发或内部验证渠道。消费内部 dev 包需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
 

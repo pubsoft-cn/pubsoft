@@ -11,12 +11,12 @@ last-reviewed: 2027-01-01
 
 | Stream | Where | For |
 |---|---|---|
-| `0.1.0-alpha.*` | nuget.org + internal feed | external consumers, releases |
-| `<last-alpha>.dev.yyyymmdd.<seconds>.g<commit>[...]` | internal feed only | internal iteration; never on nuget.org |
+| `0.1.0-alpha.*` | nuget.org | external consumers, releases |
+| `<last-alpha>.dev.yyyymmdd.<seconds>.g<commit>[...]` | internal feed only | internal business validation; never on nuget.org |
 
 The internal dev stream is now based on the last released alpha (for example `0.1.0-alpha.34.dev...`). This ordering is deliberate: it sorts after that alpha and before the next alpha. Legacy bare `0.1.0-dev.*` versions sort above the whole alpha line in NuGet's lexicographic prerelease ordering and can hijack floating restores; do not publish or consume that shape, and quarantine existing bare-dev entries in internal feeds rather than treating them as part of the alpha lineage.
 
-Consumers on internal dev packages need the internal feed in `packageSources` **and** a `packageSourceMapping` entry for `PubSoft.*`. A global `*` mapping to nuget.org silently filters the internal feed: restore then reports NU1102 "version not found" without saying the package was filtered by source mapping. Check the mapping before assuming the package was not published.
+The internal feed is dev-validation-only. It may contain read-through cached public packages as mirror infrastructure, but that cache is not the release distribution or internal validation channel. Consumers on internal dev packages need the internal feed in `packageSources` **and** a `packageSourceMapping` entry for `PubSoft.*`. A global `*` mapping to nuget.org silently filters the internal feed: restore then reports NU1102 "version not found" without saying the package was filtered by source mapping. Check the mapping before assuming the package was not published.
 
 Right after a push, an NU1102 may also be stale-cache jitter: retry with `dotnet restore --no-cache` before debugging anything else.
 

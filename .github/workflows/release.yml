@@ -1,8 +1,9 @@
 name: Release
 
-# Tag-driven publish: v0.1.0-alpha.N → pack → nuget.org (+ optional internal feed).
+# Tag-driven publish: v0.1.0-alpha.N → pack → nuget.org + GitHub Release.
 # Auth: nuget.org Trusted Publishing (OIDC) — no API key secret needed.
-# Optional secrets for the internal feed: PUBSOFT_NUGET_URL + NUGET_API_KEY.
+# The internal feed is dev-validation-only and is neither a release input nor a
+# release distribution target; release jobs restore from nuget.org directly.
 on:
   push:
     tags: ["v*"]
@@ -17,27 +18,11 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-    env:
-      PUBSOFT_NUGET_URL: ${{ secrets.PUBSOFT_NUGET_URL || vars.PUBSOFT_NUGET_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: 10.0.x
-      - name: Configure NuGet mirror
-        if: env.PUBSOFT_NUGET_URL != ''
-        run: |
-          url="${PUBSOFT_NUGET_URL%/}"
-          case "$url" in */v3/index.json) ;; *) url="$url/v3/index.json";; esac
-          cat > NuGet.config <<EOF
-          <?xml version="1.0" encoding="utf-8"?>
-          <configuration>
-            <packageSources>
-              <add key="baget-mirror" value="$url" />
-              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-            </packageSources>
-          </configuration>
-          EOF
+          dotnet-version: 10.0.405
       - name: Verify AMQP chaos recovery
         run: bash scripts/verify-amqp-chaos.sh
 
@@ -56,18 +41,29 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.405
 
       - name: Verify release tag provenance
         run: bash scripts/assert-release-version.sh "${GITHUB_REF_NAME#v}"
 
       - name: Pack
-        # Pack once with pinned archive timestamps and normalized source paths; every
-        # publish target receives these exact tested bytes, and a same-source rebuild
-        # is bit-reproducible.
+        # Pack once with pinned archive timestamps, normalized source paths, and a pinned
+        # SDK patch version; every publish target receives these exact tested bytes, and
+        # a same-source rebuild from the detached tag is bit-reproducible. Emit the hash
+        # manifest before any push step so the exact-byte handoff artifact is complete
+        # even when a later publication target fails.
         run: |
           . scripts/deterministic-pack-env.sh
           dotnet pack PubSoft.sln -c Release -o feed
+          (
+            cd feed
+            : > SHA256SUMS
+            for pkg in PubSoft.*.nupkg; do
+              symbol="${pkg%.nupkg}.snupkg"
+              [ -f "$symbol" ] || { echo "missing companion symbol package: $symbol" >&2; exit 1; }
+              sha256sum "$pkg" "$symbol" >> SHA256SUMS
+            done
+          )
 
       - name: Verify package consumer smoke
         run: bash scripts/verify-package-consumer.sh feed
@@ -76,6 +72,15 @@ jobs:
         # One CycloneDX document per shipped package; attached to the GitHub release
         # below so downstream consumers can run component due diligence (EU CRA).
         run: bash scripts/generate-sbom.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Upload exact release feed artifact
+        # Incident handoff: if a distribution target fails after the bytes are proven,
+        # maintainers can download these exact packages instead of relying on a rebuild.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pubsoft-feed-${{ github.ref_name }}
+          path: feed
+          retention-days: 14
 
       - name: NuGet trusted publishing login
         id: login
@@ -103,12 +108,3 @@ jobs:
           fi
           gh release create "$tag" --title "$tag" --notes "$body" --prerelease || echo "release already exists - skipping"
           gh release upload "$tag" sbom/*.sbom.json feed/SHA256SUMS --clobber
-
-      - name: Push to internal feed (optional)
-        env:
-          PUBSOFT_NUGET_URL: ${{ secrets.PUBSOFT_NUGET_URL }}
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        # secrets are not allowed in job `if:` — check inside the step instead.
-        run: |
-          if [ -z "$PUBSOFT_NUGET_URL" ]; then echo "PUBSOFT_NUGET_URL not configured — skipping"; exit 0; fi
-          bash scripts/push-internal-feed.sh feed

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Push all packed PubSoft nupkgs to the internal feed with immutable-version semantics.
 # Usage:   PUBSOFT_NUGET_URL="http://host:port" NUGET_API_KEY="..." bash scripts/push-internal-feed.sh [pack_dir]
-# Pack first: scripts/pack-dev.sh [pack_dir]  (or the tag release workflow).
+# Pack first: scripts/pack-dev.sh [pack_dir] (or use an exact release-artifact
+# handoff directory when deliberately operating an incident recovery; the release
+# workflow itself does not publish to the internal dev-validation feed).
 #
 # The push is hash-aware and wave-atomic at preflight time: every package is probed
 # before anything is uploaded. Missing versions are pushed; identical NuGet package
