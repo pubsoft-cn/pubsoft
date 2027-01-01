@@ -3,6 +3,43 @@
 All notable changes to PubSoft packages. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versioning follows semver during the 0.x alpha line — breaking changes are called out explicitly.
 
+## [0.1.0-alpha.35] — Unreleased
+
+### Breaking
+- **External-login bindings are app-scoped.** `IdentityUserLogin` carries typed `AppId`/`UnionId`; the EF mapping replaces the `(TenantId, LoginProvider, ProviderKey)` unique index with `(TenantId, LoginProvider, AppId, ProviderKey)` and adds a `(TenantId, LoginProvider, UnionId)` correlation index. Existing tables require a host-owned migration using the empty-string `AppId` legacy/unknown sentinel; provider keys remain app-scoped openids and union ids are correlation keys only.
+- **Edge sessions are bound to their issuing client.** `EdgeSession` persists typed `ClientId`/`AppId`; presenting a sessionKey under another envelope clientId now fails with `edge.session-client-mismatch`. Sessions serialized before these fields existed will need re-login after upgrade.
+- **Audit operation metadata requires a host-owned audit schema migration.** `AuditLogRecord` gains nullable `EntryPoint`/`OperationName`/`CorrelationId` columns plus operation/correlation indexes; EF includes mapped columns in every insert, so migrate `PubSoftAuditLogs` before deploying the upgraded sink. HTTP auditing also keeps W3C `TraceId` distinct from the framework request correlation id; consumers that relied on the old `TraceId` fallback for non-W3C request ids must query `CorrelationId` instead.
+- **Outbox controlled requeue requires a host-owned outbox schema migration.** `OutboxMessage` gains `RequeueCount`, `LastRequeuedAt`, and `LastRequeueReason`; existing `PubSoftOutboxMessages` tables must gain those columns before the upgraded provider is deployed.
+
+### Security
+- **OAuth credential transport is hardened and bounded.** Credential-bearing query values are encoded per parameter, typed provider clients remove the default URI-logging pipeline, GitHub userinfo uses a bearer header, token POSTs declare JSON affinity, and process-wide WeChat/WeCom token caches are bounded at 256 distinct application keys. Vendor-required query credential flows remain explicitly documented as secret-bearing transport surfaces.
+- **EF subject-revocation epochs converge under concurrent forward writes.** The alpha.34 EF store could mistake a newly inserted lower-epoch row for an ahead-or-equal row and lose a racing later revocation epoch; monotone epoch writes now actually match the documented contract.
+
+### Added
+- **Edge client-policy topology.** `EdgeClientPolicy` and `IEdgeClientPolicyProvider` separate client registration, allowed credential scheme sets, signing material, and lifecycle state. Public clients can be `[none, session]` without a secret; trusted clients can be `[hmac]` with secret material. Effective admission is the intersection of client policy and handler declaration, and MD5 remains doubly explicit.
+- **Remote client-policy fetch path.** `RemoteEdgeSignKeyOptions.FetchClientPolicies` is the target-shape registry bundle while legacy `FetchKeys` remains operational for migration; the provider adapts legacy single-pin entries, rejects invalid bundles into the last-good-pool posture, and redacts signing material in diagnostics.
+- **Explicit unknown-client migration mode.** `EdgeGatewayOptions.UnknownClientBehavior` defaults to `LegacyOpen` for alpha compatibility and can be switched to `Reject` after client inventory; MD5 is never opened by the legacy mode.
+- **Server-authoritative login application exposure.** `EdgeContext.AppId` exposes the appId stored in the session so payment/channel flows do not trust caller-supplied appIds or reverse-parse session keys.
+- **Entrypoint-agnostic audit operation execution.** `AuditOperationExecutor` owns initialization, failure marking, exactly-once finalization, and pre-ack snapshot writes for message/job/CLI units of work, with an explicit best-effort/fail-operation sink policy. Because executor use is an explicit opt-in, operation metadata is evidence by default (`AlwaysEmitOperationAudit` can restore evidence-free-success suppression for high-volume operations). `AuditRequestContext`, EF persistence, query filters, and the ASP.NET audit projection now carry first-class `EntryPoint`/`OperationName`/`CorrelationId` metadata instead of overloading HTTP fields.
+- **Consumed-message context and inbox health primitives.** Built-in AMQP/MQTT subscribers have context-handler overloads exposing durable message id, aggregate key, correlation id, event type, and payload while keeping tenant trust host-owned. `InboxConsumerStatusTracker` records low-cardinality process-local consumer outcomes, and the EF provider exposes durable per-tenant inbox watermarks.
+- **Outbox dead-letter operator surface.** `IOutboxDeadLetterOperations` provides metadata-first dead-letter pages, backlog counts, separate payload inspection, and controlled single-row requeue with a mandatory operator reason and an atomic DeadLetter-to-Pending transition. Operator authorization and business audit remain host-owned.
+- **Machine-token key migration runbook.** The symmetric-key encoding matrix, rollout order, and public golden vectors are documented for shared HS256 machine-token deployments; no dual-decode or Base64-looking heuristic is introduced.
+- **First-class API-level metadata on `PubSoft.Core`.** Public types now carry Stable/Preview/Experimental annotations, and PUBSOFT067 enforces the tier algebra so stable types cannot expose unrated or less-stable PubSoft types.
+
+### Changed
+- **Explicitly disabled audit scopes are inert after lifecycle validation.** Once initialized, an `Enabled = false` scope treats capture/failure mutators as no-ops and finalizes to null; uninitialized or finalized misuse still fails fast. Auditing can now be deliberately disabled without turning instrumentation calls into operation failures.
+- **Behavioral breaking change: outbox worker tenant isolation no longer depends on model discovery order.** Claim, completion, and failure transitions explicitly restrict rows to the current tenant partition; host scope does not claim tenant rows and tenant scope does not claim host or foreign rows. Worker topology is therefore deployment-critical (single ambient scope without a provider; catalog enumeration excludes the host partition by default), and the worker now logs that topology once at startup.
+
+### Fixed
+- **Package README contract examples are repaired.** OAuth provider contract snippets now match the compiled public API, package API-surface blocks are generated from the authoritative shipped ledgers, and localized READMEs link to the canonical block instead of copying a second generated truth.
+- **In-memory coordination metadata is cardinality-bounded.** `MemoryCache` bounds in-flight factory writeback coordination at 512 entries, `MachineTokenProvider` bounds cached tokens at 1024 distinct credential keys, and `LoadBalancer` bounds tracked hosts at 1024. Cache reads and token issuance remain available at saturation; a new distinct load-balancer host at capacity now fails closed instead of growing memory without bound.
+- **MQTT outbox correlation metadata is propagated.** `MqttOutboxDispatcher` now emits the shared `x-outbox-correlation-id` transport metadata, closing the contract gap with AMQP and with the correlation contract documented by the outbox package.
+
+### Build
+- **Release artifact immutability gates.** Release tags must match both `PubSoftVersion` and the tagged commit; packing pins deterministic timestamps and CI-normalized source paths; consumer smoke can verify the exact prepacked artifacts that will be published; NuGet pushes preflight remote flat-container NuGet content hashes and abort the whole wave on same-version different-content instead of trusting `409`/skip-duplicate semantics.
+- **Alpha-based internal dev versions.** `pack-dev.sh` now creates `<last-released-alpha>.dev...` versions with commit/run/random entropy, keeping internal waves below the next alpha in SemVer order; bare `0.1.0-dev.*` versions are outside the supported lineage.
+- **Post-release version-slot mechanization.** `post-release.sh` rotates API ledgers, bumps the validation baseline, and moves the root version to the next prerelease slot so main cannot silently repack the just-published version.
+
 ## [0.1.0-alpha.34] — 2026-12-26
 
 ### Breaking

@@ -3,6 +3,43 @@
 PubSoft 各包的重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)；
 0.x alpha 阶段按 semver 管理——破变更会明确标注。
 
+## [0.1.0-alpha.35] — Unreleased
+
+### 破坏性变更
+- **外部登录绑定改为 app-scoped。** `IdentityUserLogin` 携带类型化 `AppId`/`UnionId`；EF mapping 用 `(TenantId, LoginProvider, AppId, ProviderKey)` 唯一索引替换 `(TenantId, LoginProvider, ProviderKey)`，并新增 `(TenantId, LoginProvider, UnionId)` 相关查询索引。既有表需要宿主迁移，迁移期 `AppId` 空字符串是显式 legacy/unknown 哨兵；provider key 仍是 app-scoped openid，union id 只做跨应用相关键。
+- **Edge session 绑定签发 client。** `EdgeSession` 持久化类型化 `ClientId`/`AppId`；在另一个 envelope clientId 下出示 sessionKey 现在返回 `edge.session-client-mismatch`。升级前已序列化、缺少这些字段的 session 升级后需要重新登录。
+- **审计操作元数据需要宿主侧 audit schema 迁移。** `AuditLogRecord` 新增可空 `EntryPoint`/`OperationName`/`CorrelationId` 列以及操作/关联索引；EF insert 必携带全部映射列，因此必须先迁移 `PubSoftAuditLogs` 再部署升级后的 sink。HTTP 审计同时把 W3C `TraceId` 与框架请求 correlation id 分离；此前依赖 `TraceId` 回退承载非 W3C 请求 id 的消费方必须改查 `CorrelationId`。
+- **outbox 受控 requeue 需要宿主侧 outbox schema 迁移。** `OutboxMessage` 新增 `RequeueCount`、`LastRequeuedAt` 与 `LastRequeueReason`；既有 `PubSoftOutboxMessages` 表必须先补列，再部署升级后的 provider。
+
+### 安全
+- **OAuth 凭证传输加固并有界。** 携带凭证的 query 值逐参数编码；typed provider client 移除默认 URI logging pipeline；GitHub userinfo 改用 bearer header；token POST 声明 JSON affinity；进程级微信/企业微信 token cache 以 256 个 distinct application key 为硬上界。vendor 要求的 query 凭证链路仍作为 secret-bearing 传输面明确记录。
+- **EF 主体吊销纪元在并发前向写下收敛。** EF store 不再把刚插入的较低纪元行误判为 ahead-or-equal 行并丢弃并发写入的较晚吊销纪元；单调纪元写现在真正符合此前文档承诺的契约。
+
+### 新增
+- **Edge client-policy 拓扑。** `EdgeClientPolicy` 与 `IEdgeClientPolicyProvider` 把 client 登记、允许凭证 scheme 集合、签名材料与生命周期状态分轴。公开 client 可以无 secret 登记 `[none, session]`；受信 client 可以持 secret 并限缩到 `[hmac]`。实际准入是 client 策略与 handler 声明的交集，MD5 仍要求两侧都显式允许。
+- **远端 client-policy 拉取路径。** `RemoteEdgeSignKeyOptions.FetchClientPolicies` 是目标形态 registry bundle，legacy `FetchKeys` 在迁移期仍可运行；provider 适配 legacy 单 pin 条目，无效 bundle fail-closed 并保留上一份可用池，诊断输出对签名材料脱敏。
+- **显式 unknown-client 迁移模式。** `EdgeGatewayOptions.UnknownClientBehavior` alpha 默认 `LegacyOpen` 保持兼容，完成 client 盘点后可切 `Reject`；legacy 模式永不放开 MD5。
+- **服务端权威登录应用暴露。** `EdgeContext.AppId` 暴露 session 中登记的 appId，支付/渠道链路不再信任调用方自报 appId，也不需要反解 sessionKey。
+- **入口中立的审计 operation executor。** `AuditOperationExecutor` 为消息/job/CLI unit-of-work 接管初始化、失败标记、exactly-once finalize 与 ack 前 snapshot 写入，sink 失败策略显式区分 best-effort/FailOperation。executor 是显式 opt-in，因此 operation 元数据默认就是证据（高频操作可通过 `AlwaysEmitOperationAudit` 恢复 evidence-free success suppression）。`AuditRequestContext`、EF 持久化、查询过滤器与 ASP.NET 审计投影现在携带一等 `EntryPoint`/`OperationName`/`CorrelationId` 元数据，不再过载 HTTP 字段。
+- **消费消息上下文与 inbox 健康原语。** 内建 AMQP/MQTT subscriber 新增 context-handler 重载，暴露持久消息 id、aggregate key、correlation id、事件类型与 payload，同时把租户信任决策留给宿主。`InboxConsumerStatusTracker` 记录低基数进程内消费结果，EF provider 另暴露按租户分区的持久 inbox watermark。
+- **outbox dead-letter 运维面。** `IOutboxDeadLetterOperations` 提供 metadata-first dead-letter 分页、backlog 计数、独立 payload 查看，以及带强制运维原因、DeadLetter 到 Pending 原子迁移的受控单行 requeue。操作者授权与业务审计仍归宿主。
+- **机器 token 密钥迁移 runbook。** 共享 HS256 machine-token 部署现在有成文编码矩阵、滚动顺序与公开 golden vectors；不引入双解码或“看似 Base64”启发式。
+- **`PubSoft.Core` 一等 API-level 元数据。** 公开类型现在携带 Stable/Preview/Experimental 标注，PUBSOFT067 执法层级代数，阻止 stable 类型暴露未评级或更低层级 PubSoft 类型。
+
+### 变更
+- **显式禁用的审计 scope 在生命周期校验后转为惰性。** 初始化后，`Enabled = false` scope 的捕获/失败 mutator 变为 no-op，finalize 返回 null；未初始化或 finalized 后的误用仍 fail-fast。刻意关闭审计不再把仪表化调用变成操作失败。
+- **行为破坏变更：outbox worker 租户隔离不再依赖 model 发现顺序。** 认领、完成与失败迁移显式限定当前租户分区；host scope 不会认领租户行，租户 scope 也不会认领 host 或他租户行。worker topology 因此成为部署关键面（无 provider 时是单 ambient scope；catalog 枚举默认排除 host 分区），worker 现在启动时输出一次该 topology。
+
+### 修复
+- **包 README 契约示例已修复。** OAuth provider 契约片段现在与编译后的公开 API 一致；包 API surface 块从权威 shipped ledger 生成；本地化 README 链接 canonical 块，不再复制第二份生成真源。
+- **进程内协调元数据现在有 cardinality 硬边界。** `MemoryCache` 将 in-flight factory writeback 协调限制在 512 项，`MachineTokenProvider` 将 token cache 限制在 1024 个 distinct credential key，`LoadBalancer` 将 tracked host 限制在 1024 个。饱和时 cache read 与 token 签发仍可用；容量满后对新的 distinct load-balancer host increment 现在 fail-closed，而不是让内存无界增长。
+- **MQTT outbox correlation 元数据现已传播。** `MqttOutboxDispatcher` 现在发出共享的 `x-outbox-correlation-id` 传输元数据，闭合与 AMQP 及 outbox 包文档契约之间的缺口。
+
+### 构建
+- **发布 artifact 不可变性门禁。** release tag 必须同时匹配 `PubSoftVersion` 与被构建提交；pack 固定确定性时间戳并归一 CI source path；consumer smoke 可验证即将发布的同一批预打包 artifact；NuGet push 在上传前探测远端 flat-container 的 NuGet content hash，同号不同内容即中止整波，不再信任 `409`/skip-duplicate 语义。
+- **alpha 基底内部 dev 版本。** `pack-dev.sh` 现在生成带 commit/run/random 熵的 `<last-released-alpha>.dev...` 版本，使内部波次在 SemVer 排序上低于下一个 alpha；裸 `0.1.0-dev.*` 不属于受支持谱系。
+- **发布后版本槽位机械化。** `post-release.sh` 轮转 API ledger、抬升验证基线，并把根版本推进下一预发布槽位，主干不会静默重 pack 刚发布版本。
+
 ## [0.1.0-alpha.34] — 2026-12-26
 
 ### 破坏性变更

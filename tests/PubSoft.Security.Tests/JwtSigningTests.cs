@@ -69,6 +69,24 @@ public sealed class JwtSigningTests
         Assert.Equal(material, bytes);
     }
 
+
+    [Fact]
+    public void ResolveSymmetricKeyBytesMatchesPublicGoldenVectors()
+    {
+        var bare = JwtSigning.ResolveSymmetricKeyBytes("demo-machine-key-0123456789abcdef");
+        Assert.Equal("64656d6f2d6d616368696e652d6b65792d30313233343536373839616263646566", Convert.ToHexString(bare).ToLowerInvariant());
+
+        var base64AlphabetBareText = JwtSigning.ResolveSymmetricKeyBytes("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        Assert.Equal(32, base64AlphabetBareText.Length);
+        Assert.All(base64AlphabetBareText, value => Assert.Equal((byte)'A', value));
+
+        var prefixed = JwtSigning.ResolveSymmetricKeyBytes("base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=");
+        Assert.Equal(Enumerable.Range(0, 32).Select(value => (byte)value).ToArray(), prefixed);
+
+        var zeroes = JwtSigning.ResolveSymmetricKeyBytes("base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        Assert.Equal(new byte[32], zeroes);
+    }
+
     [Fact]
     public void ResolveSymmetricKeyBytesRejectsInvalidBase64AfterPrefix()
     {

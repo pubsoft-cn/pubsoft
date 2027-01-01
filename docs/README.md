@@ -2,7 +2,7 @@
 purpose: documentation index and ownership map for framework-level PubSoft docs
 audience: contributors, integrators, and reviewers
 owner: PubSoft maintainers
-last-reviewed: 2026-12-10
+last-reviewed: 2027-01-01
 ---
 
 # PubSoft Documentation
@@ -16,10 +16,11 @@ last-reviewed: 2026-12-10
 - [Design Principles](design-principles.md) — fail-closed defaults, explicit opt-in, boundedness, inversion-of-control contracts, ambient scope rules, AOT policy, package layering
 - [Packaging & Release Engineering](packaging.md) — versioning, Public API baselines, dependency consistency checks, isolated-consumer verification, AOT smoke, release gates
 - [Upgrade Notes](upgrade-notes.md) — per-version consumer friction: dependency floor bumps, removed/ghost package ids, dev/alpha version streams, restore pitfalls (NU1102 source-mapping, NU1109, feed jitter)
-- [Version Wave Protocol](version-wave-protocol.md) — atomic upgrade orchestration across the base library, binary middle layers, and consumer repositories; consumer lock-file and startup-probe defenses
+- [Version Wave Protocol](version-wave-protocol.md) — atomic upgrade orchestration across the base library, binary middle layers, and consumer repositories; consumer lock-file closure and startup-probe defenses
 - [Native AOT Feasibility](aot-feasibility.md) — upstream support surface, annotated packages, verified publish results
 - [Security Model](security-cryptography.md) — Security/Cryptography/AspNetCore package boundaries, AEAD envelope format, nonce/HMAC semantics
 - [JWT Post-Quantum Migration](jwt-pqc-migration.md) — RS256/ML-DSA rollout states, AKP JWKS, platform gates, token-size planning, consumer API migration
+- [Machine-token Key Migration](machine-token-key-migration.md) — symmetric-key encoding matrix, rollout runbook, and public golden vectors
 - [Security & Trust-Boundary Analysis](security-boundary-analysis.md) — external audit: controls/responsibility matrix, API inventory, prioritized findings R1-R6, host deployment checklist
 - [Permission Client Scope](permission-client-scope.md) — `ClientCode` authorization namespace semantics across Authorization/EF/ASP.NET
 - [Host Integration Checklist](host-integration-checklist.md) — security-boundary invariants every host should test before production

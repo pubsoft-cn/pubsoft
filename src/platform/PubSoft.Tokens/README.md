@@ -2,7 +2,7 @@
 purpose: package-level hosting guide for PubSoft.Tokens
 audience: integrating host developers
 owner: PubSoft maintainers
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Tokens
@@ -162,6 +162,8 @@ full-entropy binary keys — while a bare value is the raw UTF-8 key text itself
 validation (`Jwt:SecretKey` in `PubSoft.Authentication.Jwt.AspNetCore`) resolves the same
 contract, so one logical shared secret passes through signing and validation unchanged —
 the example below is correct wiring, not a trap.
+
+For the migration matrix, rollout order, and public golden vectors, see [Machine-token symmetric-key migration](../../../docs/machine-token-key-migration.md).
 
 For explicit options instead of configuration binding:
 

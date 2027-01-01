@@ -2,7 +2,7 @@
 purpose: 下游消费方逐版本升级卡点说明。
 audience: 跨版本升级 PubSoft 的消费方。
 owner: PubSoft 维护者
-last-reviewed: 2026-12-25
+last-reviewed: 2027-01-01
 ---
 
 # 升级说明
@@ -12,16 +12,72 @@ last-reviewed: 2026-12-25
 | 流 | 渠道 | 面向 |
 |---|---|---|
 | `0.1.0-alpha.*` | nuget.org + 内部源 | 外部消费、正式发布 |
-| `0.1.0-dev.yyyymmdd[.n]` | 仅内部源 | 内部迭代；永不上 nuget.org |
+| `<last-alpha>.dev.yyyymmdd.<seconds>.g<commit>[...]` | 仅内部源 | 内部迭代；永不上 nuget.org |
 
-消费 `dev.*` 需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
+内部 dev 流现在以最近发布的 alpha 为基底（例如 `0.1.0-alpha.34.dev...`）。这个排序是刻意的：高于该 alpha、低于下一个 alpha。旧的裸 `0.1.0-dev.*` 在 NuGet prerelease 词法排序中高于整条 alpha 线，可能劫持浮动 restore；不要再发布或消费该形态，内部源中存量裸 dev 条目应隔离处理，不能视为 alpha 谱系的一部分。
+
+消费内部 dev 包需要 `packageSources` 里的内部源**以及** `PubSoft.*` 的 `packageSourceMapping` 条目。全局 `*` 映射到 nuget.org 会静默滤掉内部源：restore 只报 NU1102"找不到版本"，不提示是被源映射过滤。先查映射再怀疑没发包。
 
 刚推送后的 NU1102 还可能是缓存抖动：`dotnet restore --no-cache` 重试先行，再排查其他。
+
+## 0.1.0-alpha.35
+
+- **破坏性 schema/模型演进：外部登录绑定改为 app-scoped。** `IdentityUserLogin` 新增类型化 `AppId` 与 `UnionId`。对应用作用域内签发用户标识的 provider，`ProviderKey` 仍是该应用作用域内标识（通常是 app-scoped openid）；`UnionId` 只是跨应用相关键，绝不能取而代之。新绑定走 `IdentityUserLogin.CreateAppScoped(...)`。旧构造函数保留给迁移行，`AppId` 为空字符串 legacy/unknown 哨兵；宿主确认真实作用域后可用 `CompleteAppScope(appId, unionId)` 一次性自愈。`ExtJson` 仍是不透明 provider 元数据，不得作为 appId/unionId 等可查询键的主存储。
+
+- **登录绑定需要 EF 迁移。** `ConfigurePubSoftIdentityUserLogins()` 现在映射 `(TenantId, LoginProvider, AppId, ProviderKey)` 唯一索引，以及非唯一 `(TenantId, LoginProvider, UnionId)` 相关查询索引。既有表的宿主必须在 provider 专属迁移中添加长度 128、必填、默认空串的 `AppId` 列与可空长度 256 的 `UnionId` 列，显式回填/分类 legacy 行，并替换旧的 `(TenantId, LoginProvider, ProviderKey)` 唯一索引。该哨兵绝不是新绑定可用的应用 id。由于 `TenantId` 可空，依赖 null/host 作用域且需要唯一索引充当硬并发闸的宿主，还必须以 provider 专属方式归一化租户键；可空 SQL 唯一键不能跨 provider 保证 host-scope 唯一性。
+
+- **Edge client-policy 拓扑为 additive，但准入行为收紧。** `EdgeClientPolicy` 与 `IEdgeClientPolicyProvider` 把已登记客户端拓扑表达为非空 `AllowedSchemes` 集合，并与签名材料分轴。公开客户端可以合法登记 `[none, session]` 且无 secret；受信客户端可以登记 `[hmac]` 并持有服务端秘密。实际准入是 client 策略与 handler scheme 声明的交集；MD5 必须两侧都显式允许。迁移期 legacy `IEdgeSchemePolicy` 单 pin 路径仍可运行，`RemoteEdgeSignKeyProvider` 会把 legacy `FetchKeys` bundle 适配进同一模型。
+
+- **远端 Edge 凭证注册现在有两种互斥 fetch 形态。** 目标形态用 `FetchClientPolicies`，legacy 形态用 `FetchKeys`，二者不能同时配置。client-policy 模式下本地兜底 key 被视为显式受信的应急 HMAC 客户端。无效 policy bundle fail-closed 并保留上一份可用池；legacy 非空 scheme pin 若不是已知 scheme，现在会使 bundle 无效，而不是静默变成未 pin。`EdgeClientPolicy` 的诊断输出会对签名材料脱敏。
+
+- **未知 Edge client 是显式迁移模式。** `EdgeGatewayOptions.UnknownClientBehavior` 在 alpha 中默认 `LegacyOpen`，让既有未 pin 的非 MD5 client 继续工作，同时输出 warning 供盘点。生产宿主应完成登记盘点并切到 `Reject`。`LegacyOpen` 永不放开 MD5。
+
+- **session 绑定行为变化：session 持久化类型化 `ClientId` 与 `AppId`。** 网关会拒绝在 envelope clientId 不同的请求中重放 sessionKey，返回 `edge.session-client-mismatch`。`EdgeContext.AppId` 暴露服务端权威登录应用；handler 必须使用它，而不是相信调用方自报的 appId。升级前序列化的存量分布式 session 缺少这些字段，client id 为空，将命中新 mismatch 校验——升级时请安排一次性重新登录窗口。
+
+- **一等操作元数据需要 audit 存储迁移。** `PubSoftAuditLogs` 新增可空 `EntryPoint`（`varchar(32)`）、`OperationName`（`varchar(256)`）与 `CorrelationId`（`varchar(128)`）列，以及操作/关联索引。即使列为 null，EF insert 也会携带全部映射列，因此必须先执行宿主侧 additive 迁移，再部署升级后的 sink。同一波中，HTTP 行在无 W3C `Activity` 时不再把框架请求 correlation id 抄进 `TraceId`；该值现在落入 `CorrelationId`。依赖旧回退行为的查询、看板或取证 runbook 必须改按 `CorrelationId` 关联/过滤非 W3C 请求 id。`AuditOperationContext.TraceId` 同样严格要求 W3C trace-id 形状；不透明业务传播 token 必须放 `CorrelationId`，不要塞进 `TraceId`。
+
+- **行为放宽：显式禁用的审计 scope 转为惰性。** `AuditScopeOptions.Enabled = false` 时，已初始化 scope 的捕获/失败 mutator 现在是 no-op，finalize 返回 null，而不是抛错。未初始化与 finalized 后的误用仍 fail-fast。刻意关闭审计因此不再压垮操作，但这不是隐蔽 mutation 通道：生命周期违约仍然响亮。
+- **`AuditOperationExecutor` 默认把操作本身视为证据。** 非 HTTP 操作是显式审计 opt-in，因此即使成功 handler 没有追加业务或实体证据，也会落一行携带 entrypoint、operation name、actor 与 correlation 元数据的 operation 审计。高频消费方只有明确希望恢复 evidence-free success suppression 时才设置 `AuditOperationExecutorOptions.AlwaysEmitOperationAudit = false`；disabled scope 无论如何都不产行。这不把审计并入业务事务，也不在 inbox 重投下提供 exactly-once。
+- **`PubSoft.Auditing.Outbox` 只有转发，不是完整持久化管线。** 注册 `AddPubSoftAuditOutbox<TDbContext>()` 会提供 `IAuditSnapshotSink`，因此可以让管线组合检查通过；但包内没有 `pubsoft.auditing.snapshot.v1` 的内建 consumer/persister。缺少宿主自有幂等消费者时，snapshot 只会滞留为 outbox 行，审计表仍为空。目标是托管直写审计表时使用 direct EF persistence。
+
+- **受控 requeue 需要 outbox 存储迁移。** `PubSoftOutboxMessages` 新增 `RequeueCount`（非空整数，存量行为零）、可空 `LastRequeuedAt` 与可空 `LastRequeueReason`（`varchar(256)`）。`LastRequeuedAt` 是保存 UTC ticks 的 `bigint`，与 provider 现有时间戳表示一致。必须先执行宿主侧 additive 迁移，再部署升级后的 provider。requeue 本身永不自动执行：操作者授权、payload 访问策略、业务审计与 replay 批准仍是宿主责任。
+
+  本波 canonical MySQL 形态 additive migration（按宿主数据库 provider 调整引号/类型名）：
+
+  ```sql
+  ALTER TABLE `PubSoftOutboxMessages` ADD `LastRequeueReason` varchar(256) NULL;
+  ALTER TABLE `PubSoftOutboxMessages` ADD `LastRequeuedAt` bigint NULL;
+  ALTER TABLE `PubSoftOutboxMessages` ADD `RequeueCount` int NOT NULL DEFAULT 0;
+
+  ALTER TABLE `PubSoftAuditLogs` ADD `CorrelationId` varchar(128) NULL;
+  ALTER TABLE `PubSoftAuditLogs` ADD `EntryPoint` varchar(32) NULL;
+  ALTER TABLE `PubSoftAuditLogs` ADD `OperationName` varchar(256) NULL;
+
+  CREATE INDEX `IX_PubSoftAuditLogs_CorrelationId`
+  ON `PubSoftAuditLogs` (`CorrelationId`);
+
+  CREATE INDEX `IX_PubSoftAuditLogs_TenantId_EntryPoint_OperationName_StartedAt`
+  ON `PubSoftAuditLogs` (`TenantId`, `EntryPoint`, `OperationName`, `StartedAt`);
+  ```
+
+  部署顺序按每个数据库独立满足 schema-first：旧二进制可以继续使用 additive shape，但新二进制不得写入未迁移库。多库环境中每个库都遵守同一局部顺序，独立数据库之间的相对顺序不重要。多宿主滚动部署时，先把某个库迁完，再把升级后的 host/worker 指向它。
+
+- **行为破坏变更：outbox 租户隔离转为显式且更严格。** store 的认领/完成/失败迁移现在直接叠加当前租户谓词，不再依赖 model 发现顺序。host scope 不再认领租户行，租户 scope 也不再认领 host 或他租户行。这也让 worker topology 成为部署关键面：不注册 `IOutboxScopeProvider` 时，worker 只 drain 其 scoped 上下文解析出的单一 ambient 租户分区；catalog helper 默认 `IncludeHostScope = false`，会排除 host 行。topology 之外的行会静默滞留。上线前必须明确哪个 worker 负责 host 分区与每个启用租户分区。worker 现在启动时输出一次 scope topology；但它刻意不扫描表并替整个 fleet 判定安全，因为自定义 provider 可能有意把分区分片到不同副本。fleet 级 backlog/dead-letter 监控仍归宿主。
+
+- **消费运维面为 additive。** MQTT 现在传播 `x-outbox-correlation-id`；AMQP/MQTT subscriber 新增 context-handler 重载以暴露消息 id、aggregate key 与 correlation id，旧 handler 形态保持源兼容。`InboxConsumerStatusTracker`、持久 inbox watermark 与 `IOutboxDeadLetterOperations` 是运维原语，不是业务 SLO 或自动 replay——新鲜度阈值、授权、审计与 replay 批准仍由宿主定义。
+
+- **安全加固：OAuth 凭证传输边界显式化且有界。** 携带凭证的 query 值现在逐参数编码；OAuth typed client 移除会输出请求 URI 的默认 `IHttpClientFactory` logging pipeline；GitHub userinfo 改用 `Authorization: Bearer` header；token POST 显式声明 `Accept: application/json`；进程级微信/企业微信 token cache 有固定的 distinct app key 容量上界，容量满时跳过缓存但取 token 仍成功。vendor 协议形态不变，若干 vendor 仍要求 query 携带凭证。启用这些链路时，反向代理 access log、full-URL APM tag、网络抓包与自定义 `HttpMessageHandler` pipeline 都必须按宿主侧 secret-bearing 面处理。
+- **行为加固：进程内协调元数据现在有 cardinality 硬边界。** `MemoryCache` 的 factory writeback 协调表有固定容量上界；饱和时 factory 仍执行并返回正确值，但不再 coalesce/writeback。`MachineTokenProvider` 的 distinct credential key token cache 有固定容量上界；容量满时签发仍成功，只是新 key 不缓存。`LoadBalancer` 的 tracked host 表有固定容量上界：已跟踪 host 的 increment 仍成功，但容量满时对新的 distinct host increment 会抛 `InvalidOperationException`，而不是让 caller-controlled cardinality 无界增长内存。上线前复查 host/cache/credential key cardinality。
+- **安全修复：EF 主体吊销纪元在并发前向写下保持单调。** alpha.34 的 EF 实现可能把刚插入的较低纪元行误判为 ahead-or-equal 行，从而丢弃并发写入的较晚吊销纪元。alpha.35 修正 probe/insert retry loop，使并发前向写恒收敛到较晚纪元。无 schema 变化，但使用 EF store 的宿主应同时升级全部写方；只要 fleet 中仍残留 alpha.34 写方，它就仍可能输掉这个 race。
+- **元数据 additive rollout：`PubSoft.Core` 公开类型现在携带一等 API-level 标注。** Stable/Preview/Experimental 层级以 assembly metadata 可见，PUBSOFT067 执法层级代数，阻止 stable 类型暴露未评级或更低层级 PubSoft 类型。这是升级审查元数据，不是行为迁移：调用方无需动作，但下游可据此优先审查 preview/experimental 面。
+- **Edge registry 写入形状必须落后于读取方 rollout。** 多 scheme `AllowedSchemes` policy 条目是新的 registry shape，而 `FetchKeys` 只是单 pin legacy projection，无法忠实表达这些条目。在所有必须读取它的 gateway/client-policy consumer 升级完成前，或控制面刻意向旧 consumer 提供 legacy projection 前，不要让控制面把更丰富 shape 当成唯一表示开始写入。放开 registry 写入前先盘点 fleet reader 版本。
+- **即使 alpha.35 在 IL 面 additive，PubSoft 包闭包仍必须 lockstep。** 公开签名兼容不覆盖 schema-first 迁移、tenant topology、session admission、audit evidence semantics 或行为安全修复。rollout 前扫描最终宿主 lockfile，要求每个 `PubSoft.*` resolved 条目都等于目标 wave。direct pin 能减少误升，但不能证明传递闭包一致。PubSoft 仓库提供可复制扫描脚本 `scripts/check-pubsoft-lockfile-closure.sh <exact-version> <repo-root>`；启动 binary-integrity probe 仍然有用，但它不是 mixed-version additive closure 安全的证据。
+- **发布供应链加固影响内部包消费方。** 发布 pack 固定确定性时间戳并归一编译器 source path；release tag 必须同时匹配 `PubSoftVersion` 与被构建提交；consumer smoke 可验证即将发布的同一批预打包 artifact；NuGet push 包装器在上传前经远端 flat-container 内容比较 NuGet content hash：版本不存在则推送、内容一致则幂等成功——即使 nuget.org 已对存储副本 repository-sign——同号不同内容则整波中止。`SHA256SUMS` 记录的是上传前原始字节；nuget.org 下载字节可能仅因 repository signing 添加 `.signature.p7s` 而不同。内部源必须配置为禁止 overwrite/删除后重发。NU1403 lockfile hash mismatch 是供应链事故，不是日常 lockfile 漂移：保留两边 hash 与 artifact、确认哪些消费方解析到了哪份内容、发布新版本替代，范围查清后再统一 regenerate lockfile。
 
 ## 0.1.0-alpha.34
 
 - **破坏性行为修复：AMQP outbox `Mandatory` 默认翻转为 false。** outbox 消息是 pub-sub 广播拓扑下的领域事件——消费方自持订阅（每个消费者启动时自声明 exchange/queue/binding），零订阅是正常态，与向无消费组的 Kafka topic 生产同理。先前默认 true 在本拓扑下唯一可能命中的场景就是那个正常态，代价是每个无绑定事件类型的徒劳重试死亡循环（缺失的绑定不会在重试预算内自愈）加死信积压——生产采纳实证中，死信积压正是源于事件尚无订阅者。迁移：跑标准广播拓扑的宿主删除自己的 `Mandatory = false` 覆盖，收益是噪声消灭——无订阅者的事件现在首发即达。真正跑直连路由语义的宿主（平台为每个发布的 routing key 契约性保证有绑定队列）现在必须显式设 `AmqpOutboxOptions.Mandatory = true`，否则不可路由事件将被静默丢弃而非失败重试——升级前审计你的拓扑。注意此裁决接受的失败不对称性：存在但绑错 routing key 的消费者现在静默失败而非响亮——经消费侧 lag/inbox 指标做运维缓解，这是标准 pub-sub 可观测姿态。
-- **新增：主体吊销纪元——bearer 验证栈全链一等会话吊销。** `ISubjectRevocationEpochStore` 按派生主体键（与主体 deny 条目同一 `前缀 + 精确 claim 值` 键族）记录吊销时刻；普通 bearer 适配器与 dual 双 scheme 新增的 `CheckRevocationEpoch` 选项拒绝一切 `iat` 不晚于该纪元的 token，纪元后的 token——重新登录——放行。这是改密、账号禁用、全端登出背后的 security-stamp 语义，与主体 denylist 条目**不可互换**：deny 掉 `sub:42` 是永久禁令，连条目写入后新签发的 token 一并杀死——拿它做改密会把主体连新会话一起锁死。存储三形态：`AddPubSoftMemorySubjectRevocationEpochStore`（单实例、不持久）、`AddPubSoftRedisSubjectRevocationEpochStore`（多实例）、`AddPubSoftEfCoreSubjectRevocationEpochStore<TDbContext>`（无 Redis 的重启持久化）。纪元写入单调——回退写入是 no-op（后退会让已被杀死 token 复活）；并发前向写恒收敛到更晚纪元。标记会过期：`expiresAt` 须不短于该主体最长 refresh 族寿命。迁移注意：(1) `CheckRevocationEpoch` 要求同 scheme 配置 `DenylistSubjectClaimType`——纪元复用该键族——未注册 store 时注册期 fail-closed；(2) 不签发 `iat` 的签发方所铸 token 在其主体存在纪元时一律被拒——它们无法证明自己在纪元之后——启用前先确认签发方；(3) EF 宿主采用 EF store 时须以宿主自有迁移添加 `PubSoftSubjectRevocationEpochs` 表；(4) 吊销 access token 只是流程的一半——每次写纪元必须配对同主体 `RefreshTokenFamilyService.RevokeSubjectAsync`，否则前纪元 refresh 链持续铸出纪元后 access token，纪元形同虚设。
+- **新增：主体吊销纪元——bearer 验证栈全链一等会话吊销。** `ISubjectRevocationEpochStore` 按派生主体键（与主体 deny 条目同一 `前缀 + 精确 claim 值` 键族）记录吊销时刻；普通 bearer 适配器与 dual 双 scheme 新增的 `CheckRevocationEpoch` 选项拒绝一切 `iat` 不晚于该纪元的 token，纪元后的 token——重新登录——放行。这是改密、账号禁用、全端登出背后的 security-stamp 语义，与主体 denylist 条目**不可互换**：deny 掉 `sub:42` 是永久禁令，连条目写入后新签发的 token 一并杀死——拿它做改密会把主体连新会话一起锁死。存储三形态：`AddPubSoftMemorySubjectRevocationEpochStore`（单实例、不持久）、`AddPubSoftRedisSubjectRevocationEpochStore`（多实例）、`AddPubSoftEfCoreSubjectRevocationEpochStore<TDbContext>`（无 Redis 的重启持久化）。纪元写入单调——回退写入是 no-op（后退会让已被杀死 token 复活）；并发前向写恒收敛到更晚纪元。**alpha.35 勘误：** alpha.34 的 EF 实现恰恰可能丢失这种并发较晚写入；在所有写方升级到 alpha.35 或更高版本前，不要依赖该保证。标记会过期：`expiresAt` 须不短于该主体最长 refresh 族寿命。迁移注意：(1) `CheckRevocationEpoch` 要求同 scheme 配置 `DenylistSubjectClaimType`——纪元复用该键族——未注册 store 时注册期 fail-closed；(2) 不签发 `iat` 的签发方所铸 token 在其主体存在纪元时一律被拒——它们无法证明自己在纪元之后——启用前先确认签发方；(3) EF 宿主采用 EF store 时须以宿主自有迁移添加 `PubSoftSubjectRevocationEpochs` 表；(4) 吊销 access token 只是流程的一半——每次写纪元必须配对同主体 `RefreshTokenFamilyService.RevokeSubjectAsync`，否则前纪元 refresh 链持续铸出纪元后 access token，纪元形同虚设。
 - **行为性新增：铸造 token 现携带 RFC 7519 NumericDate 形状的 `iat`。** `JwtSigning.CreateAccessToken` 拥有签发时刻 claim 并以 JSON 数字签发在每张 token 上——纪元比较所依赖的输入。在 claims 字典中自带 `iat` 的调用方现在被 `ArgumentException` 拒绝——调用方可控的 `iat` 会改写吊销时序。读 claim 的消费方会多看到一个标准 claim；验证行为不受影响。
 - **注册校验修订：仅启用 `CheckRevocationEpoch` 时 `DenylistSubjectClaimType` 不再是死配置。** 主体键族同时服务 denylist 与纪元检查；两个检查都未启用时设置该 claim 类型仍是注册失败，`DenylistCheckJti` 仍专属于 `CheckDenylist`。
 

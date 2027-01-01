@@ -2,7 +2,7 @@
 purpose: PubSoft 框架级文档索引与 owner 地图
 audience: 贡献者、集成方与评审者
 owner: PubSoft maintainers
-last-reviewed: 2026-12-10
+last-reviewed: 2027-01-01
 ---
 
 # PubSoft 文档
@@ -14,11 +14,13 @@ last-reviewed: 2026-12-10
 ## 框架级文档
 
 - [设计原则](design-principles.zh-CN.md) — fail-closed、显式 opt-in、有界、反转依赖、AOT 策略、ambient scope 规则等贯穿全部包的规范
-- [打包与发布工程](packaging.zh-CN.md) — 版本管理、Public API 基线、依赖 allowlist、隔离 consumer 验证、AOT smoke、发布门槛
-- [版本浪潮协议](version-wave-protocol.zh-CN.md) — 基座库、二进制中间层与消费仓的原子化升级编排；消费侧 lock 文件与启动探针防线
+- [打包与发布工程](packaging.zh-CN.md) — 版本管理、Public API 基线、依赖一致性校验、隔离 consumer 验证、AOT smoke、发布门槛
+- [升级说明](upgrade-notes.zh-CN.md) — 按版本记录消费方迁移摩擦：依赖底线、移除/幽灵包 id、dev/alpha 版本流、restore 陷阱（NU1102 source-mapping、NU1109、feed 抖动）
+- [版本浪潮协议](version-wave-protocol.zh-CN.md) — 基座库、二进制中间层与消费仓的原子化升级编排；消费侧 lockfile 精确闭包与启动探针防线
 - [Native AOT 可行性](aot-feasibility.zh-CN.md) — 上游支持面、已标注包清单、落地验证结果
 - [安全模型](security-cryptography.zh-CN.md) — Security/Cryptography/AspNetCore 包边界、AEAD 包封格式、nonce/HMAC 语义
 - [JWT 抗量子迁移](jwt-pqc-migration.zh-CN.md) — RS256/ML-DSA rollout 状态、AKP JWKS、平台门禁、token 尺寸规划、消费方 API 迁移
+- [机器令牌密钥迁移](machine-token-key-migration.zh-CN.md) — 对称密钥编码矩阵、上线 runbook 与公开 golden vectors
 - [安全与信任边界分析](security-boundary-analysis.zh-CN.md) — 外部审计：控制/责任矩阵、API 清单、优先级发现 R1-R6、宿主部署清单
 - [Permission Client Scope](permission-client-scope.zh-CN.md) — `ClientCode` 权限命名空间语义（跨 Authorization/EF/ASP.NET 层）
 - [宿主集成清单](host-integration-checklist.zh-CN.md) — 上线前各宿主须自测的安全边界不变量

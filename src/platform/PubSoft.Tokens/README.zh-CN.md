@@ -2,7 +2,7 @@
 purpose: PubSoft.Tokens 包级接入指南
 audience: 集成方宿主开发者
 owner: PubSoft 维护组
-last-reviewed: 2026-10-13
+last-reviewed: 2026-12-31
 ---
 
 # PubSoft.Tokens
@@ -141,6 +141,8 @@ issuer/audience 与验证面 `ValidIssuer`/`ValidAudience` 按序数比较（区
 余下部分按 Base64 解码为密钥材料——全熵二进制密钥的无损形态；裸值即原始 UTF-8 密钥文本
 本身。承载验证侧（`PubSoft.Authentication.Jwt.AspNetCore` 的 `Jwt:SecretKey`）解析同一契约，
 因此同一逻辑共享密钥可以原样穿透签发与验证两侧——下方示例就是正确接线，不是陷阱。
+
+迁移矩阵、滚动顺序与公开 golden vectors 见 [机器令牌对称密钥迁移](../../../docs/machine-token-key-migration.zh-CN.md)。
 
 不走配置绑定、显式给 options 时：
 
