@@ -21,7 +21,7 @@
          supplies the base and one shared stamp for the whole wave; without it
          each project falls back to its own tick stamp, so always use the script
          when packing the full solution. -->
-    <PubSoftVersion>0.1.0-alpha.35</PubSoftVersion>
+    <PubSoftVersion>0.1.0-alpha.36</PubSoftVersion>
     <!-- Binary-compatibility gate: pack-time validation diffs the produced assemblies
          against the last published release on nuget.org. Any vanished or changed public
          signature fails the pack (CP000x) unless explicitly suppressed in that project's

@@ -34,8 +34,12 @@ PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.Category.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.Category.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.ChangeKind.get -> PubSoft.Auditing.AuditChangeKind?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.ChangeKind.set -> void
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.CorrelationId.get -> string?
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.CorrelationId.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.EntityType.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.EntityType.set -> void
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.EntryPoint.get -> string?
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.EntryPoint.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.HttpMethod.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.HttpMethod.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.IncludeAllTenants.get -> bool
@@ -48,6 +52,8 @@ PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordIncludeDetail.ge
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordIncludeDetail.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordMatch.get -> PubSoft.Auditing.EntityFrameworkCore.AuditKeywordMatch
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.KeywordMatch.set -> void
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.OperationName.get -> string?
+PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.OperationName.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.PathPrefix.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.PathPrefix.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.Skip.get -> int
@@ -79,11 +85,15 @@ PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.Category.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.Category.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.ClientIp.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.ClientIp.set -> void
+PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.CorrelationId.get -> string?
+PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.CorrelationId.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.Detail.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.Detail.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.DurationMilliseconds.get -> long
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.DurationMilliseconds.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.EntityChanges.get -> System.Collections.Generic.ICollection<PubSoft.Auditing.EntityFrameworkCore.AuditEntityChangeRecord!>!
+PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.EntryPoint.get -> string?
+PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.EntryPoint.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.FailureCode.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.FailureCode.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.HttpMethod.get -> string?
@@ -92,6 +102,8 @@ PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.Id.get -> long
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.Id.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.IsAdministrator.get -> bool?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.IsAdministrator.set -> void
+PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.OperationName.get -> string?
+PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.OperationName.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.RequestBody.get -> string?
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.RequestBody.set -> void
 PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.RequestPath.get -> string?

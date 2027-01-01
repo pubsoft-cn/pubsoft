@@ -1,4 +1,5 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.AuditingServiceCollectionExtensions
 PubSoft.Auditing.AuditActorContext
 PubSoft.Auditing.AuditActorContext.<Clone>$() -> PubSoft.Auditing.AuditActorContext!
 PubSoft.Auditing.AuditActorContext.AuditActorContext(string? SubjectId, string? DisplayName, bool? IsAdministrator = null) -> void
@@ -67,6 +68,7 @@ PubSoft.Auditing.AuditEntityChange.Kind.get -> PubSoft.Auditing.AuditChangeKind
 PubSoft.Auditing.AuditEntityChange.Kind.init -> void
 PubSoft.Auditing.AuditEntityChange.Properties.get -> System.Collections.Generic.IReadOnlyList<PubSoft.Auditing.AuditPropertyChange!>!
 PubSoft.Auditing.AuditEntityChange.Properties.init -> void
+PubSoft.Auditing.AuditEntryPoints
 PubSoft.Auditing.AuditLogEntry
 PubSoft.Auditing.AuditLogEntry.<Clone>$() -> PubSoft.Auditing.AuditLogEntry!
 PubSoft.Auditing.AuditLogEntry.Actor.get -> PubSoft.Auditing.AuditActorContext?
@@ -89,6 +91,25 @@ PubSoft.Auditing.AuditLogEntry.TraceId.init -> void
 PubSoft.Auditing.AuditLogWriter
 PubSoft.Auditing.AuditLogWriter.AuditLogWriter(PubSoft.Auditing.IAuditSnapshotSink! sink, System.TimeProvider? timeProvider = null) -> void
 PubSoft.Auditing.AuditLogWriter.WriteAsync(PubSoft.Auditing.AuditLogEntry! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Auditing.AuditOperationContext
+PubSoft.Auditing.AuditOperationContext.<Clone>$() -> PubSoft.Auditing.AuditOperationContext!
+PubSoft.Auditing.AuditOperationContext.Actor.get -> PubSoft.Auditing.AuditActorContext?
+PubSoft.Auditing.AuditOperationContext.AuditOperationContext(string! entryPoint, string! operationName, PubSoft.Auditing.AuditActorContext? actor = null, string? traceId = null, string? correlationId = null) -> void
+PubSoft.Auditing.AuditOperationContext.CorrelationId.get -> string?
+PubSoft.Auditing.AuditOperationContext.EntryPoint.get -> string!
+PubSoft.Auditing.AuditOperationContext.Equals(PubSoft.Auditing.AuditOperationContext? other) -> bool
+PubSoft.Auditing.AuditOperationContext.OperationName.get -> string!
+PubSoft.Auditing.AuditOperationContext.TraceId.get -> string?
+PubSoft.Auditing.AuditOperationExecutor
+PubSoft.Auditing.AuditOperationExecutor.AuditOperationExecutor(PubSoft.Auditing.IAuditScope! auditScope, PubSoft.Auditing.IAuditSnapshotSink! snapshotSink, PubSoft.Auditing.AuditOperationExecutorOptions? options = null, System.TimeProvider? timeProvider = null, Microsoft.Extensions.Logging.ILogger<PubSoft.Auditing.AuditOperationExecutor!>? logger = null) -> void
+PubSoft.Auditing.AuditOperationExecutor.ExecuteAsync(PubSoft.Auditing.AuditOperationContext! operation, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+PubSoft.Auditing.AuditOperationExecutor.ExecuteAsync<T>(PubSoft.Auditing.AuditOperationContext! operation, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+PubSoft.Auditing.AuditOperationExecutorOptions
+PubSoft.Auditing.AuditOperationExecutorOptions.AlwaysEmitOperationAudit.get -> bool
+PubSoft.Auditing.AuditOperationExecutorOptions.AlwaysEmitOperationAudit.set -> void
+PubSoft.Auditing.AuditOperationExecutorOptions.AuditOperationExecutorOptions() -> void
+PubSoft.Auditing.AuditOperationExecutorOptions.SinkFailureMode.get -> PubSoft.Auditing.AuditSinkFailureMode
+PubSoft.Auditing.AuditOperationExecutorOptions.SinkFailureMode.set -> void
 PubSoft.Auditing.AuditPropertyChange
 PubSoft.Auditing.AuditPropertyChange.<Clone>$() -> PubSoft.Auditing.AuditPropertyChange!
 PubSoft.Auditing.AuditPropertyChange.AuditPropertyChange(string! Name, System.Text.Json.JsonElement? OldValue, System.Text.Json.JsonElement? NewValue) -> void
@@ -107,10 +128,16 @@ PubSoft.Auditing.AuditRequestContext.Actor.init -> void
 PubSoft.Auditing.AuditRequestContext.AuditRequestContext(System.DateTimeOffset StartedAt, string? HttpMethod, string? RequestPath, string? ClientIp = null, string? UserAgent = null, PubSoft.Auditing.AuditActorContext? Actor = null, string? TraceId = null) -> void
 PubSoft.Auditing.AuditRequestContext.ClientIp.get -> string?
 PubSoft.Auditing.AuditRequestContext.ClientIp.init -> void
+PubSoft.Auditing.AuditRequestContext.CorrelationId.get -> string?
+PubSoft.Auditing.AuditRequestContext.CorrelationId.init -> void
 PubSoft.Auditing.AuditRequestContext.Deconstruct(out System.DateTimeOffset StartedAt, out string? HttpMethod, out string? RequestPath, out string? ClientIp, out string? UserAgent, out PubSoft.Auditing.AuditActorContext? Actor, out string? TraceId) -> void
+PubSoft.Auditing.AuditRequestContext.EntryPoint.get -> string?
+PubSoft.Auditing.AuditRequestContext.EntryPoint.init -> void
 PubSoft.Auditing.AuditRequestContext.Equals(PubSoft.Auditing.AuditRequestContext? other) -> bool
 PubSoft.Auditing.AuditRequestContext.HttpMethod.get -> string?
 PubSoft.Auditing.AuditRequestContext.HttpMethod.init -> void
+PubSoft.Auditing.AuditRequestContext.OperationName.get -> string?
+PubSoft.Auditing.AuditRequestContext.OperationName.init -> void
 PubSoft.Auditing.AuditRequestContext.RequestPath.get -> string?
 PubSoft.Auditing.AuditRequestContext.RequestPath.init -> void
 PubSoft.Auditing.AuditRequestContext.StartedAt.get -> System.DateTimeOffset
@@ -161,6 +188,9 @@ PubSoft.Auditing.AuditScopeOptions.Enabled.get -> bool
 PubSoft.Auditing.AuditScopeOptions.Enabled.set -> void
 PubSoft.Auditing.AuditSensitiveAttribute
 PubSoft.Auditing.AuditSensitiveAttribute.AuditSensitiveAttribute() -> void
+PubSoft.Auditing.AuditSinkFailureMode
+PubSoft.Auditing.AuditSinkFailureMode.BestEffort = 0 -> PubSoft.Auditing.AuditSinkFailureMode
+PubSoft.Auditing.AuditSinkFailureMode.FailOperation = 1 -> PubSoft.Auditing.AuditSinkFailureMode
 PubSoft.Auditing.AuditValueSerializer
 PubSoft.Auditing.IAuditActorAccessor
 PubSoft.Auditing.IAuditActorAccessor.GetCurrentActor() -> PubSoft.Auditing.AuditActorContext?
@@ -184,6 +214,10 @@ PubSoft.Auditing.IAuditScope.SetResponseBody(string? responseBody) -> void
 PubSoft.Auditing.IAuditSnapshotSink
 PubSoft.Auditing.IAuditSnapshotSink.WriteAsync(PubSoft.Auditing.AuditRequestSnapshot! snapshot, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 PubSoft.Auditing.SensitiveDataRedactor
+const PubSoft.Auditing.AuditEntryPoints.Cli = "cli" -> string!
+const PubSoft.Auditing.AuditEntryPoints.Http = "http" -> string!
+const PubSoft.Auditing.AuditEntryPoints.Job = "job" -> string!
+const PubSoft.Auditing.AuditEntryPoints.Message = "message" -> string!
 const PubSoft.Auditing.SensitiveDataRedactor.RedactedValue = "***" -> string!
 const PubSoft.Auditing.SensitiveDataRedactor.SuppressedBody = "[suppressed: sensitive path]" -> string!
 const PubSoft.Auditing.SensitiveDataRedactor.TruncationMarker = "...[truncated]" -> string!
@@ -199,6 +233,9 @@ override PubSoft.Auditing.AuditEntityChange.ToString() -> string!
 override PubSoft.Auditing.AuditLogEntry.Equals(object? obj) -> bool
 override PubSoft.Auditing.AuditLogEntry.GetHashCode() -> int
 override PubSoft.Auditing.AuditLogEntry.ToString() -> string!
+override PubSoft.Auditing.AuditOperationContext.Equals(object? obj) -> bool
+override PubSoft.Auditing.AuditOperationContext.GetHashCode() -> int
+override PubSoft.Auditing.AuditOperationContext.ToString() -> string!
 override PubSoft.Auditing.AuditPropertyChange.Equals(object? obj) -> bool
 override PubSoft.Auditing.AuditPropertyChange.GetHashCode() -> int
 override PubSoft.Auditing.AuditPropertyChange.ToString() -> string!
@@ -208,6 +245,7 @@ override PubSoft.Auditing.AuditRequestContext.ToString() -> string!
 override PubSoft.Auditing.AuditRequestSnapshot.Equals(object? obj) -> bool
 override PubSoft.Auditing.AuditRequestSnapshot.GetHashCode() -> int
 override PubSoft.Auditing.AuditRequestSnapshot.ToString() -> string!
+static Microsoft.Extensions.DependencyInjection.AuditingServiceCollectionExtensions.AddPubSoftAuditOperationExecutor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Auditing.AuditOperationExecutorOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static PubSoft.Auditing.AuditActorContext.operator !=(PubSoft.Auditing.AuditActorContext? left, PubSoft.Auditing.AuditActorContext? right) -> bool
 static PubSoft.Auditing.AuditActorContext.operator ==(PubSoft.Auditing.AuditActorContext? left, PubSoft.Auditing.AuditActorContext? right) -> bool
 static PubSoft.Auditing.AuditBusinessContext.operator !=(PubSoft.Auditing.AuditBusinessContext? left, PubSoft.Auditing.AuditBusinessContext? right) -> bool
@@ -216,6 +254,8 @@ static PubSoft.Auditing.AuditEntityChange.operator !=(PubSoft.Auditing.AuditEnti
 static PubSoft.Auditing.AuditEntityChange.operator ==(PubSoft.Auditing.AuditEntityChange? left, PubSoft.Auditing.AuditEntityChange? right) -> bool
 static PubSoft.Auditing.AuditLogEntry.operator !=(PubSoft.Auditing.AuditLogEntry? left, PubSoft.Auditing.AuditLogEntry? right) -> bool
 static PubSoft.Auditing.AuditLogEntry.operator ==(PubSoft.Auditing.AuditLogEntry? left, PubSoft.Auditing.AuditLogEntry? right) -> bool
+static PubSoft.Auditing.AuditOperationContext.operator !=(PubSoft.Auditing.AuditOperationContext? left, PubSoft.Auditing.AuditOperationContext? right) -> bool
+static PubSoft.Auditing.AuditOperationContext.operator ==(PubSoft.Auditing.AuditOperationContext? left, PubSoft.Auditing.AuditOperationContext? right) -> bool
 static PubSoft.Auditing.AuditPropertyChange.operator !=(PubSoft.Auditing.AuditPropertyChange? left, PubSoft.Auditing.AuditPropertyChange? right) -> bool
 static PubSoft.Auditing.AuditPropertyChange.operator ==(PubSoft.Auditing.AuditPropertyChange? left, PubSoft.Auditing.AuditPropertyChange? right) -> bool
 static PubSoft.Auditing.AuditRequestContext.operator !=(PubSoft.Auditing.AuditRequestContext? left, PubSoft.Auditing.AuditRequestContext? right) -> bool

@@ -1,7 +1,1 @@
 #nullable enable
-PubSoft.Auditing.AspNetCore.AuditLogItemDto.CorrelationId.get -> string?
-PubSoft.Auditing.AspNetCore.AuditLogItemDto.CorrelationId.init -> void
-PubSoft.Auditing.AspNetCore.AuditLogItemDto.EntryPoint.get -> string?
-PubSoft.Auditing.AspNetCore.AuditLogItemDto.EntryPoint.init -> void
-PubSoft.Auditing.AspNetCore.AuditLogItemDto.OperationName.get -> string?
-PubSoft.Auditing.AspNetCore.AuditLogItemDto.OperationName.init -> void

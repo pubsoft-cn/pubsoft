@@ -26,6 +26,8 @@ PubSoft.Identity.IdentityUser.SetUserName(string! userName) -> void
 PubSoft.Identity.IdentityUser.UpdateProfile(string! name, string? phoneNumber, bool phoneNumberConfirmed) -> void
 PubSoft.Identity.IdentityUser.UserName.get -> string!
 PubSoft.Identity.IdentityUserLogin
+PubSoft.Identity.IdentityUserLogin.AppId.get -> string!
+PubSoft.Identity.IdentityUserLogin.CompleteAppScope(string! appId, string? unionId = null) -> void
 PubSoft.Identity.IdentityUserLogin.ExtJson.get -> string?
 PubSoft.Identity.IdentityUserLogin.ExtJson.set -> void
 PubSoft.Identity.IdentityUserLogin.IdentityUserLogin(long id, long userId, string! loginProvider, string! providerKey, string? providerDisplayName = null, long? tenantId = null) -> void
@@ -33,10 +35,13 @@ PubSoft.Identity.IdentityUserLogin.LoginProvider.get -> string!
 PubSoft.Identity.IdentityUserLogin.ProviderDisplayName.get -> string?
 PubSoft.Identity.IdentityUserLogin.ProviderKey.get -> string!
 PubSoft.Identity.IdentityUserLogin.SetProviderDisplayName(string? displayName) -> void
+PubSoft.Identity.IdentityUserLogin.SetUnionId(string! unionId) -> void
+PubSoft.Identity.IdentityUserLogin.UnionId.get -> string?
 PubSoft.Identity.IdentityUserLogin.UserId.get -> long
 PubSoft.Identity.IdentityUserSnapshot
 PubSoft.Identity.IdentityUserSnapshot.Id.get -> long
 PubSoft.Identity.IdentityUserSnapshot.Name.get -> string!
 PubSoft.Identity.IdentityUserSnapshot.PhoneNumber.get -> string?
 PubSoft.Identity.IdentityUserSnapshot.UserName.get -> string!
+static PubSoft.Identity.IdentityUserLogin.CreateAppScoped(long id, long userId, string! loginProvider, string! appId, string! providerKey, string? unionId = null, string? providerDisplayName = null, long? tenantId = null) -> PubSoft.Identity.IdentityUserLogin!
 static PubSoft.Identity.IdentityUserSnapshot.FromUser(PubSoft.Identity.IIdentityUser! user) -> PubSoft.Identity.IdentityUserSnapshot!

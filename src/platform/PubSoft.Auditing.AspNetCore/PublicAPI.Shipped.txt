@@ -32,8 +32,12 @@ PubSoft.Auditing.AspNetCore.AuditLogItemDto.Category.get -> string?
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.Category.init -> void
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.ClientIp.get -> string?
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.ClientIp.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.CorrelationId.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.CorrelationId.init -> void
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.DurationMilliseconds.get -> long
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.DurationMilliseconds.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.EntryPoint.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.EntryPoint.init -> void
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.FailureCode.get -> string?
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.FailureCode.init -> void
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.HttpMethod.get -> string?
@@ -42,6 +46,8 @@ PubSoft.Auditing.AspNetCore.AuditLogItemDto.Id.get -> long
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.Id.init -> void
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.IsAdministrator.get -> bool?
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.IsAdministrator.init -> void
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.OperationName.get -> string?
+PubSoft.Auditing.AspNetCore.AuditLogItemDto.OperationName.init -> void
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.RequestPath.get -> string?
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.RequestPath.init -> void
 PubSoft.Auditing.AspNetCore.AuditLogItemDto.StartedAt.get -> System.DateTimeOffset

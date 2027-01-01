@@ -2,6 +2,11 @@
 Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions
 PubSoft.Messaging.Outbox.IInboxMessageProcessor
 PubSoft.Messaging.Outbox.IInboxMessageProcessor.ProcessOnceAsync(string! consumerName, long messageId, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! handler, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+PubSoft.Messaging.Outbox.IOutboxDeadLetterOperations
+PubSoft.Messaging.Outbox.IOutboxDeadLetterOperations.GetCountsAsync(bool includeAllTenants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Messaging.Outbox.OutboxMessageCounts!>!
+PubSoft.Messaging.Outbox.IOutboxDeadLetterOperations.GetPayloadAsync(long messageId, bool includeAllTenants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Messaging.Outbox.OutboxMessagePayload?>!
+PubSoft.Messaging.Outbox.IOutboxDeadLetterOperations.QueryDeadLettersAsync(PubSoft.Messaging.Outbox.OutboxDeadLetterQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Messaging.Outbox.OutboxDeadLetterPage!>!
+PubSoft.Messaging.Outbox.IOutboxDeadLetterOperations.RequeueAsync(long messageId, string! reason, bool includeAllTenants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PubSoft.Messaging.Outbox.OutboxRequeueResult!>!
 PubSoft.Messaging.Outbox.IOutboxDispatcher
 PubSoft.Messaging.Outbox.IOutboxDispatcher.DispatchAsync(PubSoft.Messaging.Outbox.OutboxMessage! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Messaging.Outbox.IOutboxEventSerializer
@@ -16,6 +21,79 @@ PubSoft.Messaging.Outbox.IOutboxStore.MarkDeliveredAsync(long messageId, System.
 PubSoft.Messaging.Outbox.IOutboxStore.MarkFailedAsync(long messageId, System.Guid leaseToken, string! errorCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 PubSoft.Messaging.Outbox.IOutboxTenantScopeInitializer
 PubSoft.Messaging.Outbox.IOutboxTenantScopeInitializer.InitializeAsync(System.IServiceProvider! serviceProvider, long? tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+PubSoft.Messaging.Outbox.InboxConsumerStatus
+PubSoft.Messaging.Outbox.InboxConsumerStatus.<Clone>$() -> PubSoft.Messaging.Outbox.InboxConsumerStatus!
+PubSoft.Messaging.Outbox.InboxConsumerStatus.ConsecutiveFailures.get -> int
+PubSoft.Messaging.Outbox.InboxConsumerStatus.ConsecutiveFailures.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.ConsumerName.get -> string!
+PubSoft.Messaging.Outbox.InboxConsumerStatus.ConsumerName.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.Equals(PubSoft.Messaging.Outbox.InboxConsumerStatus? other) -> bool
+PubSoft.Messaging.Outbox.InboxConsumerStatus.InboxConsumerStatus() -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastDroppedInvalidUtc.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastDroppedInvalidUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastDuplicateUtc.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastDuplicateUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastErrorType.get -> string?
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastErrorType.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastFailureUtc.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastFailureUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastHeartbeatUtc.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastHeartbeatUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastProcessedUtc.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastProcessedUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastReceivedUtc.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.InboxConsumerStatus.LastReceivedUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.StartedAtUtc.get -> System.DateTimeOffset
+PubSoft.Messaging.Outbox.InboxConsumerStatus.StartedAtUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalDroppedInvalid.get -> long
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalDroppedInvalid.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalDuplicates.get -> long
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalDuplicates.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalFailures.get -> long
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalFailures.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalProcessed.get -> long
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalProcessed.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalReceived.get -> long
+PubSoft.Messaging.Outbox.InboxConsumerStatus.TotalReceived.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatus.Transport.get -> string!
+PubSoft.Messaging.Outbox.InboxConsumerStatus.Transport.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.InboxConsumerStatusTracker(string! transport, string! consumerName, System.TimeProvider? timeProvider = null) -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.RecordDroppedInvalid() -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.RecordDuplicate() -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.RecordFailure(string! errorType) -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.RecordHeartbeat() -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.RecordProcessed() -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.RecordReceived() -> void
+PubSoft.Messaging.Outbox.InboxConsumerStatusTracker.Snapshot() -> PubSoft.Messaging.Outbox.InboxConsumerStatus!
+PubSoft.Messaging.Outbox.InboxConsumerWatermark
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.<Clone>$() -> PubSoft.Messaging.Outbox.InboxConsumerWatermark!
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.ConsumerName.get -> string!
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.ConsumerName.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.Deconstruct(out string! ConsumerName, out long? TenantId, out long ProcessedCount, out System.DateTimeOffset LastProcessedAtUtc) -> void
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.Equals(PubSoft.Messaging.Outbox.InboxConsumerWatermark? other) -> bool
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.InboxConsumerWatermark(string! ConsumerName, long? TenantId, long ProcessedCount, System.DateTimeOffset LastProcessedAtUtc) -> void
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.LastProcessedAtUtc.get -> System.DateTimeOffset
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.LastProcessedAtUtc.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.ProcessedCount.get -> long
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.ProcessedCount.init -> void
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.TenantId.get -> long?
+PubSoft.Messaging.Outbox.InboxConsumerWatermark.TenantId.init -> void
+PubSoft.Messaging.Outbox.InboxMessageContext
+PubSoft.Messaging.Outbox.InboxMessageContext.<Clone>$() -> PubSoft.Messaging.Outbox.InboxMessageContext!
+PubSoft.Messaging.Outbox.InboxMessageContext.AggregateKey.get -> string?
+PubSoft.Messaging.Outbox.InboxMessageContext.AggregateKey.init -> void
+PubSoft.Messaging.Outbox.InboxMessageContext.CorrelationId.get -> string?
+PubSoft.Messaging.Outbox.InboxMessageContext.CorrelationId.init -> void
+PubSoft.Messaging.Outbox.InboxMessageContext.Deconstruct(out string! EventType, out string! PayloadJson, out long MessageId, out string? AggregateKey, out string? CorrelationId) -> void
+PubSoft.Messaging.Outbox.InboxMessageContext.Equals(PubSoft.Messaging.Outbox.InboxMessageContext? other) -> bool
+PubSoft.Messaging.Outbox.InboxMessageContext.EventType.get -> string!
+PubSoft.Messaging.Outbox.InboxMessageContext.EventType.init -> void
+PubSoft.Messaging.Outbox.InboxMessageContext.InboxMessageContext(string! EventType, string! PayloadJson, long MessageId, string? AggregateKey = null, string? CorrelationId = null) -> void
+PubSoft.Messaging.Outbox.InboxMessageContext.MessageId.get -> long
+PubSoft.Messaging.Outbox.InboxMessageContext.MessageId.init -> void
+PubSoft.Messaging.Outbox.InboxMessageContext.PayloadJson.get -> string!
+PubSoft.Messaging.Outbox.InboxMessageContext.PayloadJson.init -> void
 PubSoft.Messaging.Outbox.InboxOutboxDispatcher
 PubSoft.Messaging.Outbox.InboxOutboxDispatcher.DispatchAsync(PubSoft.Messaging.Outbox.OutboxMessage! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 PubSoft.Messaging.Outbox.InboxOutboxDispatcher.InboxOutboxDispatcher(PubSoft.Messaging.Outbox.IInboxMessageProcessor! inboxProcessor) -> void
@@ -29,6 +107,35 @@ PubSoft.Messaging.Outbox.InboxReceipt.TenantId.set -> void
 PubSoft.Messaging.Outbox.InboxReceipt.TenantKey.get -> string!
 PubSoft.Messaging.Outbox.OutboxBackgroundService
 PubSoft.Messaging.Outbox.OutboxBackgroundService.OutboxBackgroundService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, PubSoft.Messaging.Outbox.OutboxOptions! options, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Outbox.OutboxBackgroundService!>? logger = null, PubSoft.Messaging.Outbox.IOutboxScopeProvider? outboxScopeProvider = null, PubSoft.Messaging.Outbox.OutboxWorkerStatusTracker? statusTracker = null) -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.<Clone>$() -> PubSoft.Messaging.Outbox.OutboxDeadLetterPage!
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.Deconstruct(out System.Collections.Generic.IReadOnlyList<PubSoft.Messaging.Outbox.OutboxMessageSummary!>! Items, out long TotalCount) -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.Equals(PubSoft.Messaging.Outbox.OutboxDeadLetterPage? other) -> bool
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.Items.get -> System.Collections.Generic.IReadOnlyList<PubSoft.Messaging.Outbox.OutboxMessageSummary!>!
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.Items.init -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.OutboxDeadLetterPage(System.Collections.Generic.IReadOnlyList<PubSoft.Messaging.Outbox.OutboxMessageSummary!>! Items, long TotalCount) -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.TotalCount.get -> long
+PubSoft.Messaging.Outbox.OutboxDeadLetterPage.TotalCount.init -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.AggregateKey.get -> string?
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.AggregateKey.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.CorrelationId.get -> string?
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.CorrelationId.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.EventType.get -> string?
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.EventType.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.IncludeAllTenants.get -> bool
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.IncludeAllTenants.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.IncludeTotalCount.get -> bool
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.IncludeTotalCount.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.OccurredAfter.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.OccurredAfter.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.OccurredBefore.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.OccurredBefore.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.OutboxDeadLetterQuery() -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.Skip.get -> int
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.Skip.set -> void
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.Take.get -> int
+PubSoft.Messaging.Outbox.OutboxDeadLetterQuery.Take.set -> void
 PubSoft.Messaging.Outbox.OutboxEventJsonSerializer
 PubSoft.Messaging.Outbox.OutboxEventJsonSerializer.OutboxEventJsonSerializer(System.Text.Json.JsonSerializerOptions? options = null) -> void
 PubSoft.Messaging.Outbox.OutboxEventJsonSerializer.Serialize(object! event, System.Type! runtimeType) -> string!
@@ -42,6 +149,8 @@ PubSoft.Messaging.Outbox.OutboxMessage.DeliveredAt.get -> System.DateTimeOffset?
 PubSoft.Messaging.Outbox.OutboxMessage.EventType.get -> string!
 PubSoft.Messaging.Outbox.OutboxMessage.Id.get -> long
 PubSoft.Messaging.Outbox.OutboxMessage.LastErrorCode.get -> string?
+PubSoft.Messaging.Outbox.OutboxMessage.LastRequeueReason.get -> string?
+PubSoft.Messaging.Outbox.OutboxMessage.LastRequeuedAt.get -> System.DateTimeOffset?
 PubSoft.Messaging.Outbox.OutboxMessage.LeaseExpiresAt.get -> System.DateTimeOffset?
 PubSoft.Messaging.Outbox.OutboxMessage.LeaseToken.get -> System.Guid?
 PubSoft.Messaging.Outbox.OutboxMessage.MarkDeadLetter(string! errorCode) -> void
@@ -50,16 +159,78 @@ PubSoft.Messaging.Outbox.OutboxMessage.NextAttemptAt.get -> System.DateTimeOffse
 PubSoft.Messaging.Outbox.OutboxMessage.OccurredAt.get -> System.DateTimeOffset
 PubSoft.Messaging.Outbox.OutboxMessage.OutboxMessage(long id, string! eventType, string! payloadJson, string? targetModule, string? aggregateKey, System.DateTimeOffset occurredAt, int maxAttempts, string? correlationId = null) -> void
 PubSoft.Messaging.Outbox.OutboxMessage.PayloadJson.get -> string!
+PubSoft.Messaging.Outbox.OutboxMessage.RequeueCount.get -> int
 PubSoft.Messaging.Outbox.OutboxMessage.Status.get -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessage.TargetModule.get -> string?
 PubSoft.Messaging.Outbox.OutboxMessage.TenantId.get -> long?
 PubSoft.Messaging.Outbox.OutboxMessage.TenantId.set -> void
+PubSoft.Messaging.Outbox.OutboxMessageCounts
+PubSoft.Messaging.Outbox.OutboxMessageCounts.<Clone>$() -> PubSoft.Messaging.Outbox.OutboxMessageCounts!
+PubSoft.Messaging.Outbox.OutboxMessageCounts.DeadLetter.get -> long
+PubSoft.Messaging.Outbox.OutboxMessageCounts.DeadLetter.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageCounts.Delivered.get -> long
+PubSoft.Messaging.Outbox.OutboxMessageCounts.Delivered.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageCounts.Equals(PubSoft.Messaging.Outbox.OutboxMessageCounts? other) -> bool
+PubSoft.Messaging.Outbox.OutboxMessageCounts.OutboxMessageCounts() -> void
+PubSoft.Messaging.Outbox.OutboxMessageCounts.Pending.get -> long
+PubSoft.Messaging.Outbox.OutboxMessageCounts.Pending.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageCounts.Processing.get -> long
+PubSoft.Messaging.Outbox.OutboxMessageCounts.Processing.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageCounts.RetryScheduled.get -> long
+PubSoft.Messaging.Outbox.OutboxMessageCounts.RetryScheduled.init -> void
+PubSoft.Messaging.Outbox.OutboxMessagePayload
+PubSoft.Messaging.Outbox.OutboxMessagePayload.<Clone>$() -> PubSoft.Messaging.Outbox.OutboxMessagePayload!
+PubSoft.Messaging.Outbox.OutboxMessagePayload.Deconstruct(out long Id, out string! EventType, out string! PayloadJson) -> void
+PubSoft.Messaging.Outbox.OutboxMessagePayload.Equals(PubSoft.Messaging.Outbox.OutboxMessagePayload? other) -> bool
+PubSoft.Messaging.Outbox.OutboxMessagePayload.EventType.get -> string!
+PubSoft.Messaging.Outbox.OutboxMessagePayload.EventType.init -> void
+PubSoft.Messaging.Outbox.OutboxMessagePayload.Id.get -> long
+PubSoft.Messaging.Outbox.OutboxMessagePayload.Id.init -> void
+PubSoft.Messaging.Outbox.OutboxMessagePayload.OutboxMessagePayload(long Id, string! EventType, string! PayloadJson) -> void
+PubSoft.Messaging.Outbox.OutboxMessagePayload.PayloadJson.get -> string!
+PubSoft.Messaging.Outbox.OutboxMessagePayload.PayloadJson.init -> void
 PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessageStatus.DeadLetter = 4 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessageStatus.Delivered = 2 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessageStatus.Pending = 0 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessageStatus.Processing = 1 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
 PubSoft.Messaging.Outbox.OutboxMessageStatus.RetryScheduled = 3 -> PubSoft.Messaging.Outbox.OutboxMessageStatus
+PubSoft.Messaging.Outbox.OutboxMessageSummary
+PubSoft.Messaging.Outbox.OutboxMessageSummary.<Clone>$() -> PubSoft.Messaging.Outbox.OutboxMessageSummary!
+PubSoft.Messaging.Outbox.OutboxMessageSummary.AggregateKey.get -> string?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.AggregateKey.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.AttemptCount.get -> int
+PubSoft.Messaging.Outbox.OutboxMessageSummary.AttemptCount.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.CorrelationId.get -> string?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.CorrelationId.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.DeliveredAt.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.DeliveredAt.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.Equals(PubSoft.Messaging.Outbox.OutboxMessageSummary? other) -> bool
+PubSoft.Messaging.Outbox.OutboxMessageSummary.EventType.get -> string!
+PubSoft.Messaging.Outbox.OutboxMessageSummary.EventType.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.Id.get -> long
+PubSoft.Messaging.Outbox.OutboxMessageSummary.Id.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.LastErrorCode.get -> string?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.LastErrorCode.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.LastRequeueReason.get -> string?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.LastRequeueReason.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.LastRequeuedAt.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.LastRequeuedAt.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.MaxAttempts.get -> int
+PubSoft.Messaging.Outbox.OutboxMessageSummary.MaxAttempts.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.NextAttemptAt.get -> System.DateTimeOffset?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.NextAttemptAt.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.OccurredAt.get -> System.DateTimeOffset
+PubSoft.Messaging.Outbox.OutboxMessageSummary.OccurredAt.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.OutboxMessageSummary() -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.RequeueCount.get -> int
+PubSoft.Messaging.Outbox.OutboxMessageSummary.RequeueCount.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.Status.get -> PubSoft.Messaging.Outbox.OutboxMessageStatus
+PubSoft.Messaging.Outbox.OutboxMessageSummary.Status.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.TargetModule.get -> string?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.TargetModule.init -> void
+PubSoft.Messaging.Outbox.OutboxMessageSummary.TenantId.get -> long?
+PubSoft.Messaging.Outbox.OutboxMessageSummary.TenantId.init -> void
 PubSoft.Messaging.Outbox.OutboxOptions
 PubSoft.Messaging.Outbox.OutboxOptions.BaseRetryDelay.get -> System.TimeSpan
 PubSoft.Messaging.Outbox.OutboxOptions.BaseRetryDelay.set -> void
@@ -80,6 +251,19 @@ PubSoft.Messaging.Outbox.OutboxOptions.PollInterval.set -> void
 PubSoft.Messaging.Outbox.OutboxProcessor
 PubSoft.Messaging.Outbox.OutboxProcessor.OutboxProcessor(PubSoft.Messaging.Outbox.IOutboxStore! store, PubSoft.Messaging.Outbox.IOutboxDispatcher! dispatcher, Microsoft.Extensions.Logging.ILogger<PubSoft.Messaging.Outbox.OutboxProcessor!>? logger = null, PubSoft.Messaging.Outbox.OutboxWorkerStatusTracker? statusTracker = null) -> void
 PubSoft.Messaging.Outbox.OutboxProcessor.ProcessBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+PubSoft.Messaging.Outbox.OutboxRequeueOutcome
+PubSoft.Messaging.Outbox.OutboxRequeueOutcome.NotDeadLetter = 2 -> PubSoft.Messaging.Outbox.OutboxRequeueOutcome
+PubSoft.Messaging.Outbox.OutboxRequeueOutcome.NotFound = 1 -> PubSoft.Messaging.Outbox.OutboxRequeueOutcome
+PubSoft.Messaging.Outbox.OutboxRequeueOutcome.Requeued = 0 -> PubSoft.Messaging.Outbox.OutboxRequeueOutcome
+PubSoft.Messaging.Outbox.OutboxRequeueResult
+PubSoft.Messaging.Outbox.OutboxRequeueResult.<Clone>$() -> PubSoft.Messaging.Outbox.OutboxRequeueResult!
+PubSoft.Messaging.Outbox.OutboxRequeueResult.CurrentStatus.get -> PubSoft.Messaging.Outbox.OutboxMessageStatus?
+PubSoft.Messaging.Outbox.OutboxRequeueResult.CurrentStatus.init -> void
+PubSoft.Messaging.Outbox.OutboxRequeueResult.Deconstruct(out PubSoft.Messaging.Outbox.OutboxRequeueOutcome Outcome, out PubSoft.Messaging.Outbox.OutboxMessageStatus? CurrentStatus) -> void
+PubSoft.Messaging.Outbox.OutboxRequeueResult.Equals(PubSoft.Messaging.Outbox.OutboxRequeueResult? other) -> bool
+PubSoft.Messaging.Outbox.OutboxRequeueResult.OutboxRequeueResult(PubSoft.Messaging.Outbox.OutboxRequeueOutcome Outcome, PubSoft.Messaging.Outbox.OutboxMessageStatus? CurrentStatus = null) -> void
+PubSoft.Messaging.Outbox.OutboxRequeueResult.Outcome.get -> PubSoft.Messaging.Outbox.OutboxRequeueOutcome
+PubSoft.Messaging.Outbox.OutboxRequeueResult.Outcome.init -> void
 PubSoft.Messaging.Outbox.OutboxWorkerStatus
 PubSoft.Messaging.Outbox.OutboxWorkerStatus.<Clone>$() -> PubSoft.Messaging.Outbox.OutboxWorkerStatus!
 PubSoft.Messaging.Outbox.OutboxWorkerStatus.ConsecutivePollFailures.get -> int
@@ -126,10 +310,50 @@ abstract PubSoft.Messaging.Outbox.InboxOutboxDispatcher.HandleMessageAsync(PubSo
 const PubSoft.Messaging.Outbox.OutboxHeaders.OutboxAggregateKey = "x-outbox-aggkey" -> string!
 const PubSoft.Messaging.Outbox.OutboxHeaders.OutboxCorrelationId = "x-outbox-correlation-id" -> string!
 const PubSoft.Messaging.Outbox.OutboxHeaders.OutboxMessageId = "x-outbox-id" -> string!
+override PubSoft.Messaging.Outbox.InboxConsumerStatus.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.InboxConsumerStatus.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.InboxConsumerStatus.ToString() -> string!
+override PubSoft.Messaging.Outbox.InboxConsumerWatermark.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.InboxConsumerWatermark.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.InboxConsumerWatermark.ToString() -> string!
+override PubSoft.Messaging.Outbox.InboxMessageContext.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.InboxMessageContext.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.InboxMessageContext.ToString() -> string!
+override PubSoft.Messaging.Outbox.OutboxDeadLetterPage.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.OutboxDeadLetterPage.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.OutboxDeadLetterPage.ToString() -> string!
+override PubSoft.Messaging.Outbox.OutboxMessageCounts.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.OutboxMessageCounts.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.OutboxMessageCounts.ToString() -> string!
+override PubSoft.Messaging.Outbox.OutboxMessagePayload.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.OutboxMessagePayload.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.OutboxMessagePayload.ToString() -> string!
+override PubSoft.Messaging.Outbox.OutboxMessageSummary.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.OutboxMessageSummary.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.OutboxMessageSummary.ToString() -> string!
+override PubSoft.Messaging.Outbox.OutboxRequeueResult.Equals(object? obj) -> bool
+override PubSoft.Messaging.Outbox.OutboxRequeueResult.GetHashCode() -> int
+override PubSoft.Messaging.Outbox.OutboxRequeueResult.ToString() -> string!
 override PubSoft.Messaging.Outbox.OutboxWorkerStatus.Equals(object? obj) -> bool
 override PubSoft.Messaging.Outbox.OutboxWorkerStatus.GetHashCode() -> int
 override PubSoft.Messaging.Outbox.OutboxWorkerStatus.ToString() -> string!
 static Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions.AddPubSoftOutboxWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.OutboxServiceCollectionExtensions.AddPubSoftTenantOutboxScopeProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<PubSoft.Messaging.Outbox.TenantOutboxScopeOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static PubSoft.Messaging.Outbox.InboxConsumerStatus.operator !=(PubSoft.Messaging.Outbox.InboxConsumerStatus? left, PubSoft.Messaging.Outbox.InboxConsumerStatus? right) -> bool
+static PubSoft.Messaging.Outbox.InboxConsumerStatus.operator ==(PubSoft.Messaging.Outbox.InboxConsumerStatus? left, PubSoft.Messaging.Outbox.InboxConsumerStatus? right) -> bool
+static PubSoft.Messaging.Outbox.InboxConsumerWatermark.operator !=(PubSoft.Messaging.Outbox.InboxConsumerWatermark? left, PubSoft.Messaging.Outbox.InboxConsumerWatermark? right) -> bool
+static PubSoft.Messaging.Outbox.InboxConsumerWatermark.operator ==(PubSoft.Messaging.Outbox.InboxConsumerWatermark? left, PubSoft.Messaging.Outbox.InboxConsumerWatermark? right) -> bool
+static PubSoft.Messaging.Outbox.InboxMessageContext.operator !=(PubSoft.Messaging.Outbox.InboxMessageContext? left, PubSoft.Messaging.Outbox.InboxMessageContext? right) -> bool
+static PubSoft.Messaging.Outbox.InboxMessageContext.operator ==(PubSoft.Messaging.Outbox.InboxMessageContext? left, PubSoft.Messaging.Outbox.InboxMessageContext? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxDeadLetterPage.operator !=(PubSoft.Messaging.Outbox.OutboxDeadLetterPage? left, PubSoft.Messaging.Outbox.OutboxDeadLetterPage? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxDeadLetterPage.operator ==(PubSoft.Messaging.Outbox.OutboxDeadLetterPage? left, PubSoft.Messaging.Outbox.OutboxDeadLetterPage? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxMessageCounts.operator !=(PubSoft.Messaging.Outbox.OutboxMessageCounts? left, PubSoft.Messaging.Outbox.OutboxMessageCounts? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxMessageCounts.operator ==(PubSoft.Messaging.Outbox.OutboxMessageCounts? left, PubSoft.Messaging.Outbox.OutboxMessageCounts? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxMessagePayload.operator !=(PubSoft.Messaging.Outbox.OutboxMessagePayload? left, PubSoft.Messaging.Outbox.OutboxMessagePayload? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxMessagePayload.operator ==(PubSoft.Messaging.Outbox.OutboxMessagePayload? left, PubSoft.Messaging.Outbox.OutboxMessagePayload? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxMessageSummary.operator !=(PubSoft.Messaging.Outbox.OutboxMessageSummary? left, PubSoft.Messaging.Outbox.OutboxMessageSummary? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxMessageSummary.operator ==(PubSoft.Messaging.Outbox.OutboxMessageSummary? left, PubSoft.Messaging.Outbox.OutboxMessageSummary? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxRequeueResult.operator !=(PubSoft.Messaging.Outbox.OutboxRequeueResult? left, PubSoft.Messaging.Outbox.OutboxRequeueResult? right) -> bool
+static PubSoft.Messaging.Outbox.OutboxRequeueResult.operator ==(PubSoft.Messaging.Outbox.OutboxRequeueResult? left, PubSoft.Messaging.Outbox.OutboxRequeueResult? right) -> bool
 static PubSoft.Messaging.Outbox.OutboxWorkerStatus.operator !=(PubSoft.Messaging.Outbox.OutboxWorkerStatus? left, PubSoft.Messaging.Outbox.OutboxWorkerStatus? right) -> bool
 static PubSoft.Messaging.Outbox.OutboxWorkerStatus.operator ==(PubSoft.Messaging.Outbox.OutboxWorkerStatus? left, PubSoft.Messaging.Outbox.OutboxWorkerStatus? right) -> bool

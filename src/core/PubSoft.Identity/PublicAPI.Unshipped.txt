@@ -1,6 +1,1 @@
 #nullable enable
-PubSoft.Identity.IdentityUserLogin.AppId.get -> string!
-PubSoft.Identity.IdentityUserLogin.CompleteAppScope(string! appId, string? unionId = null) -> void
-PubSoft.Identity.IdentityUserLogin.SetUnionId(string! unionId) -> void
-PubSoft.Identity.IdentityUserLogin.UnionId.get -> string?
-static PubSoft.Identity.IdentityUserLogin.CreateAppScoped(long id, long userId, string! loginProvider, string! appId, string! providerKey, string? unionId = null, string? providerDisplayName = null, long? tenantId = null) -> PubSoft.Identity.IdentityUserLogin!

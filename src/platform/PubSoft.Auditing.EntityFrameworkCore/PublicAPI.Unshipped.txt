@@ -1,13 +1,1 @@
 #nullable enable
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.CorrelationId.get -> string?
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.CorrelationId.set -> void
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.EntryPoint.get -> string?
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.EntryPoint.set -> void
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.OperationName.get -> string?
-PubSoft.Auditing.EntityFrameworkCore.AuditLogQueryFilter.OperationName.set -> void
-PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.CorrelationId.get -> string?
-PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.CorrelationId.set -> void
-PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.EntryPoint.get -> string?
-PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.EntryPoint.set -> void
-PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.OperationName.get -> string?
-PubSoft.Auditing.EntityFrameworkCore.AuditLogRecord.OperationName.set -> void
